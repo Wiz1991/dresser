@@ -18,7 +18,7 @@ Komoda is a self-hosted wardrobe for one person or a household, each with a ward
 | `server/modules/` | One folder for each part of the app. `<name>.routes.ts` has the addresses and checks what comes in, the files beside it do the work |
 | `server/migrations/` | Written by drizzle-kit, run at the start |
 | `web/src/App.tsx`, `web/src/app/` | Which screen is open, the bars around it, the toast |
-| `web/src/features/` | One folder for each part of the app. `<Name>Screen.tsx` is the page, its parts are components beside it, `use-….ts` its hooks, the other `.ts` files its rules and words. `today`, `wall` (the tablet), `wardrobe`, `garment`, `laundry`, `planning`, `wanted`, `add`, `assistant`, `try-on`, `fit`, `fit-style`, `body` (photos and the camera), `weather`, `you`, `welcome`, `sign-in` |
+| `web/src/features/` | One folder for each part of the app. `<Name>Screen.tsx` is the page, its parts are components beside it, `use-….ts` its hooks, the other `.ts` files its rules and words. `today`, `wall` (the tablet), `wardrobe`, `garment`, `laundry`, `planning`, `wanted`, `add`, `assistant`, `try-on`, `fit`, `fit-style`, `body` (photos of the person), `weather`, `you`, `welcome`, `sign-in` |
 | `web/src/components/` | What several features use: `Page.tsx`, `GarmentPicture.tsx`, `SidePanel.tsx`, and `stage/` for the outfit on Today and the tablet |
 | `web/src/components/ui/` | The basic controls. The components of shadcn/ui on Base UI, in the look of Komoda |
 | `web/src/lib/` | Without a screen of its own: the state in the browser, addresses, dates, prices, alerts, installing, `motion/` for how things move, `photo/` and `pose/` for pictures, `fitcheck/` for sizes, `art/` and `figure/` for drawings |
@@ -76,7 +76,7 @@ A good start: `shared/types.ts`, `shared/logic.ts`, `server/core/store/store.ts`
 - **Screens** get their data from `useApp()`: `s` is the state, `act()` makes a change, `byId` finds a garment. Do not keep copies of server data in a component. Compute inside `useMemo`. What several components of a screen share and the server does not know (the open conversation, the photos that wait) is a small zustand store, such as `web/src/features/assistant/assistant-store.ts`.
 - **Three sizes, all of them first class:** a phone from 360 px, a tablet upright and sideways, a laptop. Nothing scrolls sideways. Touch targets are at least 44 px. Light and dark are both right.
 - **Keyboard and screen readers:** real buttons and labels, visible focus, `Sheet` for dialogs, `prefers-reduced-motion` respected.
-- **File inputs** take `image/jpeg,image/png,image/webp`, so that iPhones convert HEIC by themselves. Add `capture="environment"` only to a button that says camera.
+- **File inputs** take `image/jpeg,image/png,image/webp`, so that iPhones convert HEIC by themselves. Add `capture` only to a button that says camera or takes a photo: `environment` for clothes and labels, `user` for the person. There is no camera screen of our own.
 - **A tablet** (`s.role === 'tablet'`) only ever sees `web/src/features/wall/WallScreen.tsx`.
 
 ## How it works
@@ -247,9 +247,9 @@ A good start: `shared/types.ts`, `shared/logic.ts`, `server/core/store/store.ts`
 
 ### Photos of the person
 
-- `web/src/features/body/camera/BodyCamera.tsx` is the only camera for people: first run, You > Photos, You > Style. One tap, then it counts down and goes through the poses (`MAIN` in `web/src/lib/pose/outlines.ts`: front, half turned, face) by itself. A pose with a fault is taken once more, then it goes on and the fault is named on the last screen, so nobody standing alone gets stuck.
-- The outline, the frame (2:3, a shape the try-on takes untrimmed) and the live hints belong together in `web/src/lib/pose/`. `shared/pose.ts` finds the person, for the live picture and for the finished one. It says nothing when the room is too lively to tell, and nothing about where a face is or which way somebody is turned.
-- Nothing is stored before "Save" and the one confirmation behind it (`usePhotoConsent()` in `web/src/features/you/use-photo-consent.tsx`). Without a camera, permission or https the same screen takes files.
+- `web/src/features/body/BodyPhotos.tsx` is the only place photos of the person go in: first run, You > Photos, You > Style, Try on. One box for each pose. On a phone or tablet a tap offers its own camera or a file, on a laptop it chooses a file.
+- The server checks each photo (`try-on/body-photo.ts`, `shared/pose.ts` finds the person) and refuses a doubtful one with the reason, which can be overruled with "Use anyway". It says nothing when the room is too lively to tell, and nothing about where a face is or which way somebody is turned.
+- Nothing is stored before the one confirmation (`usePhotoConsent()` in `web/src/features/you/use-photo-consent.tsx`).
 - The first run (`web/src/features/welcome/WelcomeScreen.tsx`) is photos, fit, style, location, clothes. With AI switched on, the photos step also offers to read the photos. Every step can be skipped; the step and what was typed stay in `sessionStorage`. No measurement is estimated from a photo.
 
 ## Reference

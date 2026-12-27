@@ -1,4 +1,4 @@
-// Finding a standing person in a small copy of a picture, by plain image maths. The server checks finished photos with it, the camera screen the live picture, so both mean the same.
+// Finding a standing person in a small copy of a picture, by plain image maths. The server checks the photos of a person with it.
 export interface Bounds {
   x: number;
   y: number;
@@ -76,15 +76,5 @@ export function standing(d: ArrayLike<number>, w: number, h: number): Seen {
   return b.h < h * 0.2 ? { k: 'nobody' } : { k: 'person', m, b };
 }
 /** What can be wrong with a photo of a person. */
-export const FAULTS = [
-  'small',
-  'upright',
-  'dark',
-  'bright',
-  'blur',
-  'nobody',
-  'far',
-  'head',
-  'feet',
-] as const;
-export type Fault = (typeof FAULTS)[number];
+export type Fault =
+  'small' | 'upright' | 'dark' | 'bright' | 'blur' | 'nobody' | 'far' | 'head' | 'feet';

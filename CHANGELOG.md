@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Photos of you are taken with the camera of your phone, which has its own button for front and back. The camera screen with the outline and the countdown is gone. On a laptop you choose a photo.
+
 ### Fixed
 
 - On a phone, a sheet slides down as soon as it is closed. Before, it stood still for half a second and then vanished.

@@ -1,6 +1,6 @@
 // The photos of the person that try-ons and the stylist work from. They stay on this server until one of the two is asked for.
 
-import { useRef, useState } from 'react';
+import { type Ref, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { DropdownMenu, DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -13,7 +13,6 @@ import type { Kind } from '../../lib/pose/index.ts';
 import { useApp } from '../../lib/store.tsx';
 import { usePhotoConsent } from '../you/use-photo-consent.tsx';
 import { findLatestPhoto, PHOTO_KINDS, PHOTO_NAMES } from './body-photos.ts';
-import { BodyCamera } from './camera/BodyCamera.tsx';
 import { PhotoBusy } from './PhotoBusy.tsx';
 import { PosePicture } from './PoseOutline.tsx';
 import { saveBodyPhoto } from './save-body-photo.ts';
@@ -60,7 +59,6 @@ export function BodyPhotos({
 }: BodyPhotosProps) {
   const { askFirst, sheet: consentSheet } = usePhotoConsent();
   const { sending, doubt, dropDoubt, add } = useAddPhoto();
-  const [cameraKind, setCameraKind] = useState<Kind | null>(null);
   return (
     <>
       <ul className={cn('grid gap-x-2 gap-y-1', className)}>
@@ -71,12 +69,10 @@ export function BodyPhotos({
             isBusy={sending === kind}
             isLocked={!!sending}
             onAdd={file => askFirst(() => add(kind, file), file)}
-            onOpenCamera={() => setCameraKind(kind)}
           />
         ))}
       </ul>
       {consentSheet}
-      {cameraKind && <BodyCamera kinds={[cameraKind]} close={() => setCameraKind(null)} />}
       {doubt && (
         <DoubtSheet
           doubt={doubt}
@@ -88,61 +84,96 @@ export function BodyPhotos({
   );
 }
 
+/** A laptop has no camera app, so there a file is chosen at once. */
+const hasPhoneCamera = () => matchMedia('(pointer: coarse)').matches;
+
+interface PhotoInputProps {
+  ref: Ref<HTMLInputElement>;
+  /** Opens the camera of the phone, on the side of the screen. It can be turned round there. */
+  isCamera?: boolean;
+  label: string;
+  isDisabled: boolean;
+  onFile: (file: File) => void;
+}
+
+const PhotoInput = ({ ref, isCamera, label, isDisabled, onFile }: PhotoInputProps) => (
+  <input
+    ref={ref}
+    type="file"
+    className="hidden"
+    accept="image/jpeg,image/png,image/webp"
+    aria-label={label}
+    disabled={isDisabled}
+    {...(isCamera && { capture: 'user' as const })}
+    onChange={event => {
+      const file = event.target.files?.[0];
+      // or choosing the same file again would do nothing
+      event.target.value = '';
+      if (file) {
+        onFile(file);
+      }
+    }}
+  />
+);
+
 interface PhotoBoxProps {
   kind: Kind;
   isBusy: boolean;
   /** Another photo is being sent. */
   isLocked: boolean;
   onAdd: (file: File) => void;
-  onOpenCamera: () => void;
 }
 
-function PhotoBox({ kind, isBusy, isLocked, onAdd, onOpenCamera }: PhotoBoxProps) {
+function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
   const { s: state, act } = useApp();
-  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
   const photo = findLatestPhoto(state.bodyPhotos, kind);
   const name = PHOTO_NAMES[kind];
   const remove = (id: string) => act('DELETE', `/api/body/photos/${id}`, undefined, 'Deleted');
+  const box = (
+    <button
+      type="button"
+      className="relative block aspect-[2/3] w-full overflow-hidden bg-tile text-neutral-900"
+      aria-label={`${name} photo`}
+      disabled={isLocked}
+      // with a camera to choose from, the menu takes the tap
+      onClick={hasPhoneCamera() ? undefined : () => library.current?.click()}
+    >
+      {photo ? (
+        <img
+          src={getMediaUrl(photo.id, 480)}
+          alt=""
+          className="absolute inset-0 size-full object-cover object-top"
+        />
+      ) : (
+        <EmptyPhoto kind={kind} />
+      )}
+      {isBusy && <PhotoBusy />}
+    </button>
+  );
   return (
     <li>
-      <DropdownMenu
-        align="start"
-        trigger={
-          <button
-            className="relative block aspect-[2/3] w-full overflow-hidden bg-tile text-neutral-900"
-            aria-label={`${name} photo`}
-            disabled={isLocked}
-          >
-            {photo ? (
-              <img
-                src={getMediaUrl(photo.id, 480)}
-                alt=""
-                className="absolute inset-0 size-full object-cover object-top"
-              />
-            ) : (
-              <EmptyPhoto kind={kind} />
-            )}
-            {isBusy && <PhotoBusy />}
-          </button>
-        }
-      >
-        <DropdownMenuItem onClick={onOpenCamera}>Take photo</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => input.current?.click()}>Choose photo</DropdownMenuItem>
-      </DropdownMenu>
-      <input
-        ref={input}
-        type="file"
-        className="hidden"
-        accept="image/jpeg,image/png,image/webp"
-        aria-label={`${photo ? 'Replace' : 'Add'} the photo of your ${name.toLowerCase()}`}
-        disabled={isLocked}
-        onChange={event => {
-          const file = event.target.files?.[0];
-          if (file) {
-            onAdd(file);
-          }
-          event.target.value = '';
-        }}
+      {hasPhoneCamera() ? (
+        <DropdownMenu align="start" trigger={box}>
+          <DropdownMenuItem onClick={() => camera.current?.click()}>Take photo</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => library.current?.click()}>Choose photo</DropdownMenuItem>
+        </DropdownMenu>
+      ) : (
+        box
+      )}
+      <PhotoInput
+        ref={camera}
+        isCamera
+        label={`Take the photo of your ${name.toLowerCase()}`}
+        isDisabled={isLocked}
+        onFile={onAdd}
+      />
+      <PhotoInput
+        ref={library}
+        label={`${photo ? 'Replace' : 'Add'} the photo of your ${name.toLowerCase()}`}
+        isDisabled={isLocked}
+        onFile={onAdd}
       />
       <div className="flex min-h-11 items-center justify-between gap-1 text-[13px]">
         <span className="truncate">{name}</span>

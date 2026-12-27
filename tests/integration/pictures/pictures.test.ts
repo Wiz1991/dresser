@@ -8,7 +8,7 @@ import { drawIfNeeded } from '../../../server/modules/capture/which-picture.ts';
 import { tidyPictures } from '../../../server/modules/pictures/pictures.routes.ts';
 import type { FlatLay, Item, PictureCall, State, TryOn } from '../../../shared/types.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
-import { figure, type Look, posed, shirt } from '../../fakes/drawn.ts';
+import { figure, type Look, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, type Odd, startFakePictures } from '../../fakes/pictures.ts';
 import { signIn } from '../../fixtures/session.ts';
 
@@ -714,20 +714,4 @@ test('a server that names another service for pictures makes none', async () => 
 
   expect(asked.body.code).toBe('no_images');
   expect((await state()).can).toMatchObject({ pictures: false, tryon: false });
-});
-test('the camera screen can have a photo checked before anything is agreed to or kept', async () => {
-  const pictures = () =>
-    (r.store.db.$client.prepare('select count(*) n from media').get() as { n: number }).n;
-  const ask = async (b: Buffer, kind = 'front') =>
-    (await upload(b, kind, {}, '/api/body/check')).json();
-  const n = pictures();
-  expect(await ask(await posed('front'))).toEqual({ data: [] });
-  expect(await ask(await posed('front', { size: 0.6 }))).toEqual({ data: ['far'] });
-  expect(await ask(await posed(null))).toEqual({ data: ['nobody'] });
-  expect((await ask(Buffer.from('no picture'))).code).toBe('bad_image');
-  expect(pictures()).toBe(n);
-  expect(r.store.all('bodyphoto')).toHaveLength(0);
-  expect((await upload(await posed('front'))).json().code, 'keeping one still needs the yes').toBe(
-    'confirm_adult',
-  );
 });

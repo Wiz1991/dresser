@@ -85,7 +85,7 @@ export async function figure(
     .jpeg({ quality: 92 })
     .toBuffer();
 }
-/** Somebody standing in the outline of the camera screen, or beside it: `x` and `y` move them in its units (200 by 300 is the picture), `size` 1 fills it. `kind` null is the empty room. As wide a picture as asked for; the app cuts the upright middle out. */
+/** Somebody standing in the outline of a pose, or beside it: `x` and `y` move them in its units (200 by 300 is the picture), `size` 1 fills it. `kind` null is the empty room. As wide a picture as asked for; the app cuts the upright middle out. */
 export async function posed(
   kind: Exclude<Kind, 'face'> | null,
   o: { x?: number; y?: number; size?: number; w?: number; h?: number; wall?: string } = {},
