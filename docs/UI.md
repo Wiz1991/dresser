@@ -70,4 +70,4 @@ Finished examples to copy from: `features/wardrobe/WardrobeScreen.tsx`, `feature
 - Toasts: one to three words ("Saved", "Planned", "Deleted"); Undo is added for you.
 - Icons through `Icon` names in `components/ui/Icon.tsx`; add a lucide icon there when one is missing.
 - The only stylesheet is `web/src/theme.css` (tokens and a few base rules).
-- The camera screen is always black, in both themes, with one instruction of up to three words that can be read from the other side of the room. Outlines of people come from `features/body/PoseOutline.tsx`: `PoseGuide` over the live picture, `PosePicture` in an empty box.
+- Photos are taken with the camera of the phone itself, never with a camera screen of our own. An empty box for a photo of the person shows the pose, `PosePicture` from `features/body/PoseOutline.tsx`.

@@ -9,7 +9,7 @@ import { Fail } from '../../core/store.ts';
 import { flatLays } from './flat-lays.ts';
 import { pictureOrders } from './picture-orders.ts';
 import { studioPhotos } from './studio-photo.ts';
-import { photoFaults, photoProblems } from './try-on/body-photo.ts';
+import { photoProblems } from './try-on/body-photo.ts';
 import { needAdult } from './try-on.ts';
 import { forget, tryOns } from './try-ons.ts';
 
@@ -98,15 +98,6 @@ const unreadable = () =>
 
 function bodyPhotos(r: Dresser) {
   const { app, store, media } = r;
-  /** What the camera screen asks after each picture, while nothing is kept yet. Looks and forgets. */
-  app.post('/api/body/check', async req => {
-    const { picture, kind } = await receivePhoto(req);
-    return {
-      data: await photoFaults(picture, kind).catch(() => {
-        throw unreadable();
-      }),
-    };
-  });
   app.post('/api/body/photos', async req => {
     needAdult(r);
     const { picture, field, kind } = await receivePhoto(req);
