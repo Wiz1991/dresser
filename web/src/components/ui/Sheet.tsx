@@ -36,6 +36,29 @@ interface SheetProps {
 /** Inside this a `Sheet` stands in the page, in the place it is given, so that what it is about stays in sight. */
 export const SheetInPlace = createContext(false);
 
+/** Under a finger the veil has become lighter, and the Drawer makes it dark again just before it closes. It goes on from what was seen. */
+function keepVeil(element: HTMLElement) {
+  const veil = element.querySelector<HTMLElement>('[data-slot=veil]');
+  const sheet = element.querySelector<HTMLElement>('[data-slot=sheet]');
+  const pulled = Number.parseFloat(
+    sheet?.style.getPropertyValue('--drawer-swipe-movement-y') ?? '',
+  );
+  // over another sheet the veil does not follow the finger
+  if (veil && sheet && pulled > 0 && !sheet.hasAttribute('data-nested')) {
+    veil.style.opacity = String(Math.max(0, 1 - pulled / sheet.offsetHeight));
+  }
+}
+
+function keepSheetForExit(element: HTMLElement | null) {
+  const keep = keepForExit(element);
+  return () => {
+    if (element) {
+      keepVeil(element);
+    }
+    keep();
+  };
+}
+
 /** A dialog: centred on wide screens, on phones a sheet at the bottom that can be pulled down. */
 export function Sheet({ title, close, isWide, ...content }: SheetProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -59,7 +82,7 @@ export function Sheet({ title, close, isWide, ...content }: SheetProps) {
       }}
     >
       <Drawer.Portal>
-        <div ref={keepForExit}>
+        <div ref={keepSheetForExit}>
           <Drawer.Backdrop
             forceRender
             data-slot="veil"
@@ -74,7 +97,8 @@ export function Sheet({ title, close, isWide, ...content }: SheetProps) {
               initialFocus={() => !box.current?.contains(document.activeElement) && box.current}
               className={cn(
                 'relative grid max-h-[min(92dvh,calc(100dvh-3.75rem-env(safe-area-inset-top,0px)))] w-full gap-5 overflow-y-auto overscroll-contain rounded-t-lg border bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] outline-none',
-                'max-sm:translate-y-(--drawer-swipe-movement-y,0) max-sm:animate-sheet max-sm:transition-[translate] max-sm:duration-(--sheet-time) max-sm:ease-(--sheet) max-sm:data-swiping:duration-0',
+                // `transform`, as the Drawer itself sets under the finger: with `translate` as well it would go twice as far
+                'max-sm:transform-[translateY(var(--drawer-swipe-movement-y,0px))] max-sm:animate-sheet max-sm:transition-transform max-sm:duration-(--sheet-time) max-sm:ease-(--sheet) max-sm:data-swiping:duration-0',
                 'sm:max-h-[92dvh] sm:w-[calc(100%-2rem)] sm:animate-pop sm:rounded-lg sm:pb-5',
                 isWide ? 'sm:max-w-4xl' : 'sm:max-w-lg',
               )}

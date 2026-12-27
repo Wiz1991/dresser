@@ -159,6 +159,84 @@ test('the clothes make room for the filters without a leap', async ({ page }) =>
   expectOneWay([atStart, ...rest]);
 });
 
+/** Where the sheet and its veil are seen just after something happened, and at some moments of the way out. */
+interface Exit {
+  top: number;
+  veil: number;
+}
+const watchExit = (page: Page, how: 'press' | 'pull', moments: number[]) =>
+  page.evaluate(
+    async ([how, moments]) => {
+      const sheet = document.querySelector<HTMLElement>('[data-slot=sheet]')!;
+      const veil = document.querySelector<HTMLElement>('[data-slot=veil]')!;
+      const look = (): Exit => ({
+        top: sheet.getBoundingClientRect().top,
+        veil: Number(getComputedStyle(veil).opacity),
+      });
+      const { left, top, width, height } = sheet.getBoundingClientRect();
+      const send = (type: string, y: number) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        const touches = type === 'touchend' ? [] : [{ clientX: left + width / 2, clientY: y }];
+        Object.defineProperty(event, 'touches', { value: touches });
+        sheet.dispatchEvent(event);
+      };
+      const way = height * 0.7;
+      const start = top + 20;
+      if (how === 'pull') {
+        send('touchstart', start);
+        for (let step = 1; step <= 10; step++) {
+          send('touchmove', start + (way * step) / 10);
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+      const before = look();
+      if (how === 'pull') {
+        send('touchend', start + way);
+      } else {
+        sheet.querySelector<HTMLElement>('[aria-label=Close]')!.click();
+      }
+      for (let turn = 0; turn < 50; turn++) {
+        await null;
+      }
+      const leaving = document.getAnimations();
+      const seen = moments.map(moment => {
+        for (const animation of leaving) {
+          animation.pause();
+          animation.currentTime = moment;
+        }
+        return look();
+      });
+      for (const animation of leaving) {
+        animation.finish();
+      }
+      return { before, seen, open: top, way };
+    },
+    [how, moments] as const,
+  );
+
+for (const how of ['press', 'pull'] as const) {
+  test(`a sheet on a phone slides down from where it is seen: ${how}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 640, 'only a phone has sheets at the bottom');
+    await openScreen(page, 'wardrobe');
+    await garments(page).first().click();
+    await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 0.99 });
+    await page.waitForTimeout(700);
+
+    const { before, seen, open, way } = await watchExit(page, how, [0, 60, 150]);
+    const [atStart, soon, later] = seen;
+    // the first few pixels only tell which way the finger goes
+    const pulled = before.top - open;
+    expect(pulled, 'as far as the finger, not further').toBeLessThanOrEqual(way + 1);
+    expect(pulled).toBeGreaterThanOrEqual(how === 'pull' ? way - 30 : 0);
+    expect(Math.abs(atStart.top - before.top), 'no leap when it is let go').toBeLessThan(2);
+    expect(Math.abs(atStart.veil - before.veil), 'the veil does not flash').toBeLessThan(0.02);
+    expect(soon.top, 'it moves').toBeGreaterThan(atStart.top + 5);
+    expect(later.top).toBeGreaterThan(soon.top + 5);
+    await expect(leaving(page)).toHaveCount(0);
+  });
+}
+
 test('a sheet on a phone is pulled down to close it', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 640, 'only a phone has sheets at the bottom');
   await openScreen(page, 'wardrobe');

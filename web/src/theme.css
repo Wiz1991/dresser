@@ -72,9 +72,12 @@
 @utility press-row { -webkit-tap-highlight-color: transparent; transition: opacity .35s ease-out; &:active { opacity: .5; transition-duration: 0s; } }
 /* put back for its way out (lib/motion/keep-for-exit.ts), nothing in it starts to come in again */
 [data-leaving], [data-leaving] * { animation: none !important; transition: none !important; }
-[data-leaving]:is(.animate-sheet), [data-leaving] .animate-sheet { animation: to-bottom var(--sheet-time) var(--sheet) forwards !important; }
+/* how much quicker a sheet goes that was thrown away: the Drawer measures it, and less than this would be a jump */
+[data-leaving], [data-leaving] [data-slot] { --thrown: max(.4, var(--drawer-swipe-strength, 1)); }
+/* by its slot and not by its class: that one is called `max-sm:animate-sheet` */
+[data-leaving].animate-sheet, [data-leaving] [data-slot=sheet] { animation: to-bottom calc(var(--sheet-time) * var(--thrown)) var(--sheet) forwards !important; }
 [data-leaving].animate-side { animation: to-right var(--sheet-time) var(--sheet) forwards !important; }
-[data-leaving] [data-slot=veil] { animation: fade-away var(--move-time) var(--move) forwards !important; }
+[data-leaving] [data-slot=veil] { animation: fade-away calc(var(--move-time) * var(--thrown)) var(--move) forwards !important; }
 @media (min-width: 640px) { [data-leaving] [data-slot=sheet] { animation: shrink var(--move-time) var(--move) forwards !important; } }
 details { interpolate-size: allow-keywords; &::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--move-time) var(--move), opacity .2s, content-visibility var(--move-time) allow-discrete; } &[open]::details-content { height: auto; opacity: 1; } }
 
@@ -97,7 +100,7 @@ html[data-turn=pop] { &::view-transition-old(root) { animation-name: go-away; bo
 @keyframes go-under { to { transform: translateX(-30%); } }
 @keyframes go-away { to { transform: translateX(100%); } }
 @keyframes come-back { from { transform: translateX(-30%); } }
-@keyframes to-bottom { to { transform: translateY(100%); translate: 0; } }
+@keyframes to-bottom { to { transform: translateY(100%); } }
 @keyframes to-right { to { translate: 100% 0; } }
 @keyframes shrink { to { opacity: 0; transform: scale(.96); } }
 
@@ -105,7 +108,7 @@ html[data-turn=pop] { &::view-transition-old(root) { animation-name: go-away; bo
 @media (prefers-reduced-motion: reduce) {
   *, ::after { animation: none !important; transition: none !important; }
   [data-leaving][data-leaving], [data-leaving] [data-slot] { animation: fade-away .2s forwards !important; }
-  .animate-sheet, .animate-side, .animate-pop, .animate-tick, .animate-fade { animation: fade .2s ease-out !important; }
+  [data-slot=sheet], .animate-sheet, .animate-side, .animate-pop, .animate-tick, .animate-fade { animation: fade .2s ease-out !important; }
   ::view-transition-group(*) { animation: none; } ::view-transition-old(sheet):only-child { animation: fade-away .2s both; }
 }
 @keyframes fade-away { to { opacity: 0; } }
