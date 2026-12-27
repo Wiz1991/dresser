@@ -273,7 +273,9 @@ test.describe('someone starting from nothing', () => {
   test('a photo is taken with the camera of the phone, agreed to once and kept, and nothing typed is lost', async ({
     page,
     dresser,
+    problems,
   }) => {
+    problems.allow(/\b422\b/); // the photo with nobody on it
     const title = stepTitle(page);
     const sheet = page.getByRole('dialog');
     const height = page.getByLabel(BODY.height);
