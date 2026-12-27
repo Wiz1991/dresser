@@ -1,6 +1,6 @@
 // First run. Five short steps, each can be skipped. #welcome opens it again.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { type State } from '../../../../shared/types.ts';
 import { Drawing } from '../../components/Drawing.tsx';
 import { Logo } from '../../components/Logo.tsx';
@@ -12,9 +12,7 @@ import { cn } from '../../lib/cn.ts';
 import { Passing } from '../../lib/motion/moving.tsx';
 import { MAIN } from '../../lib/pose/index.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
-import { BodyCamera } from '../body/camera/BodyCamera.tsx';
 import { LookReading } from '../fit-style/LookReading.tsx';
 import { StyleStep } from '../fit-style/StyleStep.tsx';
 import { FIT_FORM_ID, FitStep } from './FitStep.tsx';
@@ -158,20 +156,12 @@ const ClothesStep = ({ isBusy, onStart }: ClothesStepProps) => (
 const countPhotos = ({ bodyPhotos }: State) =>
   MAIN.filter(kind => bodyPhotos.some(photo => photo.kind === kind)).length;
 
-function PhotosStep({ onCamera }: { onCamera: (start: 'camera' | 'files') => void }) {
+function PhotosStep() {
   const { s: state } = useApp();
   const hasPhotos = countPhotos(state) > 0;
   return (
     <>
       <BodyPhotos kinds={MAIN} className="grid-cols-3" />
-      <div className="flex flex-wrap gap-2">
-        <Button variant={hasPhotos ? 'outline' : 'default'} onClick={() => onCamera('camera')}>
-          {hasPhotos ? 'Retake' : 'Take photos'}
-        </Button>
-        <Button variant="outline" onClick={() => onCamera('files')}>
-          Choose photos
-        </Button>
-      </div>
       {hasPhotos && (
         <div className="mt-3">
           <LookReading />
@@ -223,8 +213,6 @@ const STEPS: Record<number, { title: string; reason?: string }> = {
   5: { title: 'Add clothes' },
 };
 
-type CameraStart = 'camera' | 'files';
-
 /** A new step starts at the top, and a screen reader hears its title. Not on the way in. */
 function useStepFocus(step: number) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -243,18 +231,10 @@ function useStepFocus(step: number) {
 export function WelcomeScreen() {
   const { s: state } = useApp();
   const welcome = useWelcome();
-  const [camera, setCamera] = useState<CameraStart | null>(null);
   const { step } = welcome;
   const heading = useStepFocus(step);
   const { title, reason } = STEPS[step];
   const isDone = (step === 1 && countPhotos(state) > 0) || (step === 4 && !!state.settings.place);
-  const finishPhotos = () => {
-    setCamera(null);
-    // otherwise the photos can be read first
-    if (!able(state, 'read')) {
-      welcome.change({ step: 2 });
-    }
-  };
   return (
     <div className="relative mx-auto w-full max-w-md overflow-x-clip px-4 pt-5 pb-16 lg:pt-[12vh]">
       <WelcomeTop step={step} canClose={state.settings.onboarded} />
@@ -266,30 +246,22 @@ export function WelcomeScreen() {
           {reason && <p className="text-[15px] text-muted-foreground">{reason}</p>}
         </div>
         <div className="grid gap-3">
-          <StepBody welcome={welcome} onCamera={setCamera} />
+          <StepBody welcome={welcome} />
         </div>
       </Passing>
       <StepButtons welcome={welcome} isDone={isDone} />
-      {camera && (
-        <BodyCamera
-          startsWithFiles={camera === 'files'}
-          close={() => setCamera(null)}
-          onSaved={finishPhotos}
-        />
-      )}
     </div>
   );
 }
 
 interface StepBodyProps {
   welcome: Welcome;
-  onCamera: (start: CameraStart) => void;
 }
 
-function StepBody({ welcome, onCamera }: StepBodyProps) {
+function StepBody({ welcome }: StepBodyProps) {
   switch (welcome.step) {
     case 1:
-      return <PhotosStep onCamera={onCamera} />;
+      return <PhotosStep />;
     case 2:
       return (
         <FitStep

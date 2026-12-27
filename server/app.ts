@@ -37,7 +37,7 @@ const CSP = [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
-const PERMISSIONS = 'camera=(self), screen-wake-lock=(self), geolocation=(self), microphone=(self)';
+const PERMISSIONS = 'camera=(), screen-wake-lock=(self), geolocation=(self), microphone=(self)';
 const MEGABYTE = 1024 * 1024;
 
 interface BuildOptions {

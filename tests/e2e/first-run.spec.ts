@@ -270,53 +270,54 @@ test.describe('someone starting from nothing', () => {
     }
   });
 
-  test('without a camera the photos are chosen, agreed to once and kept, and nothing typed is lost', async ({
+  test('a photo is taken with the camera of the phone, agreed to once and kept, and nothing typed is lost', async ({
     page,
     dresser,
+    problems,
   }) => {
-    await page.addInitScript(() => {
-      const { mediaDevices } = navigator;
-      if (mediaDevices) {
-        mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
-      }
-    });
+    problems.allow(/\b422\b/); // the photo with nobody on it
     const title = stepTitle(page);
     const sheet = page.getByRole('dialog');
-    const save = exactButton(sheet, WORDS.save);
     const height = page.getByLabel(BODY.height);
     const shoes = page.getByLabel(BODY.shoes, { exact: true });
+    const isTouch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
 
-    await test.step('a photo is chosen instead of taken', async () => {
+    /** The way a person does it: a tap on the box, and on a phone the choice of its camera. */
+    const giveFrontPhoto = async (photo: Awaited<ReturnType<typeof asFile>>) => {
+      const chooser = page.waitForEvent('filechooser');
+      await exactButton(page, BODY.front).click();
+      if (isTouch) {
+        await page.getByRole('menuitem', { name: BODY.takePhoto }).click();
+      }
+      await (await chooser).setFiles(photo);
+    };
+    const confirm = () =>
+      exactButton(sheet.filter({ hasText: 'I am an adult' }), WORDS.confirm).click();
+
+    await test.step('the front camera of the phone is asked for', async () => {
       await openScreen(page, 'today');
-      await button(page, BODY.takePhotos).click();
-      await expect(sheet).toContainText(BODY.cameraBlocked);
-      await expect(save).toBeDisabled();
+      await expect(page.getByLabel(BODY.takeFront)).toHaveAttribute('capture', 'user');
+      await expect(page.getByLabel(BODY.addFront)).not.toHaveAttribute('capture');
     });
 
-    await test.step('one with nobody on it is refused', async () => {
-      const emptyRoom = await asFile('empty', posed(null));
-      await page.getByLabel(BODY.chooseFront).setInputFiles(emptyRoom);
-      await expect(sheet).toContainText(BODY.nobodyFound);
-
-      const me = await asFile('me', posed('front'));
-      await page
-        .getByLabel(/front photo/i)
-        .last()
-        .setInputFiles(me);
-      await expect(sheet.getByText(BODY.nobodyFound)).toHaveCount(0);
-      await expect(save).toBeEnabled();
-    });
-
-    await test.step('it is kept after a yes', async () => {
-      await save.click();
-      const question = page.getByRole('dialog').filter({ hasText: 'I am an adult' });
+    await test.step('one with nobody on it is refused, after the yes', async () => {
+      await giveFrontPhoto(await asFile('empty', posed(null)));
       expect((await dresser.state()).bodyPhotos, 'not before the yes').toHaveLength(0);
-      await exactButton(question, WORDS.confirm).click();
+      await confirm();
+      await expect(sheet).toContainText(BODY.nobodyFound);
+      await button(sheet, BODY.chooseAnother).click();
+      expect((await dresser.state()).bodyPhotos).toHaveLength(0);
+    });
 
-      await expect(title).toContainText(BODY.fit);
+    await test.step('a good one is kept, without asking again', async () => {
+      await giveFrontPhoto(await asFile('me', posed('front')));
+      await expect(mainView(page).locator('img')).toHaveCount(1);
       const { settings, bodyPhotos } = await dresser.state();
       expect(settings.adultConfirmed).toBe(true);
       expect(bodyPhotos.map(photo => photo.kind)).toEqual(['front']);
+
+      await button(page, BODY.next).click();
+      await expect(title).toContainText(BODY.fit);
     });
 
     // what was typed outlives a look at another screen and a reload, and going back shows the photo

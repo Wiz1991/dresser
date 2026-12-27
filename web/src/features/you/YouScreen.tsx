@@ -16,7 +16,6 @@ import { able } from '../../lib/words.ts';
 import { BodyForm } from '../body/BodyForm.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { StudioPhoto } from '../body/StudioPhoto.tsx';
-import { TakePhotos } from '../body/TakePhotos.tsx';
 import { BestFits } from '../fit/BestFits.tsx';
 import { UnitSwitch } from '../fit/UnitSwitch.tsx';
 import { FitStyleScreen } from '../fit-style/FitStyleScreen.tsx';
@@ -57,13 +56,10 @@ function PhotosSection() {
     <div className="grid gap-8">
       <section aria-label="Your photos" className="grid gap-3">
         <h2 className="sr-only">Your photos</h2>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-prose text-[15px] text-muted-foreground">
-            Fitted clothes, plain wall, daylight. Phone at waist height, 3 m away. They stay on your
-            server until you ask for a try-on or advice.
-          </p>
-          <TakePhotos />
-        </div>
+        <p className="max-w-prose text-[15px] text-muted-foreground">
+          Fitted clothes, plain wall, daylight. Phone at waist height, 3 m away. They stay on your
+          server until you ask for a try-on or advice.
+        </p>
         <BodyPhotos />
       </section>
       {canTryOn && (
