@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-28
+
 ### Changed
 
 - New logo: a chest of drawers with one drawer pulled out, in place of the hanger, with the name beside it in the bar at the top. When you talk to the assistant, the drawer moves with your voice. An iPhone keeps the old icon on the Home Screen until you add Komoda again.
@@ -473,6 +475,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.12.1]: https://github.com/Wiz1991/dresser/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Wiz1991/dresser/compare/v0.11.5...v0.12.0
 [0.11.5]: https://github.com/Wiz1991/dresser/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/Wiz1991/dresser/compare/v0.11.3...v0.11.4
