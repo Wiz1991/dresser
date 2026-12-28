@@ -1,7 +1,8 @@
 // One trip as its page shows it, and everything that can be done with it there.
 import { useMemo, useRef, useState } from 'react';
-import { availFor, SLOTS, slot } from '../../../../shared/logic.ts';
-import type { Item, Trip } from '../../../../shared/types.ts';
+import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
+import { availFor } from '../../../../domain/planning/timeline.ts';
+import type { Item, Trip } from '../../../../domain/types.ts';
 import { copyText } from '../../lib/copy-text.ts';
 import { go } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';

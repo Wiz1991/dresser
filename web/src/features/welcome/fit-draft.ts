@@ -1,5 +1,5 @@
 // The rules of the step Fit: what was typed over what is saved, what cannot be right, and what is sent.
-import type { Body, Settings } from '../../../../shared/types.ts';
+import type { Body, Settings } from '../../../../domain/types.ts';
 import type { BodyKey, Unit } from '../../lib/figure/index.ts';
 import { BODY_RANGES } from '../body/body-measures.ts';
 

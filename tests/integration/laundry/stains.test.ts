@@ -1,7 +1,7 @@
 // A stain from the moment it is marked until the piece is clean again.
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { HOUR } from '../../../shared/logic.ts';
-import { type Stain, stainOf } from '../../../shared/washing.ts';
+import { type Stain, stainOf } from '../../../domain/laundry/stains.ts';
+import { HOUR } from '../../../domain/time.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

@@ -1,9 +1,10 @@
 // Clothes on a body, drawn to scale from centimetres. It shows size honestly, which generated try-on pictures do not.
 // All shapes are in centimetres with y going up from the floor; one group flips them for the screen.
 // The markup only ever contains numbers, checked #rrggbb colours and the fixed words below, never text from an item.
-import { type FitRow, slot } from '../../../../shared/logic.ts';
-import type { Body, Item } from '../../../../shared/types.ts';
-import { type GarmentType, type Slot } from '../../../../shared/types.ts';
+import type { FitRow } from '../../../../domain/clothes/fit.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Body, Item } from '../../../../domain/types.ts';
+import { type GarmentType, type Slot } from '../../../../domain/types.ts';
 import { lightness, shadeColour } from '../art/colour.ts';
 import { drawWeaveTile } from '../art/index.ts';
 import {

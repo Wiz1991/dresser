@@ -8,7 +8,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Tabs } from '../../components/ui/tabs.tsx';
 import { go } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { AddToWanted, countWanted, WantedScreen } from '../wanted/WantedScreen.tsx';
 import { ClothesTab } from './ClothesTab.tsx';
 import { WardrobeSearch } from './ClothesToolbar.tsx';

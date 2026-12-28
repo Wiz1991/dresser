@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { Machine, Programme } from '../../../../shared/types.ts';
-import { minutesText } from '../../../../shared/washing.ts';
+import { minutesText } from '../../../../domain/laundry/wash-words.ts';
+import type { Machine, Programme } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';

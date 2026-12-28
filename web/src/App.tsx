@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import { Suspense, useEffect, useLayoutEffect } from 'react';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
 import { AppHeader, BottomTabs } from './app/AppBars.tsx';
 import { ScreenError } from './app/ScreenError.tsx';
 import { SCREENS } from './app/screens.ts';
@@ -18,7 +18,7 @@ import { Reveal } from './lib/motion/moving.tsx';
 import { UpdateBar } from './lib/pwa.tsx';
 import { moved, useRoute } from './lib/route.ts';
 import { AppProvider, toasts, useApp } from './lib/store.tsx';
-import { useWide } from './lib/wide.ts';
+import { useWide } from './lib/use-is-wide.ts';
 
 /** Over the bar at the top, or under it, so it never covers the piece that is dealt with next. On a laptop at the bottom. Over an open sheet of a phone always at the very top: the sheet leaves that free. */
 const TOAST_PLACES = {

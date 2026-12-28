@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test } from 'vitest';
 import { voice as choose } from '../../../server/ai/services.ts';
-import type { Dresser } from '../../../server/core/context.ts';
-import { soundKind } from '../../../server/modules/assistant/voice.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { soundKind } from '../../../server/features/assistant/voice.ts';
 import { SpeechDetector } from '../../../web/src/features/assistant/record-speech.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { signIn } from '../../fixtures/session.ts';
@@ -81,8 +81,8 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'dresser-'));
   const { build } = await import('../../../server/app.ts');
   const [{ core }, { voice }] = await Promise.all([
-    import('../../../server/modules/wardrobe/wardrobe.routes.ts'),
-    import('../../../server/modules/assistant/voice.routes.ts'),
+    import('../../../server/features/wardrobe/wardrobe.routes.ts'),
+    import('../../../server/features/assistant/voice.routes.ts'),
   ]);
   r = await build({ dir, quiet: true, modules: [core, voice] });
   logged = [];

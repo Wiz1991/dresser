@@ -1,8 +1,8 @@
 // Correcting what was read from the photos. What is changed here stays, also when the photos are read again.
 
 import { type ReactNode, useState } from 'react';
-import { shapeOf } from '../../../../shared/stylist.ts';
-import type { Build } from '../../../../shared/types.ts';
+import { shapeOf } from '../../../../domain/stylist/shape.ts';
+import type { Build } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';

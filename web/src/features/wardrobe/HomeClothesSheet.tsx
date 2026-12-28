@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

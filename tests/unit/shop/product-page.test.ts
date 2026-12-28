@@ -3,7 +3,7 @@ import {
   leadsToOneProduct,
   sameSize,
   sizeAmong,
-} from '../../../server/modules/shop/product-page.ts';
+} from '../../../server/features/shop/product-page.ts';
 
 const offered = (...sizes: string[]) => sizes.map(size => ({ size, inStock: size !== '32/30' }));
 const pick = (sizes: string[], wanted: string) => sizeAmong(offered(...sizes), wanted)?.size;

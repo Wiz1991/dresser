@@ -1,6 +1,8 @@
 // A wash in words: what to select, how to dry, what to do before, and what to iron.
 import { describe, expect, it } from 'vitest';
-import { dryOf, ironing, settingText, washes } from '../../../shared/washing.ts';
+import { ironing } from '../../../domain/laundry/ironing.ts';
+import { dryOf, settingText } from '../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { DARK, idsOf, inBasket, madeOf, WHITE, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

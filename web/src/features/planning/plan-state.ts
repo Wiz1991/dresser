@@ -1,6 +1,9 @@
 // How one planned outfit stands: what has to be washed for it, what cannot be worn, and what would suit better.
-import { availFor, type Planned, pieces } from '../../../../shared/logic.ts';
-import type { Item, Slot, State } from '../../../../shared/types.ts';
+
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { availFor } from '../../../../domain/planning/timeline.ts';
+import type { Item, Slot, State } from '../../../../domain/types.ts';
 
 export interface PlanState {
   items: Item[];

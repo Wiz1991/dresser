@@ -1,7 +1,7 @@
 // Talking without looking at the screen: what the model is told, answering "Which one?" in words, and taking something back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { ChatMessage } from '../../../shared/types.ts';
+import type { ChatMessage } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

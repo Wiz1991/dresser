@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { MUTED } from './wall-classes.ts';
 

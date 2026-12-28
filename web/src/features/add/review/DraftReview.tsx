@@ -1,8 +1,8 @@
 // Checking what was found before it goes into the wardrobe, one after the other. Fields in doubt carry a small "Check".
 
 import { useState } from 'react';
-import type { Draft } from '../../../../../shared/types.ts';
-import { type ShopMatch } from '../../../../../shared/types.ts';
+import type { Draft } from '../../../../../domain/types.ts';
+import { type ShopMatch } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { Spinner } from '../../../components/ui/Spinner.tsx';

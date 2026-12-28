@@ -1,5 +1,5 @@
 // The only door to a language model, whichever service it runs on: ask() for one question with checked JSON, talk() for a conversation.
-import { Fail } from '../core/store.ts';
+import { Fail } from '../../domain/fail.ts';
 import { NOT_HERE } from './failures.ts';
 import { choices } from './models.ts';
 

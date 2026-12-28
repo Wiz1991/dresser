@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countReady, lookPieceName, wearLook } from '../../../shared/logic.ts';
-import type { LookPiece, SavedLook } from '../../../shared/types.ts';
+import { countReady, lookPieceName, wearLook } from '../../../domain/outfits/match-look.ts';
+import type { LookPiece, SavedLook } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 

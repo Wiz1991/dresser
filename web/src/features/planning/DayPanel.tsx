@@ -1,17 +1,13 @@
 // One day of the week: a button for each outfit of it, and below that what belongs to the one that is chosen.
 
 import { useState } from 'react';
-import {
-  availFor,
-  ctxOf,
-  OCC,
-  OCCASIONS,
-  outfitOf,
-  slot,
-  weatherAt,
-} from '../../../../shared/logic.ts';
-import type { Item, Plan } from '../../../../shared/types.ts';
-import { type Occasion } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { OCC, OCCASIONS } from '../../../../domain/clothes/occasions.ts';
+import { outfitOf } from '../../../../domain/outfits/outfit.ts';
+import { availFor } from '../../../../domain/planning/timeline.ts';
+import { ctxOf, weatherAt } from '../../../../domain/planning/weather.ts';
+import type { Item, Plan } from '../../../../domain/types.ts';
+import { type Occasion } from '../../../../domain/types.ts';
 import { SidePanel } from '../../components/SidePanel.tsx';
 import { STYLE_ICONS } from '../../components/stage/style-icons.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -20,7 +16,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { time, wornNote } from '../../lib/words.ts';
 import { LookBody } from '../wardrobe/LookPanel.tsx';
 import { LookPieces } from '../wardrobe/LookPieces.tsx';

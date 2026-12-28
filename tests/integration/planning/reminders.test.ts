@@ -1,6 +1,6 @@
 // When Dresser reminds somebody, in what words, and when it takes that back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { updateReminders } from '../../../server/modules/planning/reminders.ts';
+import { updateReminders } from '../../../server/features/planning/reminders.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';

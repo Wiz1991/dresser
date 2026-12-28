@@ -1,14 +1,14 @@
 // What the names, web addresses and codes of shops say before a page is opened.
 import { describe, expect, it } from 'vitest';
-import { factsInAddress, linkIn } from '../../../server/modules/imports/intake/shared-link.ts';
-import { tidyName } from '../../../server/modules/imports/product/names.ts';
-import { codeIn, tidyUrl } from '../../../server/modules/imports/product/product-address.ts';
+import { factsInAddress, linkIn } from '../../../server/features/imports/intake/shared-link.ts';
+import { tidyName } from '../../../server/features/imports/product/names.ts';
+import { codeIn, tidyUrl } from '../../../server/features/imports/product/product-address.ts';
 import {
   largerAddresses,
   looksLikePicture,
-} from '../../../server/modules/imports/product/shop-pictures.ts';
-import { shopNamed, shopOf } from '../../../server/modules/imports/product/shops.ts';
-import { codeOf } from '../../../server/modules/imports/product-code.ts';
+} from '../../../server/features/imports/product/shop-pictures.ts';
+import { shopNamed, shopOf } from '../../../server/features/imports/product/shops.ts';
+import { codeOf } from '../../../server/features/imports/product-code.ts';
 
 describe('the name of a product', () => {
   it('loses the brand, the shop, the colour and who it is for', () => {

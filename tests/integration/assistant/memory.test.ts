@@ -1,7 +1,7 @@
 // What the assistant keeps in mind: only what the person said, always visible, and gone when they want it gone.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { addMemory, MOST_MEMORIES } from '../../../server/modules/assistant/memory.ts';
+import { as } from '../../../server/current-user.ts';
+import { addMemory, MOST_MEMORIES } from '../../../server/features/assistant/memory.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

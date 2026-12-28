@@ -1,14 +1,14 @@
 // A stain, told by what made it. Below that is what to do before the wash.
 import { useState } from 'react';
-import { withoutOldStain } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { withoutOldStain } from '../../../../domain/laundry/availability.ts';
 import {
   STAIN_NAMES,
   STAINS,
   type Stain,
   stainOf,
   treatmentOf,
-} from '../../../../shared/washing.ts';
+} from '../../../../domain/laundry/stains.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';
 import { Sheet, SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';

@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
-import type { TryOn } from '../../../../shared/types.ts';
+import type { TryOn } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';

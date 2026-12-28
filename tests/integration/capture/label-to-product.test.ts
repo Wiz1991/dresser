@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Draft } from '../../../shared/types.ts';
+import type { Draft } from '../../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
 import { qrCode } from '../../fakes/qr.ts';

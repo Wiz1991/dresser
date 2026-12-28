@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from 'react';
-import { look, type Planned, upcoming, wday } from '../../../../shared/logic.ts';
-import type { Slot, State } from '../../../../shared/types.ts';
+import { look } from '../../../../domain/outfits/outfit.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { upcoming } from '../../../../domain/planning/timeline.ts';
+import { wday } from '../../../../domain/time.ts';
+import type { Slot, State } from '../../../../domain/types.ts';
 import { listSlotIds, type Suggestion, suggest } from './suggestion.ts';
 import { pinOutfit, type Session, updateSession, useSession } from './suggestion-session.ts';
 

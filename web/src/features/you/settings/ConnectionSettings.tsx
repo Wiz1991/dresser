@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Integration } from '../../../../../shared/types.ts';
+import type { Integration } from '../../../../../domain/types.ts';
 import { ConnectGoogle } from '../../../components/ConnectGoogle.tsx';
 import { CalendarMark, GmailMark } from '../../../components/GoogleMarks.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';

@@ -2,7 +2,7 @@ import { SheetFooter } from '../../components/ui/Sheet.tsx';
 // Which machine it is: brand and model, typed, read from a photo of the plate, or taken over from somebody in the same home.
 
 import { type FormEvent, useEffect, useState } from 'react';
-import type { Machine } from '../../../../shared/types.ts';
+import type { Machine } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';

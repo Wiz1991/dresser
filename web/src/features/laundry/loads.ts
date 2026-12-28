@@ -1,18 +1,14 @@
 // The pile, the loads that wait, what is in the machine, and by when something has to be washed. Laundry, Today and the wall show the same.
-import {
-  availability,
-  DAY,
-  isWorn,
-  type LoadKey,
-  loadOf,
-  type Planned,
-  runningOut,
-  washOn,
-  washTasks,
-  where,
-} from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
-import { drying, type Wash, washes } from '../../../../shared/washing.ts';
+import { availability, isWorn, where } from '../../../../domain/laundry/availability.ts';
+import { drying } from '../../../../domain/laundry/dryer.ts';
+import { type LoadKey, loadOf } from '../../../../domain/laundry/loads.ts';
+import { washOn } from '../../../../domain/laundry/wash-time.ts';
+import { type Wash, washes } from '../../../../domain/laundry/washes.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { runningOut } from '../../../../domain/planning/running-out.ts';
+import { washTasks } from '../../../../domain/planning/wash-tasks.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import type { useApp } from '../../lib/store.tsx';
 
 const PLAN_DAYS = 10;

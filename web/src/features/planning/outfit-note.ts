@@ -1,4 +1,4 @@
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { time } from '../../lib/words.ts';
 import { getPlanState } from './plan-state.ts';
 import { describeWashBy, isDueSoon } from './plan-words.ts';

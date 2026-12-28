@@ -1,8 +1,8 @@
 // Looks the person likes: single pictures, or a whole Pinterest board that is followed. A model says what they have in common and how to wear that; the pictures are not kept.
 
 import { useState } from 'react';
-import type { Look } from '../../../../shared/types.ts';
-import { type LookBoard } from '../../../../shared/types.ts';
+import type { Look } from '../../../../domain/types.ts';
+import { type LookBoard } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { PinPicture } from '../../components/RemotePicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';

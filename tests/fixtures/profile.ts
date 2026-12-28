@@ -1,7 +1,7 @@
 // People with a look and a build, for tests of the stylist. They own the sample wardrobe unless a test says otherwise.
-import { sample } from '../../shared/sample.ts';
-import { person } from '../../shared/stylist.ts';
-import type { Item, Settings } from '../../shared/types.ts';
+import { sample } from '../../domain/sample.ts';
+import { person } from '../../domain/stylist/person.ts';
+import type { Item, Settings } from '../../domain/types.ts';
 import { someSettings } from './state.ts';
 import { NOW } from './wardrobe.ts';
 

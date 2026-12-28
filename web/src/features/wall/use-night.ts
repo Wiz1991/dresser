@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { wday } from '../../../../shared/logic.ts';
+import { wday } from '../../../../domain/time.ts';
 import { MINUTE } from './use-minute.ts';
 
 const DIMS_AFTER = 2 * MINUTE;

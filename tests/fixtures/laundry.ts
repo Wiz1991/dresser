@@ -1,6 +1,8 @@
 // Things in the laundry basket and the machine they go into, for tests of the washing rules.
-import type { Item, Machine } from '../../shared/types.ts';
-import { selectOf, type Wash } from '../../shared/washing.ts';
+
+import { selectOf } from '../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../domain/laundry/washes.ts';
+import type { Item, Machine } from '../../domain/types.ts';
 import { DRIES, MACHINE } from '../fakes/machine.ts';
 import { anItem } from './wardrobe.ts';
 

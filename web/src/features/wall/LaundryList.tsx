@@ -1,8 +1,8 @@
 import { clsx } from 'clsx';
 import { type ReactNode, useState } from 'react';
-import { dryText } from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
-import { dryOf, settingText } from '../../../../shared/washing.ts';
+import { dryText } from '../../../../domain/laundry/availability.ts';
+import { dryOf, settingText } from '../../../../domain/laundry/wash-words.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';

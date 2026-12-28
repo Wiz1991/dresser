@@ -9,7 +9,7 @@ import { AssistantButton, AssistantTab } from '../features/assistant/AssistantBu
 import { WeatherNow } from '../features/weather/WeatherNow.tsx';
 import { cn } from '../lib/cn.ts';
 import { useApp } from '../lib/store.tsx';
-import { useWide } from '../lib/wide.ts';
+import { useWide } from '../lib/use-is-wide.ts';
 import { describeTabNews, isTabOf, TABS, type Tab } from './tabs.ts';
 
 // not joined with `cn`: it would drop the general text size, and the classes stay as they were

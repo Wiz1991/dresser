@@ -1,6 +1,9 @@
 // What a wash asks for, in a few words: the setting, the dryer, and how each piece is prepared, dried and ironed.
-import type { Item } from '../../../../shared/types.ts';
-import { degrees, ironing, selectOf, tumbleText, type Wash } from '../../../../shared/washing.ts';
+
+import { ironing } from '../../../../domain/laundry/ironing.ts';
+import { degrees, selectOf, tumbleText } from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { keepTimesTogether } from '../planning/load-words.ts';
 
 /** One line of what is known: "Inside out, mesh bag, iron cool". */

@@ -1,6 +1,6 @@
 // A drawn head on a white wall, for the tests that measure the colours of a person in a photo.
 import sharp from 'sharp';
-import { hexLab } from '../../shared/clothes/lab.ts';
+import { hexLab } from '../../domain/clothes/lab.ts';
 
 export const SKIN = '#c89f7f';
 export const HAIR = '#3a2a22';

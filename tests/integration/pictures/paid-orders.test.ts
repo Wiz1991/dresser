@@ -26,7 +26,7 @@ async function rig(o: { sample?: boolean; jobs?: boolean } = {}) {
   const x: any = { claude, f, shop, dir };
   x.start = async () => {
     const { build } = await imp('server/app.ts');
-    const { MODULES: m } = await imp('server/modules/index.ts');
+    const { MODULES: m } = await imp('server/features/index.ts');
     x.r = await build({
       db: join(dir, 'dresser.db'),
       dir,

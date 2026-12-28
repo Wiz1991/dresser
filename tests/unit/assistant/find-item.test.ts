@@ -1,7 +1,7 @@
 // "The green shirt": which piece is meant, and when nobody can be sure.
 import { describe, expect, it } from 'vitest';
-import { find } from '../../../shared/find.ts';
-import type { Item } from '../../../shared/types.ts';
+import { find } from '../../../domain/clothes/find-items.ts';
+import type { Item } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 /** Without a fabric, so that only what a test names can be found. */

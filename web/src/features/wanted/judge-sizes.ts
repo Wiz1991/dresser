@@ -1,4 +1,4 @@
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import {
   chooseSize,
   findReference,

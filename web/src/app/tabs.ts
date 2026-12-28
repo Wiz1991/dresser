@@ -1,5 +1,5 @@
-import { washTasks } from '../../../shared/logic.ts';
-import type { State } from '../../../shared/types.ts';
+import { washTasks } from '../../../domain/planning/wash-tasks.ts';
+import type { State } from '../../../domain/types.ts';
 import type { IconName } from '../components/ui/Icon.tsx';
 
 export interface Tab {

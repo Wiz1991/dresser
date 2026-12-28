@@ -3,7 +3,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
-import type { LookPiece, Occasion, SavedLook } from '../../shared/types.ts';
+import type { LookPiece, Occasion, SavedLook } from '../../domain/types.ts';
 import { drawGarmentArt } from '../../web/src/lib/art/index.ts';
 
 export interface FakePin extends SavedLook {

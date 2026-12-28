@@ -1,7 +1,7 @@
 // What a model may not do when it plans, and what happens when it or its service lets us down. Stand-ins only.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { Item } from '../../../shared/types.ts';
+import type { Item } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   chunksIn,

@@ -1,6 +1,11 @@
 // A week in Plan: its seven days, and everything that is worn on each of them. No drawing here.
-import { DAY, isOnTrip, OCC, type Planned, pieces, wday } from '../../../../shared/logic.ts';
-import type { Item, Occasion, State, Trip } from '../../../../shared/types.ts';
+
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { isOnTrip } from '../../../../domain/planning/trip-rules.ts';
+import { DAY, wday } from '../../../../domain/time.ts';
+import type { Item, Occasion, State, Trip } from '../../../../domain/types.ts';
 
 /**
  * past: worn on an earlier day. earlier: worn today and taken off again. now: on at the moment.

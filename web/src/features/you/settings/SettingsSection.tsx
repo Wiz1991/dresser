@@ -1,15 +1,15 @@
 // The settings under You, all on one page. Only what belongs to the person or this device: connections, alerts, tablets, backup. The washing machine is in Laundry, and everything about the server in its .env.
 // Every choice is saved as it is made. #you-alerts scrolls to that part, #you-weather opens that sheet straight away.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type State, type Tablet } from '../../../../../shared/types.ts';
+import { type State, type Tablet } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { copyText } from '../../../lib/copy-text.ts';
 import { disablePush } from '../../../lib/push.ts';
 import { isIos } from '../../../lib/pwa.tsx';
+import { leaving } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { leaving } from '../../../lib/who.ts';
 import { date, time } from '../../../lib/words.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { AlertSettings } from './AlertSettings.tsx';

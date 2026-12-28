@@ -1,6 +1,6 @@
 // When a wash that runs or dries is ready, in words.
-import { dryText, where } from '../../../../shared/logic.ts';
-import type { State } from '../../../../shared/types.ts';
+import { dryText, where } from '../../../../domain/laundry/availability.ts';
+import type { State } from '../../../../domain/types.ts';
 import { time } from '../../lib/words.ts';
 import type { Run } from './loads.ts';
 

@@ -6,7 +6,7 @@ import fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { abilities, report } from '../../../server/ai/abilities.ts';
 import { ai } from '../../../server/ai/ai.routes.ts';
-import type { Dresser } from '../../../server/core/context.ts';
+import type { Dresser } from '../../../server/context.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';

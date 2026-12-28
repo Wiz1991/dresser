@@ -1,6 +1,6 @@
 // The usual care symbols, as they are on a label.
 import type { ReactNode } from 'react';
-import type { Care } from '../../../../shared/types.ts';
+import type { Care } from '../../../../domain/types.ts';
 import { cn } from '../../lib/cn.ts';
 
 const Cross = () => <path d="M5 3l30 28M35 3L5 31" />;

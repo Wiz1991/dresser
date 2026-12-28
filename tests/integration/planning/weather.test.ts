@@ -1,8 +1,8 @@
 // The forecast for home and for trips, against the stand-in for Open-Meteo.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { tripWeather } from '../../../server/modules/planning/trip-temperature.ts';
-import type { Trip } from '../../../shared/types.ts';
+import type { Trip } from '../../../domain/types.ts';
+import { tripWeather } from '../../../server/features/planning/trip-temperature.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

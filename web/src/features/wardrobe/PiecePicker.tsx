@@ -1,14 +1,10 @@
 import { useMemo, useState } from 'react';
-import {
-  type Avail,
-  type Ctx,
-  type Outfit,
-  pieces,
-  score,
-  slot,
-  upper,
-} from '../../../../shared/logic.ts';
-import type { Item, Slot } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Avail } from '../../../../domain/laundry/availability.ts';
+import type { Ctx } from '../../../../domain/outfits/context.ts';
+import { type Outfit, pieces, upper } from '../../../../domain/outfits/outfit.ts';
+import { score } from '../../../../domain/outfits/score.ts';
+import type { Item, Slot } from '../../../../domain/types.ts';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';

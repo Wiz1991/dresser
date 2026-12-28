@@ -1,5 +1,5 @@
 // What makes each upper garment itself: its collar, pockets, buttons and ribbing.
-import type { GarmentType } from '../../../../shared/types.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
 import { shadeColour } from '../art/colour.ts';
 import { drawQuiltedGilet, drawShell, drawTailored, drawZipJacket } from './outerwear-details.ts';
 import {

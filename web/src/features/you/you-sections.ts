@@ -1,5 +1,5 @@
 // The pages under You, and what stands beside their names in the list.
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { findLatestPhoto, PHOTO_KINDS } from '../body/body-photos.ts';
 import {
   SETTINGS_SECTIONS,

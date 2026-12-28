@@ -1,5 +1,5 @@
-import { slot } from '../../../../shared/logic.ts';
-import type { GarmentFit, GarmentType, Item } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
 import type { FullBody } from './body.ts';
 
 export type FullFit = Required<GarmentFit>;

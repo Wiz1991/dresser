@@ -1,7 +1,7 @@
 // A private calendar address becomes plans, and long events a suggestion to pack.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { syncCalendar } from '../../../server/modules/planning/calendar.ts';
-import type { Plan } from '../../../shared/types.ts';
+import type { Plan } from '../../../domain/types.ts';
+import { syncCalendar } from '../../../server/features/planning/calendar.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

@@ -1,5 +1,5 @@
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { useList } from '../../lib/list.ts';

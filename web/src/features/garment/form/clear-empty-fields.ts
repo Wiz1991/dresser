@@ -1,4 +1,4 @@
-import type { Item } from '../../../../../shared/types.ts';
+import type { Item } from '../../../../../domain/types.ts';
 
 /** Empty values leave the form as undefined. The server clears a field on null, so pass a change through this before sending it. */
 export const clearEmptyFields = (change: Partial<Item>) =>

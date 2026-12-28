@@ -4,8 +4,8 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import sharp, { type OverlayOptions } from 'sharp';
-import { maskOf, plainCut } from '../../server/modules/pictures/plain-ground.ts';
-import { boundsOf } from '../../shared/pose.ts';
+import { boundsOf } from '../../domain/photos/pose.ts';
+import { maskOf, plainCut } from '../../server/features/pictures/plain-ground.ts';
 
 export interface Order {
   model: string;

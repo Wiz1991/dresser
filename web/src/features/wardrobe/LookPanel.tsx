@@ -1,6 +1,6 @@
 // One whole outfit in the second column: wear it, try it on, save it. Opened from Outfits, from what a piece goes with, and from a past day in Plan.
 import { useState } from 'react';
-import type { Item, SavedOutfit } from '../../../../shared/types.ts';
+import type { Item, SavedOutfit } from '../../../../domain/types.ts';
 import { SidePanel, type SidePanelProps } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

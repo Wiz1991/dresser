@@ -1,8 +1,8 @@
 // The seven days of a week: columns on a laptop, rows on a phone.
 
-import { weatherAt } from '../../../../shared/logic.ts';
-import type { State } from '../../../../shared/types.ts';
-import { type Item } from '../../../../shared/types.ts';
+import { weatherAt } from '../../../../domain/planning/weather.ts';
+import type { State } from '../../../../domain/types.ts';
+import { type Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

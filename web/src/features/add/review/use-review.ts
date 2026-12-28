@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { linkToReview, listWaiting } from '../drafts/draft-words.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 

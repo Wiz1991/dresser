@@ -1,7 +1,8 @@
 // The washing machine: from its model to the instructions, by search, by a file, by photos or by hand.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { where } from '../../../shared/logic.ts';
-import { settingText, washes } from '../../../shared/washing.ts';
+import { where } from '../../../domain/laundry/availability.ts';
+import { settingText } from '../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
 import { manualPdf, PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

@@ -1,6 +1,6 @@
 // Sending the photos, and then asking for a draft of the garment.
 
-import type { Changed, Draft, State } from '../../../../../shared/types.ts';
+import type { Changed, Draft, State } from '../../../../../domain/types.ts';
 import { ApiFail, api } from '../../../lib/api.ts';
 import { BadPicture, prepareUpload } from '../../../lib/photo/index.ts';
 import { uploadMedia } from '../../../lib/upload-media.ts';

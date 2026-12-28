@@ -1,8 +1,8 @@
 // What is read from invented shop pages in the shapes that real shops use.
 import { describe, expect, it } from 'vitest';
-import { picturesOf } from '../../../server/modules/imports/product/garment-pictures.ts';
-import { parseProduct } from '../../../server/modules/imports/product/parse-product.ts';
-import { toItem } from '../../../server/modules/imports/product/to-item.ts';
+import { picturesOf } from '../../../server/features/imports/product/garment-pictures.ts';
+import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
+import { toItem } from '../../../server/features/imports/product/to-item.ts';
 import { GROUP, LISTING, MICRO, STATE } from '../../fakes/shop.ts';
 
 const productOn = (html: string, url: string) => parseProduct(html, url)!.product;

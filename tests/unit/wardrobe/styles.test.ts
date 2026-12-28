@@ -1,17 +1,10 @@
 // Styles: which pieces go into which, and what words ask for one.
 import { describe, expect, it } from 'vitest';
-import {
-  answer,
-  asStyle,
-  eventIn,
-  forOcc,
-  OCC,
-  OCCASIONS,
-  pieces,
-  styleIn,
-  stylesOf,
-} from '../../../shared/logic.ts';
-import type { Occasion } from '../../../shared/types.ts';
+import { asStyle, eventIn, OCC, OCCASIONS, styleIn } from '../../../domain/clothes/occasions.ts';
+import { pieces } from '../../../domain/outfits/outfit.ts';
+import { forOcc, stylesOf } from '../../../domain/outfits/style-match.ts';
+import { answer } from '../../../domain/outfits/suggest-outfit.ts';
+import type { Occasion } from '../../../domain/types.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const oxfordShirt = anItem({ id: 'oxford shirt', type: 'shirt', hex: '#e8edf5' });

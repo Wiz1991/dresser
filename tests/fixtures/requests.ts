@@ -1,7 +1,7 @@
 // Requests as somebody with a cookie of their own: a person, a tablet, or a stranger without one. For tests with more than the one signed-in owner of startDresser().
 import type { InjectOptions } from 'fastify';
-import type { Dresser } from '../../server/core/context.ts';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
+import type { Dresser } from '../../server/context.ts';
 
 export interface RequestOptions {
   headers?: Record<string, string>;

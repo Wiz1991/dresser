@@ -1,8 +1,8 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mostWorn } from '../../../server/modules/shop/finds/style-from-pictures.ts';
-import { shapeOf } from '../../../shared/stylist.ts';
-import type { Look } from '../../../shared/types.ts';
+import { shapeOf } from '../../../domain/stylist/shape.ts';
+import type { Look } from '../../../domain/types.ts';
+import { mostWorn } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { garment } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

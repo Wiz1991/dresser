@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { chosenStudioPhoto } from '../../../../shared/studio.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { chosenStudioPhoto } from '../../../../domain/photos/studio.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';

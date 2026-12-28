@@ -1,7 +1,9 @@
 // Which week Plan shows, everything in it, and which outfit of it is open.
 import { useEffect, useMemo, useState } from 'react';
-import { DAY, pieces, upcoming } from '../../../../shared/logic.ts';
-import type { State, Trip } from '../../../../shared/types.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { upcoming } from '../../../../domain/planning/timeline.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { State, Trip } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from '../today/home-outfit.ts';
 import { fillSuitcase } from './suitcase.ts';

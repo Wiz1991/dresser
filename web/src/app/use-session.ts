@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { readKeptAnswer } from '../lib/offline/kept-answer.ts';
-import { cleared, isStillHere, settle, turn } from '../lib/who.ts';
+import { cleared, isStillHere, settle, turn } from '../lib/signed-in-person.ts';
 
 export interface Session {
   /** Null: nobody is signed in. */

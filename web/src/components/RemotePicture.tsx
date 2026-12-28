@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { useState } from 'react';
-import type { SavedLook } from '../../../shared/types.ts';
+import type { SavedLook } from '../../../domain/types.ts';
 import { getLookPictureUrl, getMediaUrl, getTileUrl } from '../lib/garment.ts';
 import { useSoftArrival } from '../lib/motion/use-soft-arrival.ts';
 import { Icon, type IconName } from './ui/Icon.tsx';

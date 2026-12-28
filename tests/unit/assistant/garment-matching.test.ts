@@ -1,6 +1,6 @@
 // Which garment "the Google shirt" is, from the labels and from the names the person gave.
 import { describe, expect, it } from 'vitest';
-import { find } from '../../../shared/find.ts';
+import { find } from '../../../domain/clothes/find-items.ts';
 import { LABELLED_GARMENTS } from '../../fixtures/labelled-garments.ts';
 
 const idsFor = (words: string) => find(words, LABELLED_GARMENTS).hits.map(hit => hit.item.id);

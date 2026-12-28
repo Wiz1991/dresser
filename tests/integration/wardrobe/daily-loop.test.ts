@@ -1,18 +1,16 @@
 // The loop of a day: wear something, come home, wash what is due. And who may see it.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  after,
-  answer,
-  ctxOf,
-  gaps,
-  isWorn,
-  pack,
-  upcoming,
-  washTasks,
-} from '../../../shared/logic.ts';
-import { ideas, sample } from '../../../shared/sample.ts';
-import type { Item, State } from '../../../shared/types.ts';
+import { after } from '../../../domain/clothes/cloth.ts';
+import { isWorn } from '../../../domain/laundry/availability.ts';
+import { gaps } from '../../../domain/outfits/gaps.ts';
+import { answer } from '../../../domain/outfits/suggest-outfit.ts';
+import { upcoming } from '../../../domain/planning/timeline.ts';
+import { pack } from '../../../domain/planning/trips.ts';
+import { washTasks } from '../../../domain/planning/wash-tasks.ts';
+import { ctxOf } from '../../../domain/planning/weather.ts';
+import { ideas, sample } from '../../../domain/sample.ts';
+import type { Item, State } from '../../../domain/types.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';
 

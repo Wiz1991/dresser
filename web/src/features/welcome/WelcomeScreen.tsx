@@ -1,7 +1,7 @@
 // First run. Five short steps, each can be skipped. #welcome opens it again.
 
 import { useEffect, useRef } from 'react';
-import { type State } from '../../../../shared/types.ts';
+import { type State } from '../../../../domain/types.ts';
 import { Drawing } from '../../components/Drawing.tsx';
 import { Logo } from '../../components/Logo.tsx';
 import { PlaceSearch } from '../../components/PlaceSearch.tsx';

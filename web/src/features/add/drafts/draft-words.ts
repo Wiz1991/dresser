@@ -1,5 +1,5 @@
-import { cap, shortName } from '../../../../../shared/logic.ts';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import { cap, shortName } from '../../../../../domain/clothes/names.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import type { IconName } from '../../../components/ui/Icon.tsx';
 import { date } from '../../../lib/words.ts';
 

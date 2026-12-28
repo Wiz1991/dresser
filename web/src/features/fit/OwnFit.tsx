@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo } from 'react';
-import { slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { canCheckFit, findReference, judgeFit, type RefSlot } from '../../lib/fitcheck/index.ts';

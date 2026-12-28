@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evenOut, findLight } from '../../../server/modules/capture/even-light.ts';
+import { evenOut, findLight } from '../../../server/features/capture/lighting.ts';
 
 const SIZE = 200;
 type Shade = (x: number) => number;

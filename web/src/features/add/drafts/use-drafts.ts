@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { create } from 'zustand';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { api } from '../../../lib/api.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { readStored, writeStored } from '../../../lib/stored.ts';

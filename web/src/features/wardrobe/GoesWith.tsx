@@ -1,7 +1,8 @@
 import { useDeferredValue, useMemo } from 'react';
-import { goesWith, type Match, matchLabel } from '../../../../shared/goes-with.ts';
-import { OCC, pieces } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { goesWith, type Match, matchLabel } from '../../../../domain/outfits/goes-with.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import type { Look } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';

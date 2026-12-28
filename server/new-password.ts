@@ -2,12 +2,12 @@
 //   docker compose exec dresser node server/new-password.ts
 //   docker compose exec dresser node server/new-password.ts Ben
 import { randomBytes } from 'node:crypto';
-import { openDb } from './core/db.ts';
-import { Store } from './core/store.ts';
-import { OWNER } from './core/user.ts';
-import { addressOf, signInName } from './modules/session/local-names.ts';
-import { People } from './modules/session/people.ts';
-import { signInWay } from './modules/session/way.ts';
+import { OWNER } from './current-user.ts';
+import { openDb } from './database/db.ts';
+import { Store } from './database/store/store.ts';
+import { addressOf, signInName } from './features/session/local-names.ts';
+import { People } from './features/session/people.ts';
+import { signInWay } from './features/session/sign-in-way.ts';
 
 if (signInWay() !== 'password') {
   stop('Passwords are not used here. Set SIGN_IN=password first.');

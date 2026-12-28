@@ -1,0 +1,42 @@
+// From photos to a garment in the wardrobe: reading codes and labels, drafts, and adding or joining them.
+import type { MultipartFile } from '@fastify/multipart';
+import { Fail } from '../../../domain/fail.ts';
+import type { Dresser, Module, Req } from '../../context.ts';
+import { readCode } from './codes.ts';
+import { draftJobs } from './draft-jobs.ts';
+import { draftRoutes } from './drafts.routes.ts';
+import { itemPhotoRoutes } from './item-photos.routes.ts';
+import { unusedPictures } from './unused-pictures.ts';
+
+export const capture: Module = r => {
+  checkRoutes(r);
+  draftRoutes(r);
+  draftJobs(r);
+  itemPhotoRoutes(r);
+  unusedPictures(r);
+};
+
+/** Looks at a picture and forgets it. */
+function checkRoutes({ app, log }: Dresser) {
+  const unreadable = (error: unknown): never => {
+    if (error instanceof Fail) {
+      throw error;
+    }
+    const err = String((error as Error)?.message ?? error).slice(0, 160);
+    log.info({ err }, 'picture not read');
+    throw new Fail(415, 'bad_image', 'Use a JPEG, PNG or WebP picture');
+  };
+  app.post('/api/capture/code', async req => {
+    const picture = await receivePicture(req);
+    const code = await readCode(picture, 1300).catch(unreadable);
+    return { data: code && { text: code.text, format: code.format } };
+  });
+}
+
+async function receivePicture(req: Req): Promise<Buffer> {
+  const file: MultipartFile | undefined = await req.file();
+  if (!file) {
+    throw new Fail(400, 'no_file', 'Choose a picture first');
+  }
+  return file.toBuffer();
+}

@@ -1,5 +1,5 @@
-import { washOn } from '../../../../shared/logic.ts';
-import type { Wash } from '../../../../shared/washing.ts';
+import { washOn } from '../../../../domain/laundry/wash-time.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
 import { date, soon } from '../../lib/words.ts';

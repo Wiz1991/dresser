@@ -1,6 +1,7 @@
 // The washing machine and the dryer in words, and their addresses on the server.
-import type { Dryness, Machine, Programme } from '../../../../shared/types.ts';
-import { degrees } from '../../../../shared/washing.ts';
+
+import { degrees } from '../../../../domain/laundry/wash-words.ts';
+import type { Dryness, Machine, Programme } from '../../../../domain/types.ts';
 import { joinNotes } from './wash-text.ts';
 
 /** The washing machine, which may dry as well, or a dryer that stands beside it. */

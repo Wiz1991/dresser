@@ -1,7 +1,7 @@
 // The one conversation of this page. It lives outside the screens, so an answer goes on while somebody looks at something else, and it is still there on the way back.
 import { Chat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../../../shared/types.ts';
+import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../../../domain/types.ts';
 import { ApiFail, api, whose } from '../../lib/api.ts';
 import { getAssistant, updateAssistant } from './assistant-store.ts';
 

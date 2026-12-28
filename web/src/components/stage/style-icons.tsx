@@ -1,6 +1,6 @@
 import { CalendarDays, Coffee, Dumbbell, House, type LucideIcon, Wine } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Occasion } from '../../../../shared/types.ts';
+import type { Occasion } from '../../../../domain/types.ts';
 import type { StyleTab } from './style-tabs.ts';
 
 type StyleIcon = (props: { size: number }) => ReactNode;

@@ -1,7 +1,7 @@
 // When the last clean T-shirt is about to go.
 import { describe, expect, it } from 'vitest';
-import { runningOut } from '../../../shared/logic.ts';
-import type { Item, State } from '../../../shared/types.ts';
+import { runningOut } from '../../../domain/planning/running-out.ts';
+import type { Item, State } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 

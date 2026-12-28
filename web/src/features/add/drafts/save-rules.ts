@@ -1,5 +1,5 @@
 // Saving a draft without opening it: whether it can be done, and whether it should.
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { listDoubts } from './draft-doubts.ts';
 import { findTwin } from './find-twin.ts';
 

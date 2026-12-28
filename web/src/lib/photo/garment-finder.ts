@@ -1,4 +1,4 @@
-import { lab } from '../../../../shared/clothes/lab.ts';
+import { lab } from '../../../../domain/clothes/lab.ts';
 import { type Box, clamp, type Px } from './pixels.ts';
 
 export interface Found {

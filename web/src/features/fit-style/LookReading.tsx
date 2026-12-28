@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { shapeOf } from '../../../../shared/stylist.ts';
-import { type Look, type State } from '../../../../shared/types.ts';
+import { shapeOf } from '../../../../domain/stylist/shape.ts';
+import { type Look, type State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import type { Kind } from '../../lib/pose/index.ts';

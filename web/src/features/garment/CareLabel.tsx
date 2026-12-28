@@ -1,8 +1,9 @@
 // What a garment is made of and how to wash it, with the usual care symbols and where the facts came from.
 import type { ReactNode } from 'react';
-import { CARE_RULES } from '../../../../shared/care-rules.ts';
-import { cap, care } from '../../../../shared/logic.ts';
-import type { Fibre, Item, Source } from '../../../../shared/types.ts';
+import { cap } from '../../../../domain/clothes/names.ts';
+import { care } from '../../../../domain/laundry/care.ts';
+import { CARE_RULES } from '../../../../domain/laundry/care-rules.ts';
+import type { Fibre, Item, Source } from '../../../../domain/types.ts';
 import { careWords } from '../../lib/words.ts';
 import { type CareStep, CareStepSign } from './CareSign.tsx';
 import { PartHeading } from './GarmentSection.tsx';

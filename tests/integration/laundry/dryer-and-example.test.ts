@@ -1,6 +1,6 @@
 // A tumble dryer of its own next to the washing machine, and the example machine that comes with the sample wardrobe.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { washes } from '../../../shared/washing.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
 import { PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { profileInWords } from '../../../shared/profile.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Look } from '../../../shared/types.ts';
+import { sample } from '../../../domain/sample.ts';
+import { profileInWords } from '../../../domain/stylist/profile.ts';
+import type { Look } from '../../../domain/types.ts';
 
 const base = sample();
 const profileOf = (look: Look, body = {}) =>

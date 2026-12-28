@@ -1,11 +1,11 @@
 // Opening shop pages over the network, with a search by a model where a shop keeps servers out.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { productFromText } from '../../../server/modules/imports/product/product-in-text.ts';
-import { readProduct } from '../../../server/modules/imports/product/read-product.ts';
-import { shopPicture } from '../../../server/modules/imports/product/shop-pictures.ts';
-import { toItem } from '../../../server/modules/imports/product/to-item.ts';
-import { codeOf } from '../../../server/modules/imports/product-code.ts';
-import { findProducts } from '../../../server/modules/imports/product-finder/product-finder.agent.ts';
+import { productFromText } from '../../../server/features/imports/product/product-in-text.ts';
+import { readProduct } from '../../../server/features/imports/product/read-product.ts';
+import { shopPicture } from '../../../server/features/imports/product/shop-pictures.ts';
+import { toItem } from '../../../server/features/imports/product/to-item.ts';
+import { codeOf } from '../../../server/features/imports/product-code.ts';
+import { findProducts } from '../../../server/features/imports/product-finder/product-finder.agent.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
 let dresser: Shopping;

@@ -1,4 +1,4 @@
-import { pieces } from '../../../../shared/logic.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { DropdownMenuItem, MoreMenu } from '../../components/ui/dropdown-menu.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

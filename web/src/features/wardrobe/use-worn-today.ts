@@ -1,4 +1,4 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
 /** The outfit of today that has it on. */

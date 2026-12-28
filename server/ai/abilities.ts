@@ -1,8 +1,8 @@
 // What this deployment can do with AI. Screens show only what is there, and never hear which service does it.
 import { isIP } from 'node:net';
-import type { FlatLay, State, TryOn } from '../../shared/types.ts';
-import { isPublic } from '../core/network-address.ts';
-import { hasReadingVoice } from '../modules/assistant/reading-voice/model.ts';
+import type { FlatLay, State, TryOn } from '../../domain/types.ts';
+import { hasReadingVoice } from '../features/assistant/reading-voice/model.ts';
+import { isPublic } from '../http/network-address.ts';
 import { hasAI, hasSearch } from './language.ts';
 import { type Chosen, choices } from './models.ts';
 import { hasPictures, productModel, tryOnModel } from './picture-models.ts';

@@ -1,6 +1,6 @@
 // A search through a small invented shop: Dresser with the sample clothes, a model that names its pages, and the shop itself.
 import { vi } from 'vitest';
-import type { Item } from '../../shared/types.ts';
+import type { Item } from '../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../fakes/ai.ts';
 import { startFakePrices } from '../fakes/prices.ts';
 import { garment } from '../fakes/shop.ts';

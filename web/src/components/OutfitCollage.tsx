@@ -1,5 +1,5 @@
-import type { Outfit } from '../../../shared/logic.ts';
-import type { Item, Slot } from '../../../shared/types.ts';
+import type { Outfit } from '../../../domain/outfits/outfit.ts';
+import type { Item, Slot } from '../../../domain/types.ts';
 import { GarmentPicture } from './GarmentPicture.tsx';
 
 /** From the left, from the top, and how wide, in percent. */

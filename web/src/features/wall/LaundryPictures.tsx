@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 
 const MOST = 3;

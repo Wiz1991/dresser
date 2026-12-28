@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
-import {
-  degrees,
-  minutesText,
-  type Setting,
-  settingText,
-  type Wash,
-} from '../../../../shared/washing.ts';
+import type { Setting } from '../../../../domain/laundry/programmes.ts';
+import { degrees, minutesText, settingText } from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 
 interface MachineSettingsProps {

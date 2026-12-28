@@ -10,7 +10,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json vite.config.ts ./
-COPY shared ./shared
+COPY domain ./domain
 COPY web ./web
 RUN npx vite build
 
@@ -55,7 +55,7 @@ COPY --from=models /app/models ./models
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json LICENSE ./
 COPY --from=web /app/dist ./dist
-COPY shared ./shared
+COPY domain ./domain
 COPY server ./server
 USER node
 VOLUME /data

@@ -1,7 +1,7 @@
 // A barcode, a number on a tag, a shop link or a few words. All of them go to the same place, which works out what it was given.
 
 import { type ClipboardEvent, useState } from 'react';
-import type { Draft } from '../../../../../shared/types.ts';
+import type { Draft } from '../../../../../domain/types.ts';
 import { FileButton } from '../../../components/FileButton.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';

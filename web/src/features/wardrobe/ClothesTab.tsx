@@ -1,7 +1,7 @@
 // Everything owned: the list on the left, and beside it the piece that was tapped. On a phone that piece is a sheet. Several can be changed at once.
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -12,7 +12,7 @@ import { family } from '../../lib/colour.ts';
 import { MovingGrid, Reveal } from '../../lib/motion/moving.tsx';
 import { pictureOf } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { n as count } from '../../lib/words.ts';
 import { ClothesFilters } from './ClothesFilters.tsx';
 import { ClothesToolbar } from './ClothesToolbar.tsx';

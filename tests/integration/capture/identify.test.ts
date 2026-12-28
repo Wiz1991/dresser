@@ -1,7 +1,7 @@
 // Naming a garment from its photos.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { identify } from '../../../server/modules/capture/identify.ts';
-import type { Draft } from '../../../shared/types.ts';
+import type { Draft } from '../../../domain/types.ts';
+import { identify } from '../../../server/features/capture/identify.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 

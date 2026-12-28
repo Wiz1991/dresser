@@ -1,5 +1,5 @@
-import { SLOT_NAMES, TYPES } from '../../../shared/clothes/kinds.ts';
-import type { GarmentType, Slot } from '../../../shared/types.ts';
+import { SLOT_NAMES, TYPES } from '../../../domain/clothes/kinds.ts';
+import type { GarmentType, Slot } from '../../../domain/types.ts';
 
 /** The types of these parts of an outfit with their names, under the name of the part. */
 export const groupTypes = (slots: readonly Slot[]) =>

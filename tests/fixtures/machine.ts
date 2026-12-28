@@ -1,5 +1,5 @@
 // For the tests of the washing machine: the app, a stand-in for the model, and the site of a maker with its manual.
-import type { Machine } from '../../shared/types.ts';
+import type { Machine } from '../../domain/types.ts';
 import { startFakeAI } from '../fakes/ai.ts';
 import { answersFor, startMaker } from '../fakes/machine.ts';
 import { startDresser, type TestDresser } from './dresser.ts';

@@ -1,4 +1,4 @@
-import type { CheckResult } from '../../../../shared/types.ts';
+import type { CheckResult } from '../../../../domain/types.ts';
 
 export type ShotKind = 'front' | 'back' | 'texture' | 'label';
 

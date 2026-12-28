@@ -1,6 +1,6 @@
 // A change without a connection is shown at once by the browser and made later by the server. Both must come to the same wardrobe.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { State } from '../../../shared/types.ts';
+import type { State } from '../../../domain/types.ts';
 import {
   applyChange,
   applyChanges,

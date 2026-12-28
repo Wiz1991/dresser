@@ -1,8 +1,8 @@
 // One question to a language model. The answer is JSON, checked against a schema.
 import { generateText, type JSONSchema7, type ModelMessage, Output } from 'ai';
 import type { ZodType } from 'zod';
-import type { Dresser } from '../core/context.ts';
-import { Fail } from '../core/store.ts';
+import { Fail } from '../../domain/fail.ts';
+import type { Dresser } from '../context.ts';
 import { filesFor, wordsOf } from './attachments.ts';
 import { connect, type Effort, tagForTests, type Web } from './connect.ts';
 import { cannot, failure, isSchemaRefused, mayAskNext, NOT_HERE } from './failures.ts';

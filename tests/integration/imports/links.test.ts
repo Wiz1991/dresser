@@ -1,7 +1,7 @@
 // Links, codes and words through the real routes, with every outside service faked.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { tidyMedia } from '../../../server/modules/imports/intake/uploads.ts';
-import type { Draft } from '../../../shared/types.ts';
+import type { Draft } from '../../../domain/types.ts';
+import { tidyMedia } from '../../../server/features/imports/intake/uploads.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 

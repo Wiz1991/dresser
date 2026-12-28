@@ -1,7 +1,7 @@
 // What stays on when one piece is changed, added or taken off.
 import { expect, test } from 'vitest';
-import { exchange } from '../../../shared/logic.ts';
-import type { GarmentType } from '../../../shared/types.ts';
+import { exchange } from '../../../domain/outfits/outfit.ts';
+import type { GarmentType } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 const piece = (id: string, type: GarmentType) => anItem({ id, type });

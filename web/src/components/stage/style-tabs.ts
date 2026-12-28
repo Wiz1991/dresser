@@ -1,6 +1,8 @@
 // The row of what can be worn today: home, the plans of today, the styles.
-import { HOUR, OCC, OCCASIONS, wday } from '../../../../shared/logic.ts';
-import type { Occasion, Outing, Plan, State } from '../../../../shared/types.ts';
+
+import { OCC, OCCASIONS } from '../../../../domain/clothes/occasions.ts';
+import { HOUR, wday } from '../../../../domain/time.ts';
+import type { Occasion, Outing, Plan, State } from '../../../../domain/types.ts';
 import { findTripDay } from '../../features/planning/current-trip.ts';
 import { askAgain } from '../../features/today/suggestion-session.ts';
 import type { CurrentSuggestion } from '../../features/today/use-suggestion.ts';

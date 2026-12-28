@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { FileButton } from '../../../components/FileButton.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';

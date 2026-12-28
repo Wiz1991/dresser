@@ -1,7 +1,10 @@
-import { after, cap, care, dryClean, dryText, isWorn, where } from '../../../shared/logic.ts';
-import { daysBetween } from '../../../shared/time.ts';
-import type { Item, Settings, State } from '../../../shared/types.ts';
-import { heatOf } from '../../../shared/washing.ts';
+import { after } from '../../../domain/clothes/cloth.ts';
+import { cap } from '../../../domain/clothes/names.ts';
+import { dryText, isWorn, where } from '../../../domain/laundry/availability.ts';
+import { care, dryClean } from '../../../domain/laundry/care.ts';
+import { heatOf } from '../../../domain/laundry/dryer.ts';
+import { daysBetween } from '../../../domain/time.ts';
+import type { Item, Settings, State } from '../../../domain/types.ts';
 
 export const daysTo = (t: number) => daysBetween(Date.now(), t);
 const F = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('en-GB', o);

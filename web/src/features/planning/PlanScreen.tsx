@@ -1,7 +1,7 @@
 // A week, and what is worn on each day of it. A day can hold several outfits. What was tapped opens beside the week, or in a sheet on a phone.
 
-import { DAY } from '../../../../shared/logic.ts';
-import type { State, Trip } from '../../../../shared/types.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
@@ -9,7 +9,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { MovingList, Passing } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { describeTripEnd } from './current-trip.ts';
 import { DayPanel } from './DayPanel.tsx';

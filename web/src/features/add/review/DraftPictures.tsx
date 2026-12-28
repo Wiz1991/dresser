@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';

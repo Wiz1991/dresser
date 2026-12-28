@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ruleName as nameRule, TONES } from '../../../../shared/stylist.ts';
-import type { GarmentType, Slot, Tone } from '../../../../shared/types.ts';
-import { type Cut, type Pattern, type StyleRule } from '../../../../shared/types.ts';
+import { ruleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { TONES } from '../../../../domain/stylist/tones.ts';
+import type { GarmentType, Slot, Tone } from '../../../../domain/types.ts';
+import { type Cut, type Pattern, type StyleRule } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';

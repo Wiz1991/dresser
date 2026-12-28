@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clashOf, visibleColours } from '../../../shared/colour-harmony.ts';
-import { goesWith } from '../../../shared/goes-with.ts';
-import { DAY, pieces, score } from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Item, State, WearLog } from '../../../shared/types.ts';
+import { clashOf, visibleColours } from '../../../domain/clothes/colour-harmony.ts';
+import { goesWith } from '../../../domain/outfits/goes-with.ts';
+import { pieces } from '../../../domain/outfits/outfit.ts';
+import { score } from '../../../domain/outfits/score.ts';
+import { sample } from '../../../domain/sample.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { Item, State, WearLog } from '../../../domain/types.ts';
 
 const NOW = new Date(2026, 11, 22, 11).getTime();
 const SETTINGS = { sizes: {}, body: {}, look: {}, dept: 'men', likes: {}, warm: 0 };

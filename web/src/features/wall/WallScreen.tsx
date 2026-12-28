@@ -2,7 +2,7 @@
 
 import { clsx } from 'clsx';
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type State } from '../../../../shared/types.ts';
+import { type State } from '../../../../domain/types.ts';
 import { useScreenAwake } from '../../lib/use-screen-awake.ts';
 import { time } from '../../lib/words.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';

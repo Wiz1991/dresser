@@ -1,8 +1,9 @@
 // The washing machine and the dryer: from their manual, typed in, and as an example.
 import type { Page } from '@playwright/test';
-import { where } from '../../shared/logic.ts';
-import type { State } from '../../shared/types.ts';
-import { selectOf, type Wash } from '../../shared/washing.ts';
+import { where } from '../../domain/laundry/availability.ts';
+import { selectOf } from '../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../domain/laundry/washes.ts';
+import type { State } from '../../domain/types.ts';
 import { button, chooseFromList, exactButton, mainView } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';

@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { withSoftShadow } from '../../../server/modules/pictures/soft-shadow.ts';
+import { withSoftShadow } from '../../../server/features/pictures/soft-shadow.ts';
 
 /** A navy square of 400 in the middle of a clear canvas. */
 const square = () =>

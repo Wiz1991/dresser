@@ -1,5 +1,5 @@
-import { exchange, type Outfit, pieces } from '../../../../shared/logic.ts';
-import type { Item, Outing } from '../../../../shared/types.ts';
+import { exchange, type Outfit, pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Item, Outing } from '../../../../domain/types.ts';
 import { api } from '../../lib/api.ts';
 import { useApp } from '../../lib/store.tsx';
 import { showWhatIsOn } from './suggestion-session.ts';

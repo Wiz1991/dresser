@@ -1,7 +1,7 @@
 // A conversation with a language model: words piece by piece, with tools in between.
 import { isStepCount, type ModelMessage, streamText, type ToolSet } from 'ai';
-import type { Dresser } from '../core/context.ts';
-import { Fail } from '../core/store.ts';
+import { Fail } from '../../domain/fail.ts';
+import type { Dresser } from '../context.ts';
 import { connect, tagForTests } from './connect.ts';
 import { areToolsRefused, cannot, failure, mayAskNext, NOT_HERE } from './failures.ts';
 import { type Chosen, choices, idOf, learnRouterModels } from './models.ts';

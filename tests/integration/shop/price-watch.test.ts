@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkWatch } from '../../../server/modules/shop/price-watch.ts';
+import { checkWatch } from '../../../server/features/shop/price-watch.ts';
 import { DAY, type ShopSearch, startShopSearch } from '../../fixtures/shop-search.ts';
 
 let search: ShopSearch;

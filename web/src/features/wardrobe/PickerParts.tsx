@@ -1,6 +1,6 @@
 // What the two pickers of clothes share: search with the kinds below it, and boxes that are ticked.
 import type { ReactNode } from 'react';
-import type { Slot } from '../../../../shared/types.ts';
+import type { Slot } from '../../../../domain/types.ts';
 import { SearchField } from '../../components/SearchField.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { TALL_FIELD } from '../planning/control-classes.ts';

@@ -1,5 +1,5 @@
 // The outlines of clothes laid flat, and where the tape goes on each. All in a box of 300 by 300.
-import type { GarmentFit, GarmentType } from '../../../../shared/types.ts';
+import type { GarmentFit, GarmentType } from '../../../../domain/types.ts';
 
 export type Measure = keyof GarmentFit;
 /** From one end of the tape to the other: x1, y1, x2, y2. */

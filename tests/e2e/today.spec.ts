@@ -1,7 +1,8 @@
 // Today: what is on, getting dressed, coming home, and the clothes for at home.
 import type { Page } from '@playwright/test';
-import { slot, after as whereItGoes } from '../../shared/logic.ts';
-import type { Item, State } from '../../shared/types.ts';
+import { after as whereItGoes } from '../../domain/clothes/cloth.ts';
+import { slot } from '../../domain/clothes/kinds.ts';
+import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
 import { openSignedInDevice } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';

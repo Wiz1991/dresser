@@ -1,5 +1,7 @@
-import { pieces, slot, type TripDay } from '../../../../shared/logic.ts';
-import type { Item, Slot, Trip } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import type { Item, Slot, Trip } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

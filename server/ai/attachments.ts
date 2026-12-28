@@ -1,7 +1,7 @@
 // What goes along with a question: text from outside, pictures and PDFs.
 import type { FilePart } from 'ai';
 import sharp from 'sharp';
-import { apart } from '../core/isolate.ts';
+import { apart } from '../jobs/child-process.ts';
 
 /** Wrap text from outside so it cannot be mistaken for the question. */
 export const quoted = (tag: string, text: string) =>

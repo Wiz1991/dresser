@@ -1,5 +1,6 @@
-import { EYES, HAIRS, nearest, SKINS } from '../../../../shared/stylist.ts';
-import type { Build } from '../../../../shared/types.ts';
+import { EYES, HAIRS, SKINS } from '../../../../domain/stylist/colouring.ts';
+import { nearest } from '../../../../domain/stylist/tones.ts';
+import type { Build } from '../../../../domain/types.ts';
 
 type NamedColour = [name: string, hex: string];
 

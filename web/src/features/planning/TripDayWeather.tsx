@@ -1,5 +1,5 @@
-import { skyOn } from '../../../../shared/logic.ts';
-import type { Trip } from '../../../../shared/types.ts';
+import { skyOn } from '../../../../domain/planning/trip-rules.ts';
+import type { Trip } from '../../../../domain/types.ts';
 import { SkyIcon } from '../weather/SkyIcon.tsx';
 import { describeSky } from '../weather/sky-kinds.ts';
 import { formatRange } from './trip-words.ts';

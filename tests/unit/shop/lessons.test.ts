@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { Deal } from '../../../domain/types.ts';
 import {
   goesAgainst,
   lessonsFrom,
   productKey,
   refusedProducts,
-} from '../../../server/modules/shop/finds/lessons.ts';
-import type { Deal } from '../../../shared/types.ts';
+} from '../../../server/features/shop/finds/lessons.ts';
 import { aFind } from '../../fixtures/shop.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 

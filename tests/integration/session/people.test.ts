@@ -2,8 +2,8 @@
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { as, OWNER } from '../../../server/core/user.ts';
+import { as, OWNER } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';

@@ -1,8 +1,8 @@
 // A washer-dryer that does not exist, for tests. The figures are made up, in the shape manuals print them.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Read } from '../../server/modules/laundry/manual-reader/manual-reader.schema.ts';
-import type { Machine, Programme } from '../../shared/types.ts';
+import type { Machine, Programme } from '../../domain/types.ts';
+import type { Read } from '../../server/features/laundry/manual-reader/manual-reader.schema.ts';
 
 const p = (name: string, o: Partial<Programme>): Programme => ({
   id: name.toLowerCase().replace(/\W+/g, '-'),

@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
-import { after, dryClean, exchange, slot, where } from '../../../../shared/logic.ts';
-import type { Item, Slot } from '../../../../shared/types.ts';
-import { washes } from '../../../../shared/washing.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { where } from '../../../../domain/laundry/availability.ts';
+import { dryClean } from '../../../../domain/laundry/care.ts';
+import { washes } from '../../../../domain/laundry/washes.ts';
+import { exchange } from '../../../../domain/outfits/outfit.ts';
+import type { Item, Slot } from '../../../../domain/types.ts';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

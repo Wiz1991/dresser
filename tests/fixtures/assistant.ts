@@ -1,5 +1,5 @@
 // For the tests of a whole conversation: the services behind the assistant as stand-ins, and an answer taken apart the way the page does it.
-import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../shared/types.ts';
+import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../domain/types.ts';
 import { type Call, type Say, startFakeAI } from '../fakes/ai.ts';
 import { startFakeWeather } from '../fakes/weather.ts';
 import { setClock } from './december.ts';

@@ -1,6 +1,6 @@
 // The time and the state, moving on while a screen is open.
 import { useEffect, useMemo, useState } from 'react';
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
 const TWO_MINUTES = 120_000;

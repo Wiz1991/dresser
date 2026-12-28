@@ -1,18 +1,13 @@
 // Wearing things again on a trip: what lasts, what sweat does, washing on the way, and outfits a model or a person chose.
 import { describe, expect, it } from 'vitest';
-import {
-  basicText,
-  DAY,
-  mend,
-  type Packing,
-  pack,
-  pieces,
-  skyKey,
-  slot,
-  sweatOn,
-  tripWashes,
-} from '../../../shared/logic.ts';
-import type { GarmentType, Item, Slot, Trip } from '../../../shared/types.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import { pieces } from '../../../domain/outfits/outfit.ts';
+import { basicText } from '../../../domain/planning/basics.ts';
+import type { Packing } from '../../../domain/planning/packing.ts';
+import { skyKey, sweatOn, tripWashes } from '../../../domain/planning/trip-rules.ts';
+import { mend, pack } from '../../../domain/planning/trips.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { GarmentType, Item, Slot, Trip } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { aCareLabel, anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 

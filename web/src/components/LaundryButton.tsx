@@ -1,4 +1,4 @@
-import type { Item } from '../../../shared/types.ts';
+import type { Item } from '../../../domain/types.ts';
 import { cn } from '../lib/cn.ts';
 import { useApp } from '../lib/store.tsx';
 import { Button } from './ui/button.tsx';

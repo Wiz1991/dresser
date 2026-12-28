@@ -1,5 +1,5 @@
 // The rules of the form for one programme: what a new one starts with, what can be chosen, and what is saved.
-import type { Machine, Programme } from '../../../../shared/types.ts';
+import type { Machine, Programme } from '../../../../domain/types.ts';
 import type { Which } from './machine-text.ts';
 
 const TEMPERATURES = [0, 20, 30, 40, 60, 90];

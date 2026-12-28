@@ -1,9 +1,11 @@
 // One trip: an outfit for each day, and beside them the packing list to tick off with what has to be washed first.
 import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ctxOf, DAY, skyOn, tripWashes } from '../../../../shared/logic.ts';
-import type { Slot, Trip } from '../../../../shared/types.ts';
-import { type Item } from '../../../../shared/types.ts';
+import { skyOn, tripWashes } from '../../../../domain/planning/trip-rules.ts';
+import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Slot, Trip } from '../../../../domain/types.ts';
+import { type Item } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -11,7 +13,7 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SHEET_FOOTER, Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { date } from '../../lib/words.ts';
 import { PickSheet } from '../wardrobe/PickSheet.tsx';
 import { PiecePicker } from '../wardrobe/PiecePicker.tsx';

@@ -1,5 +1,5 @@
 // The button that starts a load, and settings of the machine that stay on one line.
-import type { LoadKey } from '../../../../shared/logic.ts';
+import type { LoadKey } from '../../../../domain/laundry/loads.ts';
 
 export const getStartIcon = (load: LoadKey) =>
   load === 'clean' || load === 'wipe' ? ('ok' as const) : ('washing' as const);

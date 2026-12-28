@@ -1,7 +1,7 @@
 // What was found and is not in the wardrobe yet, one row each. A row opens the form to check it, its button saves it as it is.
 
 import { type ReactNode, useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { SectionHeading } from '../../../components/SectionHeading.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';

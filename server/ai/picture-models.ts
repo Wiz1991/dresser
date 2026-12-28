@@ -1,9 +1,9 @@
 // Pictures: which model draws what, and one order at a time. Every model runs on OpenRouter, behind generateImage() of the AI SDK.
 import { generateImage, NoImageGeneratedError } from 'ai';
-import type { PictureCall } from '../../shared/types.ts';
-import type { Dresser } from '../core/context.ts';
-import { Retry } from '../core/jobs.ts';
-import { Fail } from '../core/store.ts';
+import { Fail } from '../../domain/fail.ts';
+import type { PictureCall } from '../../domain/types.ts';
+import type { Dresser } from '../context.ts';
+import { Retry } from '../jobs/jobs.ts';
 import { openRouter } from './connect.ts';
 import {
   isOutOfCredit,

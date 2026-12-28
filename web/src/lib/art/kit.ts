@@ -1,5 +1,5 @@
-import { TYPES } from '../../../../shared/logic.ts';
-import type { Art, GarmentType } from '../../../../shared/types.ts';
+import { TYPES } from '../../../../domain/clothes/kinds.ts';
+import type { Art, GarmentType } from '../../../../domain/types.ts';
 import { cleanColour, lightness, lightUp, shadeColour } from './colour.ts';
 import type { Kit } from './layer.ts';
 import { hashText, makeRandom } from './random.ts';

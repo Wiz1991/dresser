@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { SLOT_NAMES, slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { PickGarmentSheet } from '../../components/PickGarmentSheet.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';

@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Changed, Item, State } from '../../../shared/types.ts';
+import type { Changed, Item, State } from '../../../domain/types.ts';
 import { ServerDown } from '../components/ServerDown.tsx';
 import { type ApiFail, api, whose } from './api.ts';
 import { applyChange, applyChanges, isEveryday, type Method } from './offline/everyday-changes.ts';

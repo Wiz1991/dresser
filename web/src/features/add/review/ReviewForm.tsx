@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { GarmentPicture } from '../../../components/GarmentPicture.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { Folded } from '../../../components/ui/collapsible.tsx';

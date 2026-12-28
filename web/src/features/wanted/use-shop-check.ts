@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { TYPES } from '../../../../shared/logic.ts';
-import type { GarmentType } from '../../../../shared/types.ts';
-import { type GarmentFit, type ShopPage, type State } from '../../../../shared/types.ts';
+import { TYPES } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
+import { type GarmentFit, type ShopPage, type State } from '../../../../domain/types.ts';
 import type { ApiFail } from '../../lib/api.ts';
 import { api } from '../../lib/api.ts';
 import { canCheckFit, parseSizes, pickSizes, type Sized } from '../../lib/fitcheck/index.ts';

@@ -1,7 +1,7 @@
 // Prices in the chosen currency, with the rates of the bank.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { forgetRates, readRates } from '../../../server/modules/planning/rates.ts';
-import { convert } from '../../../shared/logic.ts';
+import { convert } from '../../../domain/prices.ts';
+import { forgetRates, readRates } from '../../../server/features/planning/rates.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';

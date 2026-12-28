@@ -1,13 +1,15 @@
 // One form for everything known about a garment. Used to edit an item and to review something that is about to be added.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { OCC, OCCASIONS, stylesOf, warmth } from '../../../../../shared/logic.ts';
+import { warmth } from '../../../../../domain/clothes/cloth.ts';
+import { OCC, OCCASIONS } from '../../../../../domain/clothes/occasions.ts';
+import { stylesOf } from '../../../../../domain/outfits/style-match.ts';
 import {
   type Item,
   type Occasion,
   type Pattern,
   type Texture,
-} from '../../../../../shared/types.ts';
+} from '../../../../../domain/types.ts';
 import { Folded } from '../../../components/ui/collapsible.tsx';
 import { Field, ToggleRow } from '../../../components/ui/field.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';

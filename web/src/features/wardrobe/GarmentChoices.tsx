@@ -1,6 +1,6 @@
 // The parts the choosers of Today share: product boxes that are chosen with a tap.
 import { type ReactNode, useContext } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentFlag } from '../../components/GarmentFlag.tsx';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';

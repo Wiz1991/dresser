@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { formatPaidPrice, formatPrice } from '../../lib/price.ts';
 import { useApp } from '../../lib/store.tsx';
 import { costPerWear, date } from '../../lib/words.ts';

@@ -1,8 +1,9 @@
 // What to wash and by when, what is in the machine and what is worn. The first load is open: beside the list, or in it on a phone.
 
 import { useEffect, useState } from 'react';
-import { after, isWorn, where } from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { isWorn, where } from '../../../../domain/laundry/availability.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
 import { Page } from '../../components/Page.tsx';
@@ -15,7 +16,7 @@ import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { pictureOf } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { date, statusText } from '../../lib/words.ts';
 import { PickSheet } from '../wardrobe/PickSheet.tsx';
 import { LoadDetails } from './LoadDetails.tsx';

@@ -1,6 +1,6 @@
 // Signing in with Google: who comes in, who does not, and what cannot be done with the way there and back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER, pretend } from '../../../server/core/user.ts';
+import { OWNER, pretend } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

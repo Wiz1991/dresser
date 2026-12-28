@@ -1,7 +1,11 @@
 // What goes in the suitcase of a trip, what is in it already, and what still has to be washed for it.
-import { availFor, basicText, cap, pack } from '../../../../shared/logic.ts';
-import type { Item, State, Trip } from '../../../../shared/types.ts';
-import { type Wash, washes } from '../../../../shared/washing.ts';
+
+import { cap } from '../../../../domain/clothes/names.ts';
+import { type Wash, washes } from '../../../../domain/laundry/washes.ts';
+import { basicText } from '../../../../domain/planning/basics.ts';
+import { availFor } from '../../../../domain/planning/timeline.ts';
+import { pack } from '../../../../domain/planning/trips.ts';
+import type { Item, State, Trip } from '../../../../domain/types.ts';
 
 export interface Basic {
   what: string;

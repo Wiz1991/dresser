@@ -1,8 +1,8 @@
 // What the words in a calendar mean: whether clothes matter, and whether it is a trip.
 import { describe, expect, it } from 'vitest';
-import { readCalendar } from '../../../server/modules/planning/calendar-events.ts';
-import { occasionOf } from '../../../server/modules/planning/calendar-titles.ts';
-import { tripTo } from '../../../server/modules/planning/calendar-trips.ts';
+import { readCalendar } from '../../../server/features/planning/calendar-events.ts';
+import { occasionOf } from '../../../server/features/planning/calendar-titles.ts';
+import { tripTo } from '../../../server/features/planning/calendar-trips.ts';
 import { december } from '../../fixtures/december.ts';
 
 describe('the occasion in a title', () => {

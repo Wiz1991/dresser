@@ -1,8 +1,12 @@
 // Today: what is on, which is the clothes for at home unless somebody went out, and in the same place what to put on for going out. One load and one plan beside it: the rest is on Laundry and Plan.
 // On a laptop the clothes stand on the left, and on the right what can be done with them. On a phone the buttons stay above the tabs.
 import { type ReactNode, useEffect } from 'react';
-import { cap, isTripOver, OCC, type Planned, pieces } from '../../../../shared/logic.ts';
-import { type Item, type Outing, type Trip } from '../../../../shared/types.ts';
+import { cap } from '../../../../domain/clothes/names.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { isTripOver } from '../../../../domain/planning/trip-rules.ts';
+import { type Item, type Outing, type Trip } from '../../../../domain/types.ts';
 import { Drawing } from '../../components/Drawing.tsx';
 import { Page } from '../../components/Page.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -11,7 +15,7 @@ import { SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { n as count, date, time } from '../../lib/words.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';

@@ -13,7 +13,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import type { Sky } from '../../../../shared/types.ts';
+import type { Sky } from '../../../../domain/types.ts';
 
 interface SkyKind {
   codes: RegExp;

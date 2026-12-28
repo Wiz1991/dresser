@@ -1,7 +1,7 @@
 // What is settled about a draft, and where each fact came from.
 
-import type { Item, Source } from '../../../../../shared/types.ts';
-import { listOf } from '../../../../../shared/words.ts';
+import { listOf } from '../../../../../domain/text.ts';
+import type { Item, Source } from '../../../../../domain/types.ts';
 import { careWords, money } from '../../../lib/words.ts';
 
 /** In the order they are shown. */

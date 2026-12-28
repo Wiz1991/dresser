@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Forecast } from '../../../../shared/types.ts';
-import { type Hour } from '../../../../shared/types.ts';
+import type { Forecast } from '../../../../domain/types.ts';
+import { type Hour } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';

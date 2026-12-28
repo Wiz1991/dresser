@@ -1,8 +1,9 @@
 // Clothes on the person, made from their own photo. First what goes on, then the picture with the fit beside it. The fit is worked out from sizes and never read from the picture, because pictures flatter.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { ctxOf, slot } from '../../../../shared/logic.ts';
-import type { Item, Slot, TryOn } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { ctxOf } from '../../../../domain/planning/weather.ts';
+import type { Item, Slot, TryOn } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { TopBar } from '../../components/TopBar.tsx';
@@ -16,7 +17,7 @@ import { getMediaUrl } from '../../lib/garment.ts';
 import { go } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { sortCoatDown } from '../wardrobe/looks.ts';
 import { PiecePicker } from '../wardrobe/PiecePicker.tsx';
 import { usePhotoConsent } from '../you/use-photo-consent.tsx';

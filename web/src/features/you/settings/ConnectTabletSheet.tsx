@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { renderSVG } from 'uqr';
-import type { Tablet } from '../../../../../shared/types.ts';
+import type { Tablet } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Sheet, SheetFooter } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';

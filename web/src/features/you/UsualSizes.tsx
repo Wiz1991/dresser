@@ -1,8 +1,8 @@
 // The sizes somebody usually buys. The shop search and new clothes start from them.
 
 import { useMemo, useRef, useState } from 'react';
-import { SLOT_NAMES, slot, TYPES } from '../../../../shared/logic.ts';
-import { type GarmentType, type Item, type State } from '../../../../shared/types.ts';
+import { SLOT_NAMES, slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { type GarmentType, type Item, type State } from '../../../../domain/types.ts';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { useApp } from '../../lib/store.tsx';

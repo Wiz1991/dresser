@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo } from 'react';
-import type { Planned } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';

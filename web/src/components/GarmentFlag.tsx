@@ -1,5 +1,5 @@
-import { where } from '../../../shared/logic.ts';
-import type { Item } from '../../../shared/types.ts';
+import { where } from '../../../domain/laundry/availability.ts';
+import type { Item } from '../../../domain/types.ts';
 
 function describeObstacle(item: Item): string {
   switch (where(item).k) {

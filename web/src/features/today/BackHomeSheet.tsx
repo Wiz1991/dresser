@@ -1,9 +1,10 @@
 // Coming home: every piece that was worn is already sorted by its kind, so usually one tap on Done is all. The same sheet puts away an outfit that was changed for another one outside.
 
 import { useState } from 'react';
-import { after, OCC } from '../../../../shared/logic.ts';
-import type { Item, Outing } from '../../../../shared/types.ts';
-import { canTreatStain, STAINS, stainOf } from '../../../../shared/washing.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { canTreatStain, STAINS, stainOf } from '../../../../domain/laundry/stains.ts';
+import type { Item, Outing } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

@@ -1,8 +1,12 @@
 // What may go into the dryer, on which programme, and how long it takes.
 import { describe, expect, it } from 'vitest';
-import { dryHours, HOUR, where } from '../../../shared/logic.ts';
-import type { Care, Item, Programme } from '../../../shared/types.ts';
-import { dryersFor, drying, dryOf, heatOf, washes } from '../../../shared/washing.ts';
+import { where } from '../../../domain/laundry/availability.ts';
+import { dryersFor, drying, heatOf } from '../../../domain/laundry/dryer.ts';
+import { dryHours } from '../../../domain/laundry/wash-time.ts';
+import { dryOf } from '../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
+import { HOUR } from '../../../domain/time.ts';
+import type { Care, Item, Programme } from '../../../domain/types.ts';
 import { DRIES, MACHINE } from '../../fakes/machine.ts';
 import { inBasket, madeOf, several, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

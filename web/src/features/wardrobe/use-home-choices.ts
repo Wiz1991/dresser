@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from '../today/home-outfit.ts';
 import { listHomeChoices } from './home-clothes.ts';

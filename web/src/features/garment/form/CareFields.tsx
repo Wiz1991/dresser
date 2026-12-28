@@ -1,5 +1,6 @@
-import { after, care as getCare } from '../../../../../shared/logic.ts';
-import type { Care } from '../../../../../shared/types.ts';
+import { after } from '../../../../../domain/clothes/cloth.ts';
+import { care as getCare } from '../../../../../domain/laundry/care.ts';
+import type { Care } from '../../../../../domain/types.ts';
 import { Field, ToggleRow } from '../../../components/ui/field.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
 import { type Choice, ChoiceSelect } from '../../../components/ui/select.tsx';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';

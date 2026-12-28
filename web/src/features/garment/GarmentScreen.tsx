@@ -1,9 +1,11 @@
 // Everything about one piece: pictures, what it is made of, how to wash it, what it cost. On a laptop it takes the place of the list, and the panel beside it stays.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { after, OCC, where } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
-import { canTreatStain } from '../../../../shared/washing.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { where } from '../../../../domain/laundry/availability.ts';
+import { canTreatStain } from '../../../../domain/laundry/stains.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { TopBar } from '../../components/TopBar.tsx';
@@ -19,7 +21,7 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
 import { linkToGarment } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { StainSheet } from '../laundry/StainSheet.tsx';
 import { LookPanel } from '../wardrobe/LookPanel.tsx';
 import type { Look } from '../wardrobe/looks.ts';

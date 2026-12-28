@@ -1,6 +1,6 @@
 // What the pictures and the lines under them need to know about a garment.
-import { where } from '../../../shared/logic.ts';
-import type { Item, State } from '../../../shared/types.ts';
+import { where } from '../../../domain/laundry/availability.ts';
+import type { Item, State } from '../../../domain/types.ts';
 import { drawGarmentArt } from './art/index.ts';
 import { statusText } from './words.ts';
 

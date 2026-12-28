@@ -1,5 +1,5 @@
 // Which function draws which garment.
-import type { GarmentType } from '../../../../../shared/types.ts';
+import type { GarmentType } from '../../../../../domain/types.ts';
 import { cleanColour, shadeColour } from '../colour.ts';
 import type { Kit, Layer } from '../layer.ts';
 import { type Fold } from '../layer.ts';

@@ -1,7 +1,7 @@
 // "I call it my concert shirt": the name goes on the garment, only when the person said it, and the garment is found by it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { find } from '../../../shared/find.ts';
+import { find } from '../../../domain/clothes/find-items.ts';
+import { as } from '../../../server/current-user.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

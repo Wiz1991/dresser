@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Item, SavedOutfit } from '../../../../shared/types.ts';
+import type { Item, SavedOutfit } from '../../../../domain/types.ts';
 import { Input } from '../../components/ui/input.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';

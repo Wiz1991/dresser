@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
-import {
-  availability,
-  type Ctx,
-  forOcc,
-  type Outfit,
-  score,
-  slot,
-  usedBy,
-} from '../../../../shared/logic.ts';
-import type { Item, Slot } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { availability } from '../../../../domain/laundry/availability.ts';
+import type { Ctx } from '../../../../domain/outfits/context.ts';
+import type { Outfit } from '../../../../domain/outfits/outfit.ts';
+import { score } from '../../../../domain/outfits/score.ts';
+import { forOcc } from '../../../../domain/outfits/style-match.ts';
+import { usedBy } from '../../../../domain/planning/timeline.ts';
+import type { Item, Slot } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
 /** An outfit is complete without these. */

@@ -1,5 +1,5 @@
 // Speaking instead of typing. With a service on the server the sound is recorded here and turned into words there; nothing of it is kept. Without one the browser listens by itself, where it can.
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { getAssistant, sendMessage, updateAssistant } from './assistant-store.ts';
 import { recordSpeech } from './record-speech.ts';
 import { closeSound, openSound, playCue, setAudioSession, setOwnVoice } from './sound.ts';

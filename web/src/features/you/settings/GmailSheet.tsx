@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import type { Settings } from '../../../../../shared/types.ts';
+import type { Settings } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Folded } from '../../../components/ui/collapsible.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';

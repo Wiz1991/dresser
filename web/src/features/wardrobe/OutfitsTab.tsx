@@ -1,18 +1,17 @@
 // The outfits somebody saved, and the looks on the board they follow. A tap shows one in the second column.
 
 import { useMemo, useState } from 'react';
+import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
 import {
   countReady,
   type LookMatch,
   lookPieceName,
-  outfitOf,
-  SLOTS,
-  slot,
   type WornLook,
   wearLook,
-} from '../../../../shared/logic.ts';
-import type { Item, SavedOutfit } from '../../../../shared/types.ts';
-import { type LookBoard, type LookPiece, type SavedLook } from '../../../../shared/types.ts';
+} from '../../../../domain/outfits/match-look.ts';
+import { outfitOf } from '../../../../domain/outfits/outfit.ts';
+import type { Item, SavedOutfit } from '../../../../domain/types.ts';
+import { type LookBoard, type LookPiece, type SavedLook } from '../../../../domain/types.ts';
 import { OutfitCollage } from '../../components/OutfitCollage.tsx';
 import { PinPicture } from '../../components/RemotePicture.tsx';
 
@@ -24,7 +23,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { go } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { able } from '../../lib/words.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';

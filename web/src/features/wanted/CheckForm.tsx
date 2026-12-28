@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { GarmentType } from '../../../../shared/types.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';

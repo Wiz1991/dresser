@@ -1,5 +1,5 @@
-import { slot } from '../../../../shared/logic.ts';
-import type { Body, Item, Slot, State } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Body, Item, Slot, State } from '../../../../domain/types.ts';
 
 export type RefSlot = keyof NonNullable<Body['refs']>;
 

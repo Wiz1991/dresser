@@ -2,7 +2,7 @@ import { SheetFooter } from '../../components/ui/Sheet.tsx';
 // Which manual: one that was found, a link, a PDF or photos of its pages.
 
 import { type FormEvent, useState } from 'react';
-import type { Machine } from '../../../../shared/types.ts';
+import type { Machine } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';

@@ -1,6 +1,6 @@
 // Which clothes come first when somebody chooses what to wear at home.
-import { slot } from '../../../../shared/logic.ts';
-import type { GarmentType, Item } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentType, Item } from '../../../../domain/types.ts';
 
 /** The softest first. */
 const SOFT: GarmentType[] = [

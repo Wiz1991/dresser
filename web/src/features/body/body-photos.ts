@@ -1,4 +1,4 @@
-import type { BodyPhoto } from '../../../../shared/types.ts';
+import type { BodyPhoto } from '../../../../domain/types.ts';
 import type { Kind } from '../../lib/pose/index.ts';
 
 export const PHOTO_KINDS: Kind[] = ['front', 'threequarter', 'side', 'back', 'face'];

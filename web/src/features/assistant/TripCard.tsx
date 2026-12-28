@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
-import { cap } from '../../../../shared/clothes/names.ts';
-import {
-  after,
-  DAY,
-  pack,
-  pieces,
-  shortName,
-  type TripDay,
-  tripWashes,
-} from '../../../../shared/logic.ts';
-import type { Item, Trip } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { cap, shortName } from '../../../../domain/clothes/names.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import { tripWashes } from '../../../../domain/planning/trip-rules.ts';
+import { pack } from '../../../../domain/planning/trips.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Item, Trip } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { n as count, date } from '../../lib/words.ts';

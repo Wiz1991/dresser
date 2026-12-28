@@ -1,6 +1,6 @@
 // The keys of the server, which everybody shares and nobody sees.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
+import { as } from '../../../server/current-user.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 

@@ -1,4 +1,4 @@
-import type { Item, ItemPhotos } from '../../../../shared/types.ts';
+import type { Item, ItemPhotos } from '../../../../domain/types.ts';
 
 /** One of the pictures of a garment. */
 export interface GarmentView {

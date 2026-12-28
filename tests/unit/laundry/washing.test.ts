@@ -1,7 +1,9 @@
 // What washes together, and on which programme.
 import { describe, expect, it } from 'vitest';
-import type { Item, Machine, Programme } from '../../../shared/types.ts';
-import { actionOf, safeFor, washes } from '../../../shared/washing.ts';
+import { actionOf } from '../../../domain/laundry/cloths.ts';
+import { safeFor } from '../../../domain/laundry/programmes.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
+import type { Item, Machine, Programme } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
   inBasket,

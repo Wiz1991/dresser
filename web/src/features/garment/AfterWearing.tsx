@@ -1,5 +1,5 @@
-import { after } from '../../../../shared/logic.ts';
-import type { After, Item } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import type { After, Item } from '../../../../domain/types.ts';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
 

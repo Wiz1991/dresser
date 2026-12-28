@@ -1,6 +1,6 @@
-import { cap } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
-import { type Draft } from '../../../../shared/types.ts';
+import { cap } from '../../../../domain/clothes/names.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { type Draft } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';

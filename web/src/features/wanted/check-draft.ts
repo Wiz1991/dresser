@@ -1,7 +1,7 @@
 // What was typed in Check, and what the shop said about it.
 
-import { slot, TYPES } from '../../../../shared/logic.ts';
-import type { GarmentFit, GarmentType, ShopPage, State } from '../../../../shared/types.ts';
+import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentFit, GarmentType, ShopPage, State } from '../../../../domain/types.ts';
 import { FIT_SLOTS, listNeighbours, type Sized } from '../../lib/fitcheck/index.ts';
 import { groupTypes } from '../../lib/group-types.ts';
 

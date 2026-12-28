@@ -1,7 +1,10 @@
 // Planning trips and events with a model (stand-ins only): every service, what the model is told, and changes to what is there.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { pack, pieces, slot, upcoming } from '../../../shared/logic.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import { pieces } from '../../../domain/outfits/outfit.ts';
+import { upcoming } from '../../../domain/planning/timeline.ts';
+import { pack } from '../../../domain/planning/trips.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

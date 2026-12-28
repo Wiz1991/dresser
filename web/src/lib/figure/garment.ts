@@ -1,5 +1,5 @@
 // What every drawn garment hands over to be put on the figure.
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { lightness, shadeColour } from '../art/colour.ts';
 import type { FullBody, Landmarks } from './body.ts';
 import type { Point } from './paths.ts';

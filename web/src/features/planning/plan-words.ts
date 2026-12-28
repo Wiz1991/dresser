@@ -1,6 +1,9 @@
 // Dates, deadlines and names of garments, in the words that Plan, Trip and Laundry use.
-import { type Avail, DAY, dayName, dryClean, dryWhen, loadOf } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { type Avail, dryWhen } from '../../../../domain/laundry/availability.ts';
+import { dryClean } from '../../../../domain/laundry/care.ts';
+import { loadOf } from '../../../../domain/laundry/loads.ts';
+import { DAY, dayName } from '../../../../domain/time.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { soon } from '../../lib/words.ts';
 
 const PROPER_NAME =

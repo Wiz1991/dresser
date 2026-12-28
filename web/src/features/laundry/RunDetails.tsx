@@ -1,6 +1,7 @@
 // A wash that runs, or dries: when it is ready, and what to do then.
-import type { State } from '../../../../shared/types.ts';
-import { stainOf } from '../../../../shared/washing.ts';
+
+import { stainOf } from '../../../../domain/laundry/stains.ts';
+import type { State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';

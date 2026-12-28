@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shade } from '../../../server/modules/capture/shade.ts';
+import { shade } from '../../../server/features/capture/shade.ts';
 
 describe('the swatch of a garment', () => {
   it('follows the named colour when the picture shows a whole outfit', () => {

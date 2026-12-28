@@ -7,8 +7,8 @@ import {
   isStudioPhoto,
   STUDIO_POSES,
   type StudioPose,
-} from '../../../../shared/studio.ts';
-import { type State } from '../../../../shared/types.ts';
+} from '../../../../domain/photos/studio.ts';
+import { type State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';

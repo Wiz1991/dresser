@@ -1,7 +1,7 @@
 // What the assistant does with clothes when the model (a stand-in) gives only the words of the person: which garment is meant, asking with pictures, and doing it in one step with a way back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { ChatAsk, ChatDone, Outing } from '../../../shared/types.ts';
+import type { ChatAsk, ChatDone, Outing } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

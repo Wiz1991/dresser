@@ -1,8 +1,8 @@
 // Signing in with Google, from the button to the app. Google is a stand-in (tests/fakes/google.ts); everything on our side is the real thing.
 import { expect } from 'vitest';
-import type { Dresser } from '../../server/core/context.ts';
-import type { Part } from '../../server/modules/session/google.ts';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
+import type { Dresser } from '../../server/context.ts';
+import type { Part } from '../../server/features/session/google.ts';
 import type { startGoogle } from '../fakes/google.ts';
 import { cookieIn, send } from './requests.ts';
 

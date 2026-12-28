@@ -1,5 +1,5 @@
-import { compare, type FitRow, fit } from '../../../../shared/logic.ts';
-import type { Body, GarmentType, Item } from '../../../../shared/types.ts';
+import { compare, type FitRow, fit } from '../../../../domain/clothes/fit.ts';
+import type { Body, GarmentType, Item } from '../../../../domain/types.ts';
 
 type Piece = Pick<Item, 'type' | 'fit'> & { comp?: Item['comp'] };
 type Reference = Pick<Item, 'fit'> & { type?: GarmentType };

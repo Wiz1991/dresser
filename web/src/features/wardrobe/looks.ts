@@ -1,14 +1,12 @@
 // Whole outfits: what one is called and whether it can be worn now.
-import {
-  kindOf,
-  OCCASIONS,
-  outfitOf,
-  slot,
-  stylesOf,
-  upper,
-  where,
-} from '../../../../shared/logic.ts';
-import type { Item, Occasion, SavedOutfit, Slot, State } from '../../../../shared/types.ts';
+
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { kindOf } from '../../../../domain/clothes/names.ts';
+import { OCCASIONS } from '../../../../domain/clothes/occasions.ts';
+import { where } from '../../../../domain/laundry/availability.ts';
+import { outfitOf, upper } from '../../../../domain/outfits/outfit.ts';
+import { stylesOf } from '../../../../domain/outfits/style-match.ts';
+import type { Item, Occasion, SavedOutfit, Slot, State } from '../../../../domain/types.ts';
 import { cap, n as count } from '../../lib/words.ts';
 
 export interface Look {

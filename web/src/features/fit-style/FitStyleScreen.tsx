@@ -1,8 +1,11 @@
 // The style profile: colouring, build, age, likes. Everything the stylist concludes from it is shown here, so it can be corrected.
 
 import { type ReactNode, useMemo, useState } from 'react';
-import { guide, ruleName as nameRule, person, TONES } from '../../../../shared/stylist.ts';
-import { type StyleRule, type Tone } from '../../../../shared/types.ts';
+import { guide } from '../../../../domain/stylist/guide.ts';
+import { person } from '../../../../domain/stylist/person.ts';
+import { ruleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { TONES } from '../../../../domain/stylist/tones.ts';
+import { type StyleRule, type Tone } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';

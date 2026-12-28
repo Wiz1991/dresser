@@ -1,7 +1,7 @@
 // The number on a label against the one in a web address.
 import { expect, it } from 'vitest';
-import { codeIn } from '../../../server/modules/imports/product/product-address.ts';
-import { articleOf } from '../../../server/modules/imports/product-finder/article-number.ts';
+import { codeIn } from '../../../server/features/imports/product/product-address.ts';
+import { articleOf } from '../../../server/features/imports/product-finder/article-number.ts';
 
 it.each([
   ['5755/403/717', 'https://www.zara.com/pl/pl/sweter-p05755403.html'],

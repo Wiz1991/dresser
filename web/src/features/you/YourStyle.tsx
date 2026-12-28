@@ -1,7 +1,7 @@
 // The first thing under You > Style: how Dresser would describe what this person wears, and what it learned from the finds they turned down. Both can be corrected.
 
 import { useState } from 'react';
-import type { FindsInfo } from '../../../../shared/types.ts';
+import type { FindsInfo } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

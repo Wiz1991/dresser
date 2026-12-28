@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { contactSheet } from '../../../server/modules/shop/finds/contact-sheet.ts';
+import { contactSheet } from '../../../server/features/shop/finds/contact-sheet.ts';
 
 const aPicture = (background: string) =>
   sharp({ create: { width: 60, height: 90, channels: 3, background } })

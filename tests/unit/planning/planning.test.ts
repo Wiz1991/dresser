@@ -1,19 +1,15 @@
 // Two weeks of plans, suitcases and "dinner on friday at 8".
 import { describe, expect, it } from 'vitest';
-import {
-  after,
-  availFor,
-  civil,
-  DAY,
-  pack,
-  tripAt,
-  turnaround,
-  upcoming,
-  upper,
-  washTasks,
-} from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Item, Outing, Plan, State, Trip } from '../../../shared/types.ts';
+import { after } from '../../../domain/clothes/cloth.ts';
+import { civil, turnaround } from '../../../domain/laundry/wash-time.ts';
+import { upper } from '../../../domain/outfits/outfit.ts';
+import { tripAt } from '../../../domain/planning/planned-use.ts';
+import { availFor, upcoming } from '../../../domain/planning/timeline.ts';
+import { pack } from '../../../domain/planning/trips.ts';
+import { washTasks } from '../../../domain/planning/wash-tasks.ts';
+import { sample } from '../../../domain/sample.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { Item, Outing, Plan, State, Trip } from '../../../domain/types.ts';
 import {
   FRIDAY,
   onDay,

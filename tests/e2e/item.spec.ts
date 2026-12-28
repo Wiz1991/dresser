@@ -1,6 +1,6 @@
 // The page of one garment.
 import type { Locator, Page } from '@playwright/test';
-import type { ItemStatus, State } from '../../shared/types.ts';
+import type { ItemStatus, State } from '../../domain/types.ts';
 import {
   button,
   chooseFromMenu,

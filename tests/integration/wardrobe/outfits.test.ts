@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { dayOf } from '../../../shared/day/day.ts';
-import { DAY, look, outfitOf, resting } from '../../../shared/logic.ts';
-import type { State } from '../../../shared/types.ts';
+import { dayOf } from '../../../domain/day/day.ts';
+import { look, outfitOf, resting } from '../../../domain/outfits/outfit.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { State } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
 const OFFICE = ['s12', 's6', 's16', 's19'];

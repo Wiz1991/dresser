@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Look } from '../../../../shared/types.ts';
+import type { Look } from '../../../../domain/types.ts';
 import { api } from '../../lib/api.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useLook } from './use-look.ts';

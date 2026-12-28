@@ -1,5 +1,5 @@
 // The flat measurements of a garment: which ones there are, and how a number on the tape is kept.
-import type { GarmentFit, Item } from '../../../../shared/types.ts';
+import type { GarmentFit, Item } from '../../../../domain/types.ts';
 import { findOutline, type Measure } from './garment-outlines.ts';
 
 interface MeasureGuide {

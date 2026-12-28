@@ -1,6 +1,6 @@
 // Talking about clothes with a model (a stand-in): it finds and does, but what is meant, what is deleted and what is an order is not up to it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

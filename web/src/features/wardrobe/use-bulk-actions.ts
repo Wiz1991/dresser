@@ -1,5 +1,5 @@
 // What can be done with several pieces at once.
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import type { IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { n as count } from '../../lib/words.ts';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { CareSign, type CareSignName } from '../garment/CareSign.tsx';
 import { GarmentStrip } from '../planning/GarmentStrip.tsx';

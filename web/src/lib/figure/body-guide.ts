@@ -1,5 +1,5 @@
 // The picture that shows where to measure a body.
-import type { Body } from '../../../../shared/types.ts';
+import type { Body } from '../../../../domain/types.ts';
 import {
   completeBody,
   type Department,

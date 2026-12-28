@@ -1,5 +1,5 @@
 // The two wardrobes that the tests of a conversation talk about.
-import type { GarmentType, Item } from '../../shared/types.ts';
+import type { GarmentType, Item } from '../../domain/types.ts';
 import { anItem } from './wardrobe.ts';
 
 const aGarment = (id: string, type: GarmentType, details: Partial<Item> = {}) =>

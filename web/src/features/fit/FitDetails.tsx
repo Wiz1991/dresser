@@ -1,9 +1,13 @@
 // The numbers and the drawing behind a verdict. The same on the page of an owned piece and for something from a shop.
 import type { ReactNode } from 'react';
 import { useId, useMemo } from 'react';
-import { ctxOf, type FitRow, type Outfit, outfits, slot, TYPES } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
-import { type Body, type GarmentFit, type Slot, type State } from '../../../../shared/types.ts';
+import type { FitRow } from '../../../../domain/clothes/fit.ts';
+import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { outfits } from '../../../../domain/outfits/build-outfits.ts';
+import type { Outfit } from '../../../../domain/outfits/outfit.ts';
+import { ctxOf } from '../../../../domain/planning/weather.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { type Body, type GarmentFit, type Slot, type State } from '../../../../domain/types.ts';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
 import { cn } from '../../lib/cn.ts';

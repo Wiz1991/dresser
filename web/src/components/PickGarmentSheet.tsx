@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { kindOf } from '../../../shared/logic.ts';
-import type { Item } from '../../../shared/types.ts';
+import { kindOf } from '../../../domain/clothes/names.ts';
+import type { Item } from '../../../domain/types.ts';
 import { GarmentPicture } from './GarmentPicture.tsx';
 import { SearchField } from './SearchField.tsx';
 import { EmptyState } from './ui/EmptyState.tsx';

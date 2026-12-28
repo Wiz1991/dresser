@@ -1,4 +1,4 @@
-import type { Item, TryOn } from '../../../../shared/types.ts';
+import type { Item, TryOn } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
 import { linkToGarment } from '../../lib/garment.ts';

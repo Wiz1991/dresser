@@ -1,4 +1,4 @@
-import type { Art, GarmentType } from '../../../../shared/types.ts';
+import type { Art, GarmentType } from '../../../../domain/types.ts';
 
 /** What a garment is drawn with: its colours, its cloth and the light on them. */
 export interface Kit {

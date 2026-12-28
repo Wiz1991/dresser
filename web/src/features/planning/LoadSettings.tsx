@@ -1,4 +1,5 @@
-import { dryOf, selectOf, type Wash } from '../../../../shared/washing.ts';
+import { dryOf, selectOf } from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { keepOnOneLine, keepTimesTogether } from './load-words.ts';
 
 /** What to select at the machine, in the order one does it, and below it how to dry. */

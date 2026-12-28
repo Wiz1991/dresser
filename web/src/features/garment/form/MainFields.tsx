@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { slot } from '../../../../../shared/logic.ts';
-import type { GarmentType, Item, Slot, State } from '../../../../../shared/types.ts';
+import { slot } from '../../../../../domain/clothes/kinds.ts';
+import type { GarmentType, Item, Slot, State } from '../../../../../domain/types.ts';
 import { NumberInput, TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { ChoiceSelect } from '../../../components/ui/select.tsx';

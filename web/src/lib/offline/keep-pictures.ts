@@ -1,5 +1,5 @@
 // Fetches the pictures of everything that is owned ahead of time, so that the whole wardrobe can be seen without a connection. The service worker stores what passes through it.
-import type { Item, State } from '../../../../shared/types.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { findShownPhoto, getMediaUrl, getTileUrl, hasBackground } from '../garment.ts';
 
 const CACHE = 'dresser-media';

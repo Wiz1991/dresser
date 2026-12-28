@@ -1,5 +1,5 @@
 // The outline of each pose.
-import type { BodySide } from '../../../../shared/types.ts';
+import type { BodySide } from '../../../../domain/types.ts';
 
 export type Kind = BodySide;
 /** Drawn in a field of 200 by 300, which is the whole picture. `edge` is closed, `inner` is not. Turned poses face the left of the photo. */

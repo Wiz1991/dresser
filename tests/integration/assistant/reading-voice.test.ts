@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { prepare, toWav } from '../../../server/modules/assistant/reading-voice/model.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { prepare, toWav } from '../../../server/features/assistant/reading-voice/model.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 describe('Words for the model', () => {
@@ -52,8 +52,8 @@ describe('A server without the model', () => {
     process.env.MODELS_DIR = join(dir, 'none');
     const { build } = await import('../../../server/app.ts');
     const [{ core }, { voice }] = await Promise.all([
-      import('../../../server/modules/wardrobe/wardrobe.routes.ts'),
-      import('../../../server/modules/assistant/voice.routes.ts'),
+      import('../../../server/features/wardrobe/wardrobe.routes.ts'),
+      import('../../../server/features/assistant/voice.routes.ts'),
     ]);
     r = await build({ dir, quiet: true, modules: [core, voice] });
     cookie = await signIn(r);

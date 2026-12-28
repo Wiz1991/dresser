@@ -1,6 +1,6 @@
 // Servers that do not use Google: a name and a password, or no sign-in at all.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER } from '../../../server/core/user.ts';
+import { OWNER } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';

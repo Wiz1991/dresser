@@ -1,6 +1,6 @@
 // The QR codes that brands print on care labels.
 import { describe, expect, it } from 'vitest';
-import { productLinkIn } from '../../../server/modules/capture/product-link.ts';
+import { productLinkIn } from '../../../server/features/capture/product-link.ts';
 
 describe('the QR code of a care label', () => {
   it('gives the barcode number, the brand and the batch', () => {

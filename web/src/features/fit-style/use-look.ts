@@ -1,4 +1,4 @@
-import type { Look } from '../../../../shared/types.ts';
+import type { Look } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
 /** Null takes a part away. */

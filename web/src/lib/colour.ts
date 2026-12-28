@@ -1,5 +1,5 @@
 // Colours as people say them: a family for filtering, and a swatch for a typed colour name.
-import { hsl } from '../../../shared/logic.ts';
+import { hsl } from '../../../domain/clothes/colour.ts';
 export const FAMILIES = [
   ['Black', '#1b1c20'],
   ['Grey', '#8d9096'],

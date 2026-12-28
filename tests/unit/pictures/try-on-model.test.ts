@@ -1,8 +1,8 @@
 // Which model makes a try-on: the best one for own clothes, a cheap one for a shop find, another one after a wrong colour.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { pickModel } from '../../../server/modules/pictures/try-on-model.ts';
-import type { Item, TryOn } from '../../../shared/types.ts';
+import type { Item, TryOn } from '../../../domain/types.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { pickModel } from '../../../server/features/pictures/try-on-model.ts';
 
 const SUNBURST = 'openai/gpt-image-2.5-sunburst';
 const NANO_BANANA = 'google/gemini-nano-banana-3';

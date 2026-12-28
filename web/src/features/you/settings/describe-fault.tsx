@@ -1,4 +1,4 @@
-import type { Integration } from '../../../../../shared/types.ts';
+import type { Integration } from '../../../../../domain/types.ts';
 
 /** The first sentence of what is wrong with a connection. Undefined while it works, so a caller can go on with `??`. */
 export function describeFault(integration?: Integration) {

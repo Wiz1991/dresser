@@ -1,18 +1,16 @@
 // Faults that were found and fixed once: what was chosen, paid for or typed stays.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  after,
-  answer,
-  type Ctx,
-  DAY,
-  loadOf,
-  outfits,
-  pieces,
-  slot,
-} from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Item, Occasion } from '../../../shared/types.ts';
+import { after } from '../../../domain/clothes/cloth.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import { loadOf } from '../../../domain/laundry/loads.ts';
+import { outfits } from '../../../domain/outfits/build-outfits.ts';
+import type { Ctx } from '../../../domain/outfits/context.ts';
+import { pieces } from '../../../domain/outfits/outfit.ts';
+import { answer } from '../../../domain/outfits/suggest-outfit.ts';
+import { sample } from '../../../domain/sample.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { Item, Occasion } from '../../../domain/types.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

@@ -1,11 +1,7 @@
-import {
-  IRON,
-  ironing,
-  minutesText,
-  type Tumble,
-  tumbleText,
-  type Wash,
-} from '../../../../shared/washing.ts';
+import type { Tumble } from '../../../../domain/laundry/dryer.ts';
+import { IRON, ironing } from '../../../../domain/laundry/ironing.ts';
+import { minutesText, tumbleText } from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { LoadPart, LoadStep } from './LoadStep.tsx';
 
 /** How long it takes, and which turn of the dryer it is. */

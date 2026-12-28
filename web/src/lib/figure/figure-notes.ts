@@ -1,5 +1,5 @@
 // What is written beside the figure: the ruler on the left and the fit of each part on the right.
-import type { FitRow } from '../../../../shared/logic.ts';
+import type { FitRow } from '../../../../domain/clothes/fit.ts';
 import type { Landmarks } from './body.ts';
 import type { DrawnGarment } from './garment.ts';
 import { format } from './paths.ts';

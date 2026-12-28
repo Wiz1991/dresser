@@ -1,5 +1,5 @@
 // What is still in doubt about something that is not in the wardrobe yet.
-import type { Draft, Item, Source } from '../../../../../shared/types.ts';
+import type { Draft, Item, Source } from '../../../../../domain/types.ts';
 
 /** Asked first, in this order. */
 const FIRST_ASKED = ['type', 'name', 'colour', 'brand', 'size'];

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Fibre } from '../../../../../shared/types.ts';
+import type { Fibre } from '../../../../../domain/types.ts';
 import { NumberInput, TextInput } from '../../../components/TextInput.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';

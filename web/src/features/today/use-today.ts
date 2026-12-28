@@ -1,14 +1,10 @@
 import { useMemo, useState } from 'react';
-import {
-  type Ctx,
-  type Outfit,
-  outfitOf,
-  type Planned,
-  pieces,
-  slot,
-  wday,
-} from '../../../../shared/logic.ts';
-import type { Item, Outing, Slot } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Ctx } from '../../../../domain/outfits/context.ts';
+import { type Outfit, outfitOf, pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { wday } from '../../../../domain/time.ts';
+import type { Item, Outing, Slot } from '../../../../domain/types.ts';
 import {
   findChosenTab,
   findCurrentKey,

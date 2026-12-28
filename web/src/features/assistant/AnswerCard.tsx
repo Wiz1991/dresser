@@ -1,11 +1,16 @@
 // What stands under an answer: a trip with its days, an event with its outfit, garments, what was done with a way back, and "Which one?" with pictures to tap.
 
 import { useMemo, useState } from 'react';
-import { cap } from '../../../../shared/clothes/names.ts';
-import { DAY, OCC, pieces, shortName, upcoming, weatherAt } from '../../../../shared/logic.ts';
-import type { ChatCard } from '../../../../shared/types.ts';
-import { type ChatAsk, type ChatDone, type Item } from '../../../../shared/types.ts';
-import { dryOf, type Wash, washes } from '../../../../shared/washing.ts';
+import { cap, shortName } from '../../../../domain/clothes/names.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { dryOf } from '../../../../domain/laundry/wash-words.ts';
+import { type Wash, washes } from '../../../../domain/laundry/washes.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { upcoming } from '../../../../domain/planning/timeline.ts';
+import { weatherAt } from '../../../../domain/planning/weather.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { ChatCard } from '../../../../domain/types.ts';
+import { type ChatAsk, type ChatDone, type Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';

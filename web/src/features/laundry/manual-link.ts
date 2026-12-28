@@ -1,4 +1,4 @@
-import type { Machine } from '../../../../shared/types.ts';
+import type { Machine } from '../../../../domain/types.ts';
 
 /** Where the manual says it: the file on this server, opened at that page. */
 export function linkToManual(

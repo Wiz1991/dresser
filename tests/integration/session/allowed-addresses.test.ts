@@ -1,8 +1,8 @@
 // Who may come in: only the addresses in OWNER_EMAIL and ALLOWED_EMAILS, decided on the server alone.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { OWNER } from '../../../server/core/user.ts';
-import { oneTime } from '../../../server/modules/session/auth.ts';
+import { OWNER } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
+import { oneTime } from '../../../server/features/session/auth.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';

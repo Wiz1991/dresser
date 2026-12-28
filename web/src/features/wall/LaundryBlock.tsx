@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import type { Item, State } from '../../../../shared/types.ts';
-import { tumbleText } from '../../../../shared/washing.ts';
+import { tumbleText } from '../../../../domain/laundry/wash-words.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { productPicturePrompt } from '../../../server/modules/pictures/product-picture.prompt.ts';
+import { productPicturePrompt } from '../../../server/features/pictures/product-picture.prompt.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 describe('the words for a product picture', () => {

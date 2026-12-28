@@ -1,4 +1,4 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 
 /** A test for what was typed, or nothing when nothing was. */
 export function createSearch(query: string): ((item: Item) => boolean) | null {

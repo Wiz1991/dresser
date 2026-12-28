@@ -1,5 +1,7 @@
-import { type Ctx, type Outfit, SLOT_NAMES } from '../../../../shared/logic.ts';
-import type { Item, Slot } from '../../../../shared/types.ts';
+import { SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
+import type { Ctx } from '../../../../domain/outfits/context.ts';
+import type { Outfit } from '../../../../domain/outfits/outfit.ts';
+import type { Item, Slot } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { date, statusText } from '../../lib/words.ts';
 import { PieceSheet } from './GarmentChoices.tsx';

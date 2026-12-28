@@ -1,5 +1,5 @@
 // What is still on its way: pictures being sent, garments being read, and pictures that need a decision first.
-import type { Draft } from '../../../../shared/types.ts';
+import type { Draft } from '../../../../domain/types.ts';
 import { allowShot, listSlots, type QueuedGarment, useQueue } from './photo-queue/index.ts';
 import { needsDecision } from './photos/shot-words.ts';
 

@@ -1,5 +1,5 @@
-import { slot } from '../../../../shared/logic.ts';
-import type { Body, GarmentFit, GarmentType, Item } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { Body, GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
 import { completeBody } from './body.ts';
 import { FONT } from './figure-notes.ts';
 import { type FlatKey, listFlatParts } from './flat-parts.ts';

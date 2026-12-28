@@ -1,6 +1,6 @@
 // What the search for clothes knows beyond the finds themselves: the style it saw, what it learned, and the last run.
 import { useEffect, useState } from 'react';
-import type { FindsInfo } from '../../../shared/types.ts';
+import type { FindsInfo } from '../../../domain/types.ts';
 import { api } from './api.ts';
 import { useApp } from './store.tsx';
 

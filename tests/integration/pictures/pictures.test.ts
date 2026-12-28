@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { drawIfNeeded } from '../../../server/modules/capture/which-picture.ts';
-import { tidyPictures } from '../../../server/modules/pictures/pictures.routes.ts';
-import type { FlatLay, Item, PictureCall, State, TryOn } from '../../../shared/types.ts';
+import type { FlatLay, Item, PictureCall, State, TryOn } from '../../../domain/types.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { drawIfNeeded } from '../../../server/features/capture/order-product-picture.ts';
+import { tidyPictures } from '../../../server/features/pictures/pictures.routes.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, type Look, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, type Odd, startFakePictures } from '../../fakes/pictures.ts';
@@ -30,8 +30,8 @@ const VARS = [
 ];
 const start = async (db: string) => {
   const { build } = await import('../../../server/app.ts');
-  const { core } = await import('../../../server/modules/wardrobe/wardrobe.routes.ts');
-  const { images } = await import('../../../server/modules/pictures/pictures.routes.ts');
+  const { core } = await import('../../../server/features/wardrobe/wardrobe.routes.ts');
+  const { images } = await import('../../../server/features/pictures/pictures.routes.ts');
   r = await build({ db, dir, quiet: true, modules: [core, images] });
 };
 const call = async (method: any, url: string, body?: unknown, c = cookie) => {

@@ -1,8 +1,8 @@
 // What the assistant is told with every message, and what it can look up when it needs more.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { manualFile } from '../../../server/modules/laundry/machine.ts';
-import type { Item, Machine, Plan, Trip } from '../../../shared/types.ts';
+import type { Item, Machine, Plan, Trip } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
+import { manualFile } from '../../../server/features/laundry/machine.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { MACHINE, manualPdf } from '../../fakes/machine.ts';
 import { messagesOf, say } from '../../fixtures/conversation.ts';

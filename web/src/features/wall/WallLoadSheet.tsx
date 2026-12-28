@@ -2,9 +2,10 @@
 
 import { clsx } from 'clsx';
 import { useState } from 'react';
-import { dryText } from '../../../../shared/logic.ts';
-import { type Item } from '../../../../shared/types.ts';
-import { changed, settingOf, type Wash } from '../../../../shared/washing.ts';
+import { dryText } from '../../../../domain/laundry/availability.ts';
+import { settingOf } from '../../../../domain/laundry/wash-words.ts';
+import { changed, type Wash } from '../../../../domain/laundry/washes.ts';
+import { type Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Checkbox } from '../../components/ui/checkbox.tsx';

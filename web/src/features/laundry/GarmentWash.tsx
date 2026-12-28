@@ -1,5 +1,6 @@
-import type { Item } from '../../../../shared/types.ts';
-import { dryOf, settingText, washes } from '../../../../shared/washing.ts';
+import { dryOf, settingText } from '../../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../../domain/laundry/washes.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
 

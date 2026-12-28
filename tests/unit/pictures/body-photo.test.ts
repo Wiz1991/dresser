@@ -2,8 +2,8 @@
 
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { photoFaults, photoProblems } from '../../../server/modules/pictures/try-on/body-photo.ts';
-import { framePhoto } from '../../../server/modules/pictures/try-on/person-photo.ts';
+import { photoFaults, photoProblems } from '../../../server/features/pictures/try-on/body-photo.ts';
+import { framePhoto } from '../../../server/features/pictures/try-on/person-photo.ts';
 import { posed } from '../../fakes/drawn.ts';
 
 const BODY_POSES = ['front', 'threequarter', 'side', 'back'] as const;

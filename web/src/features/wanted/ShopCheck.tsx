@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
-import { itemFrom } from '../../../../shared/clothes/item-from.ts';
-import { ctxOf, kindOf, outfits, pieces, slot, TYPES } from '../../../../shared/logic.ts';
-import { sameColour } from '../../../../shared/stylist.ts';
+import { itemFrom } from '../../../../domain/clothes/item-from.ts';
+import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { kindOf } from '../../../../domain/clothes/names.ts';
+import { outfits } from '../../../../domain/outfits/build-outfits.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { sameColour } from '../../../../domain/stylist/tones.ts';
 import {
   type GarmentFit,
   type GarmentType,
   type Item,
   type ShopPage,
   type State,
-} from '../../../../shared/types.ts';
+} from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';

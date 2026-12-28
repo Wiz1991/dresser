@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { clothDeltaE, lab } from '../../../server/modules/capture/colour-space.ts';
-import { matchColour } from '../../../server/modules/pictures/cloth-colour.ts';
+import { clothDeltaE, lab } from '../../../server/features/capture/colour-space.ts';
+import { matchColour } from '../../../server/features/pictures/cloth-colour.ts';
 import { shirt } from '../../fakes/drawn.ts';
 
 /** The colour in the middle of the chest, or lower down. */

@@ -1,4 +1,4 @@
-import type { Slot } from '../../../../shared/types.ts';
+import type { Slot } from '../../../../domain/types.ts';
 import { SearchField } from '../../components/SearchField.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { type ClothesView, toggleIn } from './clothes-view.ts';

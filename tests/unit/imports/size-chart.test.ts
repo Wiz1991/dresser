@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { readChart, sizeChart } from '../../../server/modules/imports/size-chart.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { readChart, sizeChart } from '../../../server/features/imports/size-chart.ts';
 
 const JUMPER_CHART = `Product measurements (cm)
 Size\tS\tM\tL

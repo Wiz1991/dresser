@@ -1,15 +1,11 @@
 // What of the wardrobe is shown and in which order: search, kind, filters and sorting.
-import {
-  convert,
-  DAY,
-  hsl,
-  info,
-  SLOT_NAMES,
-  slot,
-  TYPES,
-  where,
-} from '../../../../shared/logic.ts';
-import type { Item, Slot, State } from '../../../../shared/types.ts';
+
+import { hsl } from '../../../../domain/clothes/colour.ts';
+import { info, SLOT_NAMES, slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { where } from '../../../../domain/laundry/availability.ts';
+import { convert } from '../../../../domain/prices.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Item, Slot, State } from '../../../../domain/types.ts';
 import { type Family, family } from '../../lib/colour.ts';
 import { canCheckFit, findReference, judgeFit } from '../../lib/fitcheck/index.ts';
 import { formatPrice } from '../../lib/price.ts';

@@ -1,6 +1,6 @@
 // Things to say that come from what is really there.
-import { DAY } from '../../../../shared/logic.ts';
-import type { GarmentType, State } from '../../../../shared/types.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { GarmentType, State } from '../../../../domain/types.ts';
 
 export interface Example {
   text: string;

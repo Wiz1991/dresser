@@ -1,5 +1,5 @@
 // Trousers, shorts and leggings, and the lower half of a jumpsuit.
-import type { GarmentType } from '../../../../shared/types.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
 import { shadeColour } from '../art/colour.ts';
 import type { Landmarks } from './body.ts';
 import type { DrawnGarment, GarmentInput } from './garment.ts';

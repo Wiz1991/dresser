@@ -1,10 +1,10 @@
 // A plan of the day in the panel: when it is, what is in the way of it, and its pieces.
 
 import { type ReactNode } from 'react';
-import type { Planned } from '../../../../shared/logic.ts';
-import { OCC } from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
-import { type Plan, type Slot } from '../../../../shared/types.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import type { Item, State } from '../../../../domain/types.ts';
+import { type Plan, type Slot } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';

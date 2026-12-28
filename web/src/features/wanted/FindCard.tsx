@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Deal, Refusal } from '../../../../shared/types.ts';
+import type { Deal, Refusal } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 
 import { Button } from '../../components/ui/button.tsx';

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { findShownPhoto } from '../../lib/garment.ts';
 import { isCalm } from '../../lib/motion/play.ts';
 import { type GarmentView, listViews } from './garment-views.ts';

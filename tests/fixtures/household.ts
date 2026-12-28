@@ -2,8 +2,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Dresser } from '../../server/core/context.ts';
-import { pretend } from '../../server/core/user.ts';
+import type { Dresser } from '../../server/context.ts';
+import { pretend } from '../../server/current-user.ts';
 import { withEnv } from './environment.ts';
 import { type Client, clientWith, cookieIn } from './requests.ts';
 import { OWNER_EMAIL, signIn } from './session.ts';

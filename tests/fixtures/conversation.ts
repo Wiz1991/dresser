@@ -1,5 +1,5 @@
 // Talks to the assistant the way the web app does, and takes the answer apart.
-import type { ChatDone, ChatMessage } from '../../shared/types.ts';
+import type { ChatDone, ChatMessage } from '../../domain/types.ts';
 import type { TestDresser } from './dresser.ts';
 
 interface Reply {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useWide } from '../lib/wide.ts';
+import { useWide } from '../lib/use-is-wide.ts';
 import { TopBar } from './TopBar.tsx';
 import { Button } from './ui/button.tsx';
 import { Icon, type IconName } from './ui/Icon.tsx';

@@ -1,15 +1,15 @@
 // Measuring pictures of clothes and people, on drawn ones.
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { deltaE, type Lab, lab } from '../../../server/modules/capture/colour-space.ts';
-import type { Check } from '../../../server/modules/pictures/check.ts';
-import { matchColour } from '../../../server/modules/pictures/cloth-colour.ts';
-import { plainCut } from '../../../server/modules/pictures/plain-ground.ts';
-import { photoProblems } from '../../../server/modules/pictures/try-on/body-photo.ts';
-import { drift } from '../../../server/modules/pictures/try-on/drift.ts';
-import { framePhoto } from '../../../server/modules/pictures/try-on/person-photo.ts';
-import { hemAt } from '../../../server/modules/pictures/try-on/try-on.prompt.ts';
-import type { GarmentType } from '../../../shared/types.ts';
+import type { GarmentType } from '../../../domain/types.ts';
+import { deltaE, type Lab, lab } from '../../../server/features/capture/colour-space.ts';
+import type { Check } from '../../../server/features/pictures/check.ts';
+import { matchColour } from '../../../server/features/pictures/cloth-colour.ts';
+import { plainCut } from '../../../server/features/pictures/plain-ground.ts';
+import { photoProblems } from '../../../server/features/pictures/try-on/body-photo.ts';
+import { drift } from '../../../server/features/pictures/try-on/check-result.ts';
+import { framePhoto } from '../../../server/features/pictures/try-on/person-photo.ts';
+import { hemAt } from '../../../server/features/pictures/try-on/try-on.prompt.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 

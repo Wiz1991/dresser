@@ -1,9 +1,9 @@
 // Labels and photos read with Claude, against the stand-in: what is doubted, nothing readable, and Claude being away.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LabelAnswer } from '../../../server/modules/capture/care-label/care-label.schema.ts';
-import { stopCutout } from '../../../server/modules/capture/cutout.ts';
-import type { Fibre, Item, ItemPhotos } from '../../../shared/types.ts';
+import type { Fibre, Item, ItemPhotos } from '../../../domain/types.ts';
+import type { LabelAnswer } from '../../../server/features/capture/care-label/care-label.schema.ts';
+import { stopCutout } from '../../../server/features/capture/cutout.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

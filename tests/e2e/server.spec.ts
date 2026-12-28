@@ -1,7 +1,8 @@
 // What does not depend on any screen: the container itself, its data, and the rules of its API. Runs once, not per screen size.
 import { randomBytes } from 'node:crypto';
-import { dryHours, where } from '../../shared/logic.ts';
-import type { State } from '../../shared/types.ts';
+import { where } from '../../domain/laundry/availability.ts';
+import { dryHours } from '../../domain/laundry/wash-time.ts';
+import type { State } from '../../domain/types.ts';
 import { docker, IMAGE } from './support/docker.ts';
 import { Dresser, itemIn, outingsIn } from './support/dresser.ts';
 import { asForm, garment } from './support/pictures.ts';

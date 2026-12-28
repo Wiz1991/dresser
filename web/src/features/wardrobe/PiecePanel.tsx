@@ -1,13 +1,13 @@
 // One piece in the second column: what it is, what to do with it now, and what it goes with. Its whole page is behind Details.
 import { useState } from 'react';
-import { OCC } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SidePanel } from '../../components/SidePanel.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { linkToGarment } from '../../lib/garment.ts';
 import { pictureOf } from '../../lib/motion/shared-picture.ts';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { GoesWith } from './GoesWith.tsx';
 import { LookPanel } from './LookPanel.tsx';
 import type { Look } from './looks.ts';

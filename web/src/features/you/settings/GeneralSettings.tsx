@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LANGUAGES, type Language, languageName } from '../../../../../shared/languages.ts';
+import { LANGUAGES, type Language, languageName } from '../../../../../domain/languages.ts';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../../lib/store.tsx';
 import { writeStored } from '../../../lib/stored.ts';

@@ -1,8 +1,12 @@
 // Whatever is in the basket, no label is ever broken: every rule is checked for every piece of 400 random baskets.
 import { describe, expect, it } from 'vitest';
-import { care, hsl } from '../../../shared/logic.ts';
-import type { Care, GarmentType, Item, Machine } from '../../../shared/types.ts';
-import { clothOf, heatOf, type Wash, washes, weigh } from '../../../shared/washing.ts';
+import { hsl } from '../../../domain/clothes/colour.ts';
+import { care } from '../../../domain/laundry/care.ts';
+import { clothOf } from '../../../domain/laundry/cloths.ts';
+import { heatOf } from '../../../domain/laundry/dryer.ts';
+import { type Wash, washes } from '../../../domain/laundry/washes.ts';
+import { weigh } from '../../../domain/laundry/weight.ts';
+import type { Care, GarmentType, Item, Machine } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
   idsOf,

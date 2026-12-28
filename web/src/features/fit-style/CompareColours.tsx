@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { TONES } from '../../../../shared/stylist.ts';
-import type { Tone } from '../../../../shared/types.ts';
-import { type Look } from '../../../../shared/types.ts';
+import { TONES } from '../../../../domain/stylist/tones.ts';
+import type { Tone } from '../../../../domain/types.ts';
+import { type Look } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { getMediaUrl } from '../../lib/garment.ts';

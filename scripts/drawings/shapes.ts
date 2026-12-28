@@ -1,5 +1,5 @@
 // Small helpers for the drawings of the chest of drawers. Sizes are in units of the drawing, 292 wide and 274 high.
-import type { Art } from '../../shared/types.ts';
+import type { Art } from '../../domain/types.ts';
 import { drawGarmentArt } from '../../web/src/lib/art/index.ts';
 
 export const FLOOR = 268;

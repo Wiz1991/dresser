@@ -1,4 +1,4 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { copyText } from '../../lib/copy-text.ts';

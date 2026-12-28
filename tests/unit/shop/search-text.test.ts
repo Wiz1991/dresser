@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '../../../server/core/store.ts';
-import { searchText } from '../../../server/modules/shop/finds/finds.prompt.ts';
-import type { SeenStyle } from '../../../server/modules/shop/finds/style-from-pictures.ts';
-import { whatToLookFor } from '../../../server/modules/shop/finds/what-to-look-for.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Settings } from '../../../shared/types.ts';
+import { sample } from '../../../domain/sample.ts';
+import type { Settings } from '../../../domain/types.ts';
+import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
+import { searchText } from '../../../server/features/shop/finds/finds.prompt.ts';
+import { whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
+import type { SeenStyle } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { NOW } from '../../fixtures/wardrobe.ts';
 
 const settings: Settings = {

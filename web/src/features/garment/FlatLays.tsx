@@ -1,8 +1,8 @@
 // A product picture made from the person's own photo. A faithful one is shown at once. One that is not sure waits until they have compared the two.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { hasShopPicture } from '../../../../shared/logic.ts';
-import type { FlatLay, Item } from '../../../../shared/types.ts';
+import { hasShopPicture } from '../../../../domain/clothes/names.ts';
+import type { FlatLay, Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';

@@ -1,8 +1,9 @@
 // One load of the machine: how to wash it, what could go wrong, and when it is dry.
 import { describe, expect, it } from 'vitest';
-import { DAY, dryText, dryWhen } from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { Item } from '../../../shared/types.ts';
+import { dryText, dryWhen } from '../../../domain/laundry/availability.ts';
+import { sample } from '../../../domain/sample.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { Item } from '../../../domain/types.ts';
 import { onDay, THURSDAY, TUESDAY, WEDNESDAY } from '../../fixtures/clock.ts';
 import { SAMPLE } from '../../fixtures/sample-clothes.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

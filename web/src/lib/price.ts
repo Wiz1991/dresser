@@ -1,6 +1,6 @@
 // Prices in the currency chosen in Settings.
-import { convert } from '../../../shared/logic.ts';
-import type { State } from '../../../shared/types.ts';
+import { convert } from '../../../domain/prices.ts';
+import type { State } from '../../../domain/types.ts';
 import { useApp } from './store.tsx';
 import { money } from './words.ts';
 

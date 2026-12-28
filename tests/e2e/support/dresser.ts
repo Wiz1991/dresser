@@ -1,5 +1,5 @@
 // One Dresser container per test, started from the built image exactly as compose.yaml runs it, plus a small client for its API.
-import type { Changed, Item, State } from '../../../shared/types.ts';
+import type { Changed, Item, State } from '../../../domain/types.ts';
 import { docker, IMAGE, LABEL, NAME_PREFIX, run } from './docker.ts';
 import { fakes, fromContainer } from './fakes.ts';
 import { pause, testZone } from './time.ts';

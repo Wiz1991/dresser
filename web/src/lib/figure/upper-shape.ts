@@ -1,6 +1,6 @@
 // The outline of everything worn on the upper body, worked out from its measurements.
-import { slot } from '../../../../shared/logic.ts';
-import type { GarmentType } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
 import type { Landmarks } from './body.ts';
 import { type GarmentInput, isShortLimb, makeShades, type Shades, stretchTo } from './garment.ts';
 import { clamp, mix, type Point } from './paths.ts';

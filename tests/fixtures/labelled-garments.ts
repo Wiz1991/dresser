@@ -1,5 +1,5 @@
 // Six invented garments with labels, as adding clothes writes them. The Google tee, the plain tee and the Oxford shirt are easy to confuse.
-import type { Item } from '../../shared/types.ts';
+import type { Item } from '../../domain/types.ts';
 
 const base: Omit<
   Item,

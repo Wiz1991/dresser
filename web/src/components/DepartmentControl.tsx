@@ -1,4 +1,4 @@
-import type { Settings } from '../../../shared/types.ts';
+import type { Settings } from '../../../domain/types.ts';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 
 type Department = Settings['dept'];

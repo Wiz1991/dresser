@@ -1,4 +1,4 @@
-import type { Art } from '../../../../shared/types.ts';
+import type { Art } from '../../../../domain/types.ts';
 import { addOpacity } from './colour.ts';
 import { GARMENTS } from './garments/index.ts';
 import { makeKit } from './kit.ts';

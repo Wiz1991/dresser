@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { InjectOptions } from 'fastify';
-import type { Dresser } from '../../server/core/context.ts';
-import type { ModuleName } from '../../server/modules/index.ts';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
+import type { Dresser } from '../../server/context.ts';
+import type { ModuleName } from '../../server/features/index.ts';
 import { signIn } from './session.ts';
 
 export interface StartOptions {
@@ -41,7 +41,7 @@ export async function startDresser(options: StartOptions = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'dresser-'));
   // loaded late, so that mocks and the environment of the test are in place
   const { build } = await import('../../server/app.ts');
-  const { MODULES } = await import('../../server/modules/index.ts');
+  const { MODULES } = await import('../../server/features/index.ts');
   const names: ModuleName[] = [...new Set<ModuleName>(['core', ...namesOf(options.modules)])];
   const server: Dresser = await build({
     db: options.onDisk ? join(dir, 'dresser.db') : ':memory:',

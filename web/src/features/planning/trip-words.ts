@@ -1,6 +1,7 @@
 // What the trip page, the week and the card in the conversation all say about a trip.
-import { OCC, type TripDay } from '../../../../shared/logic.ts';
-import type { Trip } from '../../../../shared/types.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import type { Trip } from '../../../../domain/types.ts';
 import { formatWeather } from './plan-words.ts';
 
 /** "8° to 14°". */

@@ -1,6 +1,6 @@
 // Finds the pages of a manual that speak about a question, without a model.
 import { describe, expect, it } from 'vitest';
-import { findPages } from '../../../server/modules/laundry/manual-pages.ts';
+import { findPages } from '../../../server/features/laundry/manual-pages.ts';
 
 const MANUAL = [
   'Contents. Safety, programmes, cleaning, faults.',

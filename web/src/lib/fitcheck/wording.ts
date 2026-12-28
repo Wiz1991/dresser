@@ -1,6 +1,7 @@
-import { kindOf, slot } from '../../../../shared/logic.ts';
-import type { GarmentType } from '../../../../shared/types.ts';
-import { listOf } from '../../../../shared/words.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { kindOf } from '../../../../domain/clothes/names.ts';
+import { listOf } from '../../../../domain/text.ts';
+import type { GarmentType } from '../../../../domain/types.ts';
 import { formatDifference, type Unit } from '../figure/units.ts';
 
 /** The same against the best-fitting piece. */

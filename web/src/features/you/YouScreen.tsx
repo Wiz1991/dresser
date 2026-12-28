@@ -1,7 +1,7 @@
 // #you. Everything about the person: sizes, style, photos of them with what they tried on, and the settings. A laptop has the list beside the page; on a phone #you is the list, with the settings below it.
 
 import { type ReactNode } from 'react';
-import { type TryOn } from '../../../../shared/types.ts';
+import { type TryOn } from '../../../../domain/types.ts';
 import { DepartmentControl } from '../../components/DepartmentControl.tsx';
 import { Page } from '../../components/Page.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
@@ -11,7 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { able } from '../../lib/words.ts';
 import { BodyForm } from '../body/BodyForm.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';

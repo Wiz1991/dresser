@@ -1,6 +1,7 @@
 // On which day to wash, so that something is clean in time.
 import { describe, expect, it } from 'vitest';
-import { DAY, HOUR, washOn } from '../../../shared/logic.ts';
+import { washOn } from '../../../domain/laundry/wash-time.ts';
+import { DAY, HOUR } from '../../../domain/time.ts';
 
 const [SUNDAY, MONDAY, TUESDAY, , THURSDAY, , SATURDAY] = [0, 1, 2, 3, 4, 5, 6];
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];

@@ -1,8 +1,8 @@
 // Finds in Wanted: a search through the shops for clothes that go with what is owned. It costs money, so it runs only when somebody presses the button.
 
 import { type KeyboardEvent, useState } from 'react';
-import type { FindsInfo } from '../../../../shared/types.ts';
-import { type Settings } from '../../../../shared/types.ts';
+import type { FindsInfo } from '../../../../domain/types.ts';
+import { type Settings } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';

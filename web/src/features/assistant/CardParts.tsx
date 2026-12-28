@@ -1,7 +1,7 @@
 // Parts that several cards share.
 
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 

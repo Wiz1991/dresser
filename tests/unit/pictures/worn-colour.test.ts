@@ -1,11 +1,11 @@
 // The colour of the clothes in a try-on, measured against the picture of each garment.
 import { describe, expect, test } from 'vitest';
+import type { Item } from '../../../domain/types.ts';
 import {
   checkWornColours,
   clothColour,
   inPlainSight,
-} from '../../../server/modules/pictures/worn-colour.ts';
-import type { Item } from '../../../shared/types.ts';
+} from '../../../server/features/pictures/worn-colour.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 
 const NAVY = '#2f4a78';

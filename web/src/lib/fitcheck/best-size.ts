@@ -1,5 +1,5 @@
-import type { FitRow } from '../../../../shared/logic.ts';
-import type { Body, GarmentFit, GarmentType, Item } from '../../../../shared/types.ts';
+import type { FitRow } from '../../../../domain/clothes/fit.ts';
+import type { Body, GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
 import { isBadRow, type Judged, judgeFit } from './judge.ts';
 
 export interface Sized {

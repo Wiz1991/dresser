@@ -1,15 +1,15 @@
 // Shops that show a garment on somebody: the picture of the garment alone is found when there is one, and made when there is none.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { as, OWNER } from '../../../server/core/user.ts';
-import { inColour, look, pick, siblings } from '../../../server/modules/imports/gallery.ts';
-import { runLift } from '../../../server/modules/imports/intake/lift-job.ts';
-import { garmentPicture } from '../../../server/modules/imports/product/garment-pictures.ts';
-import type { Product } from '../../../server/modules/imports/product/product-types.ts';
-import { liftPrompt } from '../../../server/modules/pictures/lift/lift.prompt.ts';
+import type { Draft } from '../../../domain/types.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { as, OWNER } from '../../../server/current-user.ts';
+import { inColour, look, pick, siblings } from '../../../server/features/imports/gallery.ts';
+import { runLift } from '../../../server/features/imports/intake/lift-job.ts';
+import { garmentPicture } from '../../../server/features/imports/product/garment-pictures.ts';
+import type { Product } from '../../../server/features/imports/product/product-types.ts';
+import { liftPrompt } from '../../../server/features/pictures/lift/lift.prompt.ts';
 import { Away } from '../../../server/storage/storage.ts';
-import type { Draft } from '../../../shared/types.ts';
 import type { Call } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';

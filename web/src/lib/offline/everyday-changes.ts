@@ -1,24 +1,24 @@
 // What can be done without a connection: the things people do every day with clothes they own. Everything else needs the server.
 
-import { changeId } from '../../../../shared/day/change-id.ts';
-import { comeHome } from '../../../../shared/day/come-home.ts';
-import { type Day, dayOf } from '../../../../shared/day/day.ts';
-import { type DayStore, type DayThings } from '../../../../shared/day/day-store.ts';
+import { changeId } from '../../../../domain/day/change-id.ts';
+import { type Day, dayOf } from '../../../../domain/day/day.ts';
+import { type DayStore, type DayThings } from '../../../../domain/day/day-store.ts';
 import {
   emptyMachine,
   markClean,
   setBasket,
   setStain,
   startWash,
-} from '../../../../shared/day/laundry.ts';
-import { changeOutfit, saveOutfit } from '../../../../shared/day/outfits.ts';
-import { withPatch } from '../../../../shared/day/patch.ts';
-import { changeTrip } from '../../../../shared/day/trips.ts';
-import { wearAtHome, wearOutfit } from '../../../../shared/day/wearing.ts';
-import { Fail } from '../../../../shared/fail.ts';
-import { wearingOf } from '../../../../shared/logic.ts';
-import type { State } from '../../../../shared/types.ts';
-import { type Outing, type Settings, type WearLog } from '../../../../shared/types.ts';
+} from '../../../../domain/day/laundry.ts';
+import { changeOutfit, saveOutfit } from '../../../../domain/day/outfits.ts';
+import { withPatch } from '../../../../domain/day/patch.ts';
+import { comeHome } from '../../../../domain/day/return-home.ts';
+import { changeTrip } from '../../../../domain/day/trips.ts';
+import { wearAtHome, wearOutfit } from '../../../../domain/day/wearing.ts';
+import { Fail } from '../../../../domain/fail.ts';
+import { wearingOf } from '../../../../domain/outfits/outfit.ts';
+import type { State } from '../../../../domain/types.ts';
+import { type Outing, type Settings, type WearLog } from '../../../../domain/types.ts';
 
 // The last known state, read and written with the same rules the server uses. So a change made without a connection looks at once the way it will look when the server has it.
 

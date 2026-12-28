@@ -1,9 +1,14 @@
 // What to wear and what to buy, chosen for one person.
 import { describe, expect, it } from 'vitest';
-import { forYou, gaps, outfits, slot } from '../../../shared/logic.ts';
-import { ideasFor } from '../../../shared/sample.ts';
-import { cutOf, toneOf, whyNotes } from '../../../shared/stylist.ts';
-import type { Look } from '../../../shared/types.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import { forYou } from '../../../domain/outfits/advice.ts';
+import { outfits } from '../../../domain/outfits/build-outfits.ts';
+import { gaps } from '../../../domain/outfits/gaps.ts';
+import { ideasFor } from '../../../domain/sample.ts';
+import { whyNotes } from '../../../domain/stylist/judge.ts';
+import { cutOf } from '../../../domain/stylist/rules.ts';
+import { toneOf } from '../../../domain/stylist/tones.ts';
+import type { Look } from '../../../domain/types.ts';
 import {
   aPerson,
   aProfile,

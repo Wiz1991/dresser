@@ -1,5 +1,5 @@
 // Which machine it is. Until its programmes are known, what is needed for that stands here too.
-import type { Machine } from '../../../../shared/types.ts';
+import type { Machine } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import {
   DropdownMenu,

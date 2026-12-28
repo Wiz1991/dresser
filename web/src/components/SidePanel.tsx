@@ -1,7 +1,7 @@
 // The second column: what was tapped in the list beside it. Without room for two columns the same thing is a sheet over the page.
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useAssistant } from '../features/assistant/assistant-store.ts';
-import { useWide } from '../lib/wide.ts';
+import { useWide } from '../lib/use-is-wide.ts';
 import { Button } from './ui/button.tsx';
 import { Icon } from './ui/Icon.tsx';
 import { Sheet, SheetInPlace } from './ui/Sheet.tsx';

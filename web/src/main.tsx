@@ -1,7 +1,7 @@
 import './theme.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
-import { turnPage } from './app/turn-page.ts';
+import { turnPage } from './app/page-transition.ts';
 import { watchInstall } from './lib/install.tsx';
 import { watchBrowserSwipes } from './lib/motion/browser-swipe.ts';
 import { watchPictures } from './lib/motion/shared-picture.ts';

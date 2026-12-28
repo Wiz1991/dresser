@@ -10,7 +10,7 @@ import {
   notClothes,
   sizeIn,
   typeOf,
-} from '../../../server/modules/wardrobe/garment-words.ts';
+} from '../../../server/features/wardrobe/garment-words.ts';
 
 describe('the name of a garment', () => {
   it.each([

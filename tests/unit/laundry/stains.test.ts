@@ -1,14 +1,9 @@
 // A stain on a garment: what to do before the wash, and that no dryer sets it.
 import { describe, expect, it } from 'vitest';
-import type { Item } from '../../../shared/types.ts';
-import {
-  dryOf,
-  type Stain,
-  stainOf,
-  treatmentOf,
-  washes,
-  withStain,
-} from '../../../shared/washing.ts';
+import { type Stain, stainOf, treatmentOf, withStain } from '../../../domain/laundry/stains.ts';
+import { dryOf } from '../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
+import type { Item } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { inBasket, madeOf, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

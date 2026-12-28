@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { dryText } from '../../../../shared/logic.ts';
-import type { State } from '../../../../shared/types.ts';
+import { dryText } from '../../../../domain/laundry/availability.ts';
+import type { State } from '../../../../domain/types.ts';
 import { time } from '../../lib/words.ts';
 import { findDeadlines, listRuns, type Run, sortIntoLoads } from '../laundry/loads.ts';
 import { findRunEnd } from '../laundry/run-text.ts';

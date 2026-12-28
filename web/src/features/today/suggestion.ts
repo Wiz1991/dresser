@@ -1,29 +1,25 @@
 // What to wear. Which style is asked for, which clothes can be chosen, and which outfit is shown.
+
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
+import { OCCASIONS } from '../../../../domain/clothes/occasions.ts';
+import { availability } from '../../../../domain/laundry/availability.ts';
+import type { Ctx } from '../../../../domain/outfits/context.ts';
 import {
-  type Answer,
-  after,
-  answer,
-  availability,
-  type Ctx,
-  ctxOf,
-  DAY,
-  HOUR,
   look,
-  OCCASIONS,
   type Outfit,
   outfitOf,
-  type Planned,
   pieces,
   resting,
   type Scored,
-  SLOTS,
-  slot,
-  type TripDay,
   upper,
-  wday,
-  weatherAt,
-} from '../../../../shared/logic.ts';
-import type { Item, Occasion, Plan, Slot, State, Trip } from '../../../../shared/types.ts';
+} from '../../../../domain/outfits/outfit.ts';
+import { type Answer, answer } from '../../../../domain/outfits/suggest-outfit.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { ctxOf, weatherAt } from '../../../../domain/planning/weather.ts';
+import { DAY, HOUR, wday } from '../../../../domain/time.ts';
+import type { Item, Occasion, Plan, Slot, State, Trip } from '../../../../domain/types.ts';
 import { findCurrentTrip, findTripDay } from '../planning/current-trip.ts';
 import type { Session, SlotIds } from './suggestion-session.ts';
 

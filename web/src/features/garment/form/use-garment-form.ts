@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { itemFrom } from '../../../../../shared/clothes/item-from.ts';
-import type { Item, Source } from '../../../../../shared/types.ts';
+import { itemFrom } from '../../../../../domain/clothes/item-from.ts';
+import type { Item, Source } from '../../../../../domain/types.ts';
 
 type SourcedField = keyof Item['src'];
 

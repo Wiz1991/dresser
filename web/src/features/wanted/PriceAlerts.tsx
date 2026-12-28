@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Watch } from '../../../../shared/types.ts';
+import type { Watch } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';

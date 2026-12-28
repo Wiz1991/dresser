@@ -1,6 +1,6 @@
 // "Do not machine wash" must never end up in the machine, whatever a shop page says.
 import { describe, expect, it } from 'vitest';
-import { careIn } from '../../../server/modules/wardrobe/care-words.ts';
+import { careIn } from '../../../server/features/wardrobe/care-words.ts';
 
 describe('washing words on a shop page', () => {
   it.each([

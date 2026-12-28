@@ -1,5 +1,5 @@
-import { SLOT_NAMES, slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { statusText } from '../../lib/words.ts';

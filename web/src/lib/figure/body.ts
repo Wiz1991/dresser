@@ -1,4 +1,4 @@
-import type { Body } from '../../../../shared/types.ts';
+import type { Body } from '../../../../domain/types.ts';
 import { clamp, drawWhole, mix, type Point } from './paths.ts';
 
 export type Department = 'men' | 'women' | 'any';

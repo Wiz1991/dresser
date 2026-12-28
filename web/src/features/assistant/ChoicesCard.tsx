@@ -1,7 +1,7 @@
 // Buttons to answer the assistant with. One question is answered with a tap; several are asked one after the other and sent together.
 
 import { Questionnaire } from '@shadcn/react/questionnaire';
-import type { ChatCard, Item } from '../../../../shared/types.ts';
+import type { ChatCard, Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';

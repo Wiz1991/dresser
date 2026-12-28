@@ -1,10 +1,10 @@
 // The manual of a washing machine: which pages are worth reading, and how two readings of them become one.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { apart } from '../../../server/core/isolate.ts';
-import { names } from '../../../server/modules/laundry/machine-job.ts';
-import { pagesFor } from '../../../server/modules/laundry/manual-reader/manual-reader.agent.ts';
-import type { Read } from '../../../server/modules/laundry/manual-reader/manual-reader.schema.ts';
-import { settle } from '../../../server/modules/laundry/manual-reader/settle-readings.ts';
+import { names } from '../../../server/features/laundry/machine-job.ts';
+import { pagesFor } from '../../../server/features/laundry/manual-reader/manual-reader.agent.ts';
+import type { Read } from '../../../server/features/laundry/manual-reader/manual-reader.schema.ts';
+import { settle } from '../../../server/features/laundry/manual-reader/merge-readings.ts';
+import { apart } from '../../../server/jobs/child-process.ts';
 import { manualPdf, PROGRAMMES, READING } from '../../fakes/machine.ts';
 
 /** The words on each page of the manual. */

@@ -1,6 +1,6 @@
 // Measuring the colours of a person in a photo.
 import { describe, expect, it } from 'vitest';
-import { coloursAt } from '../../../server/modules/style/colours-in-photo.ts';
+import { coloursAt } from '../../../server/features/style/colours-in-photo.ts';
 import { aHead, colourDistance, EYE, HAIR, SKIN, SPOTS } from '../../fixtures/head.ts';
 
 describe('The colours at some spots of a photo', () => {

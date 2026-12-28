@@ -1,7 +1,8 @@
 // The words of a care label decide how the laundry is sorted, washed and dried.
 import { describe, expect, it } from 'vitest';
-import type { Item } from '../../../shared/types.ts';
-import { dryOf, washes } from '../../../shared/washing.ts';
+import { dryOf } from '../../../domain/laundry/wash-words.ts';
+import { washes } from '../../../domain/laundry/washes.ts';
+import type { Item } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { aCareLabel, anItem } from '../../fixtures/wardrobe.ts';
 

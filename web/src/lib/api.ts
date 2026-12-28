@@ -1,4 +1,4 @@
-import type { ApiError } from '../../../shared/types.ts';
+import type { ApiError } from '../../../domain/types.ts';
 export class ApiFail extends Error {
   code: string;
   status: number;

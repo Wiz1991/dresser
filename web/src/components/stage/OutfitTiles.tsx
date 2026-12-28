@@ -1,6 +1,6 @@
 // The pieces of an outfit, large. The picture is the button: a tap swaps that piece.
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { cn } from '../../lib/cn.ts';
 import { MovingGrid } from '../../lib/motion/moving.tsx';
 import { pictureOf } from '../../lib/motion/shared-picture.ts';

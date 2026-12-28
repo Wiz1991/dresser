@@ -1,4 +1,4 @@
-import type { Item, TryOn } from '../../../../shared/types.ts';
+import type { Item, TryOn } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { go } from '../../lib/route.ts';

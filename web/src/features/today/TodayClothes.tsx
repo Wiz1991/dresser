@@ -1,5 +1,7 @@
-import { dryWhen, forYou, outfitName, pieces, styling } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { dryWhen } from '../../../../domain/laundry/availability.ts';
+import { forYou, styling } from '../../../../domain/outfits/advice.ts';
+import { outfitName, pieces } from '../../../../domain/outfits/outfit.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { AddTile, OutfitGrid, OutfitTile } from '../../components/stage/OutfitTiles.tsx';
 import { StageMessage } from '../../components/stage/StageMessage.tsx';
 import { StyleTabs } from '../../components/stage/StyleTabs.tsx';
@@ -9,7 +11,7 @@ import { describeGarment } from '../../lib/garment.ts';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { statusText, wornNote } from '../../lib/words.ts';
-import { explainNothing } from './nothing-to-wear.ts';
+import { explainNothing } from './no-outfit-message.ts';
 import { type Suggestion } from './suggestion.ts';
 import type { Today, View } from './use-today.ts';
 

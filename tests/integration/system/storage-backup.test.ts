@@ -6,14 +6,14 @@ import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { as, OWNER } from '../../../server/core/user.ts';
+import { as, OWNER } from '../../../server/current-user.ts';
 import {
   copies,
   nightly,
   openCopy,
-} from '../../../server/modules/system/backup/database-copies.ts';
-import { exportZip } from '../../../server/modules/system/backup/export.ts';
-import { restoreZip } from '../../../server/modules/system/backup/restore.ts';
+} from '../../../server/features/system/backup/database-copies.ts';
+import { exportZip } from '../../../server/features/system/backup/export.ts';
+import { restoreZip } from '../../../server/features/system/backup/restore.ts';
 import type { FakeS3 } from '../../fakes/s3.ts';
 import {
   ANN,

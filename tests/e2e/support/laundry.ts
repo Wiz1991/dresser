@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
-import { upcoming } from '../../../shared/logic.ts';
-import type { State } from '../../../shared/types.ts';
-import type { Wash } from '../../../shared/washing.ts';
+import type { Wash } from '../../../domain/laundry/washes.ts';
+import { upcoming } from '../../../domain/planning/timeline.ts';
+import type { State } from '../../../domain/types.ts';
 import { findDeadlines, sortIntoLoads } from '../../../web/src/features/laundry/loads.ts';
 import { button } from './controls.ts';
 import { WORDS } from './words.ts';

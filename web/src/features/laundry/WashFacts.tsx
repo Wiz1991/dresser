@@ -1,13 +1,13 @@
 // What to set on the machine and the dryer, as a list. The largest text, because it is read at the machine.
 import type { ReactNode } from 'react';
+import type { Setting } from '../../../../domain/laundry/programmes.ts';
 import {
   degrees,
   minutesText,
-  type Setting,
   settingOf,
   settingText,
-  type Wash,
-} from '../../../../shared/washing.ts';
+} from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
 import { keepTimesTogether } from '../planning/load-words.ts';

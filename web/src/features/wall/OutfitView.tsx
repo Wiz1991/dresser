@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import { DAY } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { StyleTabs } from '../../components/stage/StyleTabs.tsx';
 import { showTab } from '../../components/stage/style-tabs.ts';
 import { Button } from '../../components/ui/button.tsx';

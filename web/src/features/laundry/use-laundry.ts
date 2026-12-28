@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { upcoming } from '../../../../shared/logic.ts';
+import { upcoming } from '../../../../domain/planning/timeline.ts';
 import { useLiveState, useNow } from '../planning/use-live-state.ts';
 import { listEntries } from './laundry-entries.ts';
 import { findDeadlines, listRuns, listWornPile, type Run, sortIntoLoads } from './loads.ts';

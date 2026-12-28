@@ -1,6 +1,6 @@
 // The tablet on the wall: pairing it, what it may do, and using it all day.
 import type { Page } from '@playwright/test';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
 import { button, exactButton, undo } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';

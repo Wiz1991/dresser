@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { time } from '../../lib/words.ts';
 import { summariseWeather } from '../weather/forecast.ts';

@@ -1,4 +1,4 @@
-import type { Draft, Item } from '../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';

@@ -1,24 +1,16 @@
 // What the stylist says about one garment on one person: colour, build, age, and what they told it.
 import { describe, expect, it } from 'vitest';
-import { ideas } from '../../../shared/sample.ts';
-import {
-  contrastOf,
-  cutOf,
-  depthOf,
-  dressAge,
-  eyesOf,
-  guide,
-  judge,
-  type Person,
-  registerOf,
-  ruleName,
-  sameColour,
-  shapeOf,
-  TONES,
-  tailored,
-  toneOf,
-} from '../../../shared/stylist.ts';
-import type { Item, Settings } from '../../../shared/types.ts';
+import { ideas } from '../../../domain/sample.ts';
+import { registerOf } from '../../../domain/stylist/age-notes.ts';
+import { contrastOf, depthOf, eyesOf } from '../../../domain/stylist/colouring.ts';
+import { guide } from '../../../domain/stylist/guide.ts';
+import { judge } from '../../../domain/stylist/judge.ts';
+import { dressAge, type Person } from '../../../domain/stylist/person.ts';
+import { cutOf, ruleName } from '../../../domain/stylist/rules.ts';
+import { shapeOf } from '../../../domain/stylist/shape.ts';
+import { tailored } from '../../../domain/stylist/tailored.ts';
+import { sameColour, TONES, toneOf } from '../../../domain/stylist/tones.ts';
+import type { Item, Settings } from '../../../domain/types.ts';
 import {
   aPerson,
   FULL_BODY,

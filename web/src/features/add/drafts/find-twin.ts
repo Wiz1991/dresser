@@ -1,5 +1,8 @@
-import { asWritten, dressy, hsl, similar, slot } from '../../../../../shared/logic.ts';
-import type { Item } from '../../../../../shared/types.ts';
+import { hsl } from '../../../../../domain/clothes/colour.ts';
+import { dressy, slot } from '../../../../../domain/clothes/kinds.ts';
+import { asWritten } from '../../../../../domain/clothes/wording.ts';
+import { similar } from '../../../../../domain/outfits/gaps.ts';
+import type { Item } from '../../../../../domain/types.ts';
 import { family } from '../../../lib/colour.ts';
 
 export interface Twin {

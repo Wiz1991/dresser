@@ -1,13 +1,13 @@
 // Socks and underwear are not kept: nothing takes them in, and what is there from before is never seen and never lost.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { items } from '../../../server/core/schema.ts';
-import { identify } from '../../../server/modules/capture/identify.ts';
-import { notClothes, typeOf, unkept } from '../../../server/modules/wardrobe/garment-words.ts';
-import { namesUnkept } from '../../../shared/clothes/garment-words.ts';
-import { NOT_KEPT, TYPES } from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { GarmentType, Item } from '../../../shared/types.ts';
+import { namesUnkept } from '../../../domain/clothes/garment-words.ts';
+import { NOT_KEPT, TYPES } from '../../../domain/clothes/kinds.ts';
+import { sample } from '../../../domain/sample.ts';
+import type { GarmentType, Item } from '../../../domain/types.ts';
+import { items } from '../../../server/database/schema/index.ts';
+import { identify } from '../../../server/features/capture/identify.ts';
+import { notClothes, typeOf, unkept } from '../../../server/features/wardrobe/garment-words.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

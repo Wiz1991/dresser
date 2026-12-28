@@ -1,6 +1,9 @@
-import { after, DAY, isOnTrip, isTripOver, pack, type TripDay } from '../../../../shared/logic.ts';
-import { daysBetween } from '../../../../shared/time.ts';
-import type { Item, State, Trip } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import { isOnTrip, isTripOver } from '../../../../domain/planning/trip-rules.ts';
+import { pack } from '../../../../domain/planning/trips.ts';
+import { DAY, daysBetween } from '../../../../domain/time.ts';
+import type { Item, State, Trip } from '../../../../domain/types.ts';
 import type { useApp } from '../../lib/store.tsx';
 import { date } from '../../lib/words.ts';
 

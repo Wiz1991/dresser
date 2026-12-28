@@ -1,5 +1,5 @@
 // Finds from shops for tests. Name only what the test is about.
-import type { Deal } from '../../shared/types.ts';
+import type { Deal } from '../../domain/types.ts';
 import { anItem, NOW } from './wardrobe.ts';
 
 let count = 0;

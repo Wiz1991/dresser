@@ -1,7 +1,7 @@
 // The stylist: looks at the photos of the person and at the clothes they wear most, and says what works on them. Only when asked.
 
 import { type ReactNode, useState } from 'react';
-import type { Item, State } from '../../../../shared/types.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Button } from '../../components/ui/button.tsx';

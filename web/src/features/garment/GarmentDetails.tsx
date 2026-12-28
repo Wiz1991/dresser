@@ -1,8 +1,10 @@
 // The page of a garment without the frame around it: what stands where on a laptop and on a phone.
 
 import { useMemo, useState } from 'react';
-import { compare, fit, OCC, similar } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { compare, fit } from '../../../../domain/clothes/fit.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { similar } from '../../../../domain/outfits/gaps.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { GarmentThumbnails } from '../../components/GarmentThumbnails.tsx';

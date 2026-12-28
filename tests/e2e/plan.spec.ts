@@ -1,7 +1,9 @@
 // The week, events and trips. They are made and changed by talking to the assistant.
 import type { Locator, Page } from '@playwright/test';
-import { pack, upcoming, washTasks } from '../../shared/logic.ts';
-import type { State } from '../../shared/types.ts';
+import { upcoming } from '../../domain/planning/timeline.ts';
+import { pack } from '../../domain/planning/trips.ts';
+import { washTasks } from '../../domain/planning/wash-tasks.ts';
+import type { State } from '../../domain/types.ts';
 import {
   leaveAssistant,
   openAssistant,

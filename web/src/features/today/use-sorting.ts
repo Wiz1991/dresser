@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { after, wday } from '../../../../shared/logic.ts';
-import type { Item, Outing } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { wday } from '../../../../domain/time.ts';
+import type { Item, Outing } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
 export type Destination = 'worn' | 'basket';

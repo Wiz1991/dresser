@@ -1,10 +1,10 @@
 // The way from photos to the wardrobe, without models or a key: what a fresh install does.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stopCutout } from '../../../server/modules/capture/cutout.ts';
-import { join } from '../../../server/modules/capture/join-facts.ts';
-import { tidyOldPictures } from '../../../server/modules/capture/unused-pictures.ts';
-import type { Draft, Item } from '../../../shared/types.ts';
+import type { Draft, Item } from '../../../domain/types.ts';
+import { stopCutout } from '../../../server/features/capture/cutout.ts';
+import { join } from '../../../server/features/capture/merge-facts.ts';
+import { tidyOldPictures } from '../../../server/features/capture/unused-pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 

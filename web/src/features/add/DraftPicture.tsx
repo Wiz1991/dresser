@@ -1,5 +1,5 @@
 // The picture of something that is not in the wardrobe yet.
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { drawGarment, findShownPhoto, getMediaUrl } from '../../lib/garment.ts';

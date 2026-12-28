@@ -1,4 +1,4 @@
-import type { Integration, Settings } from '../../../../../shared/types.ts';
+import type { Integration, Settings } from '../../../../../domain/types.ts';
 
 /** Which accounts and addresses are connected. Never the passwords themselves. */
 export interface Connections {

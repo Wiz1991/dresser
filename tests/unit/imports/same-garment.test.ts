@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSameGarment } from '../../../server/modules/imports/intake/order-line-job.ts';
+import { isSameGarment } from '../../../server/features/imports/intake/order-line-job.ts';
 
 describe('a page found for something that was ordered', () => {
   const JUMPER = { name: 'Merino crew neck jumper', type: 'knit' as const };

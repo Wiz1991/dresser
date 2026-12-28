@@ -1,9 +1,9 @@
 // Flat measurements of one garment, with a drawing that shows where the tape goes.
 
 import { useState } from 'react';
-import { kindOf } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
-import { type GarmentFit, type GarmentType } from '../../../../shared/types.ts';
+import { kindOf } from '../../../../domain/clothes/names.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { type GarmentFit, type GarmentType } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';

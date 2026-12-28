@@ -1,17 +1,17 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import type { Media } from '../../../server/core/media.ts';
-import { studioPrompt } from '../../../server/modules/pictures/try-on/studio.prompt.ts';
+import { STUDIO_POSES } from '../../../domain/photos/studio.ts';
+import type { Item } from '../../../domain/types.ts';
+import { studioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
 import {
   cutOf,
   cutWords,
   sizeWords,
   tryPrompt,
-} from '../../../server/modules/pictures/try-on/try-on.prompt.ts';
-import { clothCloseup } from '../../../server/modules/pictures/try-ons.ts';
-import { blank } from '../../../server/modules/wardrobe/garment-fields.ts';
-import { STUDIO_POSES } from '../../../shared/studio.ts';
-import type { Item } from '../../../shared/types.ts';
+} from '../../../server/features/pictures/try-on/try-on.prompt.ts';
+import { clothCloseup } from '../../../server/features/pictures/try-ons.ts';
+import { blank } from '../../../server/features/wardrobe/garment-fields.ts';
+import type { Media } from '../../../server/storage/media.ts';
 import { photoForAnother } from '../../../web/src/features/try-on/try-ons.ts';
 
 const garment = (more: Partial<Item>): Item => ({ ...blank(1), name: 'T-shirt', ...more });

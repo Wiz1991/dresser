@@ -1,7 +1,7 @@
 // What was tapped on Today in this session: the style, and pieces that were swapped. It lives here, so Today and the wall agree and nothing is lost by visiting another screen. A new day starts clean.
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
-import type { Occasion, Slot } from '../../../../shared/types.ts';
+import type { Occasion, Slot } from '../../../../domain/types.ts';
 
 /** Garments by the slot they are in. `null`: that slot is left out. */
 export type SlotIds = Partial<Record<Slot, string | null>>;

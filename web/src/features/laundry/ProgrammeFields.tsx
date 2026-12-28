@@ -1,8 +1,8 @@
 // The fields of the form for one programme. What could not be read for certain is marked "Check".
 
 import type { ReactNode } from 'react';
-import type { Action, Dryness, Fabric, Machine, Programme } from '../../../../shared/types.ts';
-import { degrees } from '../../../../shared/washing.ts';
+import { degrees } from '../../../../domain/laundry/wash-words.ts';
+import type { Action, Dryness, Fabric, Machine, Programme } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';

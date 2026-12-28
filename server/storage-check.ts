@@ -1,7 +1,7 @@
 // Says where pictures and other files are kept, and tries it: writes a small file, reads it back, lists it, copies it and deletes it.
 //   docker compose exec dresser node server/storage-check.ts
-import { DATA } from './core/db.ts';
-import { type Moving, openFiles } from './storage/moving.ts';
+import { DATA } from './database/db.ts';
+import { type Moving, openFiles } from './storage/move-to-bucket.ts';
 import type { Away } from './storage/storage.ts';
 
 function whereItIs(files: Moving) {

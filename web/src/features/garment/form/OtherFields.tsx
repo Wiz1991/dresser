@@ -1,4 +1,4 @@
-import { lookOf } from '../../../../../shared/logic.ts';
+import { lookOf } from '../../../../../domain/clothes/names.ts';
 import { TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';

@@ -1,5 +1,5 @@
 // The verdict on a photo before it is sent: light, sharpness, framing and the colour of the light.
-import type { CheckResult, PhotoCheck } from '../../../../shared/types.ts';
+import type { CheckResult, PhotoCheck } from '../../../../domain/types.ts';
 import { type Found, findGarment } from './garment-finder.ts';
 import { checkCast, checkLight, isTooDark, type Light, measureLight } from './light.ts';
 import { type Box, clamp, halvePicture, type Px, toGrey } from './pixels.ts';

@@ -10,7 +10,7 @@ import {
   quoted,
 } from '../../../server/ai/language.ts';
 import { choices } from '../../../server/ai/models.ts';
-import { as, OWNER } from '../../../server/core/user.ts';
+import { as, OWNER } from '../../../server/current-user.ts';
 import { type FakeAI, type Service, startFakeAI } from '../../fakes/ai.ts';
 import { pdf } from '../../fakes/rig.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

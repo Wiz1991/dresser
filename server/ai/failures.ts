@@ -1,7 +1,7 @@
 // When a service refuses or stays away: what it said, and what that means for the person.
 import { APICallError, RetryError } from 'ai';
-import type { Dresser } from '../core/context.ts';
-import { Fail } from '../core/store.ts';
+import { Fail } from '../../domain/fail.ts';
+import type { Dresser } from '../context.ts';
 import { type Chosen, rememberTurnedDown } from './models.ts';
 
 /** Said to people wherever something needs a service that this deployment does not have. */

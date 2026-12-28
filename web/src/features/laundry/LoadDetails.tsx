@@ -1,9 +1,11 @@
 // One wash that waits, as one does it at the machine: what to set, then each piece with how to prepare and dry it.
 
 import { type ReactNode, useState } from 'react';
-import { dryText, isWorn, loadOf } from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
-import { canTreatStain, changed, type Wash, washes } from '../../../../shared/washing.ts';
+import { dryText, isWorn } from '../../../../domain/laundry/availability.ts';
+import { loadOf } from '../../../../domain/laundry/loads.ts';
+import { canTreatStain } from '../../../../domain/laundry/stains.ts';
+import { changed, type Wash, washes } from '../../../../domain/laundry/washes.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList, Reveal } from '../../lib/motion/moving.tsx';

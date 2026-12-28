@@ -1,8 +1,8 @@
 // The sentence that says what a garment looks like, and the styles it fits. Both are written from its picture after it was added.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { lookOf } from '../../../shared/logic.ts';
-import type { Item } from '../../../shared/types.ts';
+import { lookOf } from '../../../domain/clothes/names.ts';
+import type { Item } from '../../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

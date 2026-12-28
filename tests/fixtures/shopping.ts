@@ -1,7 +1,7 @@
 // The app with everything that turns a shop, an email or a receipt into drafts. The shop and the model are stand-ins.
 import { afterEach } from 'vitest';
-import type { ModuleName } from '../../server/modules/index.ts';
-import type { Draft } from '../../shared/types.ts';
+import type { Draft } from '../../domain/types.ts';
+import type { ModuleName } from '../../server/features/index.ts';
 import { startFakeAI } from '../fakes/ai.ts';
 import { startFakeShop } from '../fakes/shop.ts';
 import { startDresser } from './dresser.ts';

@@ -1,5 +1,5 @@
-import { slot } from '../../../../shared/logic.ts';
-import type { GarmentFit, GarmentType } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import type { GarmentFit, GarmentType } from '../../../../domain/types.ts';
 
 export type FlatKey = keyof GarmentFit;
 interface FlatPart {

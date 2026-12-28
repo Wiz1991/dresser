@@ -1,4 +1,4 @@
-import { type Draft } from '../../../../shared/types.ts';
+import { type Draft } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';

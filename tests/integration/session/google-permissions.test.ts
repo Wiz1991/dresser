@@ -1,7 +1,7 @@
 // Letting Dresser read order emails and the calendar at Google, from the button to the clothes and plans, and taking it back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { as, OWNER, pretend } from '../../../server/core/user.ts';
+import { as, OWNER, pretend } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
 import { type Account, startGoogle } from '../../fakes/google.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

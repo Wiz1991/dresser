@@ -1,7 +1,11 @@
 // Try-ons and the clothes in them.
-import { answer, ctxOf, type Outfit, outfitName, pieces, slot } from '../../../../shared/logic.ts';
-import { isStudioPhoto } from '../../../../shared/studio.ts';
-import type { Item, State, TryOn } from '../../../../shared/types.ts';
+
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { type Outfit, outfitName, pieces } from '../../../../domain/outfits/outfit.ts';
+import { answer } from '../../../../domain/outfits/suggest-outfit.ts';
+import { isStudioPhoto } from '../../../../domain/photos/studio.ts';
+import { ctxOf } from '../../../../domain/planning/weather.ts';
+import type { Item, State, TryOn } from '../../../../domain/types.ts';
 
 export const toOutfit = (items: Item[]): Outfit =>
   Object.fromEntries(items.map(item => [slot(item), item]));

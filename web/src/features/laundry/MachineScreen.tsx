@@ -1,8 +1,8 @@
 // The washing machine, the dryer and the wash days: everything about washing that is set once. Programmes that could not be read for certain ask to be checked.
 
 import { useEffect, useState } from 'react';
-import type { Programme } from '../../../../shared/types.ts';
-import { type Machine } from '../../../../shared/types.ts';
+import type { Programme } from '../../../../domain/types.ts';
+import { type Machine } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -14,7 +14,7 @@ import { Switch } from '../../components/ui/switch.tsx';
 import { cn } from '../../lib/cn.ts';
 import { useList } from '../../lib/list.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { FindMachine } from './FindMachine.tsx';
 import { MachineSection, type MachineSectionProps } from './MachineSection.tsx';
 import { ManualForm } from './ManualForm.tsx';

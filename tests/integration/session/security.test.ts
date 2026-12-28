@@ -2,7 +2,7 @@
 import { type AddressInfo, connect } from 'node:net';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneTime } from '../../../server/modules/session/auth.ts';
+import { oneTime } from '../../../server/features/session/auth.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { aPhoto } from '../../fixtures/photo.ts';

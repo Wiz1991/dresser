@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { linkToGarment } from '../../lib/garment.ts';
 import { sortCoatDown } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';

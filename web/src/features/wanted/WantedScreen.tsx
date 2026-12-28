@@ -1,8 +1,8 @@
 // #wardrobe-wanted. Things that are not owned yet: does this one from a shop fit and go with the rest, prices being watched, and what is to be replaced.
 
 import { useMemo, useState } from 'react';
-import { slot } from '../../../../shared/logic.ts';
-import { type Deal, type Item, type State, type Watch } from '../../../../shared/types.ts';
+import { slot } from '../../../../domain/clothes/kinds.ts';
+import { type Deal, type Item, type State, type Watch } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { PickGarmentSheet } from '../../components/PickGarmentSheet.tsx';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
@@ -17,7 +17,7 @@ import { linkToGarment } from '../../lib/garment.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { go } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { able } from '../../lib/words.ts';
 import { FindsSection } from './FindsSection.tsx';
 import { isBroken, PriceAlertSheet, WatchCard } from './PriceAlerts.tsx';

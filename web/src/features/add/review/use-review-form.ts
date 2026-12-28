@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Draft, Item } from '../../../../../shared/types.ts';
+import type { Draft, Item } from '../../../../../domain/types.ts';
 import { useBusy } from '../../../lib/use-busy.ts';
 import { hasValue, listDoubts } from '../drafts/draft-doubts.ts';
 import { linkToReview, suggestName } from '../drafts/draft-words.ts';

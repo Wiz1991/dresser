@@ -1,28 +1,21 @@
 // The rules must hold for any wardrobe, not just the sample one. So most tests here use wardrobes put together at random, the same ones on every run.
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  type Avail,
-  after,
-  answer,
-  availability,
-  DAY,
-  gaps,
-  HOUR,
-  OCCASIONS,
-  outfitName,
-  pack,
-  pieces,
-  type Scored,
-  slot,
-  styleOf,
-  styling,
-  TYPES,
-  turnaround,
-  upcoming,
-  washTasks,
-} from '../../../shared/logic.ts';
-import { sample } from '../../../shared/sample.ts';
-import type { GarmentType, Item, Occasion } from '../../../shared/types.ts';
+import { after } from '../../../domain/clothes/cloth.ts';
+import { slot, TYPES } from '../../../domain/clothes/kinds.ts';
+import { OCCASIONS } from '../../../domain/clothes/occasions.ts';
+import { styleOf } from '../../../domain/clothes/wardrobe-style.ts';
+import { type Avail, availability } from '../../../domain/laundry/availability.ts';
+import { turnaround } from '../../../domain/laundry/wash-time.ts';
+import { styling } from '../../../domain/outfits/advice.ts';
+import { gaps } from '../../../domain/outfits/gaps.ts';
+import { outfitName, pieces, type Scored } from '../../../domain/outfits/outfit.ts';
+import { answer } from '../../../domain/outfits/suggest-outfit.ts';
+import { upcoming } from '../../../domain/planning/timeline.ts';
+import { pack } from '../../../domain/planning/trips.ts';
+import { washTasks } from '../../../domain/planning/wash-tasks.ts';
+import { sample } from '../../../domain/sample.ts';
+import { DAY, HOUR } from '../../../domain/time.ts';
+import type { GarmentType, Item, Occasion } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem, aTrip } from '../../fixtures/wardrobe.ts';
 

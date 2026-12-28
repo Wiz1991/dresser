@@ -4,8 +4,8 @@ import {
   type NewNotice,
   notify,
   unnotify,
-} from '../../../server/modules/notifications/notifications.ts';
-import { updateReminders } from '../../../server/modules/planning/reminders.ts';
+} from '../../../server/features/notifications/notifications.ts';
+import { updateReminders } from '../../../server/features/planning/reminders.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

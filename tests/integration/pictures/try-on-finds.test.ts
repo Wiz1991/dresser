@@ -4,16 +4,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { tidyPictures } from '../../../server/modules/pictures/pictures.routes.ts';
-import type { Deal, Item, State, TryOn } from '../../../shared/types.ts';
+import type { Deal, Item, State, TryOn } from '../../../domain/types.ts';
+import type { Dresser } from '../../../server/context.ts';
+import { tidyPictures } from '../../../server/features/pictures/pictures.routes.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
 import { startFakePrices } from '../../fakes/prices.ts';
 import { signIn } from '../../fixtures/session.ts';
 
-const { findClothes } = await import('../../../server/modules/shop/finds/finds.agent.ts');
+const { findClothes } = await import('../../../server/features/shop/finds/finds.agent.ts');
 let r: Dresser;
 let dir: string;
 let cookie = '';
@@ -45,10 +45,10 @@ const state = async () => (await call('GET', '/api/state')).body as State;
 const start = async () => {
   const { build } = await import('../../../server/app.ts');
   const m = await Promise.all([
-    import('../../../server/modules/wardrobe/wardrobe.routes.ts'),
-    import('../../../server/modules/shop/shop.routes.ts'),
-    import('../../../server/modules/pictures/pictures.routes.ts'),
-    import('../../../server/modules/system/system.routes.ts'),
+    import('../../../server/features/wardrobe/wardrobe.routes.ts'),
+    import('../../../server/features/shop/shop.routes.ts'),
+    import('../../../server/features/pictures/pictures.routes.ts'),
+    import('../../../server/features/system/system.routes.ts'),
   ]);
   r = await build({
     db: join(dir, 'dresser.db'),
@@ -195,7 +195,7 @@ test('a new find is shown on the person with their own clothes around it, and pa
 test('a drawing cannot be worn: with one piece missing a photo the find is shown alone', async () => {
   await me();
   await photos();
-  const own = (await import('../../../server/modules/shop/finds/what-to-look-for.ts'))
+  const own = (await import('../../../server/features/shop/finds/search-ideas.ts'))
     .whatToLookFor(r.store.all('item'), r.store.settings())
     .find(w => /trousers/i.test(w.item.name))!.with;
   r.store.change(() => r.store.put('item', { ...r.store.need('item', own[0]), photos: {} }));

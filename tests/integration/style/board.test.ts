@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as, OWNER } from '../../../server/core/user.ts';
-import type { Look, StyleRule } from '../../../shared/types.ts';
+import type { Look, StyleRule } from '../../../domain/types.ts';
+import { as, OWNER } from '../../../server/current-user.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { aPin, type FakePinterest, startFakePinterest } from '../../fakes/pinterest.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

@@ -1,7 +1,9 @@
 import { clsx } from 'clsx';
 import { useMemo } from 'react';
-import { after, OCC, SLOT_NAMES, slot } from '../../../../shared/logic.ts';
-import type { Item, Outing } from '../../../../shared/types.ts';
+import { after } from '../../../../domain/clothes/cloth.ts';
+import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
+import { OCC } from '../../../../domain/clothes/occasions.ts';
+import type { Item, Outing } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';

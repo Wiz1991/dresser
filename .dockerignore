@@ -6,7 +6,7 @@
 !vite.config.ts
 !LICENSE
 !server
-!shared
+!domain
 !web
 !scripts
 scripts/*.sh

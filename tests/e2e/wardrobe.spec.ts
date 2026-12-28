@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
-import type { ItemStatus } from '../../shared/types.ts';
+import type { ItemStatus } from '../../domain/types.ts';
 import { button, exactButton, mainView, undo } from './support/controls.ts';
 import { asForm } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';

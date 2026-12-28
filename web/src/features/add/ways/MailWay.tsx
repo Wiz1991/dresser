@@ -1,6 +1,6 @@
 // Order emails: connect the mailbox, choose how far back, look for clothes.
 import { useEffect, useState } from 'react';
-import type { Draft, Integration } from '../../../../../shared/types.ts';
+import type { Draft, Integration } from '../../../../../domain/types.ts';
 import { ConnectGoogle } from '../../../components/ConnectGoogle.tsx';
 import { GmailMark } from '../../../components/GoogleMarks.tsx';
 import { Button } from '../../../components/ui/button.tsx';

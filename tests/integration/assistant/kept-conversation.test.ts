@@ -1,8 +1,8 @@
 // What becomes of a conversation: it is kept for each person, an answer goes on without the page, and none of it is in the log.
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { ChatMessage } from '../../../shared/types.ts';
+import type { ChatMessage } from '../../../domain/types.ts';
+import { as } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   chunksIn,

@@ -1,6 +1,6 @@
 // AI comes with the deployment. This says at the start what is set up, and forgets what earlier versions kept about it for each person.
-import type { Dresser, Module } from '../core/context.ts';
-import { me } from '../core/user.ts';
+import type { Dresser, Module } from '../context.ts';
+import { me } from '../current-user.ts';
 import { report, where } from './abilities.ts';
 
 /** What earlier versions kept, when each person had keys of their own. */

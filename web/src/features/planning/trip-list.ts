@@ -1,6 +1,9 @@
 // The packing list as text, for paper and for the clipboard.
-import { pieces, SLOT_NAMES, slot, type TripDay } from '../../../../shared/logic.ts';
-import type { Item, Trip } from '../../../../shared/types.ts';
+
+import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
+import { pieces } from '../../../../domain/outfits/outfit.ts';
+import type { TripDay } from '../../../../domain/planning/packing.ts';
+import type { Item, Trip } from '../../../../domain/types.ts';
 import { date } from '../../lib/words.ts';
 import { formatDateSpan, formatWeather, nameInSentence } from './plan-words.ts';
 import { getBasicId, type Suitcase } from './suitcase.ts';

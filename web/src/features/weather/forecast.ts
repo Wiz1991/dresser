@@ -1,6 +1,6 @@
 // What a forecast says about now and the rest of the day, in words.
-import { HOUR } from '../../../../shared/logic.ts';
-import type { Forecast, Hour } from '../../../../shared/types.ts';
+import { HOUR } from '../../../../domain/time.ts';
+import type { Forecast, Hour } from '../../../../domain/types.ts';
 import { describeSky, isSnow } from './sky-kinds.ts';
 
 const LEAST_RAIN_MM = 0.2;
