@@ -104,6 +104,8 @@ What happened to a piece after wearing it: on again tomorrow, back with the worn
 
 One outfit of today. There can be several: work, dinner, at home. The last one without `end` is on now.
 
+- `passed`: pieces that were offered or worn first and left for this outfit. Komoda learns from them when the outfit is put away.
+
 ### Tone
 
 Colour families, coarse enough to say aloud.
@@ -169,6 +171,7 @@ A side of the person that they photograph themselves.
 ### Settings
 
 - `warm`: personal clo offset, learned from feedback
+- `likes`: -4 to 4 for each piece, learned from what was worn instead of what. Fades with each new choice
 
 ### Draft
 

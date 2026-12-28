@@ -19,6 +19,7 @@ export interface Session {
   tab: 'home' | 'out' | null;
   lock: SlotIds;
   seen: string[];
+  passed: string[];
   pin: Pin | null;
 }
 
@@ -29,15 +30,16 @@ export const startSession = (day: string): Session => ({
   tab: null,
   lock: {},
   seen: [],
+  passed: [],
   pin: null,
 });
 
-const useStored = create<Session>(() => startSession(''));
-const getSession = useStored.getState;
-export const updateSession = (change: Partial<Session>) => useStored.setState(change);
+export const useStoredSession = create<Session>(() => startSession(''));
+const getSession = useStoredSession.getState;
+export const updateSession = (change: Partial<Session>) => useStoredSession.setState(change);
 
 export const askAgain = (change: Partial<Session> = {}) =>
-  updateSession({ lock: {}, seen: [], pin: null, ...change });
+  updateSession({ lock: {}, seen: [], passed: [], pin: null, ...change });
 
 export function showWhatIsOn(asked: Session) {
   const session = getSession();
@@ -49,12 +51,12 @@ export function showWhatIsOn(asked: Session) {
 }
 
 export function useSession(day: string): Session {
-  const current = useStored();
+  const current = useStoredSession();
   const clean = useMemo(() => startSession(day), [day]);
 
   useEffect(() => {
     if (getSession().day !== day) {
-      useStored.setState(startSession(day), true);
+      useStoredSession.setState(startSession(day), true);
     }
   }, [day]);
 

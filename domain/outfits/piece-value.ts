@@ -8,6 +8,8 @@ import { DAY } from '../time.ts';
 import type { Item } from '../types.ts';
 import { getWantedStyle, type OutfitContext } from './context.ts';
 
+const MOST_HABIT = 0.4;
+
 export function getDressinessValue(item: Item, context: OutfitContext) {
   const requested = getWantedStyle(context);
   const above = getDressiness(item) - requested.f;
@@ -35,9 +37,17 @@ export function getRecencyValue(item: Item, context: OutfitContext) {
 }
 
 export function getLikedValue(item: Item, context: OutfitContext) {
-  const learned = Math.max(-1.2, Math.min(1.2, (context.likes?.[item.id] ?? 0) * 0.25));
+  const learned = Math.max(-1.6, Math.min(1.6, (context.likes?.[item.id] ?? 0) * 0.4));
   const isForDates = context.occ === 'smartcasual' && item.tags?.some(tag => /^dates?$/i.test(tag));
   return learned + (isForDates ? 0.55 : 0);
+}
+
+export function getHabitValue(item: Item, context: OutfitContext) {
+  const times = (context.log ?? []).filter(
+    entry => entry.at <= context.now && entry.occ === context.occ && entry.ids.includes(item.id),
+  ).length;
+
+  return (MOST_HABIT * times) / (times + 3);
 }
 
 function getLuggageValue(item: Item, { packed, light }: OutfitContext) {
@@ -77,6 +87,7 @@ export function getPieceValue(item: Item, context: OutfitContext): PieceValue {
     value:
       (isCore ? getDressinessValue(item, context) + freshness : 0) +
       getLikedValue(item, context) +
+      getHabitValue(item, context) +
       (context.person ? getSuitability(item, context.person) : 0) +
       getLuggageValue(item, context),
     warmth: getWarmth(item),

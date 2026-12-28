@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { learnChoice } from '../../../domain/day/learn-choice.ts';
 import { getLoad } from '../../../domain/laundry/loads.ts';
 import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
 import type { OutfitContext } from '../../../domain/outfits/context.ts';
@@ -108,15 +109,75 @@ describe('a piece that was put on again', () => {
 describe('how a day felt', () => {
   it('is kept by a later tap, and by undoing that tap', async () => {
     await wear(whiteTee, indigoJeans);
-    await comeBack({ feel: 'cold', like: 1 });
+    await comeBack({ feel: 'cold' });
     const [entry] = (await dresser.state()).log;
-    expect(entry).toMatchObject({ feel: 'cold', like: 1 });
+    expect(entry).toMatchObject({ feel: 'cold' });
 
     const tap = await dresser.post('/api/piece', { id: indigoJeans, to: 'basket' });
     expect((await dresser.state()).log).toEqual([entry]);
 
     await dresser.post(`/api/undo/${tap.body.undo}`);
     expect((await dresser.state()).log).toEqual([entry]);
+  });
+});
+
+describe('what somebody likes', () => {
+  const likes = async () => (await dresser.state()).settings.likes;
+
+  const wearInsteadOf = (ids: string[], passed: string[]) =>
+    dresser.post('/api/wear', { ids, passed });
+
+  it('is learned from what was passed over, once the outfit was worn', async () => {
+    await wearInsteadOf([whiteTee, indigoJeans, trainers], [stripedTee, indigoJeans]);
+    expect(await likes()).toEqual({});
+
+    await comeBack();
+
+    expect(await likes()).toEqual({ [whiteTee]: 1, [stripedTee]: -1 });
+  });
+
+  it('is learned once, also when the outfit is put away twice', async () => {
+    await wearInsteadOf([whiteTee, indigoJeans], [stripedTee]);
+    const [{ id }] = await outfitsToday();
+    await comeBack();
+    await comeBack({ outing: id });
+
+    expect(await likes()).toEqual({ [whiteTee]: 1, [stripedTee]: -1 });
+  });
+
+  it('is learned from a piece that was changed after getting dressed', async () => {
+    await wear(whiteTee, indigoJeans);
+    await changeInto(whiteTee, chinos);
+    await comeBack();
+
+    expect(await likes()).toEqual({ [chinos]: 1, [indigoJeans]: -1 });
+  });
+
+  it('is not learned from a piece that got dirty', async () => {
+    await wear(whiteTee, indigoJeans);
+    await dresser.post('/api/piece', { id: whiteTee, to: 'basket' });
+    await changeInto(stripedTee, indigoJeans);
+    await comeBack();
+
+    expect(await likes()).toEqual({});
+  });
+
+  it('is not learned from an outfit that was put on by mistake or taken as it was', async () => {
+    await wearInsteadOf([whiteTee, indigoJeans], [stripedTee]);
+    await dresser.post('/api/wear/cancel');
+    await wear(whiteTee, indigoJeans);
+    await comeBack();
+
+    expect(await likes()).toEqual({});
+  });
+
+  it('fades when other choices are made', async () => {
+    await wearInsteadOf([whiteTee, indigoJeans], [stripedTee]);
+    await comeBack();
+    await wearInsteadOf([navyJumper, blackJeans], [chinos]);
+    await comeBack();
+
+    expect((await likes())[stripedTee]).toBeCloseTo(-0.95);
   });
 });
 
@@ -193,6 +254,50 @@ describe('what is suggested', () => {
     const [best] = buildOutfits(twoPairs, forStyle('casual'), { n: 1 });
 
     expect(best.o.bottom!.id).toBe('pile');
+  });
+
+  it('has no jeans any more after they were passed over for some days', () => {
+    const isJeans = (item?: Item) => item?.type === 'jeans';
+    let likes: Record<string, number> = {};
+
+    const ask = () => buildOutfits(wardrobe, forStyle('casual', { likes }), { n: 12 });
+    const jeansFirst = wardrobe.filter(isJeans);
+    const chinosOnly = wardrobe.filter(item => item.id === chinos);
+    expect(ask().some(({ o }) => isJeans(o.bottom))).toBe(true);
+
+    for (let day = 0; day < 4; day++) {
+      likes = learnChoice(likes, chinosOnly, jeansFirst);
+    }
+
+    expect(
+      ask()
+        .slice(0, 3)
+        .some(({ o }) => isJeans(o.bottom)),
+    ).toBe(false);
+  });
+
+  it('comes closer to what is worn often in that style', () => {
+    const shoes = wardrobe.find(item => item.id === trainers)!;
+
+    const twoPairs = [
+      ...wardrobe.filter(item => getSlot(item) !== 'shoes'),
+      { ...shoes, id: 'first' },
+      { ...shoes, id: 'second' },
+    ];
+
+    const wornIn = (occasion: Occasion) =>
+      [3, 6, 9].map(days => ({
+        id: `w${days}`,
+        at: now - days * DAY,
+        ids: ['second'],
+        occ: occasion,
+      }));
+
+    const bestShoes = (worn: Occasion) =>
+      buildOutfits(twoPairs, forStyle('casual', { log: wornIn(worn) }), { n: 1 })[0].o.shoes!.id;
+
+    expect(bestShoes('casual')).toBe('second');
+    expect(bestShoes('smart')).toBe('first');
   });
 
   it.each([indigoJeans, chinos])('takes what is to be worn again before everything (%s)', id => {

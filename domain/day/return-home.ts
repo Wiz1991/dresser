@@ -1,22 +1,20 @@
 import { AppError } from '../app-error.ts';
 import { getStatusAfterWearing } from '../clothes/cloth.ts';
-import type { Did, Outing, Settings } from '../types.ts';
+import type { Did, Outing } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
 
 const WARMTH_STEP = 0.08;
 const MOST_WARMTH = 0.6;
-const MOST_LIKES = 4;
 
 interface ComingHome {
   outing?: string;
   to?: Record<string, Did | 'wash'>;
   feel?: 'cold' | 'right' | 'warm';
-  like?: 1 | -1;
 }
 
 export function comeHome(store: DayStore, day: Day, answers: ComingHome) {
-  const { outing: outingId, to = {}, feel, like } = answers;
+  const { outing: outingId, to = {}, feel } = answers;
   const today = day.today();
   const outing = outingId ? today.find(({ id }) => id === outingId) : day.current(today);
 
@@ -35,23 +33,23 @@ export function comeHome(store: DayStore, day: Day, answers: ComingHome) {
     }
   }
 
-  day.finish(outing, { ...(feel && { feel }), ...(like && { like }) });
+  day.finish(outing, { ...(feel && { feel }) });
   day.saveToday(today);
-  learnFrom(store, outing.ids, { feel, like });
+  learnWarmth(store, feel);
 
   if (!day.current(today)) {
     day.home();
   }
 }
 
-function comeHomeLate(store: DayStore, day: Day, { to = {}, feel, like }: ComingHome) {
+function comeHomeLate(store: DayStore, day: Day, { to = {}, feel }: ComingHome) {
   const answered = Object.keys(to).filter(itemId => store.get('item', itemId));
 
   for (const itemId of answered) {
     day.piece(itemId, toDid(to[itemId]));
   }
 
-  learnFrom(store, answered, { feel, like });
+  learnWarmth(store, feel);
 }
 
 const toDid = (told: Did | 'wash'): Did => (told === 'wash' ? 'basket' : told);
@@ -73,35 +71,12 @@ function putAwayAsTold(
   day.putAway(outing, itemId, isAlwaysAgain ? 'worn' : toDid(told), true);
 }
 
-function learnFrom(
-  store: DayStore,
-  ids: string[],
-  { feel, like }: Pick<ComingHome, 'feel' | 'like'>,
-) {
-  const { warm, likes } = store.getSettings();
-  const learned: Partial<Settings> = {};
-
-  if (feel && feel !== 'right') {
-    const step = feel === 'cold' ? WARMTH_STEP : -WARMTH_STEP;
-    learned.warm = within(MOST_WARMTH, warm + step);
+function learnWarmth(store: DayStore, feel: ComingHome['feel']) {
+  if (!feel || feel === 'right') {
+    return;
   }
 
-  if (like) {
-    learned.likes = withLikes(likes, ids, like);
-  }
-  if (Object.keys(learned).length) {
-    store.setSettings(learned);
-  }
+  const step = feel === 'cold' ? WARMTH_STEP : -WARMTH_STEP;
+  const warm = store.getSettings().warm + step;
+  store.setSettings({ warm: Math.max(-MOST_WARMTH, Math.min(MOST_WARMTH, warm)) });
 }
-
-function withLikes(likes: Settings['likes'], ids: string[], like: 1 | -1) {
-  const next = { ...likes };
-
-  for (const itemId of ids) {
-    next[itemId] = within(MOST_LIKES, (next[itemId] ?? 0) + like);
-  }
-
-  return next;
-}
-
-const within = (most: number, value: number) => Math.max(-most, Math.min(most, value));

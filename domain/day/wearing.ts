@@ -7,12 +7,13 @@ interface OutfitWorn {
   occ: Occasion;
   planId?: string;
   change?: boolean;
+  passed?: string[];
 }
 
-export function wearOutfit(day: Day, { ids, occ: occasion, planId, change }: OutfitWorn) {
-  const isChanged = change && day.change(ids);
+export function wearOutfit(day: Day, { change, ...outfit }: OutfitWorn) {
+  const isChanged = change && day.change(outfit.ids);
   if (!isChanged) {
-    day.wear(ids, occasion, planId);
+    day.wear(outfit);
   }
 }
 
