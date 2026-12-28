@@ -1,6 +1,6 @@
 # Code style
 
-Somebody new should be able to follow a change from top to bottom. `npm run lint` checks what is marked with ✓.
+Somebody new should be able to follow a change from top to bottom. `tests/unit/code-style.test.ts` checks what is marked with ✓, and `npm run format` fixes the layout.
 
 ## Reading
 
@@ -27,7 +27,7 @@ store.change(() => {
 
 ## Folders
 
-- Folders are named by subject: `laundry`, `outfits`, `storage`. ✓ None is called `shared`, `common`, `utils` or `helpers`.
+- Folders are named by subject: `laundry`, `outfits`, `storage`. ✓ None is called `shared`, `common`, `utils` or `helpers`, and no file either.
 - ✓ One folder for each feature and at most one level below it.
 - A file name is one to three words, not a sentence.
 - A file with a single user belongs in the file of that user, unless it is long.

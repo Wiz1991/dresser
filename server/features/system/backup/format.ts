@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { LANGUAGES } from '../../../../domain/languages.ts';
 import { LONGEST_MEMORY, MOST_MEMORIES } from '../../assistant/memory.ts';
-import { LIMITS } from './common.ts';
+import { LIMITS } from './limits.ts';
 import {
   anything,
   occasion,

@@ -1,10 +1,10 @@
+import { Tabs } from '@base-ui/react/tabs';
 import { useState } from 'react';
 import { Page } from '../../components/Page.tsx';
 import { TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { TopBar } from '../../components/TopBar.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
-import { Tabs } from '../../components/ui/tabs.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';

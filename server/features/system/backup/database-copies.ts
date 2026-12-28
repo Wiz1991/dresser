@@ -8,7 +8,7 @@ import { OWNER, runAsUser } from '../../../current-user.ts';
 import { isCopy } from '../../../storage/find-misplaced.ts';
 import type { MediaRow } from '../../../storage/media.ts';
 import { getFreeSpace, getTempFolder } from '../../../storage/temp-folder.ts';
-import { createNoSpaceError, MB } from './common.ts';
+import { createNoSpaceError, MB } from './limits.ts';
 
 const FOLDER = 'backups/';
 const NIGHTLY = 'dresser-';

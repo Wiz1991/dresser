@@ -15,7 +15,7 @@ import { getUserFolder } from '../../../storage/storage.ts';
 import { listMemories } from '../../assistant/memory.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
-import { CSV_FILE, DATA_FILE, MB, PICTURES_FOLDER, README_FILE } from './common.ts';
+import { CSV_FILE, DATA_FILE, MB, PICTURES_FOLDER, README_FILE } from './limits.ts';
 import { KINDS } from './records.ts';
 
 const BYTE_ORDER_MARK = '\ufeff';

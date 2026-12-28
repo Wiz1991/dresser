@@ -5,8 +5,8 @@ import * as yauzl from 'yauzl';
 import { AppError } from '../../../../domain/app-error.ts';
 import { isTracked } from '../../../../domain/clothes/kinds.ts';
 import { FILE_ENDINGS } from '../../../storage/media.ts';
-import { CSV_FILE, DATA_FILE, LIMITS, MB, PICTURES_FOLDER, README_FILE } from './common.ts';
 import { type Backup, backupFormat } from './format.ts';
+import { CSV_FILE, DATA_FILE, LIMITS, MB, PICTURES_FOLDER, README_FILE } from './limits.ts';
 
 const PICTURE_FILE = /^pictures\/(m[\w-]{6,40})\.(jpg|png|webp)$/;
 const PACKING_LEFTOVERS = /^__MACOSX\/|(^|\/)\.DS_Store$/;

@@ -15,9 +15,9 @@ import { getUserFolder } from '../../../storage/storage.ts';
 import { restoreMemories } from '../../assistant/memory.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
-import { createNoSpaceError, MB } from './common.ts';
 import { copyDatabase } from './database-copies.ts';
 import type { Backup } from './format.ts';
+import { createNoSpaceError, MB } from './limits.ts';
 import {
   type BackupFiles,
   checkPictures,

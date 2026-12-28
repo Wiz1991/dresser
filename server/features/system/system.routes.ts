@@ -12,9 +12,9 @@ import { PACKAGE_FILE } from '../../paths.ts';
 import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
 import { hasGmail } from '../imports/gmail.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
-import { LIMITS } from './backup/common.ts';
 import { nightly } from './backup/database-copies.ts';
 import { exportZip } from './backup/export.ts';
+import { LIMITS } from './backup/limits.ts';
 import { restoreZip } from './backup/restore.ts';
 import { CONNECTION_TESTS, CONNECTIONS } from './connection-tests.ts';
 
