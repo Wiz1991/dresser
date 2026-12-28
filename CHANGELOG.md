@@ -9,6 +9,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 - Check in Wanted looks for the size chart outside the product page too: the size guide of the shop, and when the server may search the web, the guide of the brand. The address is remembered, so a brand is searched for once. The result links to the guide it came from.
 - Charts that say which body a size is for are used. Each size is compared with your own measurements. Before, only charts that measure the garment counted, and most size guides do not.
 
+## [0.10.6] - 2026-12-28
+
 ### Changed
 
 - Your own photos no longer stand beside the product picture or the pictures of the shop. They open with "Your photos", on the page of a garment and while you check a new one. A photo that you chose as the main picture stays where it is.
@@ -406,6 +408,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.10.6]: https://github.com/Wiz1991/dresser/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/Wiz1991/dresser/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/Wiz1991/dresser/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/Wiz1991/dresser/compare/v0.10.2...v0.10.3
