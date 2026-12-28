@@ -3,7 +3,7 @@ import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { capitalise as startWithCapital } from '../../lib/words.ts';
+import { capitalise } from '../../lib/words.ts';
 import { describeFit } from '../fit/fit-note.ts';
 import { VerdictIcon } from '../fit/Verdict.tsx';
 
@@ -46,7 +46,7 @@ export function TryOnFit({ items, tried }: { items: Item[]; tried: TryOn }) {
           {changes.map(change => (
             <li key={change.name} className="flex items-start gap-2 [&>svg]:mt-0.5">
               <StateIcon state="warn" />
-              {startWithCapital((change.note || change.name).replace(/\.$/, ''))}
+              {capitalise((change.note || change.name).replace(/\.$/, ''))}
             </li>
           ))}
         </ul>

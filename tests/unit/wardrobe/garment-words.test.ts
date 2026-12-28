@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
 import { findColour, getColourHex } from '../../../server/features/wardrobe/colour-words.ts';
 import { parseFibres } from '../../../server/features/wardrobe/fabric-words.ts';
-import { parseGarmentWords as describeGarment } from '../../../server/features/wardrobe/garment-words.ts';
+import { parseGarmentWords } from '../../../server/features/wardrobe/garment-words.ts';
 import { findType, isNotClothing } from '../../../server/features/wardrobe/kind-words.ts';
 import { findPrices } from '../../../server/features/wardrobe/price-words.ts';
 import { findSize } from '../../../server/features/wardrobe/size-words.ts';
@@ -110,13 +110,13 @@ describe('colours', () => {
   });
 
   it('give a garment its swatch, and its name gives the type and the pattern', () => {
-    expect(describeGarment('Breton stripe tee', 'Ecru and navy')).toMatchObject({
+    expect(parseGarmentWords('Breton stripe tee', 'Ecru and navy')).toMatchObject({
       type: 'tee',
       pattern: 'stripe',
       hex: '#f3f2ee',
     });
 
-    expect(describeGarment('SPÓDNICA ZE SZTRUKSU W KRATĘ', 'Brązowy')).toMatchObject({
+    expect(parseGarmentWords('SPÓDNICA ZE SZTRUKSU W KRATĘ', 'Brązowy')).toMatchObject({
       type: 'skirt',
       pattern: 'check',
       texture: 'cord',

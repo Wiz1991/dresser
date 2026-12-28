@@ -4,13 +4,7 @@ import { askAI } from '../../ai/ask.ts';
 import { hasAI, hasSearch } from '../../ai/language.ts';
 import type { AppContext, FeatureModule } from '../../context.ts';
 import { removeNotice } from '../notifications/notifications.ts';
-import {
-  CALLED,
-  getMachine as current,
-  FABRICS,
-  type MachineKind,
-  saveMachine,
-} from './machine.ts';
+import { CALLED, FABRICS, getMachine, type MachineKind, saveMachine } from './machine.ts';
 import { createNoMachineError, getMachineKind, SLOW_ROUTE } from './machine-query.ts';
 import {
   cancelReading,
@@ -129,7 +123,7 @@ export const machineRoutes: FeatureModule = context => {
   app.post('/api/machine', SLOW_ROUTE, async request => {
     const chosen = NewMachine.parse(request.body);
     const which = getMachineKind(request);
-    const before = current(context, which);
+    const before = getMachine(context, which);
     const isSameModel = before?.model.toLowerCase() === chosen.model.toLowerCase();
 
     const changes = {
@@ -162,14 +156,14 @@ export const machineRoutes: FeatureModule = context => {
         at: Date.now(),
       });
 
-      return current(context, which);
+      return getMachine(context, which);
     }, 'Machine saved');
   });
 
   app.patch('/api/machine', async request => {
     const edited = EditedMachine.parse(request.body);
     const which = getMachineKind(request);
-    const before = current(context, which);
+    const before = getMachine(context, which);
     if (!before) {
       throw createNoMachineError();
     }
@@ -191,13 +185,13 @@ export const machineRoutes: FeatureModule = context => {
         error: undefined,
       });
 
-      return current(context, which);
+      return getMachine(context, which);
     }, 'Saved');
   });
 
   app.post('/api/machine/stop', async request => {
     const which = getMachineKind(request);
-    const before = current(context, which);
+    const before = getMachine(context, which);
     if (!before) {
       throw createNoMachineError();
     }
@@ -213,7 +207,7 @@ export const machineRoutes: FeatureModule = context => {
         error: undefined,
       });
 
-      return current(context, which);
+      return getMachine(context, which);
     });
   });
 

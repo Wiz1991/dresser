@@ -7,7 +7,7 @@ import { cn } from '../../../lib/cn.ts';
 import { getMediaUrl } from '../../../lib/garment.ts';
 import { MovingList } from '../../../lib/motion/moving.tsx';
 import { useBusy } from '../../../lib/use-busy.ts';
-import { formatCount as countWord } from '../../../lib/words.ts';
+import { formatCount } from '../../../lib/words.ts';
 import { DraftPicture } from '../DraftPicture.tsx';
 import { describeDoubts, listDoubts } from '../drafts/draft-doubts.ts';
 import {
@@ -223,7 +223,7 @@ interface DraftStatusProps {
 function DraftStatus({ draft, item, owned }: DraftStatusProps) {
   const matchCount = draft.candidates?.length;
   if (matchCount) {
-    return <StatusLine>{countWord(matchCount, 'match', 'matches')}</StatusLine>;
+    return <StatusLine>{formatCount(matchCount, 'match', 'matches')}</StatusLine>;
   }
 
   const reason = findReasonNotToSave(draft, item, owned);

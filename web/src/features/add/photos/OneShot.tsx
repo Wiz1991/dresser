@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { hasAbility as canDo } from '../../../lib/words.ts';
+import { hasAbility } from '../../../lib/words.ts';
 import {
   findFreeSlot,
   getShotKind,
@@ -161,7 +161,7 @@ function ShotStatus({ garment, shot }: ShotProps) {
   }
 
   const { name, tip } = SHOT_WORDS[shot.kind];
-  const isKeptOnly = shot.kind === 'label' && !canDo(state, 'read');
+  const isKeptOnly = shot.kind === 'label' && !hasAbility(state, 'read');
 
   return (
     <p className="text-sm">

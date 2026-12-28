@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { getStatusAfterWearing as whereItGoes } from '../../domain/clothes/cloth.ts';
+import { getStatusAfterWearing } from '../../domain/clothes/cloth.ts';
 import { getSlot } from '../../domain/clothes/kinds.ts';
 import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
@@ -110,7 +110,7 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
 
     for (const id of outfit.ids) {
       const item = itemIn(before, id);
-      const status = whereItGoes(item) === 'laundry' ? 'basket' : 'ready';
+      const status = getStatusAfterWearing(item) === 'laundry' ? 'basket' : 'ready';
       expect(getTotal(after, id), item.name).toBe(item.total + 1);
       expect(itemIn(after, id).status, item.name).toBe(status);
     }
@@ -154,10 +154,10 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
   const outfit = await dresser.until(state => state.wearing);
   const before = await dresser.state();
   const pieces = outfit.ids.map(id => itemIn(before, id));
-  const hung = pieces.filter(item => whereItGoes(item) === 'wardrobe');
+  const hung = pieces.filter(item => getStatusAfterWearing(item) === 'wardrobe');
   const asked = pieces.filter(item => !hung.includes(item));
   const [changed, ...others] = asked;
-  const usual = (item: Item) => (whereItGoes(item) === 'laundry' ? 'toLaundry' : 'keep');
+  const usual = (item: Item) => (getStatusAfterWearing(item) === 'laundry' ? 'toLaundry' : 'keep');
   const changedTo = usual(changed) === 'toLaundry' ? 'keep' : 'toLaundry';
 
   await test.step('outside there is nothing to sort', async () => {
@@ -208,7 +208,7 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
     expect(outing.did[changed.id]).toBe(changedTo === 'keep' ? 'worn' : 'basket');
 
     for (const item of [...others, ...hung]) {
-      const place = whereItGoes(item) === 'laundry' ? 'basket' : 'worn';
+      const place = getStatusAfterWearing(item) === 'laundry' ? 'basket' : 'worn';
       expect(outing.did[item.id], item.name).toBe(place);
     }
 
@@ -408,7 +408,7 @@ test('two outfits in one day', async ({ page, dresser }) => {
   const toSort = first.ids
     .filter(id => !second.ids.includes(id))
     .map(id => itemIn(changed, id))
-    .filter(item => whereItGoes(item) !== 'wardrobe');
+    .filter(item => getStatusAfterWearing(item) !== 'wardrobe');
 
   const [piece] = toSort;
 
@@ -416,7 +416,7 @@ test('two outfits in one day', async ({ page, dresser }) => {
     expect(toSort.length, 'the second outfit is another one').toBeGreaterThan(0);
     const putAway = button(page, WORDS.putAway);
     const sheet = page.getByRole('dialog');
-    const unusual = whereItGoes(piece) === 'laundry' ? 'keep' : 'toLaundry';
+    const unusual = getStatusAfterWearing(piece) === 'laundry' ? 'keep' : 'toLaundry';
     await putAway.click();
     await sortingButton(sheet, piece.name, unusual).click();
     await exactButton(sheet, WORDS.done).click();

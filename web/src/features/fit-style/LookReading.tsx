@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { type Kind } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 import { BUILDS, EYE_COLOURS, HAIR_COLOURS, nameColour, SKIN_COLOURS } from './look-colours.ts';
 import { useLook } from './use-look.ts';
@@ -111,7 +111,7 @@ export function LookReading() {
   const hasPhoto = (kind: Kind) => state.bodyPhotos.some(photo => photo.kind === kind);
   const hasFace = hasPhoto('face');
   const hasFront = hasPhoto('front');
-  const hasReader = canDo(state, 'read');
+  const hasReader = hasAbility(state, 'read');
   const canRead = hasReader && (hasFace || hasFront);
   const service = usePhotoServices(canRead)?.read;
   const isKnown = !!(look.skin || look.eyes || look.build);

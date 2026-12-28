@@ -13,7 +13,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { makeSmallCopy } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo, formatCount as count, formatFullDate } from '../../lib/words.ts';
+import { formatCount, formatFullDate, hasAbility } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 const TasteWords = ({ words, onYou }: { words: string; onYou: string[] }) => (
@@ -101,7 +101,7 @@ function describeBoard({ looks, checked, problem }: LookBoard) {
     ? PROBLEMS[problem]
     : checked && `checked ${formatFullDate(checked).toLowerCase()}`;
 
-  return [looks.length ? count(looks.length, 'look') : 'No clothes on it', state]
+  return [looks.length ? formatCount(looks.length, 'look') : 'No clothes on it', state]
     .filter(Boolean)
     .join(', ');
 }
@@ -131,7 +131,7 @@ function BoardMenu({ isReading }: { isReading: boolean }) {
 
   return (
     <MoreMenu className="-mr-2">
-      {canDo(state, 'read') && !isReading && (
+      {hasAbility(state, 'read') && !isReading && (
         <DropdownMenuItem onClick={() => submitChange('POST', '/api/style/board/read')}>
           Check now
         </DropdownMenuItem>
@@ -195,7 +195,7 @@ function useReadLooks() {
 export function LikedLooks() {
   const { state } = useApp();
   const { isReading, read } = useReadLooks();
-  const canRead = canDo(state, 'read');
+  const canRead = hasAbility(state, 'read');
   const service = usePhotoServices(canRead)?.read;
   const { liked } = state.settings.look;
   const { board } = state;
@@ -243,7 +243,7 @@ function LikedStyle({ liked }: { liked: NonNullable<Look['liked']> }) {
       <TasteWords {...liked} />
       <div className="mt-2 flex items-center justify-between gap-3">
         <span className="text-[13px] text-muted-foreground">
-          From {count(liked.pictures, 'picture')}
+          From {formatCount(liked.pictures, 'picture')}
         </span>
         <Button
           variant="ghost"

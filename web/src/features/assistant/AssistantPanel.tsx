@@ -4,7 +4,7 @@ import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { AnswerCard } from './AnswerCard.tsx';
 import { sendMessage, setMessageField, updateAssistant, useAssistant } from './assistant-store.ts';
 import { Conversation, WorkingStep } from './Conversation.tsx';
@@ -230,7 +230,7 @@ interface AssistantPanelProps {
 export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
   const { state } = useApp();
 
-  return canDo(state, 'read') ? (
+  return hasAbility(state, 'read') ? (
     <TalkPanel close={close} isPlanning={isPlanning} />
   ) : (
     <>

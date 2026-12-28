@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test } from 'vitest';
-import { getVoiceService as choose } from '../../../server/ai/services.ts';
+import { getVoiceService } from '../../../server/ai/services.ts';
 import type { AppContext } from '../../../server/context.ts';
 import { getAudioType } from '../../../server/features/assistant/voice.ts';
 import { SpeechDetector } from '../../../web/src/features/assistant/record-speech.ts';
@@ -192,11 +192,11 @@ describe('OpenRouter, one key for everything', () => {
   });
 
   it('comes after a named service and before none', () => {
-    expect(choose()).toMatchObject({ from: 'openrouter' });
+    expect(getVoiceService()).toMatchObject({ from: 'openrouter' });
     process.env.OPENAI_API_KEY = 'x';
-    expect(choose().from).toBe('openai');
+    expect(getVoiceService().from).toBe('openai');
     process.env.AI_PROVIDER = 'openrouter';
-    expect(choose().from).toBe('openrouter');
+    expect(getVoiceService().from).toBe('openrouter');
   });
 });
 
@@ -254,18 +254,18 @@ test('without a service, with rubbish, and when it is away', async () => {
 });
 
 it('takes what is set up, and says what is wrong with it', () => {
-  expect(choose().model).toBeUndefined();
+  expect(getVoiceService().model).toBeUndefined();
   process.env.GEMINI_API_KEY = 'x';
   process.env.OPENAI_API_KEY = 'x';
-  expect(choose().from).toBe('openai');
+  expect(getVoiceService().from).toBe('openai');
   process.env.AI_PROVIDER = 'google';
-  expect(choose().from).toBe('gemini');
+  expect(getVoiceService().from).toBe('gemini');
   process.env.VOICE_PROVIDER = 'off';
-  expect(choose()).toEqual({});
+  expect(getVoiceService()).toEqual({});
   process.env.VOICE_PROVIDER = 'fal';
-  expect(choose().bad).toMatch(/cannot do this/);
+  expect(getVoiceService().bad).toMatch(/cannot do this/);
   process.env.VOICE_PROVIDER = 'other';
-  expect(choose().bad).toMatch(/AI_BASE_URL is empty/);
+  expect(getVoiceService().bad).toMatch(/AI_BASE_URL is empty/);
 });
 
 it('knows a recording by how it begins', () => {

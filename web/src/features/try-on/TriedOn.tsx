@@ -4,7 +4,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { formatFullDate as formatDate } from '../../lib/words.ts';
+import { formatFullDate } from '../../lib/words.ts';
 import { findItems, nameClothes } from './try-ons.ts';
 
 interface TriedOnProps {
@@ -43,7 +43,7 @@ export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) 
         )}
       </span>
       <span className="block truncate text-[13px]">{name}</span>
-      <span className="block text-xs text-muted-foreground">{formatDate(tried.created)}</span>
+      <span className="block text-xs text-muted-foreground">{formatFullDate(tried.created)}</span>
       {children}
     </>
   );

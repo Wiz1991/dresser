@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { askAI as askModel, type ModelRequest } from '../../../server/ai/ask.ts';
+import { askAI, type ModelRequest } from '../../../server/ai/ask.ts';
 import { quoteUntrustedText } from '../../../server/ai/attachments.ts';
 import { hasAI, hasSearch } from '../../../server/ai/language.ts';
 import { getModelChoices } from '../../../server/ai/models.ts';
@@ -101,7 +101,7 @@ const answerWith = (answer: unknown) => {
 };
 
 const ask = <T>(question: ModelRequest<T>) =>
-  runAsUser(OWNER, () => askModel(dresser.server, question));
+  runAsUser(OWNER, () => askAI(dresser.server, question));
 
 const aPicture = (width = 40) =>
   sharp({

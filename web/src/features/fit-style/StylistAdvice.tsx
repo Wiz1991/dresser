@@ -8,7 +8,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo, formatFullDate as formatDate } from '../../lib/words.ts';
+import { formatFullDate, hasAbility } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 interface AdvisedPiece {
@@ -26,7 +26,7 @@ const listAdvisedPieces = ({ advice, items }: State): AdvisedPiece[] =>
 export function StylistAdvice() {
   const { state, submitChange } = useApp();
   const { advice } = state;
-  const canAsk = canDo(state, 'read');
+  const canAsk = hasAbility(state, 'read');
   const isBusy = state.notices.some(notice => notice.key === 'style:running');
   const failure = state.notices.find(notice => notice.key === 'style');
   const hasPhotos = state.bodyPhotos.some(({ kind }) => kind === 'face' || kind === 'front');
@@ -42,7 +42,10 @@ export function StylistAdvice() {
 
   return (
     <section aria-label="Advice">
-      <SectionHeading title="Advice" note={advice && !isBusy ? formatDate(advice.at) : undefined}>
+      <SectionHeading
+        title="Advice"
+        note={advice && !isBusy ? formatFullDate(advice.at) : undefined}
+      >
         {canAsk && (
           <Button
             variant="outline"

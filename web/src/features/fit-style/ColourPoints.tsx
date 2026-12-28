@@ -5,7 +5,7 @@ import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { type FacePart, type Spot, type Spots, useColourPoints } from './use-colour-points.ts';
 
 const PARTS: { part: FacePart; name: string }[] = [
@@ -65,7 +65,7 @@ export function ColourPoints({ photoId, close }: { photoId: string; close: () =>
             <Button size="sm" disabled={!measured.skin || isBusy} onClick={save}>
               Save
             </Button>
-            {canDo(state, 'read') && (
+            {hasAbility(state, 'read') && (
               <Button variant="outline" size="sm" disabled={isBusy} onClick={() => measure()}>
                 Find for me
               </Button>

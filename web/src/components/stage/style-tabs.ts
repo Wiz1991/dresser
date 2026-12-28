@@ -4,7 +4,7 @@ import type { Occasion, Outing, Plan, State } from '../../../../domain/types.ts'
 import { findTripDay } from '../../features/planning/current-trip.ts';
 import { askAgain } from '../../features/today/suggestion-session.ts';
 import type { CurrentSuggestion } from '../../features/today/use-suggestion.ts';
-import { formatTimeOfDay as formatTime } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 
 type Suggestion = Pick<CurrentSuggestion, 'session' | 'coming' | 'planned' | 'tripDay'>;
 
@@ -49,7 +49,7 @@ export function listStyleTabs(state: State, suggestion: Suggestion, outing?: Out
   const plans = listPlans(state, suggestion, outing).map(plan => ({
     key: toPlanKey(plan.id),
     label: plan.title,
-    note: formatTime(plan.at),
+    note: formatTimeOfDay(plan.at),
     planId: plan.id,
   }));
 

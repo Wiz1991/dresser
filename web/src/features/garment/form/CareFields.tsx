@@ -1,5 +1,5 @@
 import { getStatusAfterWearing } from '../../../../../domain/clothes/cloth.ts';
-import { getCareRules as getCare } from '../../../../../domain/laundry/care.ts';
+import { getCareRules } from '../../../../../domain/laundry/care.ts';
 import type { Care } from '../../../../../domain/types.ts';
 import { Field, ToggleRow } from '../../../components/ui/field.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
@@ -46,7 +46,7 @@ function listTemperatures(current: number): Choice[] {
 }
 
 export function CareFields({ form }: { form: GarmentFormState }) {
-  const care = getCare(form.item);
+  const care = getCareRules(form.item);
   const isWashed = isWashedInWater(care.wash);
   const temperature = care.temp ?? USUAL_TEMPERATURE;
   const setCare = (patch: Partial<Care>) => form.change({ care: changeCare(care, patch) });

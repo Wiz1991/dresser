@@ -14,7 +14,7 @@ import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { formatCount as count, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
+import { formatCount, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { HomePieceSheet } from '../wardrobe/HomePieceSheet.tsx';
@@ -106,7 +106,8 @@ function describePlanTime({ plan }: Planned, planAfter?: Planned) {
     : when;
 }
 
-const describeTripTime = (trip: Trip) => `${formatFullDate(trip.from)}, ${count(trip.days, 'day')}`;
+const describeTripTime = (trip: Trip) =>
+  `${formatFullDate(trip.from)}, ${formatCount(trip.days, 'day')}`;
 
 interface NextEventProps {
   href: string;

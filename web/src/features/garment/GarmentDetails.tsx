@@ -13,7 +13,7 @@ import { getColourFamily } from '../../lib/colour.ts';
 import { findReference } from '../../lib/fitcheck/reference.ts';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo, formatFullDate } from '../../lib/words.ts';
+import { formatFullDate, hasAbility } from '../../lib/words.ts';
 import { OwnFit } from '../fit/OwnFit.tsx';
 import { GarmentWash } from '../laundry/GarmentWash.tsx';
 import { GoesWith } from '../wardrobe/GoesWith.tsx';
@@ -158,7 +158,7 @@ function ScanLabelButton({ item }: { item: Item }) {
   }
 
   const isRead = item.src.comp === 'label' && item.comp.length > 0;
-  if (item.photos.label || isRead || !canDo(state, 'read')) {
+  if (item.photos.label || isRead || !hasAbility(state, 'read')) {
     return null;
   }
 

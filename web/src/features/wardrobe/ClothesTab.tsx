@@ -12,7 +12,7 @@ import { MovingGrid, Reveal } from '../../lib/motion/moving.tsx';
 import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { formatCount as count } from '../../lib/words.ts';
+import { formatCount } from '../../lib/words.ts';
 import { ClothesFilters } from './ClothesFilters.tsx';
 import { ClothesToolbar } from './ClothesToolbar.tsx';
 import {
@@ -280,7 +280,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
           {isFiltering && <ClothesFilters view={view} change={change} colours={coloursOwned} />}
         </Reveal>
         <span className="sr-only" role="status">
-          {count(shown.length, 'item')}
+          {formatCount(shown.length, 'item')}
         </span>
         {shown.length > 0 ? (
           <ClothesGrid

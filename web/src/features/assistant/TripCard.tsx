@@ -9,7 +9,7 @@ import { DAY } from '../../../../domain/time.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { formatCount as count, formatFullDate } from '../../lib/words.ts';
+import { formatCount, formatFullDate } from '../../lib/words.ts';
 import { GarmentStrip } from '../planning/GarmentStrip.tsx';
 import { describeWashBy, formatDateSpan } from '../planning/plan-words.ts';
 import { TripDayWeather } from '../planning/TripDayWeather.tsx';
@@ -81,7 +81,7 @@ function TripDays({ trip, days }: { trip: Trip; days: TripDay[] }) {
           className="w-full rounded-none border-t font-normal"
           onClick={() => setIsAllShown(true)}
         >
-          {count(moreCount, 'more day')}
+          {formatCount(moreCount, 'more day')}
         </Button>
       )}
     </>
@@ -98,7 +98,7 @@ function PackingNotes({ packing }: { packing: ReturnType<typeof planTripOutfits>
     return null;
   }
 
-  const describeWorn = (item: Item) => `${getShortName(item)} ${count(worn[item.id], 'day')}`;
+  const describeWorn = (item: Item) => `${getShortName(item)} ${formatCount(worn[item.id], 'day')}`;
 
   return (
     <div className="grid gap-1 border-t px-4 py-3 text-[13px]">

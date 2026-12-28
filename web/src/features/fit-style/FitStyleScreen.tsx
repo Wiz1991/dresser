@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import { getStyleGuide } from '../../../../domain/stylist/guide.ts';
 import { getPerson } from '../../../../domain/stylist/person.ts';
-import { getRuleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { getRuleName } from '../../../../domain/stylist/rules.ts';
 import { TONES } from '../../../../domain/stylist/tones.ts';
 import { type StyleRule, type Tone } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
@@ -12,7 +12,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { ChangeLook } from '../you/ChangeLook.tsx';
 import { YourStyle } from '../you/YourStyle.tsx';
@@ -202,7 +202,7 @@ function RulesSection({ onAdd }: { onAdd: () => void }) {
 }
 
 function RuleRow({ rule, onRemove }: { rule: StyleRule; onRemove: () => void }) {
-  const name = nameRule(rule);
+  const name = getRuleName(rule);
   const isLoved = rule.say === 'love';
 
   return (
@@ -239,7 +239,7 @@ function ChangeButton() {
   const { look } = useLook();
   const [isOpen, setIsOpen] = useState(false);
   const isKnown = !!(look.skin || look.hair || look.eyes || look.build);
-  if (!isKnown && canDo(state, 'read')) {
+  if (!isKnown && hasAbility(state, 'read')) {
     return null;
   }
 

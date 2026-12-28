@@ -5,7 +5,7 @@ import { getLocation } from '../../../../domain/laundry/availability.ts';
 import { createOutfit, getUpperPiece } from '../../../../domain/outfits/outfit.ts';
 import { getStyles } from '../../../../domain/outfits/style-match.ts';
 import type { Item, Occasion, SavedOutfit, Slot, State } from '../../../../domain/types.ts';
-import { capitalise, formatCount as count } from '../../lib/words.ts';
+import { capitalise, formatCount } from '../../lib/words.ts';
 
 export interface Look {
   items: Item[];
@@ -51,7 +51,7 @@ export function describeWear(item: Item): string {
 
   const isWashed = item.status === 'washing';
   const sinceWash = item.wears && !isWashed ? `, ${item.wears} since washing` : '';
-  return `Worn ${count(item.total, 'time')}${sinceWash}`;
+  return `Worn ${formatCount(item.total, 'time')}${sinceWash}`;
 }
 
 export const suggestName = (items: Item[]) =>

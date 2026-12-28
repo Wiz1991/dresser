@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 
 interface TryOnActionsProps {
   tried: TryOn;
@@ -43,7 +43,7 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
           Wear this
         </Button>
       )}
-      {canDo(state, 'tryon') && (
+      {hasAbility(state, 'tryon') && (
         <Button variant={isReady ? 'outline' : 'default'} disabled={isSending} onClick={onRetry}>
           <Icon name="refresh" size={18} />
           Try again

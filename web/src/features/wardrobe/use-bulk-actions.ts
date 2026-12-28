@@ -1,7 +1,7 @@
 import type { Item } from '../../../../domain/types.ts';
 import type { IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { formatCount as count } from '../../lib/words.ts';
+import { formatCount } from '../../lib/words.ts';
 
 export interface BulkAction {
   icon: IconName;
@@ -42,14 +42,14 @@ export function useBulkActions(chosen: Item[], stop: () => void, openTags: () =>
     send(
       '/api/laundry/basket',
       { ids: listIds(toWash), on: true },
-      `${count(toWash.length, 'item')} in laundry`,
+      `${formatCount(toWash.length, 'item')} in laundry`,
     );
 
   const markClean = () =>
-    send('/api/laundry/dry', { ids: listIds(dirty) }, `${count(dirty.length, 'item')} clean`);
+    send('/api/laundry/dry', { ids: listIds(dirty) }, `${formatCount(dirty.length, 'item')} clean`);
   const switchHome = () => change({ set: { home: !isAllHome } }, 'Saved');
   const switchAway = () => change({ set: { status: isAllAway ? 'ready' : 'away' } }, awayWord);
-  const remove = () => change({ remove: true }, `${count(ids.length, 'item')} deleted`);
+  const remove = () => change({ remove: true }, `${formatCount(ids.length, 'item')} deleted`);
 
   const mainActions: BulkAction[] = [
     { icon: 'basket', label: 'Laundry', isPossible: toWash.length > 0, run: moveToLaundry },

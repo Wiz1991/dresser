@@ -6,7 +6,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { findLatestPhoto, PHOTO_NAMES } from '../body/body-photos.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
@@ -33,7 +33,7 @@ export function SendTryOn({ items, isSending, onSend }: SendTryOnProps) {
   const photo = view && findPhoto(view);
   const hasUsable = items.some(hasPhoto);
 
-  if (!canDo(state, 'tryon')) {
+  if (!hasAbility(state, 'tryon')) {
     return null;
   }
 

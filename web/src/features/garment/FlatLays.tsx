@@ -10,7 +10,7 @@ import { getMediaUrl } from '../../lib/garment.ts';
 import { isCalm } from '../../lib/motion/play.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
-import { hasAbility as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { type GarmentView, listViews } from './garment-views.ts';
 
 type Candidate = FlatLay['candidates'][number];
@@ -143,7 +143,7 @@ function useFlatLay(item: Item) {
     photo,
     flatLay,
     step: findStep(flatLay, item),
-    canMake: canDo(state, 'pictures') && !hasShopPicture(item),
+    canMake: hasAbility(state, 'pictures') && !hasShopPicture(item),
     isBusy,
     make,
     choose,

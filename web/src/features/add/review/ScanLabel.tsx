@@ -9,7 +9,7 @@ import { findAdvice } from '../../../lib/photo/check.ts';
 import { checkFile, prepareUpload } from '../../../lib/photo/files.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { uploadMedia } from '../../../lib/upload-media.ts';
-import { hasAbility as canDo } from '../../../lib/words.ts';
+import { hasAbility } from '../../../lib/words.ts';
 import { isMaterialKnown } from '../drafts/known-facts.ts';
 import { describeUnreadable } from '../photo-queue/describe-problem.ts';
 import { MOST_OF_A_KIND } from '../photo-queue/queue-types.ts';
@@ -121,7 +121,7 @@ export function ScanLabel({ draft, item }: ScanLabelProps) {
     return <Spinner label={progress} />;
   }
 
-  if (!canDo(state, 'read')) {
+  if (!hasAbility(state, 'read')) {
     return (
       <p className="text-[13px] text-muted-foreground">
         Labels are not read on this server. Enter fibres and care by hand.

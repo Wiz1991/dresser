@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getRuleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { getRuleName } from '../../../../domain/stylist/rules.ts';
 import { TONES } from '../../../../domain/stylist/tones.ts';
 import type { GarmentType, Slot, Tone } from '../../../../domain/types.ts';
 import { type Cut, type Pattern, type StyleRule } from '../../../../domain/types.ts';
@@ -50,12 +50,12 @@ function useRuleDraft(onSaved: () => void) {
   const [say, setSay] = useState<StyleRule['say']>('never');
   const [fields, setFields] = useState(START);
   const subject = readSubject(fields);
-  const name = nameRule(subject);
+  const name = getRuleName(subject);
   const setField = (field: keyof RuleFields, value: string) =>
     setFields(old => ({ ...old, [field]: value }));
 
   const add = async () => {
-    const others = (look.rules ?? []).filter(rule => nameRule(rule) !== name);
+    const others = (look.rules ?? []).filter(rule => getRuleName(rule) !== name);
     const rule: StyleRule = { id: makeId(), say, at: Date.now(), ...subject };
     if (await save({ rules: [...others, rule] }, 'Added')) {
       onSaved();

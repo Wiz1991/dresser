@@ -6,7 +6,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Textarea } from '../../components/ui/input.tsx';
 import { useFindsInfo } from '../../lib/finds.ts';
 import { useApp } from '../../lib/store.tsx';
-import { formatCount as countWord, hasAbility } from '../../lib/words.ts';
+import { formatCount, hasAbility } from '../../lib/words.ts';
 
 type Style = FindsInfo['style'];
 
@@ -56,7 +56,7 @@ function describeSource(style: Style) {
 
   return style.isCorrected
     ? 'In your words'
-    : `From the pictures of ${countWord(style.pieces, 'piece')} you wear most`;
+    : `From the pictures of ${formatCount(style.pieces, 'piece')} you wear most`;
 }
 
 function EditStyle({ style, close }: { style: Style; close: () => void }) {
