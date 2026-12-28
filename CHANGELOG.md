@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-28
+
 ### Changed
 
 - Today and the tablet have two choices, **Home** and **Going out**, in place of the row of styles. Going out shows an outfit right away: for the next plan of today, otherwise in the style you wear most. The style is one button on the outfit, and a tap changes it.
@@ -435,6 +437,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.11.2]: https://github.com/Wiz1991/dresser/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/Wiz1991/dresser/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/Wiz1991/dresser/compare/v0.10.6...v0.11.0
 [0.10.6]: https://github.com/Wiz1991/dresser/compare/v0.10.5...v0.10.6
