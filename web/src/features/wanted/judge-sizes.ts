@@ -33,12 +33,12 @@ export interface SizeVerdict {
 }
 
 export function judgeSizes(draft: CheckDraft, state: State): SizeVerdict | null {
+  const { type } = draft;
   const measured = listMeasuredSizes(draft);
-  if (!measured) {
+  if (!type || !measured) {
     return null;
   }
 
-  const { type } = draft;
   const { body } = state.settings;
   const reference = findReference(state, { type });
 

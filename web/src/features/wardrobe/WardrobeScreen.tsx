@@ -8,7 +8,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { AddToWanted, countWanted, WantedScreen } from '../wanted/WantedScreen.tsx';
+import { countWanted, WantedScreen } from '../wanted/WantedScreen.tsx';
 import { ClothesTab } from './ClothesTab.tsx';
 import { WardrobeSearch } from './ClothesToolbar.tsx';
 import { type ClothesView, FRESH_VIEW } from './clothes-view.ts';
@@ -72,12 +72,6 @@ function AddButton({ isWide }: { isWide: boolean }) {
   );
 }
 
-const WantedAdd = ({ isWide }: { isWide: boolean }) => (
-  <span className="ml-auto">
-    <AddToWanted isWide={isWide} />
-  </span>
-);
-
 export function WardrobeScreen({ id }: { id: string }) {
   const { items } = useApp().state;
   const [view, setView] = useState<ClothesView>(() => getKeptPlace()?.view ?? FRESH_VIEW);
@@ -96,12 +90,12 @@ export function WardrobeScreen({ id }: { id: string }) {
             {tab === 'clothes' && items.length > 0 && (
               <WardrobeSearch view={view} change={change} hasFocus={isSearching} />
             )}
-            {tab === 'wanted' ? <WantedAdd isWide /> : <AddButton isWide />}
+            {tab !== 'wanted' && <AddButton isWide />}
           </div>
         ) : (
           <TopBar>
             <WardrobeTabs hasCounts={false} />
-            {tab === 'wanted' ? <WantedAdd isWide={false} /> : <AddButton isWide={false} />}
+            {tab !== 'wanted' && <AddButton isWide={false} />}
           </TopBar>
         )}
         <Tabs.Panel value="clothes" className="contents">

@@ -13,6 +13,8 @@ import { WORDS } from './support/words.ts';
 
 const WANTED = WORDS.wanted;
 const { navyJumper } = CLOTHES;
+const OWNED = 'Merino crew neck jumper';
+const CHART = 'Size S M L\nChest 51 54 57\nLength 67 69 71';
 
 type Prices = Awaited<ReturnType<typeof startFakePrices>>;
 
@@ -32,6 +34,16 @@ const test = base.extend<{ shop: Shop }>({
 });
 
 const openWanted = (page: Page) => openScreen(page, 'wardrobe-wanted');
+const savedList = (page: Page) => page.getByRole('region', { name: WANTED.list, exact: true });
+
+async function lookUp(page: Page, link: string) {
+  await page.getByRole('textbox', { name: WANTED.productLink }).fill(link);
+  await exactButton(mainView(page), WANTED.lookUp).click();
+}
+
+const productPanel = (page: Page, name: string) =>
+  page.getByRole('dialog', { name }).or(page.getByRole('region', { name, exact: true }));
+
 const wantedTab = (page: Page) => page.getByRole('tab', { name: WANTED.tab });
 
 test('watch a price: it is read from the page, and a drop is reported', async ({
@@ -40,23 +52,20 @@ test('watch a price: it is read from the page, and a drop is reported', async ({
   shop,
 }) => {
   test.slow();
-  const alerts = page.getByRole('region', { name: WANTED.list });
-  const sheet = page.getByRole('dialog');
+  const alerts = savedList(page);
+  const TITLE = 'Lambswool crew neck jumper';
 
-  await test.step('add an alert', async () => {
+  await test.step('save something from a shop', async () => {
     await openScreen(page, 'wardrobe');
     await wantedTab(page).click();
     await expect(page).toHaveURL(/#wardrobe-wanted$/);
-    await chooseFromMenu(page, WORDS.add, WANTED.alert);
-    await sheet.getByRole('textbox', { name: WANTED.productLink }).fill(`${shop.url}/p/crew`);
-    await exactButton(sheet, WORDS.save).click();
-    await expect(sheet).toHaveCount(0);
+    await lookUp(page, `${shop.url}/p/crew`);
+    await exactButton(productPanel(page, TITLE), WORDS.save).click({ timeout: 20_000 });
   });
 
   const watch = await dresser.until(({ watches }) => watches.find(({ price }) => price), 20_000);
 
   await test.step('the price is read from the page', async () => {
-    const TITLE = 'Lambswool crew neck jumper';
     expect(watch).toMatchObject({ price: 69, currency: 'GBP', title: TITLE });
     await expect(alerts).toContainText(TITLE);
     await expect(alerts).toContainText('£69');
@@ -91,13 +100,11 @@ test.describe('with a picture service', () => {
     const front = await asForm(person(), { kind: 'front', anyway: '1' });
     await dresser.call('POST', '/api/body/photos', front);
     const itemCount = (await dresser.state()).items.length;
-    const box = page.getByRole('region', { name: WANTED.check, exact: true });
     const go = WORDS.tryOn.go;
 
     await openWanted(page);
-    await box.getByRole('textbox', { name: WANTED.productLink }).fill(`${shop.url}/p/owned`);
-    await exactButton(box, WANTED.check).click();
-    await exactButton(box, go).click({ timeout: 20_000 });
+    await lookUp(page, `${shop.url}/p/owned`);
+    await exactButton(productPanel(page, OWNED), go).click({ timeout: 20_000 });
     await expect(page).toHaveURL(/#tryon-product$/);
     await expect(mainView(page)).toContainText('Merino crew neck jumper');
     await exactButton(mainView(page), go).click();
@@ -115,52 +122,56 @@ test.describe('with a picture service', () => {
   });
 });
 
-test('check something from a shop: what it is, what it goes with, and then it is bought', async ({
+test('look something up from a shop: what it is, what it goes with, and then it is bought', async ({
   page,
   dresser,
   shop,
 }) => {
   test.slow();
   const itemCount = (await dresser.state()).items.length;
-  const box = page.getByRole('region', { name: WANTED.check, exact: true });
-  const check = exactButton(box, WANTED.check);
+  const panel = productPanel(page, OWNED);
   await openWanted(page);
 
   await test.step('without a link it asks for one', async () => {
-    await check.click();
-    await expect(box.getByRole('alert')).toContainText('Paste a product link');
+    await exactButton(mainView(page), WANTED.lookUp).click();
+    await expect(mainView(page).getByRole('alert')).toContainText('Paste a product link');
   });
 
   await test.step('it says what it is, what I own like it and what it goes with', async () => {
-    await box.getByRole('textbox', { name: WANTED.productLink }).fill(`${shop.url}/p/owned`);
-    await check.click();
-    const product = box.getByRole('link', { name: 'Merino crew neck jumper' }).first();
-    await expect(product).toBeVisible({ timeout: 20_000 });
-    await expect(box).toContainText('£29.90');
+    await lookUp(page, `${shop.url}/p/owned`);
+    await expect(panel).toContainText('£29.90', { timeout: 20_000 });
+    await expect(panel.getByRole('link', { name: 'Open shop' })).toBeVisible();
 
     for (const name of [WANTED.youOwn, WANTED.goesWith]) {
-      const list = box.getByRole('list', { name });
+      const list = panel.getByRole('list', { name });
       await expect(list.getByRole('link').first(), name).toBeVisible();
     }
 
-    expect((await dresser.state()).items, 'looking adds nothing').toHaveLength(itemCount);
+    const { items, watches } = await dresser.state();
+    expect(items, 'looking adds nothing').toHaveLength(itemCount);
+    expect(watches).toEqual([]);
   });
 
-  await test.step('it stays while something else is looked at', async () => {
-    await page.getByRole('tab', { name: 'Clothes' }).click();
-    await wantedTab(page).click();
-    await expect(box).toContainText('£29.90');
+  await test.step('a size chart can be added when the shop has none', async () => {
+    const size = panel.getByRole('region', { name: WANTED.size, exact: true });
+    await button(size, WANTED.addChart).click({ timeout: 20_000 });
+    await size.getByRole('textbox', { name: WANTED.chart }).fill(CHART);
+    await exactButton(size, WANTED.check).click();
+    await expect(size.getByRole('group', { name: WANTED.size })).toBeVisible();
   });
 
-  await test.step('its price can be watched', async () => {
-    await button(box, WANTED.alert).click();
-    await dresser.until(({ watches }) => watches.length === 1);
+  await test.step('it is saved, and opens again from the list', async () => {
+    await exactButton(panel, WORDS.save).click();
+    await dresser.until(({ watches }) => watches.find(({ price }) => price), 20_000);
+    await savedList(page).getByRole('button', { name: OWNED }).click();
+    await expect(panel).toContainText(WANTED.alert);
   });
 
-  await test.step('once bought it is ready to be added', async () => {
-    await button(box, WANTED.boughtIt).click();
+  await test.step('once bought it is ready to be added, and off the list', async () => {
+    await button(panel, WANTED.boughtIt).click();
     await expect(page).toHaveURL(/#add$/, { timeout: 20_000 });
     await dresser.until(({ drafts }) => drafts.some(({ item }) => /merino/i.test(item.name ?? '')));
+    expect((await dresser.state()).watches).toEqual([]);
   });
 });
 
@@ -172,10 +183,10 @@ test('a piece to replace is on the list until it is taken off', async ({ page, d
   await expect.poll(isMarked).toBe(true);
 
   await openWanted(page);
-  const list = page.getByRole('region', { name: WANTED.list });
-  await expect(list).toContainText(name);
+  await savedList(page).getByRole('button', { name }).click();
+  await expect(page).toHaveURL(new RegExp(`#item-${navyJumper}$`));
 
-  await chooseFromMenu(page, `More for ${name}`, WORDS.remove);
+  await chooseFromMenu(page, WORDS.more, 'Do not replace');
   await expect.poll(isMarked).toBe(false);
 
   await undo(page);
@@ -249,13 +260,13 @@ test.describe('with Claude', () => {
 
     await test.step('it can be saved', async () => {
       await button(finds(page), `${WORDS.save} ${find.title}`).click();
-      const saved = page.getByRole('region', { name: WANTED.list });
-      await expect(saved).toContainText(find.title);
+      await expect(savedList(page)).toContainText(find.title);
       expect(await stateOfFind()).toBe('saved');
     });
 
     await test.step('it is thrown away, with a way back', async () => {
-      await chooseFromMenu(page, `More for ${find.title}`, WANTED.discard);
+      await savedList(page).getByRole('button', { name: find.title }).click();
+      await exactButton(productPanel(page, find.title), WANTED.remove).click();
       await expect.poll(stateOfFind).toBeUndefined();
       await undo(page);
       await expect.poll(stateOfFind).toBe('saved');
