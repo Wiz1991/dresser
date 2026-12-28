@@ -96,10 +96,10 @@ export function Sheet({ title, close, isWide, ...content }: SheetProps) {
               // a field that asked for the focus keeps it; otherwise the sheet itself gets it, not its first button
               initialFocus={() => !box.current?.contains(document.activeElement) && box.current}
               className={cn(
-                'relative grid max-h-[min(92dvh,calc(100dvh-3.75rem-env(safe-area-inset-top,0px)))] w-full gap-5 overflow-y-auto overscroll-contain rounded-t-lg border bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] outline-none',
+                'relative flex max-h-[min(92dvh,calc(100dvh-3.75rem-env(safe-area-inset-top,0px)))] w-full flex-col overflow-hidden rounded-t-lg border bg-background outline-none',
                 // `transform`, as the Drawer itself sets under the finger: with `translate` as well it would go twice as far
                 'max-sm:transform-[translateY(var(--drawer-swipe-movement-y,0px))] max-sm:animate-sheet max-sm:transition-transform max-sm:duration-(--sheet-time) max-sm:ease-(--sheet) max-sm:data-swiping:duration-0',
-                'sm:max-h-[92dvh] sm:w-[calc(100%-2rem)] sm:animate-pop sm:rounded-lg sm:pb-5',
+                'sm:max-h-[92dvh] sm:w-[calc(100%-2rem)] sm:animate-pop sm:rounded-lg',
                 isWide ? 'sm:max-w-4xl' : 'sm:max-w-lg',
               )}
             >
@@ -107,11 +107,18 @@ export function Sheet({ title, close, isWide, ...content }: SheetProps) {
                 aria-hidden="true"
                 className="absolute top-1.5 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-input sm:hidden"
               />
-              <Drawer.Title className="pr-8 text-base leading-none">{title}</Drawer.Title>
-              <SheetContent close={close} {...content} />
+              <Drawer.Title className="pt-5 pr-14 pb-4 pl-5 text-base leading-none">
+                {title}
+              </Drawer.Title>
+              {/* only this scrolls, so that the title and the button to close stay in sight */}
+              <div className="grid min-h-0 gap-5 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:pb-5">
+                <SheetContent close={close} {...content} />
+              </div>
               <Drawer.Close
                 aria-label="Close"
-                className="absolute top-2 right-2 grid size-11 press place-items-center rounded-md text-muted-foreground hover:text-foreground"
+                // a finger slips a little while it presses, and the Drawer would take that for a pull and swallow the press
+                data-base-ui-swipe-ignore=""
+                className="absolute top-2 right-2 grid size-11 touch-none press place-items-center rounded-md text-muted-foreground hover:text-foreground"
               >
                 <XIcon className="size-5" />
               </Drawer.Close>
@@ -129,7 +136,10 @@ export const SHEET_FOOTER =
 
 /** The buttons at the end: a bar in a sheet, a plain row on the page. */
 export const SheetFooter = ({ children }: { children: ReactNode }) => (
-  <div className={useContext(SheetInPlace) ? 'flex justify-end gap-2' : SHEET_FOOTER}>
+  <div
+    data-base-ui-swipe-ignore=""
+    className={useContext(SheetInPlace) ? 'flex justify-end gap-2' : SHEET_FOOTER}
+  >
     {children}
   </div>
 );
