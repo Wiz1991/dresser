@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
 ### Added
 
 - Komoda learns what you like to wear from what you do, without asking. Pieces you swap out or pass over with **Different outfit** come up less, the ones you wear instead come up more, and so does what you wear often in a style.
@@ -468,6 +470,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.12.0]: https://github.com/Wiz1991/dresser/compare/v0.11.5...v0.12.0
 [0.11.5]: https://github.com/Wiz1991/dresser/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/Wiz1991/dresser/compare/v0.11.3...v0.11.4
 [0.11.3]: https://github.com/Wiz1991/dresser/compare/v0.11.2...v0.11.3
