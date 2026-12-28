@@ -14,6 +14,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 ### Fixed
 
 - Price alerts have **Bought it** too, which takes them off the list.
+
+## [0.11.1] - 2026-12-28
+
+### Fixed
+
 - Find clothes also searches when you own only a few pieces. It looks for the basics that are missing, such as trousers, shoes and a warm layer. Before, it said "Nothing to look for yet" and stopped.
 - Finds for a small wardrobe or for a saved look are no longer left out because they make fewer than three new outfits.
 
@@ -429,6 +434,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.11.1]: https://github.com/Wiz1991/dresser/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/Wiz1991/dresser/compare/v0.10.6...v0.11.0
 [0.10.6]: https://github.com/Wiz1991/dresser/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/Wiz1991/dresser/compare/v0.10.4...v0.10.5
