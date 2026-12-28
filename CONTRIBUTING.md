@@ -54,7 +54,7 @@ scripts/e2e.sh       # builds the image, then runs every scenario on a laptop, a
 
 `scripts/e2e.sh` needs Docker, downloads two browsers the first time and takes a while. It removes the containers and volumes it made. `scripts/e2e.sh --project=server` tests only the container, its data and its API.
 
-Every pull request runs the types, the web build, the unit tests, and the everyday scenarios on a laptop screen against a freshly built image.
+Every pull request runs the types, the web build, the unit tests, and every scenario on every screen size against a freshly built image. What passed once with the same content is not tested again.
 
 No test calls a real service. Whatever talks to the outside has its address in the environment, and `tests/fakes/` answers there. A new service needs a new stand-in.
 
@@ -86,7 +86,9 @@ Never put real names, addresses, keys, order emails or photos of people into a t
 
 ## Making a release
 
-Merging is enough. Once CI is green on main, `.github/workflows/release.yml` runs every browser test on every screen size, gives main the next version with `scripts/next-version.ts`, makes the tag, builds the image for Intel, AMD and ARM, publishes it, and makes the release from the changelog. Something under "Added" counts up the middle number, anything else the last one. A merge that only changes documents or tests makes no release. When another merge comes in between, both go out together.
+Merging is enough. `.github/workflows/ci.yml` gives main the next version with `scripts/next-version.ts`, makes the tag, builds the image for Intel, AMD and ARM, publishes it, and makes the release from the changelog. That takes about three minutes, because the tests ran on the pull request. When main has moved on since then, all of them run again beside the build, and nothing goes out unless they pass. **So bring your branch up to date with main before you merge.**
+
+Something under "Added" counts up the middle number, anything else the last one. A merge that only changes documents or tests makes no release. When another merge comes in between, both go out together.
 
 To choose the number yourself, run `npm version <version> --no-git-tag-version` and give the version a section in [CHANGELOG.md](CHANGELOG.md) in your pull request.
 
