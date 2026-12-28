@@ -56,7 +56,7 @@ jobs:
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$version is not a version"; exit 1; }
           if ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
             echo "go=chosen" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "v$version" HEAD -- server shared web package.json package-lock.json tsconfig.json vite.config.ts Dockerfile .dockerignore scripts/fetch-models.ts LICENSE; then
+          elif git diff --quiet "v$version" HEAD -- server domain web package.json package-lock.json tsconfig.json vite.config.ts Dockerfile .dockerignore scripts/fetch-models.ts LICENSE; then
             say "Nothing in the image changed since $version"
           else
             echo "go=next" >> "$GITHUB_OUTPUT"
