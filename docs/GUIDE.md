@@ -31,14 +31,14 @@ Socks and underwear are not kept in Komoda. The packing list of a trip has one l
 
 ## Every day
 
-**Today** has one row of icons and one place below it. The icons are **Home**, up to two plans of today, and the five styles: **Casual**, **Street**, **Smart casual**, **Smart** and **Sporty**. A dot marks what you have on while you look at something else.
+**Today** has two choices at the top, **Home** and **Going out**, and one place below them. A dot marks what you have on while you look at something else.
 
 **At home.** Komoda assumes a day at home. What you wear there stays on, day after day, until you change it.
 
 - Tap a piece to change it. In the same place, **Laundry** puts it in the laundry, and a clean one of the same kind takes its place, if there is one. **Take off** leaves it out, and **Details** opens its page.
 - **Add** puts one more piece on.
 
-**Going out.** Press a style, or a plan of today. The place below shows an outfit for the weather from your own clothes. **Different outfit** shows the next one, a tap on a piece changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
+**Going out.** You see an outfit for the weather from your own clothes right away. It is for the next plan of today. Without a plan it is in the style you usually wear on this day of the week, or else the one you wear most. The button above the outfit names the style. Tap it for another plan of today or another style: **Casual**, **Street**, **Smart casual**, **Smart** or **Sporty**. **Different outfit** shows the next one, a tap on a piece changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
 
 ![Today on a phone: at home, an outfit to put on, changing a piece, and coming home](images/today-phone.webp)
 
@@ -54,7 +54,7 @@ Socks and underwear are not kept in Komoda. The packing list of a trip has one l
 
 You can set this for one piece on its own page, under **After wearing**. If you choose otherwise twice in a row, Komoda remembers that for the piece.
 
-**A second outfit on the same day:** press another icon and **Wear this**. The first one waits on Today with **Put away**, which asks the same as **Back home**. If you never press it, the clothes are put away by their kind at four in the morning.
+**A second outfit on the same day:** choose another style above the outfit and press **Wear this**. The first one waits on Today with **Put away**, which asks the same as **Back home**. If you never press it, the clothes are put away by their kind at four in the morning.
 
 **The weather** is one line on Today: the temperature, when it rains, and the lowest and highest of the day. Tap it for the next hours and the coming days.
 
@@ -231,7 +231,7 @@ A tablet in the bathroom or bedroom shows Today and the laundry in large, and no
 - **Several people:** tap the clock on the tablet, then **Add person**, and type the code from **You, Tablet** of the other person. Their names stand at the top, and a tap changes over.
 - **To leave:** tap the clock, then **Leave tablet view**. You can also remove the tablet in You, Tablet on another device.
 
-It hangs either way, wide or upright. It works like Today: the same row of icons, **Wear this**, **Different outfit** and **Back home**, and a tap on a piece changes it. When you come home, a tap on a piece changes between **Keep** and **Laundry**.
+It hangs either way, wide or upright. It works like Today: **Home** and **Going out**, the button for the style, **Wear this**, **Different outfit** and **Back home**, and a tap on a piece changes it. When you come home, a tap on a piece changes between **Keep** and **Laundry**.
 
 One wash is always in sight. While it waits, you see what to select on the machine. While it runs, you see when it is ready. When it is done, it lights up and says what goes in the dryer and what to hang. Press **Emptied** when the machine is empty. **Laundry** above it opens all loads.
 

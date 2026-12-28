@@ -5,7 +5,7 @@ import { getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
 import { getWardrobeDay } from '../../../../domain/time.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { type State } from '../../../../domain/types.ts';
-import { findChosenTab, findCurrentKey, listStyleTabs } from '../../components/stage/style-tabs.ts';
+import { getStage, type Stage } from '../../components/stage/stage.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findCurrentTrip } from '../planning/current-trip.ts';
 import { findHomeOutfit } from '../today/home-outfit.ts';
@@ -20,15 +20,15 @@ type FindItem = (id: string) => Item | undefined;
 
 type Mode = 'away' | 'wearing' | 'home' | 'choosing';
 
-function chooseMode(isAway: boolean, isWearing: boolean, tabKey: string): Mode {
+function chooseMode(isAway: boolean, { tab, isWorn }: Stage): Mode {
   if (isAway) {
     return 'away';
   }
-  if (isWearing) {
+  if (isWorn) {
     return 'wearing';
   }
 
-  return tabKey === 'home' ? 'home' : 'choosing';
+  return tab === 'home' ? 'home' : 'choosing';
 }
 
 const isItem = (item: Item | undefined): item is Item => !!item;
@@ -50,10 +50,8 @@ function describeWall(state: State, suggestion: CurrentSuggestion, findItem: Fin
   const { current } = outings;
   const trip = current ? null : findCurrentTrip(state);
   const home = findHomeOutfit(state);
-  const tabs = listStyleTabs(state, suggestion, current);
-  const tab = findChosenTab(state, suggestion, tabs, current);
-  const nowKey = findCurrentKey(state, current);
-  const mode = chooseMode(!!trip, !!current && tab.key === nowKey, tab.key);
+  const stage = getStage(state, suggestion, current);
+  const mode = chooseMode(!!trip, stage);
 
   const suggested = mode === 'choosing' ? suggestion.outfit : null;
 
@@ -87,9 +85,7 @@ function describeWall(state: State, suggestion: CurrentSuggestion, findItem: Fin
     outings,
     trip,
     home,
-    tabs,
-    tab,
-    nowKey,
+    stage,
     suggested,
     items,
     outfit,
@@ -145,7 +141,7 @@ export function useWall() {
     toggle: (kind: 'laundry' | 'tablet') => setOpen(open?.kind === kind ? null : { kind }),
     startOver: () => {
       close();
-      askAgain({ occ: null, planId: null, home: false });
+      askAgain({ occ: null, planId: null, tab: null });
     },
     wear: () => actions.wear(view.items),
     pickPiece,

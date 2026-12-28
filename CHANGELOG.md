@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Today and the tablet have two choices, **Home** and **Going out**, in place of the row of styles. Going out shows an outfit right away: for the next plan of today, otherwise in the style you wear most. The style is one button on the outfit, and a tap changes it.
+
 ### Fixed
 
 - Find clothes also searches when you own only a few pieces. It looks for the basics that are missing, such as trousers, shoes and a warm layer. Before, it said "Nothing to look for yet" and stopped.

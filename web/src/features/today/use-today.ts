@@ -5,13 +5,7 @@ import { createOutfit, getPieces, type Outfit } from '../../../../domain/outfits
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { getWardrobeDay } from '../../../../domain/time.ts';
 import type { Item, Outing, Slot } from '../../../../domain/types.ts';
-import {
-  findChosenTab,
-  findCurrentKey,
-  listStyleTabs,
-  type StyleTab,
-  showTab,
-} from '../../components/stage/style-tabs.ts';
+import { getStage, type Stage } from '../../components/stage/stage.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from './home-outfit.ts';
 import { useOutfitActions } from './use-outfit-actions.ts';
@@ -57,8 +51,8 @@ function useOutings() {
   };
 }
 
-const chooseView = (outside: Outing | undefined, tab: string, currentTab: string): View => {
-  if (outside && tab === currentTab) {
+const chooseView = ({ tab, isWorn }: Stage): View => {
+  if (isWorn) {
     return 'worn';
   }
 
@@ -73,10 +67,8 @@ export function useToday() {
   const actions = useOutfitActions(suggestion, close);
   const { day, outside, left } = useOutings();
 
-  const tabs = listStyleTabs(state, suggestion, outside);
-  const tab = findChosenTab(state, suggestion, tabs, outside).key;
-  const currentTab = findCurrentKey(state, outside);
-  const view = chooseView(outside, tab, currentTab);
+  const stage = getStage(state, suggestion, outside);
+  const view = chooseView(stage);
 
   const outfit = view === 'suggestion' ? suggestion.outfit : null;
   const worn = view === 'worn' ? outside!.ids.map(getItem).filter(item => !!item) : [];
@@ -126,15 +118,7 @@ export function useToday() {
     shownPlanId: view === 'suggestion' ? suggestion.planned?.plan.id : undefined,
     worn,
     atHome: findHomeOutfit(state),
-    tabs: {
-      list: tabs,
-      selected: tab,
-      current: currentTab,
-      select: (next: StyleTab) => {
-        close();
-        showTab(state, next, outside);
-      },
-    },
+    stage,
     panel: findPanel(),
     isChoosingHomeClothes: opened?.kind === 'home-clothes',
     isChanging: (item: Item) => {

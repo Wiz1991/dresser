@@ -7,12 +7,14 @@ import {
   backHome,
   changeButton,
   changeButtons,
+  chooseStyle,
   comeHome,
   getDressed,
   laundryButton,
   namesOfPieces,
   otherPieceIn,
-  styleTab,
+  stageTab,
+  styleSelect,
   wearThis,
 } from './support/outfits.ts';
 import { CLOTHES, OLD_TEE, SWEATPANTS } from './support/sample.ts';
@@ -67,9 +69,9 @@ test('pair the tablet on the wall, use it, and take its access away', async ({
   });
 
   await test.step('it only ever sees the wall', async () => {
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
     await tablet.goto('/#you-account');
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
     await expect(mainMenu(tablet)).toHaveCount(0);
     await expect(button(tablet, WORDS.settings.signOut)).toHaveCount(0);
   });
@@ -80,7 +82,7 @@ test('pair the tablet on the wall, use it, and take its access away', async ({
     expect(wearing.ids.length).toBeGreaterThan(2);
     await comeHome(tablet);
     await dresser.until(state => !state.wearing);
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
   });
 
   const cookie = await tabletCookie(tablet);
@@ -146,7 +148,7 @@ test('turn the device in hand into the tablet, and leave it again', async ({
     await sheet.getByRole('textbox', { name: 'Name' }).fill('Bathroom');
     await button(sheet, SIGN_IN.asTablet).click();
 
-    await expect(styleTab(page, 'casual')).toBeVisible();
+    await expect(stageTab(page, 'home')).toBeVisible();
     await expect(mainMenu(page)).toHaveCount(0);
     const cookies = await page.context().cookies();
     expect(cookies.map(cookie => cookie.name)).toEqual(['dresser_wall']);
@@ -173,7 +175,7 @@ test('turn the device in hand into the tablet, and leave it again', async ({
 
 test('from the wall: swap a piece', async ({ page }) => {
   await openWall(page);
-  await styleTab(page, 'casual').click();
+  await chooseStyle(page, 'casual');
   await expect(wearThis(page)).toBeVisible();
   const swap = changeButtons(page).nth(1);
   await expect(swap).toBeVisible();
@@ -212,13 +214,13 @@ test('from the wall: a style, a different outfit, out, something else, and home 
 
   await test.step('the clothes for at home are there from the start', async () => {
     await openWall(page);
-    await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
+    await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(pieces).toEqual(AT_HOME);
     await expect(wearThis(page), 'no outfit before a tap').toHaveCount(0);
   });
 
   await test.step('a style, and a different outfit for it', async () => {
-    await styleTab(page, 'street').click();
+    await chooseStyle(page, 'street');
     await expect(title(page)).toHaveText(WORDS.styles.street);
     await expect(wearThis(page)).toBeVisible();
     const firstOutfit = await pieces();
@@ -228,7 +230,7 @@ test('from the wall: a style, a different outfit, out, something else, and home 
   });
 
   await test.step('back to home, and nothing was put on by looking', async () => {
-    await styleTab(page, 'home').click();
+    await stageTab(page, 'home').click();
     await expect.poll(pieces).toEqual(AT_HOME);
     expect(await wearing()).toBeNull();
   });
@@ -238,7 +240,8 @@ test('from the wall: a style, a different outfit, out, something else, and home 
     const outfit = await dresser.until(state => state.wearing);
     expect(outfit.occ).toBe('street');
     await expect(title(page)).toHaveText(WORDS.styles.street);
-    await expect(styleTab(page, 'street')).toHaveAccessibleName(/on now/);
+    await expect(stageTab(page, 'out')).toHaveAccessibleName(/on now/);
+    await expect(styleSelect(page)).toHaveText(WORDS.styles.street);
     await expect(wearThis(page)).toHaveCount(0);
   });
 
@@ -251,7 +254,7 @@ test('from the wall: a style, a different outfit, out, something else, and home 
   await test.step('home again', async () => {
     await comeHome(page);
     await dresser.until(state => !state.wearing && homeOutfitIn(state));
-    await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
+    await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(pieces).toEqual(AT_HOME);
     await expect(backHome(page)).toHaveCount(0);
   });
@@ -370,7 +373,7 @@ test('from the wall: the clock leads to the dark screen and the way out', async 
     await expect(wakeButton(page)).toBeVisible();
     await wakeButton(page).click();
     await expect(wakeButton(page)).toHaveCount(0);
-    await expect(styleTab(page, 'casual')).toBeVisible();
+    await expect(stageTab(page, 'home')).toBeVisible();
   });
 
   await test.step('the way out', async () => {
@@ -412,7 +415,7 @@ test('the keys on the screen take a code, and a wrong one is said', async ({
     await key('Delete').click();
     await type(code[5]);
     await key('OK').click();
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
   });
 });
 
@@ -441,7 +444,7 @@ test.describe('at eight in the evening', () => {
     await expect(title(page)).toHaveText(WORDS.home);
     await expect.poll(() => namesOfPieces(page)).toContain(SWEATPANTS);
     await expect(wearThis(page)).toHaveCount(0);
-    await styleTab(page, 'casual').click();
+    await chooseStyle(page, 'casual');
     await expect(wearThis(page)).toBeVisible();
   });
 });
@@ -460,6 +463,6 @@ test.describe('at eleven at night', () => {
 
     await wakeButton(page).click();
     await expect(wakeButton(page)).toHaveCount(0);
-    await expect(styleTab(page, 'casual')).toBeVisible();
+    await expect(stageTab(page, 'home')).toBeVisible();
   });
 });

@@ -4,20 +4,29 @@ import type { Occasion, Slot } from '../../../../domain/types.ts';
 
 export type SlotIds = Partial<Record<Slot, string | null>>;
 
+export interface Pin {
+  o: SlotIds;
+  temp: number;
+  rain: boolean;
+  occ: Occasion;
+  planId?: string;
+}
+
 export interface Session {
   day: string;
   occ: Occasion | null;
   planId: string | null;
-  home?: boolean;
+  tab: 'home' | 'out' | null;
   lock: SlotIds;
   seen: string[];
-  pin: { o: SlotIds; temp: number; rain: boolean } | null;
+  pin: Pin | null;
 }
 
 export const startSession = (day: string): Session => ({
   day,
   occ: null,
   planId: null,
+  tab: null,
   lock: {},
   seen: [],
   pin: null,
@@ -33,9 +42,9 @@ export const askAgain = (change: Partial<Session> = {}) =>
 export function showWhatIsOn(asked: Session) {
   const session = getSession();
   const isSameQuestion =
-    session.occ === asked.occ && session.planId === asked.planId && !!session.home === !!asked.home;
+    session.occ === asked.occ && session.planId === asked.planId && session.tab === asked.tab;
   if (isSameQuestion) {
-    askAgain({ occ: null, planId: null, home: false });
+    askAgain({ occ: null, planId: null, tab: null });
   }
 }
 

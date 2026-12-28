@@ -19,7 +19,7 @@ import { getOutfitContext, getWeatherAt } from '../../../../domain/planning/weat
 import { DAY, getWardrobeDay, HOUR } from '../../../../domain/time.ts';
 import type { Item, Occasion, Plan, Slot, State, Trip } from '../../../../domain/types.ts';
 import { findCurrentTrip, findTripDay } from '../planning/current-trip.ts';
-import type { Session, SlotIds } from './suggestion-session.ts';
+import type { Pin, Session, SlotIds } from './suggestion-session.ts';
 
 export interface Suggestion {
   outfit: Outfit | null;
@@ -38,16 +38,26 @@ export interface Suggestion {
 }
 
 const OUTFITS_ASKED = 12;
-const PLAN_AHEAD = 4 * HOUR;
+const PLAN_AHEAD_ON_TRIP = 4 * HOUR;
+const PLAN_STAYS = 2 * HOUR;
 const KEEP_AHEAD = 4 * DAY;
 const SAME_WEATHER = 3;
+
+function findMostWorn(log: State['log']) {
+  const counts = OCCASIONS.map(occasion => ({
+    occasion,
+    count: log.filter(entry => entry.occ === occasion).length,
+  }));
+
+  return counts.reduce((most, next) => (next.count > most.count ? next : most));
+}
 
 export function findUsualOccasion(log: State['log'], at: number): Occasion {
   const weekday = new Date(at).getDay();
   const sameDays = log.filter(entry => new Date(entry.at).getDay() === weekday);
-  const count = (occasion: Occasion) => sameDays.filter(entry => entry.occ === occasion).length;
-  const [top] = [...OCCASIONS].sort((one, other) => count(other) - count(one));
-  return count(top) >= 2 && count(top) > sameDays.length / 2 ? top : 'casual';
+  const usual = findMostWorn(sameDays);
+  const isHabit = usual.count >= 2 && usual.count > sameDays.length / 2;
+  return isHabit ? usual.occasion : findMostWorn(log).occasion;
 }
 
 const lookInSuitcase = (items: Item[], trip: Trip) =>
@@ -94,16 +104,35 @@ function countWornNow(state: State, items: Item[]) {
   };
 }
 
-function choosePlan(plansToday: Planned[], session: Session, now: number) {
-  if (session.occ) {
+function findPlansToday(state: State, coming: Planned[]) {
+  const worn = new Set(state.day.map(({ planId }) => planId));
+
+  return coming.filter(
+    ({ plan }) =>
+      getWardrobeDay(plan.at) === getWardrobeDay(state.now) &&
+      plan.at > state.now - PLAN_STAYS &&
+      !worn.has(plan.id),
+  );
+}
+
+function choosePlan(
+  { now, wearing }: State,
+  {
+    session,
+    plansToday,
+    tripDay,
+  }: Pick<Suggestion, 'plansToday' | 'tripDay'> & { session: Session },
+) {
+  if (session.planId) {
+    return plansToday.find(({ plan }) => plan.id === session.planId) ?? null;
+  }
+  if (session.occ || wearing) {
     return null;
   }
 
-  const plan = session.planId
-    ? plansToday.find(planned => planned.plan.id === session.planId)
-    : plansToday.find(planned => planned.plan.at < now + PLAN_AHEAD);
-
-  return plan ?? null;
+  const [first] = plansToday;
+  const isTooLate = !!tripDay && first?.plan.at >= now + PLAN_AHEAD_ON_TRIP;
+  return first && !isTooLate ? first : null;
 }
 
 function chooseOccasion(
@@ -221,8 +250,11 @@ function readPinned(ids: SlotIds, byId: Map<string, Item>, canWear: CanWear): Ou
   return getUpperPiece(outfit) ? outfit : null;
 }
 
-const isSameWeather = (pin: NonNullable<Session['pin']>, context: OutfitContext) =>
-  Math.abs(pin.temp - context.temp) < SAME_WEATHER && pin.rain === context.rain;
+const isSameQuestion = (pin: Pin, context: OutfitContext, planned: Planned | null) =>
+  pin.occ === context.occ &&
+  pin.planId === planned?.plan.id &&
+  Math.abs(pin.temp - context.temp) < SAME_WEATHER &&
+  pin.rain === context.rain;
 
 export const listSlotIds = (outfit: Outfit): SlotIds =>
   Object.fromEntries(SLOTS.filter(place => outfit[place]).map(place => [place, outfit[place]!.id]));
@@ -233,11 +265,9 @@ export function getSuggestion(state: State, coming: Planned[], session: Session)
   const { items, spent, log } = countWornNow(state, owned);
   const byId = new Map(items.map(item => [item.id, item]));
 
-  const plansToday = coming.filter(
-    ({ plan }) => getWardrobeDay(plan.at) === getWardrobeDay(state.now),
-  );
-  const planned = choosePlan(plansToday, session, state.now);
+  const plansToday = findPlansToday(state, coming);
   const tripDay = findTripDay(state);
+  const planned = choosePlan(state, { session, plansToday, tripDay });
   const occasion = chooseOccasion(state, { session, planned, tripDay });
   const laterAt = planned && planned.plan.at > state.now ? planned.plan.at : undefined;
   const at = laterAt ?? state.now;
@@ -263,7 +293,7 @@ export function getSuggestion(state: State, coming: Planned[], session: Session)
   const answered = hasLock ? found : leaveOutRefused(forToday, state);
 
   const wornLook = nameWornLook(state, byId);
-  const canStay = !!session.pin && (hasLock || isSameWeather(session.pin, context));
+  const canStay = !!session.pin && (hasLock || isSameQuestion(session.pin, context, planned));
   const pinned = canStay ? readPinned(session.pin!.o, byId, canWear) : null;
   const shown = pinned && (hasLock || getLookKey(pinned) !== wornLook) ? pinned : null;
   const seen = wornLook ? [...session.seen, wornLook] : session.seen;

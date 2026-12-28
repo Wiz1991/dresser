@@ -3,7 +3,14 @@ import type { Page, TestInfo } from '@playwright/test';
 import { button } from './support/controls.ts';
 import { openSignedOutDevice } from './support/devices.ts';
 import { findFaults } from './support/faults.ts';
-import { backHome, changeButton, comeHome, styleTab, wearThis } from './support/outfits.ts';
+import {
+  backHome,
+  changeButton,
+  chooseStyle,
+  comeHome,
+  stageTab,
+  wearThis,
+} from './support/outfits.ts';
 import { OLD_TEE } from './support/sample.ts';
 import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
@@ -101,7 +108,7 @@ for (const screen of ['today', 'wall']) {
     await check('sheet for home');
     await closeByButton();
 
-    await styleTab(page, 'smartcasual').click();
+    await chooseStyle(page, 'smartcasual');
     await expect(wearThis(page)).toBeVisible();
     await check('outfit');
 
@@ -114,7 +121,7 @@ for (const screen of ['today', 'wall']) {
     await check('coming home');
     await closeByButton();
 
-    await styleTab(page, 'home').click();
+    await stageTab(page, 'home').click();
     await expect(changeTee).toBeVisible();
     await check('home seen from outside');
 

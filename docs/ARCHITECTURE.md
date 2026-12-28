@@ -120,7 +120,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - `Occasion` in `domain/types.ts` is a style: `casual`, `street`, `smartcasual`, `smart`, `sporty`. The field for it is called `occ`. `OCCASION_INFO` in `domain/clothes/occasions.ts` has the label, how dressy it is and the words that ask for it, `OCCASIONS` the order.
 - `suitsStyle(item, occ)` says whether a piece can be part of a style: `item.styles` when it is set, else what its kind allows. `getStyles(item)` lists them. A piece marked `home` belongs to none.
 - People say what they are going to do, not a style. `findStyle(text)` turns "dinner on Friday" into a style.
-- `web/src/components/stage` is Today and the tablet: `listStyleTabs()` makes the row of icons (home, up to two plans of today, the styles), `<StyleTabs>` shows it, and `findChosenTab()` says what belongs in the place below it. `features/today/TodayClothes.tsx` and `features/wall/OutfitView.tsx` draw that place, each for its own size. `useSuggestion()` in `features/today/use-suggestion.ts` finds the outfit and remembers what was swapped.
+- `web/src/components/stage` is Today and the tablet: `getStage()` says which of the two tabs is open (home, going out), whether the outfit that is on is shown, and which plans of today and styles can be picked. `<StageTabs>` shows the tabs and `<StyleSelect>` the plans and styles. Without a choice, going out takes the first plan of today that is still to come, else `findUsualOccasion()`. `features/today/TodayClothes.tsx` and `features/wall/OutfitView.tsx` draw that place, each for its own size. `useSuggestion()` in `features/today/use-suggestion.ts` finds the outfit and remembers what was swapped.
 
 ### What a garment looks like
 
