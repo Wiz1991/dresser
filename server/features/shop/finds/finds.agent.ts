@@ -1,3 +1,4 @@
+import { AppError } from '../../../../domain/app-error.ts';
 import { getPerson } from '../../../../domain/stylist/person.ts';
 import { describeProfile } from '../../../../domain/stylist/profile.ts';
 import { listOf } from '../../../../domain/text.ts';
@@ -64,7 +65,8 @@ export function chooseFinds(candidates: Compared[]): Compared[] {
   return chosen;
 }
 
-export const RUNNING = 'deals:running';
+const RUNNING = 'deals:running';
+const OUTCOME = 'deals';
 const TURN = 'deals:turn';
 const LAST_RUN = 'finds:last';
 const STOPPED = 'finds:stopped';
@@ -217,7 +219,24 @@ function keepFinds(context: AppContext, chosen: Compared[]): Deal[] {
 }
 
 const tell = (context: AppContext, title: string, body: string) =>
-  addNotice(context, { key: 'deals', kind: 'deal', title, body, link: LINK });
+  addNotice(context, { key: OUTCOME, kind: 'deal', title, body, link: LINK });
+
+export async function showSearching(context: AppContext) {
+  removeNotice(context, OUTCOME);
+
+  await addNotice(context, {
+    key: RUNNING,
+    kind: 'job',
+    title: 'Looking through the shops',
+    body: 'This takes a few minutes. You can leave this page.',
+    link: LINK,
+  });
+}
+
+export async function tellFailure(context: AppContext, reason: string) {
+  removeNotice(context, RUNNING);
+  await tell(context, 'The search did not finish', reason);
+}
 
 async function tellResult(context: AppContext, deals: Deal[]) {
   if (!deals.length) {
@@ -246,7 +265,7 @@ async function tellResult(context: AppContext, deals: Deal[]) {
     { push: deals.some(deal => deal.verified) },
   );
 
-  removeNotice(context, 'deals');
+  removeNotice(context, OUTCOME);
 }
 
 async function withoutPayingTwice<T>(work: () => Promise<T>): Promise<T> {
@@ -308,6 +327,14 @@ async function lookThroughShops(
   });
 }
 
+function explainFailure(error: unknown) {
+  if (error instanceof AppError && error.code === 'unreadable') {
+    return new AppError(error.status, error.code, 'The search gave no usable answer. Try again.');
+  }
+
+  return error;
+}
+
 interface FindOptions {
   only?: string;
   askedAt?: number;
@@ -328,6 +355,8 @@ export async function findClothes(
   const wants = decideWhatToLookFor(context, items, store.getSettings(), only);
 
   if (!wants.length) {
+    removeNotice(context, RUNNING);
+
     await tell(
       context,
       'Nothing to look for yet',
@@ -337,14 +366,7 @@ export async function findClothes(
     return 0;
   }
 
-  await addNotice(context, {
-    key: RUNNING,
-    kind: 'job',
-    title: 'Looking through the shops',
-    body: 'This takes a few minutes. You can leave this page.',
-    link: LINK,
-  });
-
+  await showSearching(context);
   let found: number | undefined;
 
   try {
@@ -354,12 +376,12 @@ export async function findClothes(
     await tellResult(context, deals);
   } catch (error) {
     if (!isStopped(context, askedAt)) {
-      throw error;
+      throw explainFailure(error);
     }
   } finally {
     store.setValue(LAST_RUN, { at: askedAt, found } satisfies LastRun);
-    removeNotice(context, RUNNING);
   }
 
+  removeNotice(context, RUNNING);
   return found ?? 0;
 }
