@@ -5,7 +5,12 @@ import { getSuitability } from '../stylist/suitability.ts';
 import type { Item, Slot } from '../types.ts';
 import { getNeededInsulation, type OutfitContext } from './context.ts';
 import type { Outfit } from './outfit.ts';
-import { getDressinessValue, getLikedValue, getRecencyValue } from './piece-value.ts';
+import {
+  getDressinessValue,
+  getHabitValue,
+  getLikedValue,
+  getRecencyValue,
+} from './piece-value.ts';
 import { isDressedFor, suitsStyle } from './style-match.ts';
 
 export type Lock = Partial<Record<Slot, Item | null>>;
@@ -90,6 +95,7 @@ function getPromise(item: Item, context: OutfitContext) {
     getDressinessValue(item, context) +
     getRecencyValue(item, context) * 1.5 +
     getLikedValue(item, context) +
+    getHabitValue(item, context) +
     (context.person ? getSuitability(item, context.person) : 0) +
     (context.packed?.has(item.id) ? 1.2 : 0) +
     (context.rain && item.rain ? 1 : 0) -

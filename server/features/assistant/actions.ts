@@ -91,7 +91,7 @@ function wearOutside(store: Store, action: ActionOfKind<'wear'>, items: Item[]):
     day.change(ids);
   } else {
     const style = action.style as Occasion;
-    day.wear(ids, OCCASIONS.includes(style) ? style : getNearestStyle(items));
+    day.wear({ ids, occ: OCCASIONS.includes(style) ? style : getNearestStyle(items) });
   }
 
   return ids;

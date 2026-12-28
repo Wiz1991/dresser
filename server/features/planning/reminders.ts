@@ -1,14 +1,14 @@
 import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
 import { needsDryCleaning } from '../../../domain/laundry/care.ts';
-import { getMostCommon } from '../../../domain/most-common.ts';
 import { getOutfitName } from '../../../domain/outfits/outfit.ts';
 import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import { findUsualOccasion } from '../../../domain/outfits/usual-style.ts';
 import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
 import { isOnTrip, isTripOver } from '../../../domain/planning/trip-rules.ts';
 import { planTripOutfits } from '../../../domain/planning/trips.ts';
 import { getOutfitContext } from '../../../domain/planning/weather.ts';
 import { DAY, formatClock, HOUR, toDayKey } from '../../../domain/time.ts';
-import type { Item, Occasion, State, Trip } from '../../../domain/types.ts';
+import type { Item, State, Trip } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { addNotice, isNight, removeNotice, sendWaiting } from '../notifications/notifications.ts';
 
@@ -112,7 +112,7 @@ function getMorningOutfit(state: State): Reminder | null {
   const next = getUpcomingOutfits(state, 1).find(
     ({ plan }) => toDayKey(plan.at) === toDayKey(now) && plan.at > now,
   );
-  const occasion = next?.plan.occ ?? getUsualOccasion(state) ?? 'casual';
+  const occasion = next?.plan.occ ?? findUsualOccasion(state.log, now);
   const pick = next
     ? next.pick
     : suggestOutfit(state.items, getOutfitContext(state, occasion), { n: 1 }).ready[0];
@@ -136,14 +136,6 @@ function getMorningOutfit(state: State): Reminder | null {
     due: new Date(now).setHours(12, 0, 0, 0),
     push: true,
   };
-}
-
-function getUsualOccasion({ log, now }: State): Occasion | undefined {
-  const weekday = new Date(now).getDay();
-
-  return getMostCommon(
-    log.filter(({ at }) => new Date(at).getDay() === weekday).map(({ occ: occasion }) => occasion),
-  );
 }
 
 const OUR_KEYS = /^(wash1|wash2|clean1|clean2|last|hang|hang2|basket|pack|back|morning):/;

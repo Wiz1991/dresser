@@ -2,7 +2,7 @@ import { getSlot } from '../clothes/kinds.ts';
 import { createOutfit, getLookKey, mustComeOff } from '../outfits/outfit.ts';
 import { isOnTrip } from '../planning/trip-rules.ts';
 import { DAY, getWardrobeDay } from '../time.ts';
-import type { Did, Occasion, Outing } from '../types.ts';
+import type { Did, Outing } from '../types.ts';
 import { type Item } from '../types.ts';
 import type { DayStore } from './day-store.ts';
 import { getOutings, type Outings, removeFromOutings } from './outings.ts';
@@ -171,17 +171,17 @@ export function getDay(store: DayStore) {
   const skips = getSkips(store);
   const { today, saveToday, current, finish } = outings;
 
-  const wear = (ids: string[], occasion: Occasion, planId?: string) => {
+  const wear = (worn: Pick<Outing, 'ids' | 'occ' | 'planId' | 'passed'>) => {
     outings.closeYesterday();
 
     if (outings.isOvertaken(today())) {
-      outings.startEarlier({ ids, occ: occasion, planId });
+      outings.startEarlier(worn);
     } else {
-      outings.start({ ids, occ: occasion, planId });
+      outings.start(worn);
       store.setValue('homeAt', null);
     }
 
-    skips.unskip(ids);
+    skips.unskip(worn.ids);
   };
 
   const change = (ids: string[]) => {
@@ -195,6 +195,9 @@ export function getDay(store: DayStore) {
     const removed = outing.ids.filter(itemId => !ids.includes(itemId));
     outings.putOn(all, outing, added);
     outings.takeOff(all, outing, removed);
+    const takenOff = removed.filter(itemId => !outing.did[itemId]);
+    const passed = [...(outing.passed ?? []), ...takenOff].filter(itemId => !ids.includes(itemId));
+    outing.passed = passed.length ? passed : undefined;
     outing.ids = ids;
 
     outing.did = Object.fromEntries(

@@ -4,6 +4,14 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- Komoda learns what you like to wear from what you do, without asking. Pieces you swap out or pass over with **Different outfit** come up less, the ones you wear instead come up more, and so does what you wear often in a style.
+
+### Changed
+
+- Going out starts in the style you wore most lately. What you wore weeks ago counts less. The morning message uses the same style.
+
 ## [0.11.3] - 2026-12-28
 
 ### Changed

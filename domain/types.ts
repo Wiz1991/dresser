@@ -329,6 +329,7 @@ export interface Outing {
   did: Record<string, Did>;
   moved?: string[];
   was?: Record<string, Partial<Item>>;
+  passed?: string[];
   end?: number;
 }
 

@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react';
-import { getLookKey } from '../../../../domain/outfits/outfit.ts';
+import { getLookKey, getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
 import { getWardrobeDay } from '../../../../domain/time.ts';
-import type { Slot, State } from '../../../../domain/types.ts';
+import type { Item, Slot, State } from '../../../../domain/types.ts';
 import { getSuggestion, listSlotIds, type Suggestion } from './suggestion.ts';
 import { pinOutfit, type Session, updateSession, useSession } from './suggestion-session.ts';
 
@@ -38,11 +38,19 @@ export function useSuggestion(state: State): CurrentSuggestion {
   return { ...suggestion, session, coming };
 }
 
-export function showAnotherOutfit({
-  outfit,
-  ready,
-  session,
-}: Pick<CurrentSuggestion, 'outfit' | 'ready' | 'session'>): string | null {
+type Offered = Pick<CurrentSuggestion, 'needs' | 'session'>;
+
+const passOver = ({ needs, session }: Offered, pieces: Item[]) => [
+  ...new Set([
+    ...session.passed,
+    ...pieces.filter(item => !needs.includes(item)).map(({ id }) => id),
+  ]),
+];
+
+export function showAnotherOutfit(
+  suggestion: Offered & Pick<CurrentSuggestion, 'outfit' | 'ready'>,
+): string | null {
+  const { outfit, ready, session } = suggestion;
   const current = outfit ? getLookKey(outfit) : '';
   const others = ready.filter(scored => getLookKey(scored.o) !== current);
   if (!others.length) {
@@ -50,19 +58,27 @@ export function showAnotherOutfit({
   }
 
   const hasUnseen = others.some(scored => !session.seen.includes(getLookKey(scored.o)));
-  updateSession({ pin: null, seen: hasUnseen ? [...session.seen, current] : [current] });
+
+  updateSession({
+    pin: null,
+    seen: hasUnseen ? [...session.seen, current] : [current],
+    passed: passOver(suggestion, outfit ? getPieces(outfit) : []),
+  });
+
   return hasUnseen ? null : 'Back to the first';
 }
 
 export function swapPiece(
-  suggestion: Pick<CurrentSuggestion, 'outfit' | 'context' | 'planned' | 'session'>,
+  suggestion: Offered & Pick<CurrentSuggestion, 'outfit' | 'context' | 'planned'>,
   place: Slot,
   id: string | null,
 ) {
   const { outfit, session } = suggestion;
+  const replaced = outfit?.[place];
 
   updateSession({
     lock: { ...session.lock, [place]: id },
+    passed: passOver(suggestion, replaced ? [replaced] : []),
     pin: {
       ...describeQuestion(suggestion),
       o: { ...(outfit ? listSlotIds(outfit) : {}), [place]: id },

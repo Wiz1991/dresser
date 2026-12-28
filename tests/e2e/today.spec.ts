@@ -133,6 +133,27 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
   });
 });
 
+test('what is passed over is learned without a question', async ({ page, dresser }) => {
+  await openToday(page);
+  await stageTab(page, 'out').click();
+  await expect(wearThis(page)).toBeVisible();
+  const passed = await namesOnStage(page);
+
+  await button(page, WORDS.differentOutfit).click();
+  await expect.poll(() => namesOnStage(page)).not.toEqual(passed);
+  await wearThis(page).click();
+  const { ids } = await dresser.until(state => state.wearing);
+  await comeHome(page);
+
+  const { items, settings } = await dresser.untilState(state => !state.wearing);
+  const left = items.filter(item => passed.includes(item.name) && !ids.includes(item.id));
+  expect(left.length).toBeGreaterThan(0);
+
+  for (const { id, name } of left) {
+    expect(settings.likes[id], name).toBe(-1);
+  }
+});
+
 test('not wearing it after all: nothing is counted, and home is on again', async ({
   page,
   dresser,

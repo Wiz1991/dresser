@@ -5,6 +5,7 @@ import {
   getUpperPiece,
   type Outfit,
 } from '../../../../../domain/outfits/outfit.ts';
+import { findUsualOccasion } from '../../../../../domain/outfits/usual-style.ts';
 import { getUpcomingOutfits } from '../../../../../domain/planning/timeline.ts';
 import { createSampleWardrobe } from '../../../../../domain/sample.ts';
 import { getWardrobeDay, HOUR } from '../../../../../domain/time.ts';
@@ -17,7 +18,7 @@ import { getStage } from '../../../components/stage/stage.ts';
 import { findLoadMates } from '../../laundry/loads.ts';
 import { findHomeOutfit } from '../home-outfit.ts';
 import { explainNothing } from '../no-outfit-message.ts';
-import { findKeptForPlans, findUsualOccasion, getSuggestion } from '../suggestion.ts';
+import { findKeptForPlans, getSuggestion } from '../suggestion.ts';
 import { startSession } from '../suggestion-session.ts';
 
 type SessionChoices = Partial<ReturnType<typeof startSession>>;
@@ -260,10 +261,13 @@ describe('the usual style', () => {
     expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('street');
   });
 
-  it('is casual when two are as common, or nothing was worn', () => {
-    const log = [...wornOn('smart', [-7, -14]), ...wornOn('casual', [-21, -28])];
+  it('follows what was worn lately', () => {
+    const log = [...wornOn('smart', [-1, -2, -3]), ...wornOn('casual', [-29, -30, -31, -32])];
 
-    expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('casual');
+    expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('smart');
+  });
+
+  it('is casual when nothing was worn', () => {
     expect(findUsualOccasion([], TUESDAY_MORNING)).toBe('casual');
   });
 });

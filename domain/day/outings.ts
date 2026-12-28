@@ -1,15 +1,27 @@
 import { getWardrobeDay } from '../time.ts';
 import type { Item, Outing, WearLog } from '../types.ts';
 import type { DayStore } from './day-store.ts';
+import { learnChoice } from './learn-choice.ts';
 import { isLater, type Pieces } from './pieces.ts';
 
 export type Outings = ReturnType<typeof getOutings>;
-type NewOuting = Pick<Outing, 'ids' | 'occ' | 'planId' | 'home'>;
+type NewOuting = Pick<Outing, 'ids' | 'occ' | 'planId' | 'home' | 'passed'>;
 
 export function getOutings(store: DayStore, pieces: Pieces) {
   const today = () => store.getValue<Outing[]>('day') ?? [];
   const saveToday = (outings: Outing[]) => store.setValue('day', outings.length ? outings : null);
   const current = (outings: Outing[]) => outings.findLast(outing => !outing.end && !outing.home);
+
+  const learnFrom = (outing: Outing) => {
+    if (!outing.passed) {
+      return;
+    }
+
+    const findAll = (ids: string[]) => ids.flatMap(itemId => store.get('item', itemId) ?? []);
+    const { likes } = store.getSettings();
+    store.setSettings({ likes: learnChoice(likes, findAll(outing.ids), findAll(outing.passed)) });
+    delete outing.passed;
+  };
 
   const finish = (outing: Outing, more: Partial<WearLog> = {}) => {
     outing.end ??= store.now();
@@ -18,6 +30,7 @@ export function getOutings(store: DayStore, pieces: Pieces) {
       return;
     }
 
+    learnFrom(outing);
     const logId = 'w' + outing.id;
 
     store.addLog({
@@ -104,7 +117,7 @@ export function getOutings(store: DayStore, pieces: Pieces) {
     }
   };
 
-  const start = ({ ids, occ: occasion, planId, home }: NewOuting) => {
+  const start = ({ ids, occ: occasion, planId, home, passed }: NewOuting) => {
     const outings = today();
 
     const outing: Outing = {
@@ -114,6 +127,7 @@ export function getOutings(store: DayStore, pieces: Pieces) {
       occ: occasion,
       ...(planId !== undefined && { planId }),
       ...(home !== undefined && { home }),
+      ...(passed?.length && { passed }),
       did: {},
     };
 
@@ -125,7 +139,7 @@ export function getOutings(store: DayStore, pieces: Pieces) {
   const isOvertaken = (outings: Outing[]) =>
     outings.some(outing => isLater(outing.at, store.now()));
 
-  const startEarlier = ({ ids, occ: occasion, planId }: NewOuting) => {
+  const startEarlier = ({ ids, occ: occasion, planId, passed }: NewOuting) => {
     const outings = today();
     const at = store.now();
     const next = outings.find(outing => isLater(outing.at, at))!;
@@ -136,6 +150,7 @@ export function getOutings(store: DayStore, pieces: Pieces) {
       ids: ids.filter(itemId => store.get('item', itemId)),
       occ: occasion,
       ...(planId !== undefined && { planId }),
+      ...(passed?.length && { passed }),
       did: {},
     };
 

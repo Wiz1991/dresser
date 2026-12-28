@@ -16,13 +16,12 @@ const SAID: Record<Did, string> = {
   washing: 'Washing',
 };
 
-const thumb = z.union([z.literal(1), z.literal(-1)]);
-
 const outfitWorn = z.object({
   ids: itemIds(12).min(1),
   occ: occasion.default('casual'),
   planId: z.string().optional(),
   change: z.boolean().optional(),
+  passed: itemIds(500).optional(),
 });
 
 const pieceMoved = z.object({
@@ -35,7 +34,6 @@ const comingHome = z.object({
   outing: z.string().optional(),
   to: z.record(z.string(), z.enum([...DID, 'wash'])).default({}),
   feel: z.enum(['cold', 'right', 'warm']).optional(),
-  like: thumb.optional(),
 });
 
 const homeOutfit = z.object({

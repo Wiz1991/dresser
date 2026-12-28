@@ -1,6 +1,5 @@
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
-import { OCCASIONS } from '../../../../domain/clothes/occasions.ts';
 import { checkAvailability } from '../../../../domain/laundry/availability.ts';
 import type { OutfitContext } from '../../../../domain/outfits/context.ts';
 import {
@@ -13,6 +12,7 @@ import {
   type Scored,
 } from '../../../../domain/outfits/outfit.ts';
 import { type OutfitSuggestion, suggestOutfit } from '../../../../domain/outfits/suggest-outfit.ts';
+import { findUsualOccasion } from '../../../../domain/outfits/usual-style.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { getOutfitContext, getWeatherAt } from '../../../../domain/planning/weather.ts';
@@ -42,23 +42,6 @@ const PLAN_AHEAD_ON_TRIP = 4 * HOUR;
 const PLAN_STAYS = 2 * HOUR;
 const KEEP_AHEAD = 4 * DAY;
 const SAME_WEATHER = 3;
-
-function findMostWorn(log: State['log']) {
-  const counts = OCCASIONS.map(occasion => ({
-    occasion,
-    count: log.filter(entry => entry.occ === occasion).length,
-  }));
-
-  return counts.reduce((most, next) => (next.count > most.count ? next : most));
-}
-
-export function findUsualOccasion(log: State['log'], at: number): Occasion {
-  const weekday = new Date(at).getDay();
-  const sameDays = log.filter(entry => new Date(entry.at).getDay() === weekday);
-  const usual = findMostWorn(sameDays);
-  const isHabit = usual.count >= 2 && usual.count > sameDays.length / 2;
-  return isHabit ? usual.occasion : findMostWorn(log).occasion;
-}
 
 const lookInSuitcase = (items: Item[], trip: Trip) =>
   items.map((item): Item => {

@@ -14,9 +14,12 @@ export function useOutfitActions(suggestion: CurrentSuggestion, close: () => voi
     wear: async (items: Item[]) => {
       const { session, context, planned } = suggestion;
 
+      const ids = items.map(item => item.id);
+
       const body = {
-        ids: items.map(item => item.id),
+        ids,
         occ: context.occ,
+        passed: session.passed.filter(id => !ids.includes(id)),
         ...(planned && { planId: planned.plan.id }),
       };
 

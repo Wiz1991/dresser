@@ -38,7 +38,7 @@ Socks and underwear are not kept in Komoda. The packing list of a trip has one l
 - Tap a piece to change it. In the same place, **Laundry** puts it in the laundry, and a clean one of the same kind takes its place, if there is one. **Take off** leaves it out, and **Details** opens its page.
 - **Add** puts one more piece on.
 
-**Going out.** You see an outfit for the weather from your own clothes right away. It is for the next plan of today. Without a plan it is in the style you usually wear on this day of the week, or else the one you wear most. The button above the outfit names the style. Tap it for another plan of today or another style: **Casual**, **Street**, **Smart casual**, **Smart** or **Sporty**. **Different outfit** shows the next one, a tap on a piece changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
+**Going out.** You see an outfit for the weather from your own clothes right away. It is for the next plan of today. Without a plan it is in the style you usually wear on this day of the week, or else the one you wore most lately. The button above the outfit names the style. Tap it for another plan of today or another style: **Casual**, **Street**, **Smart casual**, **Smart** or **Sporty**. **Different outfit** shows the next one, a tap on a piece changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
 
 ![Today on a phone: at home, an outfit to put on, changing a piece, and coming home](images/today-phone.webp)
 
@@ -53,6 +53,8 @@ Socks and underwear are not kept in Komoda. The packing list of a trip has one l
 | Coats, jackets, leather, shoes, accessories | **Keep**, back in the wardrobe |
 
 You can set this for one piece on its own page, under **After wearing**. If you choose otherwise twice in a row, Komoda remembers that for the piece.
+
+**Komoda learns what you like by itself.** There is nothing to rate. When you press **Different outfit** or change a piece and then wear something else, the pieces you left come up less and the ones you took come up more. What you wear often in a style comes up sooner, and Going out starts in the style you wore most lately. A piece you left because it was dirty doesn't count, and old choices fade.
 
 **A second outfit on the same day:** choose another style above the outfit and press **Wear this**. The first one waits on Today with **Put away**, which asks the same as **Back home**. If you never press it, the clothes are put away by their kind at four in the morning.
 
