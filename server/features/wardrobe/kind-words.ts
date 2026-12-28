@@ -120,7 +120,7 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
   ['chinos', /chinos?\b|khakis\b/gi, /\bchinos?\b/gi],
   [
     'trousers',
-    /trousers?\b|pants\b|slacks\b|culottes\b|cargos?\b|hosen?\b|broek(?:en)?\b/gi,
+    /trousers?\b|pants?\b|slacks\b|culottes\b|cargos?\b|hosen?\b|broek(?:en)?\b/gi,
     /\bpantal(?:ons?|ones|[oó]n)\b|\bpantaloni?\b/gi,
   ],
   [

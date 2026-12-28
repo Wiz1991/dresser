@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- Check in Wanted looks for the size chart outside the product page too: the size guide of the shop, and when the server may search the web, the guide of the brand. The address is remembered, so a brand is searched for once. The result links to the guide it came from.
+- Charts that say which body a size is for are used. Each size is compared with your own measurements. Before, only charts that measure the garment counted, and most size guides do not.
+
 ### Changed
 
 - Your own photos no longer stand beside the product picture or the pictures of the shop. They open with "Your photos", on the page of a garment and while you check a new one. A photo that you chose as the main picture stays where it is.

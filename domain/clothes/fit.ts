@@ -1,4 +1,4 @@
-import type { Body, GarmentFit, GarmentType, Item } from '../types.ts';
+import type { Body, BodyChart, GarmentFit, GarmentType, Item } from '../types.ts';
 import { isStretchy } from './cloth.ts';
 import { getSlot } from './kinds.ts';
 
@@ -254,6 +254,39 @@ export function checkFit(item: Measured, body?: Body) {
   }
 
   return { rows, verdict, ok: !bad.length, fixable: !!bad.length && isFixable };
+}
+
+const CHART_PARTS = [
+  ['chest', 'Chest'],
+  ['waist', 'Waist'],
+  ['hip', 'Hips'],
+] as const;
+
+const CHART_BAND: Band = [-1.5, -0.5, 0.5, 5];
+
+function getOutsideRange(size: number, least: number, most: number) {
+  if (size > most) {
+    return most - size;
+  }
+
+  return size < least ? least - size : 0;
+}
+
+export function checkBodyChart(chart?: BodyChart, body?: Body) {
+  const rows = CHART_PARTS.flatMap(([field, part]) => {
+    const range = chart?.[field];
+    const size = body?.[field];
+
+    return range && size
+      ? [getRow(part, getOutsideRange(size, ...range), CHART_BAND, WIDTH_WORDS, {})]
+      : [];
+  });
+  if (!rows.length) {
+    return null;
+  }
+
+  const ok = !rows.some(row => row.k === 'tight' || row.k === 'loose');
+  return { rows, verdict: ok ? 'Fits' : 'Does not fit', ok, fixable: false };
 }
 
 const COMPARED: [keyof GarmentFit, string, number][] = [

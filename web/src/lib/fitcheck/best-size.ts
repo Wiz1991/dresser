@@ -1,10 +1,19 @@
 import type { FitRow } from '../../../../domain/clothes/fit.ts';
-import type { Body, GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
+import type {
+  Body,
+  BodyChart,
+  GarmentFit,
+  GarmentType,
+  Item,
+  Settings,
+} from '../../../../domain/types.ts';
 import { isBadRow, type Judged, judgeFit } from './judge.ts';
 
 export interface Sized {
   size: string;
   fit?: GarmentFit;
+  bodyChart?: BodyChart;
+  guide?: { name: string; url: string; department: Settings['dept'] };
   note?: string;
   error?: string;
 }
@@ -24,7 +33,8 @@ export function chooseSize(
 ): { at: number; text: string } | null {
   const candidates = sizes
     .map((sized, at): Candidate => {
-      const judged = judgeFit({ type, fit: sized.fit, comp }, body, reference);
+      const { fit, bodyChart } = sized;
+      const judged = judgeFit({ type, fit, comp, bodyChart }, body, reference);
       return { at, size: sized.size, judged };
     })
     .filter(({ judged }) => judged.k !== 'unknown')
