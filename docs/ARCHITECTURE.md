@@ -56,7 +56,7 @@ A good start: `domain/types.ts`, `server/database/store/store.ts`, `server/featu
 ## Where things belong
 
 - The server: who may sign in, Google, AI, storage, limits. Only in `.env`, never on a screen.
-- Four places: Today, Wardrobe, Laundry, Plan. What is not owned yet is Wanted, a tab of Wardrobe (`#wardrobe-wanted`): checking something from a shop, finds, price alerts, pieces to replace.
+- Four places: Today, Wardrobe, Laundry, Plan. What is not owned yet is Wanted, a tab of Wardrobe (`#wardrobe-wanted`): a field for a shop link, the saved list (price alerts, saved finds, pieces to replace) and suggestions. A link and a saved card open the same `ProductPanel`.
 - Plan is a week. `web/src/features/planning/week.ts` works out what each day shows: what was worn, what is on now, plans and trip days. `#plan-<id>` opens the week and the outfit of that plan.
 - You (`#you`), the button at the top right. Every section has its own address, `#you-<section>`: `size`, `style`, `photos`, then the settings `general`, `connections`, `alerts`, `tablet`, `data` and `account`. A laptop shows the list beside the section, a phone shows the list first. Older addresses such as `#you-settings` and `#you-weather` lead to the section, and some open a sheet in it (`web/src/features/you/YouScreen.tsx`).
 - Something from a shop is tried on as `product` among the ids (`#tryon-product`). `openProductTryOn()` keeps it in the tab, the order carries a copy of it, and it never becomes a garment.
@@ -207,7 +207,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### Pictures from shops
 
-- `server/features/imports/size-chart.ts` reads a size chart: the measurements of the garment, or the body a size is for. `chart-sections.ts` keeps to the tables for the right department and kind of clothes. When the product page has none, `size-guide.ts` looks in the size guide of the shop and then on the web, only for Check in Wanted. A chart is always read from a page this server opened, never from what a search says.
+- `server/features/imports/size-chart.ts` reads a size chart: the measurements of the garment, or the body a size is for. `chart-sections.ts` keeps to the tables for the right department and kind of clothes. When the product page has none, `size-guide.ts` looks in the size guide of the shop and then on the web, only when a size is checked in Wanted. A chart is always read from a page this server opened, never from what a search says.
 - `server/features/imports/gallery.ts` finds every picture of a product on its page and picks the garment alone: first by image maths, and by asking a model only when that is not certain (never for order emails, `free`). A picture that the shop does not give for this colour must share its colour with the first one.
 - Which picture a garment gets, first to last: a shop's picture of it alone, also from another shop with the same product number and colour (`other-shops.ts`), a made one from the person's own photo (`needsDrawing()` in `order-product-picture.ts`, job `draft.lift`).
 - When there is only somebody wearing it: `photos.shop` is cut to the garment, `photos.more` has the shop's other pictures, `photos.worn` says how far it is, and `server/features/pictures/lift.ts` has the garment drawn alone (job `draft.lift`), two tries at most, checked for the colour measured on the shop's photo, for traces of the person and part by part. It becomes `photos.flat`, marked as made by AI. A person is never cut out as if they were a garment.

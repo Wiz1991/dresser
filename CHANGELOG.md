@@ -7,6 +7,16 @@ What changed in each version, for people who use Komoda or run it. The format fo
 ### Changed
 
 - Today and the tablet have two choices, **Home** and **Going out**, in place of the row of styles. Going out shows an outfit right away: for the next plan of today, otherwise in the style you wear most. The style is one button on the outfit, and a tap changes it.
+- Wanted is simpler. Paste a link from a shop and press **Look up**: the product opens with its price, your size, what it goes with, **Try on** and **Save**. What you saved is one list, and a tap opens the same view with the price alert, **Bought it** and **Remove**.
+- The size chart is no longer a tab of its own. **Add size chart** stands in the product, and only when none was found.
+- What Komoda finds in shops is called **Suggestions** and says what it is.
+- To put a garment you own on the list, use **Replace** in its menu.
+
+### Fixed
+
+- Price alerts have **Bought it** too, which takes them off the list.
+
+## [0.11.1] - 2026-12-28
 
 ### Fixed
 
@@ -425,6 +435,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.11.1]: https://github.com/Wiz1991/dresser/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/Wiz1991/dresser/compare/v0.10.6...v0.11.0
 [0.10.6]: https://github.com/Wiz1991/dresser/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/Wiz1991/dresser/compare/v0.10.4...v0.10.5

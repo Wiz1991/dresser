@@ -1,18 +1,16 @@
 import { type KeyboardEvent, useState } from 'react';
-import type { FindsInfo } from '../../../../domain/types.ts';
 import { type Settings } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
-import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useFindsInfo } from '../../lib/finds.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { formatDayAndTime, hasAbility } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { FindCard } from './FindCard.tsx';
 import { sortNewestFirst } from './sort-deals.ts';
 
@@ -141,19 +139,20 @@ export function FindsSection() {
   }
 
   return (
-    <section aria-label="Finds">
-      <div className="mb-3 flex min-h-11 items-center gap-3">
-        <FindsTitle note={finds.length ? describeLast(info) : describeEmpty(info)} />
-        {canSearch && (
-          <IconButton
-            icon="sliders"
-            label="Budget and shops"
-            iconSize={18}
-            onClick={() => setHasPreferences(true)}
-          />
-        )}
-        <SearchButtons search={search} canSearch={canSearch} hasSearched={!!info?.last} />
-      </div>
+    <section aria-label="Suggestions" className="border-t pt-6">
+      <h2 className="text-base font-medium">Suggestions</h2>
+      <p className="text-sm text-muted-foreground">
+        New clothes from shops, in your size, to go with what you own
+      </p>
+      {canSearch && (
+        <div className="mt-4 mb-6 flex flex-wrap items-center gap-2">
+          <SearchButton search={search} hasSearched={!!info?.last} />
+          <Button variant="ghost" size="sm" onClick={() => setHasPreferences(true)}>
+            <Icon name="sliders" size={16} />
+            Budget and shops
+          </Button>
+        </div>
+      )}
       {search.isSearching && (
         <div className="mb-5 bg-card p-4">
           <Spinner label="Searching shops. Takes a few minutes, you can leave." />
@@ -200,38 +199,20 @@ function useShopSearch() {
   return { isSearching, isStopping, start, stop };
 }
 
-const FindsTitle = ({ note }: { note?: string }) => (
-  <div className="min-w-0 flex-1">
-    <h2 className="text-base font-medium">Finds</h2>
-    {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
-  </div>
-);
-
-interface SearchButtonsProps {
+interface SearchButtonProps {
   search: ReturnType<typeof useShopSearch>;
-  canSearch: boolean;
   hasSearched: boolean;
 }
 
-const SearchButtons = ({ search, canSearch, hasSearched }: SearchButtonsProps) => (
-  <>
-    {canSearch && !search.isSearching && (
-      <Button variant="outline" size="sm" onClick={search.start}>
-        <Icon name="search" size={16} />
-        {hasSearched ? 'Find more' : 'Find clothes'}
-      </Button>
-    )}
-    {search.isSearching && (
-      <Button variant="outline" size="sm" disabled={search.isStopping} onClick={search.stop}>
-        <Icon name="close" size={16} />
-        Stop
-      </Button>
-    )}
-  </>
-);
-
-const describeLast = (info: FindsInfo | null) =>
-  info?.last && `Last search ${formatDayAndTime(info.last.at)}`;
-
-const describeEmpty = (info: FindsInfo | null) =>
-  describeLast(info) || 'In your size, to go with what you own';
+const SearchButton = ({ search, hasSearched }: SearchButtonProps) =>
+  search.isSearching ? (
+    <Button variant="outline" size="sm" disabled={search.isStopping} onClick={search.stop}>
+      <Icon name="close" size={16} />
+      Stop
+    </Button>
+  ) : (
+    <Button variant="outline" size="sm" onClick={search.start}>
+      <Icon name="search" size={16} />
+      {hasSearched ? 'Find more' : 'Find clothes'}
+    </Button>
+  );
