@@ -174,10 +174,7 @@ async function meetSpeaker(
 
 const startTalking = async (page: Page) => {
   await openAssistant(page);
-  const microphone = button(sidebar(page), WORDS.assistant.speak);
-  if (await microphone.isVisible()) {
-    await microphone.click();
-  }
+  await button(sidebar(page), WORDS.assistant.speak).click();
 };
 
 const talkButton = (page: Page) =>
@@ -231,15 +228,22 @@ test('a tap makes it quiet at once, and it listens', async ({ page }) => {
   expect(await findFaults(page, 'talking')).toEqual([]);
 });
 
+for (const screen of ['today', 'wardrobe', 'laundry', 'plan', 'you'] as const) {
+  test(`from ${screen} it opens for typing, not for talking`, async ({ page }) => {
+    await meetSpeaker(page, []);
+    await openScreen(page, screen);
+
+    await openAssistant(page);
+
+    await expect(messageBox(page)).toBeFocused();
+    await expect(button(sidebar(page), WORDS.assistant.speak)).toBeVisible();
+    expect(await heard(page)).toEqual({ spoken: [], opened: 0 });
+  });
+}
+
 test('what is typed is answered in writing only', async ({ page }) => {
   await meetSpeaker(page, []);
   await openScreen(page, 'today');
-  await openAssistant(page);
-  const write = button(sidebar(page), WORDS.assistant.write);
-  if (await write.isVisible()) {
-    await write.click();
-  }
-
   await say(page, 'Lunch with Tom');
 
   await expect(sidebar(page)).toContainText('Which dates?');

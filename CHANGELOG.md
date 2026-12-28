@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- On a phone the button in the middle opens the assistant for typing, on every page. To talk, tap the microphone beside the message.
+
 ## [0.11.3] - 2026-12-28
 
 ### Changed

@@ -1,13 +1,11 @@
 import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import { fadePage } from '../../lib/motion/fade-page.ts';
-import { allowSpeaking, hasSpeech } from './sound.ts';
 
 interface Context {
   about?: string;
   text?: string;
   send?: boolean;
-  talk?: boolean;
 }
 
 interface AssistantState {
@@ -58,31 +56,14 @@ export const setMessageField = (element: HTMLTextAreaElement | null) => {
 
 export const focusMessageField = () => field?.focus({ preventScroll: true });
 
-function startTalking({ text, send, talk }: Context) {
-  if (talk) {
-    void import('./talk.ts').then(({ startTalk }) => startTalk());
-  } else {
-    focusMessageField();
-  }
-
-  if (send && text) {
-    void sendMessage();
-  }
-}
-
 export function openAssistant(context: Context = {}) {
-  const isTalking = !!context.talk && hasSpeech();
-  if (isTalking) {
-    allowSpeaking();
-  }
-
   flushSync(() =>
     updateAssistant({
       voiceProblem: '',
       ...('about' in context && { about: context.about }),
       ...(context.text !== undefined && { text: context.text }),
       isOpen: true,
-      isTalking,
+      isTalking: false,
     }),
   );
 
@@ -90,7 +71,12 @@ export function openAssistant(context: Context = {}) {
     history.pushState({ ...history.state, assistant: true }, '');
   }
 
-  startTalking(context);
+  focusMessageField();
+
+  if (context.send && context.text) {
+    void sendMessage();
+  }
+
   makeRoom();
 }
 
