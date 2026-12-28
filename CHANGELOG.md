@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Your own photos no longer stand beside the product picture or the pictures of the shop. They open with "Your photos", on the page of a garment and while you check a new one. A photo that you chose as the main picture stays where it is.
+
 ## [0.10.5] - 2026-12-28
 
 ### Changed

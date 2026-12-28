@@ -1,7 +1,7 @@
 import Lightbox from 'yet-another-react-lightbox';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 import 'yet-another-react-lightbox/styles.css';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { DeletePhotoButton } from '../../components/DeletePhotoButton.tsx';
 import { FileButton } from '../../components/FileButton.tsx';
@@ -21,13 +21,15 @@ interface PictureZoomProps {
   index: number;
   garmentName: string;
   onStep: (index: number) => void;
+  children?: ReactNode;
   onClose: () => void;
 }
 
 const HIDDEN = () => null;
 const SHADE = { backgroundColor: 'rgb(0 0 0 / 0.6)', borderRadius: 999, filter: 'none', margin: 8 };
 
-function PictureZoom({ views, isOpen, index, garmentName, onStep, onClose }: PictureZoomProps) {
+export function PictureZoom(props: PictureZoomProps) {
+  const { views, isOpen, index, garmentName, onStep, children, onClose } = props;
   const hasMore = views.length > 1;
   const view = views[index];
 
@@ -58,16 +60,14 @@ function PictureZoom({ views, isOpen, index, garmentName, onStep, onClose }: Pic
         ...(!hasMore && { buttonPrev: HIDDEN, buttonNext: HIDDEN }),
         controls: () =>
           view && (
-            <p
-              aria-live="polite"
-              className="pointer-events-none absolute inset-x-0 bottom-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-center text-sm text-white"
-            >
-              <span className="rounded-full bg-black/60 px-3 py-1.5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 grid justify-items-center gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-sm text-white">
+              {children}
+              <p aria-live="polite" className="rounded-full bg-black/60 px-3 py-1.5">
                 {view.name}
                 {view.kind === 'flat' && ', AI image'}
                 {hasMore && ` ${index + 1} of ${views.length}`}
-              </span>
-            </p>
+              </p>
+            </div>
           ),
       }}
     />

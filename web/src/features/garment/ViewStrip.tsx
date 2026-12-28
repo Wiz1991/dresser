@@ -1,9 +1,11 @@
+import { useState } from 'react';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { findShownPhoto, getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import type { GarmentViewsProps } from './GarmentViews.tsx';
+import { type GarmentViewsProps, PictureZoom } from './GarmentViews.tsx';
 import type { GarmentView } from './garment-views.ts';
 
 export function ViewStrip({ item, pictures }: GarmentViewsProps) {
@@ -28,7 +30,10 @@ export function ViewStrip({ item, pictures }: GarmentViewsProps) {
           ))}
         {state.role === 'owner' && <AddPictureButton onClick={() => setIsAdding(true)} />}
       </div>
-      <MainPictureLine item={item} pictures={pictures} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 empty:hidden">
+        <MainPictureLine item={item} pictures={pictures} />
+        <OwnPhotos item={item} pictures={pictures} />
+      </div>
     </>
   );
 }
@@ -69,8 +74,20 @@ const AddPictureButton = ({ onClick }: { onClick: () => void }) => (
   </button>
 );
 
-function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps) {
+function useMainPicture(item: Item) {
   const { submitChange } = useApp();
+
+  return ({ shownAs }: GarmentView) =>
+    submitChange(
+      'PATCH',
+      `/api/items/${item.id}`,
+      { photos: { shown: shownAs } },
+      'Main picture changed',
+    );
+}
+
+function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps) {
+  const showAsMain = useMainPicture(item);
 
   if (!view?.shownAs || views.filter(({ shownAs }) => shownAs).length < 2) {
     return null;
@@ -79,16 +96,69 @@ function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps)
     return <p className="text-[13px] text-muted-foreground">{view.name}, main picture</p>;
   }
 
-  const change = { photos: { shown: view.shownAs } };
-
   return (
     <Button
       variant="link"
       size="sm"
       className="justify-self-start px-0"
-      onClick={() => submitChange('PATCH', `/api/items/${item.id}`, change, 'Main picture changed')}
+      onClick={() => showAsMain(view)}
     >
       Use as main picture
     </Button>
+  );
+}
+
+function OwnPhotos({ item, pictures: { ownPhotos } }: GarmentViewsProps) {
+  const { state } = useApp();
+  const showAsMain = useMainPicture(item);
+  const [isOpen, setIsOpen] = useState(false);
+  const [picked, setPicked] = useState(0);
+  const index = Math.min(picked, Math.max(0, ownPhotos.length - 1));
+  const photo = ownPhotos[index];
+
+  if (!photo) {
+    return null;
+  }
+
+  const open = () => {
+    setPicked(0);
+    setIsOpen(true);
+  };
+
+  const showPhotoAsMain = () => {
+    setIsOpen(false);
+    showAsMain(photo);
+  };
+
+  return (
+    <>
+      <Button
+        variant="link"
+        size="sm"
+        className="ml-auto px-0 text-muted-foreground"
+        onClick={open}
+      >
+        Your photos ({ownPhotos.length})
+      </Button>
+      <PictureZoom
+        views={ownPhotos}
+        isOpen={isOpen}
+        index={index}
+        garmentName={item.name}
+        onStep={setPicked}
+        onClose={() => setIsOpen(false)}
+      >
+        {photo.shownAs && state.role === 'owner' && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-events-auto text-foreground"
+            onClick={showPhotoAsMain}
+          >
+            Use as main picture
+          </Button>
+        )}
+      </PictureZoom>
+    </>
   );
 }
