@@ -211,13 +211,27 @@ describe('a search for clothes', () => {
     expect(notice).toMatchObject({ key: 'deals', body: expect.stringMatching(/search/) });
   });
 
-  it('says what is missing when there are no clothes to go by', async () => {
+  it('looks for basics and shows them when only one piece is owned', async () => {
     const { store } = search.dresser.server;
-    store.change(() => store.getAll('item').forEach(item => store.delete('item', item.id)));
+    const [tee, ...others] = store.getAll('item');
+    expect(tee.type).toBe('tee');
+    store.change(() => others.forEach(item => store.delete('item', item.id)));
+    await search.dresser.patch('/api/settings', { sizes: { bottom: '32' } });
+
+    const find = await oneFind();
+
+    expect(find.title).toBe('Tapered wool trousers');
+    expect(await search.notices()).toEqual(['One new find']);
+  });
+
+  it('says so when every idea is ruled out', async () => {
+    const slots = ['top', 'bottom', 'full', 'shoes', 'mid', 'outer'];
+    const rules = slots.map(slot => ({ id: slot, say: 'never', slot, at: 1 }));
+    await search.dresser.patch('/api/settings', { look: { rules } });
 
     await search.find();
 
-    expect(await search.notices()).toEqual(['Nothing to look for yet']);
+    expect(await search.notices()).toEqual(['Nothing to look for']);
     expect(search.ai.calls).toEqual([]);
   });
 
