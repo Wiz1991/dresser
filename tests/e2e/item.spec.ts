@@ -299,6 +299,35 @@ test('the original photo stays available beside the picture that is shown', asyn
   expect(await widthOfPicture(photo)).toBeGreaterThan(100);
 });
 
+test('own photos stand apart from the picture of the shop, and one can become the main picture', async ({
+  page,
+  dresser,
+}) => {
+  const photoId = await photographWhiteTee(dresser);
+  const shopPhoto = await asForm(garment('#803030'), { kind: 'shop' });
+  const { data } = await dresser.call('POST', '/api/media', shopPhoto);
+  await dresser.call('PATCH', `/api/items/${whiteTee}`, { photos: { shop: data.id } });
+
+  await openItem(page, whiteTee);
+  const ownPhoto = mainView(page).locator(`img[src*="${photoId}"]`);
+  await expect(mainView(page).locator(`img[src*="${data.id}"]`).first()).toBeVisible();
+  await expect(ownPhoto).toHaveCount(0);
+
+  await button(page, ITEM.ownPhotos).click();
+  const zoomed = page.locator(`.yarl__root img[src*="${photoId}"]`);
+  await expect(zoomed).toBeVisible();
+
+  await button(page, ITEM.useAsMain).click();
+
+  await dresser.until(
+    ({ items }) => items.find(({ id }) => id === whiteTee)!.photos.shown === 'front',
+  );
+
+  await expect(zoomed).toHaveCount(0);
+  await expect(ownPhoto.first()).toBeVisible();
+  await expect(button(page, ITEM.ownPhotos)).toHaveCount(0);
+});
+
 test.describe('with an AI key', () => {
   test.use({ keys: true });
 

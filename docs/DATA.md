@@ -41,6 +41,8 @@ Where a fact came from. 'guess' is always shown to the person as unconfirmed.
 - `worn`: the shop only has pictures of somebody wearing it. shop is then cut to the garment, more has the shop's other pictures, and flat the garment taken off that person by AI. busy: that is being made; later: once it is in the wardrobe
 - `shown`: which one the wardrobe shows; default: flat, else shop, else front. 'cut' is from before and counts as none
 
+The page of a garment shows `flat` and the pictures of the shop. What the person photographed is behind "Your photos" then, unless it is the main picture. State sends `shopPictures`, the ones in `more` that came from a shop.
+
 ### Worded
 
 `from`: as the shop wrote it. Counts only while the garment still says `to`.

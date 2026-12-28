@@ -59,6 +59,8 @@ export const WORDS = {
     mostWorn: 'Most worn',
   },
   item: {
+    ownPhotos: 'Your photos',
+    useAsMain: 'Use as main picture',
     details: 'Details',
     edit: 'Edit',
     actions: 'Actions',

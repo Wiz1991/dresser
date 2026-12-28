@@ -722,6 +722,7 @@ export interface State {
   flatlays: FlatLay[];
   tryons: TryOn[];
   bodyPhotos: BodyPhoto[];
+  shopPictures?: string[];
   integrations: Integration[];
   tablets: Tablet[];
   can?: {

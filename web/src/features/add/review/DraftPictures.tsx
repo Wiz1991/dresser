@@ -13,6 +13,7 @@ import { SOURCE_ICONS } from '../drafts/draft-words.ts';
 interface NamedPicture {
   id: string;
   name: string;
+  isOwn: boolean;
 }
 
 function listPictures(item: Partial<Item>): NamedPicture[] {
@@ -32,7 +33,7 @@ function listPictures(item: Partial<Item>): NamedPicture[] {
 
   for (const [id, name] of all) {
     if (id && !pictures.has(id)) {
-      pictures.set(id, { id, name });
+      pictures.set(id, { id, name, isOwn: id !== photos.shop && id !== photos.flat });
     }
   }
 
@@ -55,7 +56,12 @@ interface DraftPicturesProps {
 export function DraftPictures({ draft, item, children }: DraftPicturesProps) {
   const [enlarged, setEnlarged] = useState<NamedPicture | null>(null);
   const { submitChange } = useApp();
-  const [main, ...others] = listPictures(item);
+  const [isOwnOpen, setIsOwnOpen] = useState(false);
+  const [main, ...rest] = listPictures(item);
+  const hasProduct = !!(item.photos?.shop || item.photos?.flat);
+  const others = rest.filter(({ isOwn }) => !hasProduct || !isOwn);
+  const ownPhotos = rest.filter(({ isOwn }) => hasProduct && isOwn);
+  const canDelete = (id: string) => draft.state !== 'working' && isLabelPhoto(item, id);
 
   const deleteLabel = (id: string) => {
     setEnlarged(null);
@@ -87,25 +93,62 @@ export function DraftPictures({ draft, item, children }: DraftPicturesProps) {
         )}
         {item.photos?.worn === 'busy' && <Spinner label="Extracting the clothing" />}
         <PictureSwitch draft={draft} item={item} />
+        {ownPhotos.length > 0 && (
+          <Button
+            variant="link"
+            size="sm"
+            className="justify-self-start px-0 text-muted-foreground"
+            onClick={() => setIsOwnOpen(true)}
+          >
+            Your photos ({ownPhotos.length})
+          </Button>
+        )}
       </div>
       {enlarged && (
         <Sheet isWide title={enlarged.name} close={() => setEnlarged(null)}>
-          <img
-            className="max-h-[75dvh] w-full bg-tile object-contain"
-            src={getMediaUrl(enlarged.id, 1600)}
-            alt={enlarged.name}
+          <LargePicture
+            picture={enlarged}
+            onDelete={canDelete(enlarged.id) ? () => deleteLabel(enlarged.id) : undefined}
           />
-          {draft.state !== 'working' && isLabelPhoto(item, enlarged.id) && (
-            <Button variant="outline" onClick={() => deleteLabel(enlarged.id)}>
-              <Icon name="trash" size={18} />
-              Delete
-            </Button>
-          )}
+        </Sheet>
+      )}
+      {isOwnOpen && ownPhotos.length > 0 && (
+        <Sheet isWide title="Your photos" close={() => setIsOwnOpen(false)}>
+          {ownPhotos.map(photo => (
+            <figure key={photo.id} className="grid gap-2">
+              <figcaption className="text-sm">{photo.name}</figcaption>
+              <LargePicture
+                picture={photo}
+                onDelete={canDelete(photo.id) ? () => deleteLabel(photo.id) : undefined}
+              />
+            </figure>
+          ))}
         </Sheet>
       )}
     </div>
   );
 }
+
+interface LargePictureProps {
+  picture: NamedPicture;
+  onDelete?: () => void;
+}
+
+const LargePicture = ({ picture, onDelete }: LargePictureProps) => (
+  <>
+    <img
+      className="max-h-[75dvh] w-full bg-tile object-contain"
+      src={getMediaUrl(picture.id, 1600)}
+      alt={picture.name}
+    />
+    {onDelete && (
+      <Button variant="outline" onClick={onDelete}>
+        <Icon name="trash" size={18} />
+        Delete
+      </Button>
+    )}
+  </>
+);
 
 interface PictureButtonProps {
   item: Partial<Item>;

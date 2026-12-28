@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { findShownPhoto } from '../../lib/garment.ts';
 import { isCalm } from '../../lib/motion/play.ts';
-import { type GarmentView, listViews } from './garment-views.ts';
+import { useApp } from '../../lib/store.tsx';
+import { type GarmentView, splitViews } from './garment-views.ts';
 
 const SCROLL_TIME = 900;
 const STANDS_STILL_AFTER = 60;
@@ -15,9 +16,15 @@ function putFirst(views: GarmentView[], kind?: string) {
 }
 
 export function useGarmentViews(item: Item) {
+  const { shopPictures } = useApp().state;
   const track = useRef<HTMLDivElement>(null);
   const firstKind = useRef(findShownPhoto(item)?.kind);
-  const views = useMemo(() => putFirst(listViews(item), firstKind.current), [item]);
+
+  const { views, ownPhotos } = useMemo(() => {
+    const split = splitViews(item, shopPictures);
+    return { ...split, views: putFirst(split.views, firstKind.current) };
+  }, [item, shopPictures]);
+
   const [picked, setPicked] = useState(0);
   const [isAdding, setIsAdding] = useState(false);
   const index = Math.min(picked, Math.max(0, views.length - 1));
@@ -35,16 +42,23 @@ export function useGarmentViews(item: Item) {
     setPicked(target);
   };
 
+  const view: GarmentView | undefined = views[index];
   const knownKinds = useRef(views.map(view => view.kind));
+  const openKind = useRef(view?.kind);
 
   useLayoutEffect(() => {
     const added = views.findIndex(view => !knownKinds.current.includes(view.kind));
     knownKinds.current = views.map(view => view.kind);
 
-    if (added >= 0) {
-      goTo(added, false);
+    const target = added >= 0 ? added : views.findIndex(view => view.kind === openKind.current);
+    if (target >= 0 && target !== index) {
+      goTo(target, false);
     }
   }, [views]);
+
+  useLayoutEffect(() => {
+    openKind.current = view?.kind;
+  }, [view?.kind]);
 
   useEffect(() => {
     const stayOnView = () => {
@@ -75,8 +89,18 @@ export function useGarmentViews(item: Item) {
     settling.current = window.setTimeout(readScroll, STANDS_STILL_AFTER);
   };
 
-  const view: GarmentView | undefined = views[index];
-  return { views, index, view, track, goTo, setPicked, handleScroll, isAdding, setIsAdding };
+  return {
+    views,
+    ownPhotos,
+    index,
+    view,
+    track,
+    goTo,
+    setPicked,
+    handleScroll,
+    isAdding,
+    setIsAdding,
+  };
 }
 
 export type GarmentPictures = ReturnType<typeof useGarmentViews>;

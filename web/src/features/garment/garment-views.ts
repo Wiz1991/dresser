@@ -1,40 +1,68 @@
 import type { Item, ItemPhotos } from '../../../../domain/types.ts';
+import { findShownPhoto } from '../../lib/garment.ts';
 
 export interface GarmentView {
   kind: string;
   id: string;
   name: string;
+  isOwn: boolean;
   hasBackground: boolean;
   shownAs?: ItemPhotos['shown'];
 }
 
-export function listViews({ photos }: Pick<Item, 'photos'>): GarmentView[] {
-  const views: (Omit<GarmentView, 'id'> & { id?: string })[] = [
-    {
-      kind: 'flat',
-      id: photos.flat,
-      name: 'Product picture',
-      hasBackground: false,
-      shownAs: 'flat',
-    },
-    { kind: 'front', id: photos.front, name: 'Photo', hasBackground: true, shownAs: 'front' },
-    { kind: 'back', id: photos.back, name: 'Back', hasBackground: true },
-    { kind: 'texture', id: photos.texture, name: 'Close-up', hasBackground: true },
-    { kind: 'label', id: photos.label, name: 'Label', hasBackground: true },
-    ...(photos.labelMore ?? []).map((id, index) => ({
-      kind: `label${index + 2}`,
+const nameNext = (name: string, index: number) => (index ? `${name} ${index + 1}` : name);
+
+export function listViews(
+  { photos }: Pick<Item, 'photos'>,
+  shopPictures: string[] = [],
+): GarmentView[] {
+  const more = photos.more ?? [];
+  const ofShop = more.filter(id => shopPictures.includes(id));
+  const ofPerson = more.filter(id => !shopPictures.includes(id));
+  const labels = [photos.label, ...(photos.labelMore ?? [])];
+
+  const views: (Omit<GarmentView, 'id' | 'hasBackground'> & { id?: string })[] = [
+    { kind: 'flat', id: photos.flat, name: 'Product picture', isOwn: false, shownAs: 'flat' },
+    { kind: 'shop', id: photos.shop, name: 'Shop', isOwn: false, shownAs: 'shop' },
+    ...ofShop.map((id, index) => ({
+      kind: `more-${id}`,
       id,
-      name: `Label ${index + 2}`,
-      hasBackground: true,
+      name: nameNext('Shop', index + 1),
+      isOwn: false,
     })),
-    { kind: 'shop', id: photos.shop, name: 'Shop', hasBackground: true, shownAs: 'shop' },
-    ...(photos.more ?? []).map((id, index) => ({
-      kind: `more${index}`,
+    { kind: 'front', id: photos.front, name: 'Photo', isOwn: true, shownAs: 'front' },
+    { kind: 'back', id: photos.back, name: 'Back', isOwn: true },
+    { kind: 'texture', id: photos.texture, name: 'Close-up', isOwn: true },
+    ...labels.map((id, index) => ({
+      kind: nameNext('label', index),
       id,
-      name: `${photos.worn ? 'Shop' : 'Photo'} ${index + 2}`,
-      hasBackground: true,
+      name: nameNext('Label', index),
+      isOwn: true,
+    })),
+    ...ofPerson.map((id, index) => ({
+      kind: `more-${id}`,
+      id,
+      name: nameNext('Photo', index + 1),
+      isOwn: true,
     })),
   ];
 
-  return views.filter((view): view is GarmentView => !!view.id);
+  return views
+    .map(view => ({ ...view, hasBackground: view.kind !== 'flat' }))
+    .filter((view): view is GarmentView => !!view.id);
+}
+
+export function splitViews(item: Pick<Item, 'photos'>, shopPictures?: string[]) {
+  const views = listViews(item, shopPictures);
+  if (views.every(({ isOwn }) => isOwn)) {
+    return { views, ownPhotos: [] };
+  }
+
+  const shown = findShownPhoto(item)?.kind;
+  const isBesideProduct = ({ isOwn, kind }: GarmentView) => !isOwn || kind === shown;
+
+  return {
+    views: views.filter(isBesideProduct),
+    ownPhotos: views.filter(view => !isBesideProduct(view)),
+  };
 }

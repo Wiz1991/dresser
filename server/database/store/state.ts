@@ -1,3 +1,4 @@
+import { and, eq, inArray } from 'drizzle-orm';
 import { removeOldStain } from '../../../domain/laundry/availability.ts';
 import { toWearing } from '../../../domain/outfits/outfit.ts';
 import { DAY } from '../../../domain/time.ts';
@@ -11,6 +12,8 @@ import type {
   Settings,
   State,
 } from '../../../domain/types.ts';
+import { getCurrentUserId } from '../../current-user.ts';
+import { media } from '../schema/index.ts';
 import { getBoard } from './board.ts';
 import type { Store } from './store.ts';
 import { isNoticeForTablet, toTabletItem, toTabletSettings } from './tablet-view.ts';
@@ -27,6 +30,7 @@ type OwnersLists = Pick<
   | 'flatlays'
   | 'tryons'
   | 'bodyPhotos'
+  | 'shopPictures'
   | 'integrations'
   | 'tablets'
 >;
@@ -99,6 +103,7 @@ function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<s
     flatlays: store.getAll('flatlay').filter(flatLay => !unkept.has(flatLay.itemId)),
     tryons: store.getAll('tryon').sort(compareNewestFirst),
     bodyPhotos: store.getAll('bodyphoto'),
+    shopPictures: listShopPictures(store, items),
     integrations: store.getAll('integration'),
     tablets: store.getAll('tablet'),
   };
@@ -118,6 +123,26 @@ const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => 
   integrations: [],
   tablets: [],
 });
+
+function listShopPictures(store: Store, items: Item[]): string[] {
+  const pictures = items.flatMap(({ photos }) => photos.more ?? []);
+  if (!pictures.length) {
+    return [];
+  }
+
+  return store.db
+    .select({ id: media.id })
+    .from(media)
+    .where(
+      and(
+        eq(media.userId, getCurrentUserId()),
+        eq(media.kind, 'shop'),
+        inArray(media.id, pictures),
+      ),
+    )
+    .all()
+    .map(({ id }) => id);
+}
 
 const withoutThese = (ids: string[], left: Set<string>) =>
   left.size > 0 ? ids.filter(id => !left.has(id)) : ids;
