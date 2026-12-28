@@ -7,7 +7,7 @@ const NUMBER_OF_ORDER =
   /num(?:éro|ero|ber)\s+de\s+(?:commande|pedido)\s*:?\s*([A-Z0-9][A-Z0-9-]{4,24})/i;
 
 /** Order number: at least five characters with four digits in them. */
-export function orderId(text: string): string | undefined {
+export function findOrderNumber(text: string): string | undefined {
   const oneLine = text.replace(/\s+/g, ' ');
   for (const [, number] of oneLine.matchAll(NUMBER_AFTER_WORD)) {
     const isDate = /^\d{1,2}-\d{1,2}-\d{2,4}$/.test(number);
@@ -42,14 +42,14 @@ const ANY_DATE =
   /\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b|\b(\d{1,2})(?:st|nd|rd|th|\.)?\s+([a-zéûäąęńśź]{3,12})\.?,?\s+(\d{4})\b|\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/gi;
 
 /** A date written in a receipt. Day before month, except when that is impossible. */
-export function dateIn(text: string, now = Date.now()): number | undefined {
+export function parseDate(text: string, now = Date.now()): number | undefined {
   /** Noon of that day, when it is a real one that a receipt can have. `month` counts from 0. */
   const dayAt = (year: number, month: number, day: number) => {
     const at = new Date(year < 100 ? 2000 + year : year, month, day, 12).getTime();
     const isReal = month >= 0 && month < 12 && day > 0 && day < 32;
     return isReal && at < now + DAY && at > now - LONGEST_AGO ? at : undefined;
   };
-  const timeOf = (match: RegExpExecArray) => {
+  const getTime = (match: RegExpExecArray) => {
     const [, isoYear, isoMonth, isoDay, first, second, numberYear] = match;
     const [dayBefore, nameAfter, yearAfter, nameBefore, dayAfter, yearLast] = match.slice(7);
     if (isoYear) {
@@ -63,7 +63,7 @@ export function dateIn(text: string, now = Date.now()): number | undefined {
       : dayAt(+yearLast, monthNamed(nameBefore), +dayAfter);
   };
   for (const match of text.matchAll(ANY_DATE)) {
-    const at = timeOf(match);
+    const at = getTime(match);
     if (at) {
       return at;
     }

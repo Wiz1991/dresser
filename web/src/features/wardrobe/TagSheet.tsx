@@ -17,7 +17,7 @@ interface TagSheetProps {
 
 /** A tag for all chosen pieces: a new one, or one that is used already. */
 export function TagSheet({ chosen, close, onChange }: TagSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [text, setText] = useState('');
   const usedTags = [...new Set(state.items.flatMap(item => item.tags))].sort();
   const addTag = (typed: string) => {

@@ -22,24 +22,24 @@ const bareSize = (text: string) =>
     .trim();
 
 /** How well a cell of a chart names a size: 3 exactly, 2 among others, 1 only the first part of it, 0 not. */
-export function sizeMatch(cell: string, size: string) {
+export function getSizeMatch(cell: string, size: string) {
   const inCell = bareSize(cell);
-  const wanted = bareSize(size);
-  if (!inCell || !wanted) {
+  const requested = bareSize(size);
+  if (!inCell || !requested) {
     return 0;
   }
-  if (shortSize(inCell) === shortSize(wanted)) {
+  if (shortSize(inCell) === shortSize(requested)) {
     return 3;
   }
   const parts = inCell.split(/[\s/(),|]+/).map(shortSize);
-  if (parts.includes(shortSize(wanted))) {
+  if (parts.includes(shortSize(requested))) {
     return 2;
   }
-  const firstPart = shortSize(wanted.split(/[/\s(]/)[0]);
+  const firstPart = shortSize(requested.split(/[/\s(]/)[0]);
   return parts.length <= 3 && parts.includes(firstPart) ? 1 : 0;
 }
 
-export const looksLikeSize = (text: string) =>
+export const isSize = (text: string) =>
   /^(?:size\s*)?(?:(?:EU|UK|US|EUR|W)?\s?\d{2,3}(?:\s?[/x]\s?(?:L\s?)?\d{2})?|\d?X{0,3}[SML]|[2-5]XL|XX?S|S\/M|M\/L|L\/XL|small|medium|large|x-?(?:small|large)|one size)(?:\s*\([^)]*\))?$/i.test(
     text.trim(),
   );

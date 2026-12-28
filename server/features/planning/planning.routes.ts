@@ -2,50 +2,50 @@
 
 import { z } from 'zod';
 import type { Forecast, Settings } from '../../../domain/types.ts';
-import type { Dresser, Module } from '../../context.ts';
-import { Each } from '../../current-user.ts';
-import { ALSO_TABLETS, limited } from '../../http/route-options.ts';
-import { mark } from '../../integrations.ts';
-import { pushTest } from '../notifications/delivery.ts';
-import { pushKeys, subscribe, unsubscribe } from '../notifications/phones.ts';
-import { connected, leaveGoogle } from '../session/google.ts';
+import type { AppContext, FeatureModule } from '../../context.ts';
+import { PerUser } from '../../current-user.ts';
+import { ALSO_TABLETS, rateLimit } from '../../http/route-options.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
+import { sendTestMessage } from '../notifications/delivery.ts';
+import { addSubscription, getPushKeys, removeSubscription } from '../notifications/phones.ts';
+import { disconnectGoogle, isConnected } from '../session/google.ts';
 import { syncCalendar } from './calendar.ts';
-import { fetchForecast, places, roundCoordinate } from './open-meteo.ts';
+import { fetchForecast, roundCoordinate, searchPlaces } from './open-meteo.ts';
 import { needsRates, refreshRates } from './rates.ts';
 import { updateReminders } from './reminders.ts';
-import { adopt, fillTrips, needsFill } from './trip-temperature.ts';
-import { fillSky } from './trip-weather.ts';
+import { keepLookedUpWeather, needsFill, updateTripTemperatures } from './trip-temperature.ts';
+import { updateTripForecasts } from './trip-weather.ts';
 
 const placeKey = ({ lat, lon }: NonNullable<Settings['place']>) =>
   `${roundCoordinate(lat)},${roundCoordinate(lon)}`;
 
 /** Fetch the forecast for home. Keeps the last good one when the service is down, but never the weather of another town. */
-async function refreshWeather(dresser: Dresser) {
-  const { store } = dresser;
-  const place = store.settings().place;
+async function refreshWeather(context: AppContext) {
+  const { store } = context;
+  const place = store.getSettings().place;
   const key = place ? placeKey(place) : '';
-  if (store.kv('forecast') && store.kv('forecast:for') !== key) {
+  if (store.getValue('forecast') && store.getValue('forecast:for') !== key) {
     store.change(() => {
-      store.setKv('forecast', null);
-      store.setKv('forecast:for', null);
+      store.setValue('forecast', null);
+      store.setValue('forecast:for', null);
     });
   }
   if (!place) {
-    return mark(dresser, 'weather', 'off', 'Choose where you live in Settings.');
+    return setIntegrationStatus(context, 'weather', 'off', 'Choose where you live in Settings.');
   }
   try {
     const { tz: _, ...forecast } = await fetchForecast(place.lat, place.lon, place.name);
-    const placeNow = store.settings().place;
+    const placeNow = store.getSettings().place;
     if (!placeNow || placeKey(placeNow) !== key) {
       return; // moved while waiting, another refresh is on its way
     }
     store.change(() => {
-      store.setKv('forecast', forecast satisfies Forecast);
-      store.setKv('forecast:for', key);
+      store.setValue('forecast', forecast satisfies Forecast);
+      store.setValue('forecast:for', key);
     });
-    mark(dresser, 'weather', 'on', place.name);
+    setIntegrationStatus(context, 'weather', 'on', place.name);
   } catch (error) {
-    mark(dresser, 'weather', 'error', (error as Error).message);
+    setIntegrationStatus(context, 'weather', 'error', (error as Error).message);
     throw error;
   }
 }
@@ -57,25 +57,25 @@ const MINUTE = 60 * SECOND;
 
 type JobName = 'weather' | 'rates' | 'calendar' | 'reminders';
 /** Queues a job, unless it is waiting or running already. */
-const queueOnce = ({ jobs }: Dresser, name: JobName) => jobs.add(name, {}, { key: name });
+const queueOnce = ({ jobs }: AppContext, name: JobName) => jobs.add(name, {}, { key: name });
 
-function addPlanningJobs(dresser: Dresser) {
-  handleJobs(dresser);
-  repeatJobs(dresser);
-  followSettings(dresser);
-  followChanges(dresser);
+function addPlanningJobs(context: AppContext) {
+  handleJobs(context);
+  repeatJobs(context);
+  followSettings(context);
+  followChanges(context);
 }
 
-function handleJobs(dresser: Dresser) {
-  const { jobs } = dresser;
+function handleJobs(context: AppContext) {
+  const { jobs } = context;
   jobs.on(
     'weather',
     async () => {
       try {
-        await refreshWeather(dresser);
+        await refreshWeather(context);
       } finally {
-        await fillTrips(dresser);
-        await fillSky(dresser);
+        await updateTripTemperatures(context);
+        await updateTripForecasts(context);
       }
     },
     { lane: 'net' },
@@ -83,47 +83,47 @@ function handleJobs(dresser: Dresser) {
   jobs.on(
     'weather.trips',
     async () => {
-      await fillTrips(dresser, true);
-      await fillSky(dresser, true);
+      await updateTripTemperatures(context, true);
+      await updateTripForecasts(context, true);
     },
     { lane: 'net', tries: 1 },
   );
-  jobs.on('rates', () => refreshRates(dresser), { lane: 'net', tries: 2 });
+  jobs.on('rates', () => refreshRates(context), { lane: 'net', tries: 2 });
   jobs.on(
     'calendar',
     async () => {
-      await syncCalendar(dresser);
+      await syncCalendar(context);
     },
     { lane: 'net', tries: 2 },
   );
-  jobs.on('reminders', () => updateReminders(dresser), { tries: 1 });
+  jobs.on('reminders', () => updateReminders(context), { tries: 1 });
 }
 
-function repeatJobs(dresser: Dresser) {
-  const { jobs, store } = dresser;
+function repeatJobs(context: AppContext) {
+  const { jobs, store } = context;
   const every = (interval: number, first: number, name: JobName, isNeeded: () => boolean) =>
-    jobs.every(
+    jobs.schedule(
       interval,
       () => {
         if (isNeeded()) {
-          queueOnce(dresser, name);
+          queueOnce(context, name);
         }
       },
       first,
     );
-  const needsWeather = () => !!store.settings().place || needsFill(dresser);
+  const needsWeather = () => !!store.getSettings().place || needsFill(context);
   const needsCalendar = () =>
-    store.settings().calendars.length > 0 ||
-    connected(dresser, 'calendar') ||
-    !!store.kv('calendar:kept');
+    store.getSettings().calendars.length > 0 ||
+    isConnected(context, 'calendar') ||
+    !!store.getValue('calendar:kept');
   every(60 * MINUTE, 2 * SECOND, 'weather', needsWeather);
-  every(60 * MINUTE, 3 * SECOND, 'rates', () => needsRates(dresser));
+  every(60 * MINUTE, 3 * SECOND, 'rates', () => needsRates(context));
   every(30 * MINUTE, 4 * SECOND, 'calendar', needsCalendar);
   every(10 * MINUTE, 8 * SECOND, 'reminders', () => true);
 }
 
-function followSettings(dresser: Dresser) {
-  const { app, jobs, store } = dresser;
+function followSettings(context: AppContext) {
+  const { app, jobs, store } = context;
   // Each change gets its own job: one that is already running may have read the old value.
   app.server.on('dresser:settings', (changes: Record<string, unknown>) => {
     if ('place' in changes) {
@@ -133,43 +133,43 @@ function followSettings(dresser: Dresser) {
       jobs.add('calendar');
     }
     if ('ntfy' in changes) {
-      mark(dresser, 'ntfy', store.settings().ntfy ? 'on' : 'off');
+      setIntegrationStatus(context, 'ntfy', store.getSettings().ntfy ? 'on' : 'off');
     }
   });
   app.server.on('dresser:google', (part: string) => {
     if (part === 'calendar') {
-      queueOnce(dresser, 'calendar');
+      queueOnce(context, 'calendar');
     }
   });
 }
 
 /** After any change: give new trips their weather, and take back reminders that were just dealt with. */
-function followChanges(dresser: Dresser) {
-  const { app, jobs, log, store } = dresser;
+function followChanges(context: AppContext) {
+  const { app, jobs, log, store } = context;
   const { after, stopTimers } = startTimers();
-  const eachPerson = new Each(() => ({
+  const eachPerson = new PerUser(() => ({
     checkTimer: undefined as NodeJS.Timeout | undefined,
     askLaterTimer: undefined as NodeJS.Timeout | undefined,
     askedAt: 0,
   }));
 
   const onChange = () => {
-    eachPerson.v.checkTimer ??= after(700, check);
+    eachPerson.value.checkTimer ??= after(700, check);
   };
   const check = () => {
-    eachPerson.v.checkTimer = undefined;
-    adopt(dresser);
-    if (needsFill(dresser)) {
+    eachPerson.value.checkTimer = undefined;
+    keepLookedUpWeather(context);
+    if (needsFill(context)) {
       askForTripWeather();
     }
-    if (needsRates(dresser)) {
-      queueOnce(dresser, 'rates');
+    if (needsRates(context)) {
+      queueOnce(context, 'rates');
     }
-    updateReminders(dresser, true).catch(error => log.error(error));
+    updateReminders(context, true).catch(error => log.error(error));
   };
   // asked for at most every 20 seconds; a trip added in between gets its turn when that time is up, not at the next change
   const askForTripWeather = () => {
-    const person = eachPerson.v;
+    const person = eachPerson.value;
     const wait = person.askedAt + 20 * SECOND - Date.now();
     if (wait > 0) {
       person.askLaterTimer ??= after(wait, () => {
@@ -204,37 +204,37 @@ function startTimers() {
   };
 }
 
-const done = ({ store }: Dresser) => ({ ok: true as const, rev: store.rev() });
+const done = ({ store }: AppContext) => ({ ok: true as const, rev: store.getRevision() });
 
-export const planner: Module = dresser => {
-  addPlanningJobs(dresser);
-  addWeatherRoutes(dresser);
-  addCalendarRoutes(dresser);
-  addNoticeRoutes(dresser);
+export const planningRoutes: FeatureModule = context => {
+  addPlanningJobs(context);
+  addWeatherRoutes(context);
+  addCalendarRoutes(context);
+  addNoticeRoutes(context);
 };
 
 const PlaceQuery = z.object({ q: z.string().trim().max(80).default('') });
-function addWeatherRoutes(dresser: Dresser) {
-  const { app } = dresser;
+function addWeatherRoutes(context: AppContext) {
+  const { app } = context;
   app.get('/api/places', async request => ({
-    data: await places(PlaceQuery.parse(request.query).q),
+    data: await searchPlaces(PlaceQuery.parse(request.query).q),
   }));
   app.post('/api/weather/refresh', ALSO_TABLETS, async () => {
-    queueOnce(dresser, 'weather');
-    return done(dresser);
+    queueOnce(context, 'weather');
+    return done(context);
   });
 }
 
-function addCalendarRoutes(dresser: Dresser) {
-  const { app, jobs } = dresser;
+function addCalendarRoutes(context: AppContext) {
+  const { app, jobs } = context;
   app.delete('/api/google/calendar', async () => {
-    await leaveGoogle(dresser, 'calendar');
-    queueOnce(dresser, 'calendar');
-    return done(dresser);
+    await disconnectGoogle(context, 'calendar');
+    queueOnce(context, 'calendar');
+    return done(context);
   });
   app.post('/api/calendar/sync', async () => {
     jobs.add('calendar');
-    return done(dresser);
+    return done(context);
   });
 }
 
@@ -254,22 +254,22 @@ const SubscribeBody = z.union([
 ]);
 const UnsubscribeBody = z.object({ endpoint: z.string().max(1000) });
 /** Notices and phones. */
-function addNoticeRoutes(dresser: Dresser) {
-  const { app } = dresser;
+function addNoticeRoutes(context: AppContext) {
+  const { app } = context;
   app.get('/api/push/key', async () => {
-    const key = pushKeys(dresser).publicKey;
+    const key = getPushKeys(context).publicKey;
     return { key, data: { key } };
   });
   app.post('/api/push/subscribe', async request => {
-    subscribe(dresser, SubscribeBody.parse(request.body), request.headers.origin);
-    return done(dresser);
+    addSubscription(context, SubscribeBody.parse(request.body), request.headers.origin);
+    return done(context);
   });
   app.delete('/api/push/subscribe', async request => {
-    unsubscribe(dresser, UnsubscribeBody.parse(request.body ?? request.query).endpoint);
-    return done(dresser);
+    removeSubscription(context, UnsubscribeBody.parse(request.body ?? request.query).endpoint);
+    return done(context);
   });
-  app.post('/api/push/test', limited(10), async () => {
-    const before = done(dresser);
-    return { ...before, data: await pushTest(dresser) };
+  app.post('/api/push/test', rateLimit(10), async () => {
+    const before = done(context);
+    return { ...before, data: await sendTestMessage(context) };
   });
 }

@@ -1,7 +1,7 @@
 // A bucket that is out of reach or refuses: a clear sentence, nothing half done, and it goes on by itself.
 import { describe, expect, it } from 'vitest';
 import { exportZip } from '../../../server/features/system/backup/export.ts';
-import { isAway } from '../../../server/storage/storage.ts';
+import { isStorageUnavailable } from '../../../server/storage/storage.ts';
 import { aPicture, startBucket, startStorage } from '../../fixtures/storage.ts';
 
 async function start() {
@@ -13,7 +13,7 @@ async function startWithPicture() {
   const picture = await started.media.save(await aPicture(), 'front');
   return { ...started, picture };
 }
-const idsOf = (rows: { id: string }[]) => rows.map(row => row.id);
+const getIds = (rows: { id: string }[]) => rows.map(row => row.id);
 
 describe('while the bucket is away', () => {
   it.each(['error', 'slow', 'gone'] as const)(
@@ -24,24 +24,24 @@ describe('while the bucket is away', () => {
 
       const error = await media.save(await aPicture(), 'front').catch(reason => reason);
 
-      expect(isAway(error)).toBe(true);
+      expect(isStorageUnavailable(error)).toBe(true);
       expect(error).toMatchObject({
         status: 503,
         code: 'storage',
         message: 'The bucket does not answer. Try again later',
       });
-      expect(idsOf(media.rows()), 'no row without a file').toEqual([picture.id]);
+      expect(getIds(media.getRows()), 'no row without a file').toEqual([picture.id]);
     },
   );
 
   it('nothing is lost by deleting or by a backup', async () => {
-    const { dresser, media, bucket, picture } = await startWithPicture();
+    const { dresser: context, media, bucket, picture } = await startWithPicture();
     bucket.mode = 'gone';
 
     await expect(media.remove(picture.id)).rejects.toMatchObject({ code: 'storage' });
-    await expect(exportZip(dresser)).rejects.toMatchObject({ code: 'storage' });
+    await expect(exportZip(context)).rejects.toMatchObject({ code: 'storage' });
 
-    expect(idsOf(media.rows())).toEqual([picture.id]);
+    expect(getIds(media.getRows())).toEqual([picture.id]);
   });
 
   it('a page full of pictures gives up quickly once that is known', async () => {
@@ -92,7 +92,7 @@ describe('while the bucket is away', () => {
     jobs.start();
 
     await expect.poll(job, { timeout: 8000 }).toMatchObject({ state: 'done' });
-    expect(media.rows()).toHaveLength(1);
+    expect(media.getRows()).toHaveLength(1);
   });
 });
 

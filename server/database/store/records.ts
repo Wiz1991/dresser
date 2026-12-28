@@ -1,28 +1,28 @@
 // Reading and writing single things, values and days worn. What a write replaces is remembered here, so that store.ts can undo it.
 import { EventEmitter } from 'node:events';
 import { and, desc, eq, getTableColumns, gte, inArray } from 'drizzle-orm';
-import { isKept, UNKEPT } from '../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { isTracked, UNTRACKED_TYPES } from '../../../domain/clothes/kinds.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { WearLog } from '../../../domain/types.ts';
-import { me } from '../../current-user.ts';
+import { getCurrentUserId } from '../../current-user.ts';
 import type { Db } from '../db.ts';
 import { type AnyTable, type Kind, type Kinds, TABLES, values, wearLog } from '../schema/index.ts';
 
 // Between the rows of the database and the things the rest of the app works with.
 
 /** A row without the user and without what is not set, which is how a thing looks everywhere else. */
-const thingFrom = (row: Record<string, unknown>) =>
+const fromRow = (row: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(row).filter(([column, value]) => column !== 'userId' && value !== null),
   );
 
 /** Every column, also those that are not set any more. */
-const rowFrom = (table: AnyTable, thing: object) => {
+const toRow = (table: AnyTable, thing: object) => {
   const fields = thing as Record<string, unknown>;
   return Object.fromEntries(
     Object.keys(getTableColumns(table)).map(column => [
       column,
-      column === 'userId' ? me() : (fields[column] ?? null),
+      column === 'userId' ? getCurrentUserId() : (fields[column] ?? null),
     ]),
   );
 };
@@ -31,10 +31,10 @@ const rowFrom = (table: AnyTable, thing: object) => {
 function isVisible(kind: Kind, thing: any) {
   switch (kind) {
     case 'item':
-      return isKept(thing);
+      return isTracked(thing);
     case 'draft':
     case 'deal':
-      return isKept(thing.item);
+      return isTracked(thing.item);
     default:
       return true;
   }
@@ -48,7 +48,8 @@ export interface Before {
 }
 
 const asJson = (thing: object | undefined) => (thing ? JSON.stringify(thing) : null);
-const mine = (table: AnyTable, id: string) => and(eq(table.userId, me()), eq(table.id, id));
+const isOwnRecord = (table: AnyTable, id: string) =>
+  and(eq(table.userId, getCurrentUserId()), eq(table.id, id));
 
 export class Records extends EventEmitter {
   db: Db;
@@ -63,47 +64,47 @@ export class Records extends EventEmitter {
   }
 
   /* ---- things ---- */
-  all<K extends Kind>(kind: K): Kinds[K][] {
+  getAll<K extends Kind>(kind: K): Kinds[K][] {
     const table = TABLES[kind] as AnyTable;
     return this.db
       .select()
       .from(table)
-      .where(eq(table.userId, me()))
+      .where(eq(table.userId, getCurrentUserId()))
       .orderBy(table.id)
       .all()
-      .map(row => thingFrom(row) as unknown as Kinds[K])
+      .map(row => fromRow(row) as unknown as Kinds[K])
       .filter(thing => isVisible(kind, thing));
   }
   get<K extends Kind>(kind: K, id: string): Kinds[K] | undefined {
     const thing = this.#stored(kind, id);
     return thing && isVisible(kind, thing) ? thing : undefined;
   }
-  need<K extends Kind>(kind: K, id: string): Kinds[K] {
+  getOrFail<K extends Kind>(kind: K, id: string): Kinds[K] {
     const thing = this.get(kind, id);
     if (!thing) {
-      throw new Fail(404, 'not_found', 'That is not here any more.');
+      throw new AppError(404, 'not_found', 'That is not here any more.');
     }
     return thing;
   }
   /** Also what nothing else sees any more. */
   #stored<K extends Kind>(kind: K, id: string): Kinds[K] | undefined {
     const table = TABLES[kind] as AnyTable;
-    const row = this.db.select().from(table).where(mine(table, id)).get();
-    return row && (thingFrom(row) as unknown as Kinds[K]);
+    const row = this.db.select().from(table).where(isOwnRecord(table, id)).get();
+    return row && (fromRow(row) as unknown as Kinds[K]);
   }
   /** Ids of the garments that nothing sees any more. */
-  unkept(): { id: string; sample: boolean }[] {
+  getUntrackedItems(): { id: string; sample: boolean }[] {
     const { item: items } = TABLES;
     return this.db
       .select({ id: items.id, sample: items.sample })
       .from(items)
-      .where(and(eq(items.userId, me()), inArray(items.type as any, UNKEPT)))
+      .where(and(eq(items.userId, getCurrentUserId()), inArray(items.type as any, UNTRACKED_TYPES)))
       .all()
       .map(item => ({ id: item.id, sample: !!item.sample }));
   }
-  put<K extends Kind>(kind: K, thing: Kinds[K]) {
+  save<K extends Kind>(kind: K, thing: Kinds[K]) {
     const table = TABLES[kind] as AnyTable;
-    const row = rowFrom(table, thing);
+    const row = toRow(table, thing);
     this.#rememberThing(kind, thing.id);
     this.db
       .insert(table)
@@ -113,10 +114,10 @@ export class Records extends EventEmitter {
     this.touched = true;
     return thing;
   }
-  del(kind: Kind, id: string) {
+  delete(kind: Kind, id: string) {
     const table = TABLES[kind] as AnyTable;
     this.#rememberThing(kind, id);
-    this.db.delete(table).where(mine(table, id)).run();
+    this.db.delete(table).where(isOwnRecord(table, id)).run();
     this.touched = true;
   }
   #rememberThing(kind: Kind, id: string) {
@@ -129,15 +130,15 @@ export class Records extends EventEmitter {
   }
 
   /* ---- single values: settings, day, homeAt, forecast, machine, secrets (encrypted by core/secrets.ts), anything a module needs ---- */
-  kv<T>(key: string): T | null {
+  getValue<T>(key: string): T | null {
     const json = this.#storedValue(key);
     return json === null ? null : JSON.parse(json);
   }
-  setKv(key: string, value: unknown) {
+  setValue(key: string, value: unknown) {
     if (this.before && !this.before.kv.some(([other]) => other === key)) {
       this.before.kv.push([key, this.#storedValue(key)]);
     }
-    const userId = me();
+    const userId = getCurrentUserId();
     this.touched = true;
     if (value === null || value === undefined) {
       this.db
@@ -157,26 +158,26 @@ export class Records extends EventEmitter {
     const row = this.db
       .select({ value: values.value })
       .from(values)
-      .where(and(eq(values.userId, me()), eq(values.key, key)))
+      .where(and(eq(values.userId, getCurrentUserId()), eq(values.key, key)))
       .get();
     return row?.value ?? null;
   }
 
   /* ---- days worn ---- */
-  log(since: number): WearLog[] {
+  getWearLog(since: number): WearLog[] {
     return this.db
       .select()
       .from(wearLog)
-      .where(and(eq(wearLog.userId, me()), gte(wearLog.at, since)))
+      .where(and(eq(wearLog.userId, getCurrentUserId()), gte(wearLog.at, since)))
       .orderBy(desc(wearLog.at))
       .all()
-      .map(row => thingFrom(row) as unknown as WearLog);
+      .map(row => fromRow(row) as unknown as WearLog);
   }
   addLog(worn: WearLog) {
     if (this.before && !this.before.log.some(([other]) => other === worn.id)) {
       this.before.log.push([worn.id, asJson(this.#storedLog(worn.id))]);
     }
-    const row = rowFrom(wearLog, worn) as typeof wearLog.$inferInsert;
+    const row = toRow(wearLog, worn) as typeof wearLog.$inferInsert;
     this.db
       .insert(wearLog)
       .values(row)
@@ -186,10 +187,10 @@ export class Records extends EventEmitter {
   }
   /** Only for undo. It isn't remembered, and alone it doesn't count as a change. */
   protected deleteLog(id: string) {
-    this.db.delete(wearLog).where(mine(wearLog, id)).run();
+    this.db.delete(wearLog).where(isOwnRecord(wearLog, id)).run();
   }
   #storedLog(id: string) {
-    const row = this.db.select().from(wearLog).where(mine(wearLog, id)).get();
-    return row && thingFrom(row);
+    const row = this.db.select().from(wearLog).where(isOwnRecord(wearLog, id)).get();
+    return row && fromRow(row);
   }
 }

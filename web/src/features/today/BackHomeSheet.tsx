@@ -1,9 +1,9 @@
 // Coming home: every piece that was worn is already sorted by its kind, so usually one tap on Done is all. The same sheet puts away an outfit that was changed for another one outside.
 
 import { useState } from 'react';
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { canTreatStain, STAINS, stainOf } from '../../../../domain/laundry/stains.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { canTreatStain, getStain, STAINS } from '../../../../domain/laundry/stains.ts';
 import type { Item, Outing } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -27,7 +27,7 @@ export function BackHomeSheet({ outing, close, onSaved }: BackHomeSheetProps) {
   const [hasStain, setHasStain] = useState(false);
   const washable = sorting.items.filter(canTreatStain);
   return (
-    <Sheet title={outing.end ? OCC[outing.occ].label : 'Back home'} close={close}>
+    <Sheet title={outing.end ? OCCASION_INFO[outing.occ].label : 'Back home'} close={close}>
       <ul className="divide-y border-y">
         {sorting.items.map(item => (
           <SortedPiece
@@ -70,7 +70,7 @@ export function BackHomeSheet({ outing, close, onSaved }: BackHomeSheetProps) {
 }
 
 function StainNote({ item }: { item: Item }) {
-  const stain = stainOf(item);
+  const stain = getStain(item);
   return (
     stain && (
       <span className="block text-[13px] text-muted-foreground">Stain, {STAINS[stain].label}</span>
@@ -91,7 +91,7 @@ const SortedPiece = ({ item, destination, onChoose }: SortedPieceProps) => (
       {item.name}
       <StainNote item={item} />
     </span>
-    {after(item) === 'wardrobe' && destination === 'worn' ? (
+    {getStatusAfterWearing(item) === 'wardrobe' && destination === 'worn' ? (
       <span className="text-sm text-muted-foreground">Keep</span>
     ) : (
       <SegmentedControl

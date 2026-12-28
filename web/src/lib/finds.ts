@@ -6,7 +6,7 @@ import { useApp } from './store.tsx';
 
 /** Loaded again whenever something in the app changed. Null until it is there. */
 export function useFindsInfo(): FindsInfo | null {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [info, setInfo] = useState<FindsInfo | null>(null);
   useEffect(() => {
     const stop = new AbortController();

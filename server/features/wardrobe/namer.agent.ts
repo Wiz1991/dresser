@@ -1,12 +1,12 @@
 // Puts names and colours from shops into the language of the person.
 
 import { z } from 'zod';
-import { cap } from '../../../domain/clothes/names.ts';
-import { type Language, languageName } from '../../../domain/languages.ts';
+import { capitalise } from '../../../domain/clothes/names.ts';
+import { getLanguageName, type Language } from '../../../domain/languages.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import type { Dresser } from '../../context.ts';
-import { namerPrompt, namerQuestion } from './namer.prompt.ts';
+import { askAI } from '../../ai/ask.ts';
+import type { AppContext } from '../../context.ts';
+import { buildNamerPrompt, buildNamerQuestion } from './namer.prompt.ts';
 
 // What the model gives back for each garment.
 
@@ -24,23 +24,23 @@ export interface ToWord {
 const LONGEST = { name: 120, colour: 60 };
 
 /** The same garments in the same order. What the model leaves out stays as it was. */
-export async function wordGarments(
-  dresser: Dresser,
+export async function nameGarments(
+  context: AppContext,
   garments: ToWord[],
   language: Language,
 ): Promise<ToWord[]> {
-  const answer = await ask(dresser, {
+  const answer = await askAI(context, {
     what: 'words',
     job: 'words',
-    system: namerPrompt(languageName(language)),
-    text: namerQuestion(garments),
+    system: buildNamerPrompt(getLanguageName(language)),
+    text: buildNamerQuestion(garments),
     schema: wordings,
   });
   return garments.map((garment, index) => {
     const said = answer.garments.find(({ n }) => n === index + 1);
     const worded = (fact: 'name' | 'colour') => {
       const text = said?.[fact]?.replace(/\s+/g, ' ').trim();
-      return text && text.length <= LONGEST[fact] ? cap(text) : garment[fact];
+      return text && text.length <= LONGEST[fact] ? capitalise(text) : garment[fact];
     };
     return {
       ...garment,

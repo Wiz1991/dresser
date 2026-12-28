@@ -1,14 +1,14 @@
 // How good an outfit is for a question. 10 is a fine outfit about which there is nothing to say.
 // Each step takes the score so far and returns the new one, because adding in another order rounds differently and can change which of two equal outfits comes first.
 
-import { hsl, isNeutral } from '../clothes/colour.ts';
-import { clash } from '../clothes/colour-harmony.ts';
+import { getHsl, isNeutral } from '../clothes/colour.ts';
+import { getClash } from '../clothes/colour-harmony.ts';
 import { SLOTS } from '../clothes/kinds.ts';
-import { together } from '../stylist/suitability.ts';
+import { getWholeLookValue } from '../stylist/suitability.ts';
 import type { Item } from '../types.ts';
-import { type Ctx, cloFor, styleWanted } from './context.ts';
-import { type Outfit, upper } from './outfit.ts';
-import { type PieceValue, pieceValue, valuesFor } from './piece-value.ts';
+import { getNeededInsulation, getWantedStyle, type OutfitContext } from './context.ts';
+import { getUpperPiece, type Outfit } from './outfit.ts';
+import { getCachedValues, getPieceValue, type PieceValue } from './piece-value.ts';
 
 const START = 10;
 const CLASH = 1.4;
@@ -25,7 +25,7 @@ interface Sum {
   isTextured: boolean;
   coloured: Item[];
 }
-function addUp(outfit: Outfit, context: Ctx, values: Map<Item, PieceValue>): Sum {
+function addUp(outfit: Outfit, context: OutfitContext, values: Map<Item, PieceValue>): Sum {
   let score = START;
   let warmth = ALWAYS_ON;
   let lowest = Infinity;
@@ -41,7 +41,7 @@ function addUp(outfit: Outfit, context: Ctx, values: Map<Item, PieceValue>): Sum
     }
     let piece = values.get(item);
     if (!piece) {
-      piece = pieceValue(item, context);
+      piece = getPieceValue(item, context);
       values.set(item, piece);
     }
     score += piece.value;
@@ -60,8 +60,8 @@ function addUp(outfit: Outfit, context: Ctx, values: Map<Item, PieceValue>): Sum
   return { score, warmth, spread: highest - lowest, loudCount, patternCount, isTextured, coloured };
 }
 
-export function score(outfit: Outfit, context: Ctx): number {
-  const values = valuesFor(context);
+export function scoreOutfit(outfit: Outfit, context: OutfitContext): number {
+  const values = getCachedValues(context);
   const sum = addUp(outfit, context, values);
   let score = sum.score;
   if (sum.spread > 1.7) {
@@ -77,7 +77,7 @@ export function score(outfit: Outfit, context: Ctx): number {
   if (sum.patternCount > 1) {
     score -= 1.3;
   }
-  if (upper(outfit)?.pattern === 'print' && styleWanted(context).f >= 3.4) {
+  if (getUpperPiece(outfit)?.pattern === 'print' && getWantedStyle(context).f >= 3.4) {
     score -= 1; // a big print is for casual days
   }
   if (sum.isTextured) {
@@ -87,20 +87,20 @@ export function score(outfit: Outfit, context: Ctx): number {
     score += streetValue(outfit);
   }
   if (context.person) {
-    score += together(outfit, context.person, context.occ);
+    score += getWholeLookValue(outfit, context.person, context.occ);
   }
   return afterRepeats(score, outfit, values);
 }
 
-function afterTemperature(score: number, outfit: Outfit, warmth: number, context: Ctx) {
-  const { temp, warm, occ } = context;
-  const movingKeepsWarm = occ === 'sporty' ? 0.7 : 1;
-  const wanted = cloFor(temp, warm) * movingKeepsWarm;
-  if (warmth < wanted) {
-    score -= (wanted - warmth) * 4.6;
+function afterTemperature(score: number, outfit: Outfit, warmth: number, context: OutfitContext) {
+  const { temp, warm, occ: occasion } = context;
+  const movingKeepsWarm = occasion === 'sporty' ? 0.7 : 1;
+  const requested = getNeededInsulation(temp, warm) * movingKeepsWarm;
+  if (warmth < requested) {
+    score -= (requested - warmth) * 4.6;
   } else {
     const canBeOpened = outfit.outer ? 0.2 : 0;
-    score -= Math.max(0, warmth - wanted - canBeOpened) * 3.4;
+    score -= Math.max(0, warmth - requested - canBeOpened) * 3.4;
   }
   if (temp < 13 && !outfit.outer) {
     score -= 1.4;
@@ -111,7 +111,7 @@ function afterTemperature(score: number, outfit: Outfit, warmth: number, context
   return score;
 }
 
-function afterRain(score: number, { outer, shoes }: Outfit, context: Ctx) {
+function afterRain(score: number, { outer, shoes }: Outfit, context: OutfitContext) {
   if (!context.rain) {
     // a rain jacket is for rain, when something else keeps as warm
     return outer?.type === 'shell' && context.occ !== 'sporty' ? score - 0.9 : score;
@@ -142,7 +142,7 @@ function afterColours(score: number, outfit: Outfit, sum: Sum) {
   if (!above || !bottom) {
     return score;
   }
-  const [aboveLight, bottomLight] = [hsl(above.hex).l, hsl(bottom.hex).l];
+  const [aboveLight, bottomLight] = [getHsl(above.hex).l, getHsl(bottom.hex).l];
   const contrast = Math.abs(aboveLight - bottomLight);
   const isAllBlack = aboveLight < 0.16 && bottomLight < 0.16;
   if (contrast < 0.07 && !isAllBlack) {
@@ -159,7 +159,7 @@ function clashIn(worn: Item[]): number {
   let worst = 0;
   for (let one = 0; one < worn.length; one++) {
     for (let other = one + 1; other < worn.length; other++) {
-      const value = clash(worn[one], worn[other]);
+      const value = getClash(worn[one], worn[other]);
       sum += value;
       worst = Math.max(worst, value);
     }
@@ -168,12 +168,12 @@ function clashIn(worn: Item[]): number {
 }
 /** Nearly the same colour, which looks like a suit that does not match. Olive under burgundy is as dark, but no mistake. */
 const isNearMiss = (one: string, other: string) => {
-  const distance = Math.abs(hsl(one).h - hsl(other).h);
+  const distance = Math.abs(getHsl(one).h - getHsl(other).h);
   return (isNeutral(one) && isNeutral(other)) || Math.min(distance, 360 - distance) < 30;
 };
 
 /** What goes under and over what. */
-function afterLayers(score: number, { outer, mid, top, bottom }: Outfit, context: Ctx) {
+function afterLayers(score: number, { outer, mid, top, bottom }: Outfit, context: OutfitContext) {
   if (mid && top) {
     if (mid.type === 'knit' && top.type === 'roll') {
       score -= 2.4;
@@ -181,7 +181,7 @@ function afterLayers(score: number, { outer, mid, top, bottom }: Outfit, context
     if (mid.type === 'hoodie' && !['tee', 'polo'].includes(top.type)) {
       score -= 1.2;
     }
-    if (top.type === 'tee' && styleWanted(context).f > 3.4) {
+    if (top.type === 'tee' && getWantedStyle(context).f > 3.4) {
       score -= 0.5;
     }
     if (top.type === 'polo' && mid.type === 'knit') {
@@ -223,7 +223,7 @@ function streetValue({ outer, mid, top, bottom, shoes }: Outfit) {
 
 /** Not the same outfit within two weeks, not the same visible top within three days. */
 function afterRepeats(score: number, outfit: Outfit, values: Map<Item, PieceValue>) {
-  const main = upper(outfit);
+  const main = getUpperPiece(outfit);
   for (const { daysAgo, ids } of main ? values.get(main)!.worn : []) {
     if (daysAgo < 3) {
       score -= 0.8;

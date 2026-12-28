@@ -54,7 +54,7 @@ interface Question {
 
 /** Once, the owner has to say that the photos show them and that they are an adult. Asked at the moment it matters; the photo is kept meanwhile, and after a yes everything goes on by itself. */
 export function usePhotoConsent() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [question, setQuestion] = useState<Question | null>(null);
   const services = usePhotoServices(!!question);
 
@@ -65,7 +65,7 @@ export function usePhotoConsent() {
     setQuestion(null);
   };
   const confirm = async () => {
-    if (await act('PATCH', '/api/settings', { adultConfirmed: true })) {
+    if (await submitChange('PATCH', '/api/settings', { adultConfirmed: true })) {
       close();
       question?.goOn();
     }

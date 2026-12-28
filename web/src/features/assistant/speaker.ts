@@ -1,6 +1,6 @@
 // Reads an answer out, sentence by sentence while it is still being written: with the voice that the server makes, or else with one of the device. Neither costs anything.
 import EasySpeech from 'easy-speech';
-import { whose } from '../../lib/api.ts';
+import { getPersonHeader } from '../../lib/api.ts';
 import { removeMarkdown } from './plain-text.ts';
 import { playSound, stopSound, usesOwnVoice } from './sound.ts';
 
@@ -10,8 +10,8 @@ const TOYS =
 const BEST = /premium|natural|neural|siri/i;
 const GOOD = /enhanced|google|online/i;
 
-const tagOf = (voice: SpeechSynthesisVoice) => voice.lang.replace('_', '-').toLowerCase();
-const languageOf = (tag: string) => tag.split('-')[0].toLowerCase();
+const getTag = (voice: SpeechSynthesisVoice) => voice.lang.replace('_', '-').toLowerCase();
+const getLanguage = (tag: string) => tag.split('-')[0].toLowerCase();
 
 /** The best voice for a language. `preferred`: the languages of the device, which say whether English is British. */
 export function chooseVoice(
@@ -23,12 +23,12 @@ export function chooseVoice(
   const rate = (voice: SpeechSynthesisVoice) => {
     const label = `${voice.name} ${voice.voiceURI}`;
     const quality = (BEST.test(label) && 2) || (GOOD.test(label) && 1) || 0;
-    const region = regions.includes(tagOf(voice)) ? 1 : 0;
+    const region = regions.includes(getTag(voice)) ? 1 : 0;
     // how well it can be understood counts more than the accent
     return quality * 4 + region * 2 + (voice.default ? 1 : 0);
   };
   return voices
-    .filter(voice => languageOf(tagOf(voice)) === languageOf(language) && !TOYS.test(voice.name))
+    .filter(voice => getLanguage(getTag(voice)) === getLanguage(language) && !TOYS.test(voice.name))
     .sort((one, other) => rate(other) - rate(one))[0];
 }
 
@@ -75,7 +75,7 @@ async function fetchVoice(text: string, signal: AbortSignal) {
     headers: {
       'content-type': 'application/json',
       'x-dresser': '1',
-      ...(whose() && { 'x-dresser-who': whose() }),
+      ...(getPersonHeader() && { 'x-dresser-who': getPersonHeader() }),
     },
     body: JSON.stringify({ text, language }),
   });

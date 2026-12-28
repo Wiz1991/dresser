@@ -1,6 +1,6 @@
 // Alerts on this device. Browsers only allow them over https, and iPhones and iPads only for an app that was added to the Home Screen.
 import { api } from './api.ts';
-import { isIos, standalone } from './pwa.tsx';
+import { isIos, isStandalone } from './pwa.tsx';
 
 /** `off`: can be switched on. */
 export type PushState = 'on' | 'off' | 'https' | 'homescreen' | 'old' | 'blocked' | 'unsupported';
@@ -31,11 +31,11 @@ function explainMissing(): PushState {
     return 'unsupported';
   }
   const version = Number(/OS (\d+)[_.]\d+/.exec(navigator.userAgent)?.[1] ?? 99);
-  return standalone() || version < FIRST_IOS_WITH_ALERTS ? 'old' : 'homescreen';
+  return isStandalone() || version < FIRST_IOS_WITH_ALERTS ? 'old' : 'homescreen';
 }
 
 /** The first thing standing in the way on this device, or whether alerts are on. */
-export async function pushState(): Promise<PushState> {
+export async function getPushState(): Promise<PushState> {
   if (!isSecureContext) {
     return 'https';
   }
@@ -82,7 +82,7 @@ async function subscribe(manager: PushManager, applicationServerKey: Uint8Array<
 /** Must be called straight from a tap, or the browser refuses to ask. */
 export async function enablePush(): Promise<PushState> {
   if ((await Notification.requestPermission()) !== 'granted') {
-    return pushState();
+    return getPushState();
   }
   const { pushManager } = await waitForServiceWorker();
   const subscription = await subscribe(pushManager, decodeKey(await fetchPublicKey()));

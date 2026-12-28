@@ -1,17 +1,21 @@
 // Making and changing a trip.
 
-import { asStyle } from '../../../../domain/clothes/occasions.ts';
-import { withoutEmpty } from '../../../../domain/day/patch.ts';
-import { Fail } from '../../../../domain/fail.ts';
+import { toStyle } from '../../../../domain/clothes/occasions.ts';
+import { removeEmptyFields } from '../../../../domain/day/patch.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import type { Packing } from '../../../../domain/planning/packing.ts';
 import type { Fix } from '../../../../domain/planning/repair-trip.ts';
-import { skyKey } from '../../../../domain/planning/trip-rules.ts';
-import { mend, pack } from '../../../../domain/planning/trips.ts';
+import { getSkyKey } from '../../../../domain/planning/trip-rules.ts';
+import { planTripOutfits, repairTripOutfits } from '../../../../domain/planning/trips.ts';
 import type { Occasion, State, Trip, TripHow } from '../../../../domain/types.ts';
-import type { Dresser } from '../../../context.ts';
-import { id } from '../../../database/store/id.ts';
-import { adopt, type TripWeather, tripWeather } from '../../planning/trip-temperature.ts';
-import { daily } from '../../planning/trip-weather.ts';
+import type { AppContext } from '../../../context.ts';
+import { createId } from '../../../database/store/id.ts';
+import {
+  getTripWeather,
+  keepLookedUpWeather,
+  type TripWeather,
+} from '../../planning/trip-temperature.ts';
+import { getDailyWeather } from '../../planning/trip-weather.ts';
 
 type ByDay<T> = Record<number, T>;
 
@@ -43,21 +47,21 @@ export interface SavedTrip {
 }
 
 /** Saves a trip with its weather and an outfit for every day that keeps to the rules in shared/logic.ts, whatever was asked for. */
-export async function saveTrip(dresser: Dresser, change: TripChange): Promise<SavedTrip> {
-  const { store } = dresser;
-  const before = change.id ? store.need('trip', change.id) : null;
+export async function saveTrip(context: AppContext, change: TripChange): Promise<SavedTrip> {
+  const { store } = context;
+  const before = change.id ? store.getOrFail('trip', change.id) : null;
   if (before?.state === 'done') {
-    throw new Fail(409, 'done', 'That trip is over.');
+    throw new AppError(409, 'done', 'That trip is over.');
   }
   const stay = stayAfter(before, change);
   const how = howAfter(before, change, stay);
   const swaps = swapsAfter(before, change, stay);
-  const weather = await lookUpWeather(dresser, before, change, stay);
+  const weather = await lookUpWeather(context, before, change, stay);
   if (weather.byDay.some(Boolean) && change.temp === undefined) {
-    how.sky = { key: skyKey(stay), at: Date.now(), days: weather.byDay };
+    how.sky = { key: getSkyKey(stay), at: Date.now(), days: weather.byDay };
   }
-  const wanted: Trip = {
-    ...(before ?? { id: id('t'), packed: [], state: 'planned' as const }),
+  const requested: Trip = {
+    ...(before ?? { id: createId('t'), packed: [], state: 'planned' as const }),
     place: stay.place,
     lat: stay.lat,
     lon: stay.lon,
@@ -65,26 +69,29 @@ export async function saveTrip(dresser: Dresser, change: TripChange): Promise<Sa
     days: stay.days,
     acts: Array.from(
       { length: stay.days },
-      (_, day) => change.acts?.[day] ?? before?.acts[day] ?? asStyle(null),
+      (_, day) => change.acts?.[day] ?? before?.acts[day] ?? toStyle(null),
     ),
-    packed: stillPacked(dresser, before, how.not ?? []),
+    packed: stillPacked(context, before, how.not ?? []),
     how,
     swaps: Object.keys(swaps).length ? swaps : undefined,
     ...temperatureAfter(before, change, stay, weather.whole),
   };
 
-  const state = store.state('owner');
-  const others = state.trips.filter(trip => trip.id !== wanted.id);
-  const mended = mend({ ...state, trips: others }, wanted);
-  const keepsOutfits = change.hold || wanted.swaps;
+  const state = store.getState('owner');
+  const others = state.trips.filter(trip => trip.id !== requested.id);
+  const mended = repairTripOutfits({ ...state, trips: others }, requested);
+  const keepsOutfits = change.hold || requested.swaps;
   store.change(() =>
-    store.put('trip', withoutEmpty({ ...wanted, swaps: keepsOutfits ? mended.swaps : undefined })),
+    store.save(
+      'trip',
+      removeEmptyFields({ ...requested, swaps: keepsOutfits ? mended.swaps : undefined }),
+    ),
   );
-  adopt(dresser);
+  keepLookedUpWeather(context);
 
-  const stateNow = store.state('owner');
-  const trip = stateNow.trips.find(one => one.id === wanted.id)!;
-  return { trip, packing: pack(stateNow, trip), fixes: mended.fixes, state: stateNow };
+  const stateNow = store.getState('owner');
+  const trip = stateNow.trips.find(one => one.id === requested.id)!;
+  return { trip, packing: planTripOutfits(stateNow, trip), fixes: mended.fixes, state: stateNow };
 }
 
 interface Stay {
@@ -101,7 +108,7 @@ function stayAfter(before: Trip | null, change: TripChange): Stay {
   const wantedDays = change.days ?? before?.days;
   const place = (change.place ?? before?.place ?? '').slice(0, 80);
   if (!place || from === undefined || !wantedDays) {
-    throw new Fail(400, 'invalid', 'A trip needs a place and dates.');
+    throw new AppError(400, 'invalid', 'A trip needs a place and dates.');
   }
   const days = Math.max(1, Math.min(60, wantedDays));
   const hasMoved = change.place !== undefined && change.place !== before?.place;
@@ -120,7 +127,7 @@ function howAfter(before: Trip | null, change: TripChange, { days, isSame }: Sta
   const old = before?.how ?? {};
   const given = change.how ?? {};
   const notPacked = given.not ?? old.not;
-  return withoutEmpty({
+  return removeEmptyFields({
     what: insideTrip(given.what ?? old.what, days),
     sweat: insideTrip(given.sweat ?? old.sweat, days),
     wash: (given.wash ?? old.wash)?.filter(day => day < days),
@@ -147,10 +154,10 @@ function swapsAfter(before: Trip | null, change: TripChange, { days }: Stay): By
   return swaps;
 }
 
-type DailyWeather = Awaited<ReturnType<typeof daily>>;
+type DailyWeather = Awaited<ReturnType<typeof getDailyWeather>>;
 /** Comes before the outfits, which depend on it. Without it the trip is made all the same. */
 async function lookUpWeather(
-  dresser: Dresser,
+  context: AppContext,
   before: Trip | null,
   change: TripChange,
   { lat, lon, from, days, isSame }: Stay,
@@ -160,10 +167,10 @@ async function lookUpWeather(
   }
   const isKnown = change.temp !== undefined || (isSame && before?.temp !== undefined);
   const [byDay, whole] = await Promise.all([
-    daily(lat, lon, from, days).catch((): DailyWeather => []),
+    getDailyWeather(lat, lon, from, days).catch((): DailyWeather => []),
     isKnown
       ? null
-      : tripWeather(dresser, lat, lon, from, days).catch((): TripWeather | null => null),
+      : getTripWeather(context, lat, lon, from, days).catch((): TripWeather | null => null),
   ]);
   return { byDay, whole };
 }
@@ -187,7 +194,7 @@ function temperatureAfter(
 }
 
 /** What is in the suitcase, without what is gone from the wardrobe or stays at home now. */
-function stillPacked({ store }: Dresser, before: Trip | null, notPacked: string[]): string[] {
+function stillPacked({ store }: AppContext, before: Trip | null, notPacked: string[]): string[] {
   return (before?.packed ?? []).filter(packed => {
     if (packed.startsWith('basic:')) {
       return true;

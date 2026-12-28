@@ -3,13 +3,13 @@
 
 import { createHash } from 'node:crypto';
 import type { ImapFlow } from 'imapflow';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { DAY } from '../../../domain/time.ts';
-import type { Dresser } from '../../context.ts';
-import { type GmailMessage, gmailList, gmailQuery, gmailRaw } from './gmail.ts';
+import type { AppContext } from '../../context.ts';
+import { buildGmailQuery, type GmailMessage, getGmailMessage, listGmailMessages } from './gmail.ts';
 import { type MailLogin, withMailbox } from './mailbox.ts';
 import { type OrderKind } from './order-types.ts';
-import { kindOf } from './order-words.ts';
+import { getMessageKind } from './order-words.ts';
 
 /** One message that looks like an order, a return or a cancellation. `key` is noted once it has been read. */
 export interface FoundMessage {
@@ -33,16 +33,16 @@ const hash = (text: string) => createHash('sha256').update(text).digest('base64u
 const monthsAgo = (months: number) => Date.now() - months * MONTH;
 
 /* ---------- Gmail, with Google's permission ---------- */
-export async function readNewGmail(dresser: Dresser, search: Search, readAll: ReadAll) {
-  const last = dresser.store.kv<{ since: number; shops: string[] }>('mail:gmail');
+export async function readNewGmail(context: AppContext, search: Search, readAll: ReadAll) {
+  const last = context.store.getValue<{ since: number; shops: string[] }>('mail:gmail');
   const now = Date.now();
   const start = monthsAgo(search.months ?? MONTHS_THE_FIRST_TIME);
-  const keyOf = (id: string) => 'mail:g:' + hash(id);
-  const wasRead = (id: string) => dresser.store.known(keyOf(id));
+  const getKey = (id: string) => 'mail:g:' + hash(id);
+  const wasRead = (id: string) => context.store.isHandled(getKey(id));
   const messages = new Map<string, GmailMessage>();
   const look = async (shops: string[], since: number) => {
     for (const some of inGroups(shops, 20)) {
-      for (const message of await gmailList(dresser, some, since, wasRead)) {
+      for (const message of await listGmailMessages(context, some, since, wasRead)) {
         messages.set(message.id, message);
       }
     }
@@ -57,19 +57,19 @@ export async function readNewGmail(dresser: Dresser, search: Search, readAll: Re
   const found = [...messages.values()]
     .filter(message => message.size < LARGEST)
     .map(message => ({
-      kind: kindOf(message.subject),
+      kind: getMessageKind(message.subject),
       at: message.at,
-      key: keyOf(message.id),
-      read: () => gmailRawIfThere(dresser, message.id),
+      key: getKey(message.id),
+      read: () => gmailRawIfThere(context, message.id),
     }))
     .filter(message => message.kind !== 'other');
   await readAll(found);
-  dresser.store.setKv('mail:gmail', { since: now, shops: search.shops });
+  context.store.setValue('mail:gmail', { since: now, shops: search.shops });
 }
 
-const gmailRawIfThere = (dresser: Dresser, id: string) =>
-  gmailRaw(dresser, id).catch(error => {
-    if (error instanceof Fail && error.code === 'gone') {
+const gmailRawIfThere = (context: AppContext, id: string) =>
+  getGmailMessage(context, id).catch(error => {
+    if (error instanceof AppError && error.code === 'gone') {
       return null;
     }
     throw error;
@@ -95,9 +95,14 @@ interface Cursor {
   shops: string[];
 }
 
-export const readNewImap = (dresser: Dresser, login: MailLogin, search: Search, readAll: ReadAll) =>
+export const readNewImap = (
+  context: AppContext,
+  login: MailLogin,
+  search: Search,
+  readAll: ReadAll,
+) =>
   withMailbox(login, async client => {
-    const cursors = dresser.store.kv<Record<string, Cursor>>('mail:cursor') ?? {};
+    const cursors = context.store.getValue<Record<string, Cursor>>('mail:cursor') ?? {};
     const account = hash(login.user).slice(0, 8);
     const folders = openFolders(client);
     const reached: Record<string, Cursor> = {};
@@ -115,10 +120,10 @@ export const readNewImap = (dresser: Dresser, login: MailLogin, search: Search, 
 
       const uids = await newUids(client, login, search, since, last);
       for await (const message of envelopes(client, uids)) {
-        const kind = kindOf(message.envelope?.subject ?? '');
+        const kind = getMessageKind(message.envelope?.subject ?? '');
         const id = message.envelope?.messageId || `${path}:${validity}:${message.uid}`;
         const key = `mail:${account}:${hash(id)}`;
-        if (kind !== 'other' && (message.size ?? 0) < LARGEST && !dresser.store.known(key)) {
+        if (kind !== 'other' && (message.size ?? 0) < LARGEST && !context.store.isHandled(key)) {
           const at = +(message.envelope?.date ?? 0);
           found.push({ kind, at, key, read: () => folders.read(path, message.uid) });
         }
@@ -131,7 +136,7 @@ export const readNewImap = (dresser: Dresser, login: MailLogin, search: Search, 
       };
     }
     await readAll(found);
-    dresser.store.setKv('mail:cursor', { ...cursors, ...reached });
+    context.store.setValue('mail:cursor', { ...cursors, ...reached });
   });
 
 const isGmail = (client: ImapFlow) => client.capabilities.has('X-GM-EXT-1');
@@ -178,7 +183,7 @@ async function newUids(
     for (const some of inGroups(shops, 12)) {
       const matches = await client.search(imapQuery(client, some, since, firstUid), { uid: true });
       if (!matches) {
-        throw new Fail(502, 'mail_search', `${login.host} could not search the mailbox.`);
+        throw new AppError(502, 'mail_search', `${login.host} could not search the mailbox.`);
       }
       for (const uid of matches) {
         // "n:*" always returns the last message, even an old one
@@ -203,7 +208,7 @@ function imapQuery(client: ImapFlow, shops: string[], since: number, firstUid?: 
   const fromShops = senders.length > 1 ? { or: senders } : senders[0];
   return {
     ...(isGmail(client)
-      ? { gmraw: gmailQuery(shops, since) }
+      ? { gmraw: buildGmailQuery(shops, since) }
       : { ...fromShops, since: new Date(since) }),
     ...(firstUid && { uid: `${firstUid}:*` }),
   } as Parameters<ImapFlow['search']>[0];

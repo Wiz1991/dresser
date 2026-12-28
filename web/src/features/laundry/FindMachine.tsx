@@ -12,7 +12,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { api } from '../../lib/api.ts';
 import { prepareUpload } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { getMachineName, getMachineUrl, type Which } from './machine-text.ts';
 
 type Model = Pick<Machine, 'brand' | 'model'>;
@@ -54,7 +54,7 @@ async function readPlate(of: Which, files: File[]) {
 type Task = 'photo' | 'save' | 'use';
 
 function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => void) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [brand, setBrand] = useState(machine?.brand ?? '');
   const [model, setModel] = useState(machine?.model ?? '');
   const [kg, setKg] = useState<number>();
@@ -77,7 +77,7 @@ function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => 
   };
   const send = async (name: Task, path: string, body: unknown, word?: string) => {
     setTask(name);
-    const isSent = await act('POST', path, body, word);
+    const isSent = await submitChange('POST', path, body, word);
     setTask(null);
     if (isSent) {
       onDone?.();
@@ -94,7 +94,7 @@ function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => 
       'save',
       getMachineUrl(of),
       { ...typed, ...(capacity && { kg: capacity }) },
-      able(state, 'search') ? undefined : 'Saved',
+      hasAbility(state, 'search') ? undefined : 'Saved',
     );
   };
   const takeOver = (other: Model) => send('use', getMachineUrl(of, '/home'), other, 'Added');
@@ -121,7 +121,7 @@ interface FindMachineProps {
 }
 
 export function FindMachine({ of, machine, onDone }: FindMachineProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const find = useFindMachine(of, machine, onDone);
   const homeMachines = useHomeMachines(of, !machine);
   const isBusy = find.task !== null;
@@ -153,7 +153,7 @@ export function FindMachine({ of, machine, onDone }: FindMachineProps) {
           ))}
         </ul>
       )}
-      {able(state, 'read') && (
+      {hasAbility(state, 'read') && (
         <PlatePhoto isReading={find.task === 'photo'} onChoose={find.readPhotos} />
       )}
       {find.error && (
@@ -164,7 +164,7 @@ export function FindMachine({ of, machine, onDone }: FindMachineProps) {
       <ModelFields of={of} {...find} />
       <SheetFooter>
         <Button type="submit" disabled={isBusy || find.model.trim().length < MIN_MODEL_LENGTH}>
-          {able(state, 'search') ? 'Find manual' : 'Save'}
+          {hasAbility(state, 'search') ? 'Find manual' : 'Save'}
         </Button>
       </SheetFooter>
     </form>

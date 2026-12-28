@@ -1,13 +1,17 @@
 // Socks and underwear are not kept: nothing takes them in, and what is there from before is never seen and never lost.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { namesUnkept } from '../../../domain/clothes/garment-words.ts';
+import { mentionsOnlyUnderwear } from '../../../domain/clothes/garment-words.ts';
 import { NOT_KEPT, TYPES } from '../../../domain/clothes/kinds.ts';
-import { sample } from '../../../domain/sample.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import type { GarmentType, Item } from '../../../domain/types.ts';
 import { items } from '../../../server/database/schema/index.ts';
-import { identify } from '../../../server/features/capture/identify.ts';
-import { notClothes, typeOf, unkept } from '../../../server/features/wardrobe/kind-words.ts';
+import { identifyGarment } from '../../../server/features/capture/identify.ts';
+import {
+  findType,
+  isNotClothing,
+  isUntracked,
+} from '../../../server/features/wardrobe/kind-words.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -56,7 +60,7 @@ const saveDirectly = (...saved: Item[]) => {
   const { store } = dresser.server;
   store.change(() => {
     for (const item of saved) {
-      store.put('item', item);
+      store.save('item', item);
     }
   });
 };
@@ -87,9 +91,9 @@ describe('the name', () => {
     'Calzoncillos',
     'Unterhemd',
   ])('"%s" in a shop is one of them', name => {
-    expect(unkept(name)).toBe(true);
-    expect(typeOf(name)).toBeNull();
-    expect(notClothes(name)).toBe(true);
+    expect(isUntracked(name)).toBe(true);
+    expect(findType(name)).toBeNull();
+    expect(isNotClothing(name)).toBe(true);
   });
 
   it.each([
@@ -100,21 +104,21 @@ describe('the name', () => {
     'Running shorts',
     'Sock boots',
   ])('"%s" in a shop is something to keep', name => {
-    expect(unkept(name)).toBe(false);
-    expect(typeOf(name)).toBeTruthy();
+    expect(isUntracked(name)).toBe(false);
+    expect(findType(name)).toBeTruthy();
   });
 
   it.each(['my black socks', 'boxer shorts', 'underwear', 'new undies'])(
     '"%s" is one of them when somebody says it',
     words => {
-      expect(namesUnkept(words)).toBe(true);
+      expect(mentionsOnlyUnderwear(words)).toBe(true);
     },
   );
 
   it.each(['the shorts', 'sock boots', 'black jeans', 'swim shorts', 'it'])(
     '"%s" is something else when somebody says it',
     words => {
-      expect(namesUnkept(words)).toBe(false);
+      expect(mentionsOnlyUnderwear(words)).toBe(false);
     },
   );
 
@@ -137,8 +141,8 @@ describe('what is there from before', () => {
     const ids = ['tee', 'sock'];
     store.change(() => {
       store.setSettings({ homeSet: ids });
-      store.setKv('day', [{ id: 'o', at: Date.now(), occ: 'casual', home: true, ids, did: {} }]);
-      store.setKv('again', ['sock']);
+      store.setValue('day', [{ id: 'o', at: Date.now(), occ: 'casual', home: true, ids, did: {} }]);
+      store.setValue('again', ['sock']);
     });
 
     const state = await dresser.state();
@@ -172,7 +176,7 @@ describe('those of the sample wardrobe', () => {
   it('go when it is asked for again', async () => {
     await dresser.post('/api/sample');
 
-    expect((await dresser.state()).items).toHaveLength(sample().items.length);
+    expect((await dresser.state()).items).toHaveLength(createSampleWardrobe().items.length);
     expect(idsInDatabase()).not.toContain('s26');
     expect(idsInDatabase()).toContain('mine');
   });
@@ -242,7 +246,7 @@ describe('adding some on purpose gets one sentence', () => {
       .toBuffer();
     const { id: front } = await dresser.server.media.save(photo, 'front');
 
-    const identified = identify(dresser.server, {
+    const identified = identifyGarment(dresser.server, {
       id: 'd',
       from: 'photos',
       state: 'working',

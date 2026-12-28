@@ -13,21 +13,21 @@ import {
 } from 'react';
 import type { Changed, Item, State } from '../../../domain/types.ts';
 import { ServerDown } from '../components/ServerDown.tsx';
-import { type ApiFail, api, whose } from './api.ts';
+import { api, getPersonHeader, type RequestError } from './api.ts';
 import { applyChange, applyChanges, isEveryday, type Method } from './offline/everyday-changes.ts';
-import { keepPictures } from './offline/keep-pictures.ts';
+import { cachePictures } from './offline/keep-pictures.ts';
 import { readKeptAnswer } from './offline/kept-answer.ts';
 import {
   addToOutbox,
   createKey,
-  dropFromOutbox,
   hasUnsent,
   isUnreachable,
-  keepSending,
   listSentKeys,
+  removeChange,
+  removeFromOutbox,
   SHORT_WAIT,
   sendChange,
-  takeBack,
+  startSending,
   useOutbox,
   type WaitingChange,
 } from './offline/outbox.ts';
@@ -44,7 +44,7 @@ const LOCAL = 'local:';
 /** What was just done, with a way back, or what went wrong. One at a time. */
 export const toasts = Toast.createToastManager<{ undo?: string }>();
 
-function say(text: string, { undo, bad: isBad }: { undo?: string; bad?: boolean } = {}) {
+function showToast(text: string, { undo, bad: isBad }: { undo?: string; bad?: boolean } = {}) {
   toasts.close();
   toasts.add({
     title: text,
@@ -55,38 +55,38 @@ function say(text: string, { undo, bad: isBad }: { undo?: string; bad?: boolean 
 }
 const dismiss = () => toasts.close();
 
-interface Dresser {
-  s: State;
-  byId: (id: string) => Item | undefined;
-  offline: boolean;
+interface AppStore {
+  state: State;
+  getItem: (id: string) => Item | undefined;
+  isOffline: boolean;
   /** How many changes wait for a connection. */
   waiting: number;
   /** Send a change, show `text` with Undo, refresh. Errors are shown for you; resolves to undefined when it failed. Without a connection an everyday change is kept and sent later. */
-  act: <T = unknown>(
+  submitChange: <T = unknown>(
     method: Method,
     url: string,
     body?: unknown,
     text?: string,
   ) => Promise<Changed<T> | undefined>;
-  say: typeof say;
+  showToast: typeof showToast;
   dismiss: () => void;
   /** Takes a change back, by the number the server gave it. */
   undo: (id: string) => void;
   refresh: () => Promise<void>;
 }
 
-const DresserContext = createContext<Dresser | null>(null);
+const AppContext = createContext<AppStore | null>(null);
 
 export function useApp() {
-  const dresser = useContext(DresserContext);
-  if (!dresser) {
+  const app = useContext(AppContext);
+  if (!app) {
     throw new Error('useApp outside AppProvider');
   }
-  return dresser;
+  return app;
 }
 
 function isOfSomebodyElse(state: State) {
-  return !!state.who && !!whose() && state.who !== whose();
+  return !!state.who && !!getPersonHeader() && state.who !== getPersonHeader();
 }
 
 /** The state as the server last gave it, and how to ask for it again. */
@@ -100,9 +100,9 @@ function useServerState() {
 
   /** The last known state, until the server has answered. */
   const showKept = async () => {
-    const kept = await readKeptAnswer<State>('/api/state');
-    if (kept && !isOfSomebodyElse(kept) && revision.current < 0) {
-      setState(current => current ?? { ...kept, outfits: kept.outfits ?? [], now: Date.now() });
+    const stored = await readKeptAnswer<State>('/api/state');
+    if (stored && !isOfSomebodyElse(stored) && revision.current < 0) {
+      setState(current => current ?? { ...stored, outfits: stored.outfits ?? [], now: Date.now() });
     }
   };
   const load = async () => {
@@ -121,10 +121,10 @@ function useServerState() {
       setIsOffline(isAway.current);
       setProblem('');
       if (!next.stale) {
-        dropFromOutbox(sentKeys);
+        removeFromOutbox(sentKeys);
       }
     } catch (error) {
-      const { code, message } = error as ApiFail;
+      const { code, message } = error as RequestError;
       if (code !== 'signed_out') {
         isAway.current = true;
         setIsOffline(true);
@@ -171,9 +171,9 @@ function useSending(isOffline: boolean, refresh: () => Promise<void>) {
     }
     const tell = ({ text, isUndo }: WaitingChange) => {
       const saved = text ? `Not saved: ${text}` : 'Not saved';
-      say(isUndo ? 'Could not undo' : saved, { bad: true });
+      showToast(isUndo ? 'Could not undo' : saved, { bad: true });
     };
-    return keepSending(tell, refresh);
+    return startSending(tell, refresh);
   }, [isReady, unsentCount, refresh]);
   return { waiting, unsentCount };
 }
@@ -287,7 +287,7 @@ export function AppProvider({ children, loading }: AppProviderProps) {
       const result = await request();
       await refresh();
       if (text) {
-        say(text, { undo: result?.undo });
+        showToast(text, { undo: result?.undo });
       }
       return result;
     },
@@ -317,15 +317,15 @@ export function AppProvider({ children, loading }: AppProviderProps) {
       const { data } = applyChange(now.current.shown!, change);
       addToOutbox({ ...change, text });
       if (text) {
-        say(text, { undo: LOCAL + change.key });
+        showToast(text, { undo: LOCAL + change.key });
       }
       return { ok: true, rev: revision.current, data: data as T };
     },
     [revision],
   );
 
-  const act = useCallback(
-    async <T,>(...[method, url, body, text]: Parameters<Dresser['act']>) => {
+  const submitChange = useCallback(
+    async <T,>(...[method, url, body, text]: Parameters<AppStore['submitChange']>) => {
       if (text) {
         // or a quick tap on Undo takes back the change before this one
         dismiss();
@@ -349,7 +349,7 @@ export function AppProvider({ children, loading }: AppProviderProps) {
           return keep<T>({ ...change, isMaybeSent: true }, text);
         }
       } catch (error) {
-        say((error as Error).message, { bad: true });
+        showToast((error as Error).message, { bad: true });
         return undefined;
       }
     },
@@ -358,33 +358,33 @@ export function AppProvider({ children, loading }: AppProviderProps) {
   const undo = useCallback(
     async (id: string) => {
       dismiss();
-      const undoId = id.startsWith(LOCAL) ? await takeBack(id.slice(LOCAL.length)) : id;
+      const undoId = id.startsWith(LOCAL) ? await removeChange(id.slice(LOCAL.length)) : id;
       if (undoId) {
-        await act('POST', `/api/undo/${undoId}`, undefined, 'Undone');
+        await submitChange('POST', `/api/undo/${undoId}`, undefined, 'Undone');
       }
     },
-    [act],
+    [submitChange],
   );
 
   const itemsById = useMemo(() => new Map(shown?.items.map(item => [item.id, item])), [shown]);
   useEffect(() => {
     if (state && !isOffline) {
-      keepPictures(state);
+      cachePictures(state);
     }
   }, [state, isOffline]);
   if (!shown) {
     return <>{problem ? <ServerDown onRetry={refresh} /> : loading}</>;
   }
-  const dresser: Dresser = {
-    s: shown,
-    byId: id => itemsById.get(id),
-    offline: isOffline,
+  const app: AppStore = {
+    state: shown,
+    getItem: id => itemsById.get(id),
+    isOffline: isOffline,
     waiting: unsentCount,
-    act,
-    say,
+    submitChange,
+    showToast,
     dismiss,
     undo,
     refresh,
   };
-  return <DresserContext.Provider value={dresser}>{children}</DresserContext.Provider>;
+  return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
 }

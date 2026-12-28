@@ -1,19 +1,19 @@
 // The rules must hold for any wardrobe, not just the sample one. So most tests here use wardrobes put together at random, the same ones on every run.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { after } from '../../../domain/clothes/cloth.ts';
-import { slot, TYPES } from '../../../domain/clothes/kinds.ts';
+import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
+import { getSlot, TYPES } from '../../../domain/clothes/kinds.ts';
 import { OCCASIONS } from '../../../domain/clothes/occasions.ts';
-import { styleOf } from '../../../domain/clothes/wardrobe-style.ts';
-import { type Avail, availability } from '../../../domain/laundry/availability.ts';
-import { turnaround } from '../../../domain/laundry/wash-time.ts';
-import { styling } from '../../../domain/outfits/advice.ts';
-import { gaps } from '../../../domain/outfits/gaps.ts';
-import { outfitName, pieces, type Scored } from '../../../domain/outfits/outfit.ts';
-import { answer } from '../../../domain/outfits/suggest-outfit.ts';
-import { upcoming } from '../../../domain/planning/timeline.ts';
-import { pack } from '../../../domain/planning/trips.ts';
-import { washTasks } from '../../../domain/planning/wash-tasks.ts';
-import { sample } from '../../../domain/sample.ts';
+import { getWardrobeStyle } from '../../../domain/clothes/wardrobe-style.ts';
+import { type Availability, checkAvailability } from '../../../domain/laundry/availability.ts';
+import { getTurnaroundHours } from '../../../domain/laundry/wash-time.ts';
+import { getStylingTips } from '../../../domain/outfits/advice.ts';
+import { findGaps } from '../../../domain/outfits/gaps.ts';
+import { getOutfitName, getPieces, type Scored } from '../../../domain/outfits/outfit.ts';
+import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../../domain/planning/trips.ts';
+import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import { DAY, HOUR } from '../../../domain/time.ts';
 import type { GarmentType, Item, Occasion } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
@@ -93,14 +93,14 @@ const allForGoingOut = (items: Item[]) =>
   items.map((item): Item => ({ ...item, home: false, sport: false }));
 
 const askFor = (items: Item[], style: Occasion, temp: number, rain = false) =>
-  answer(items, { occ: style, now: WEDNESDAY_MORNING, temp, rain });
+  suggestOutfit(items, { occ: style, now: WEDNESDAY_MORNING, temp, rain });
 
 describe('every outfit suggested from a random wardrobe', () => {
   interface Suggested {
     style: Occasion;
     temp: number;
     scored: Scored;
-    availabilityOf: Map<string, Avail>;
+    availabilityOf: Map<string, Availability>;
   }
   const suggested: Suggested[] = [];
 
@@ -108,7 +108,7 @@ describe('every outfit suggested from a random wardrobe', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const items = randomWardrobe(70, seed);
       const availabilityOf = new Map(
-        items.map(item => [item.id, availability(item, WEDNESDAY_MORNING, WEDNESDAY_MORNING)]),
+        items.map(item => [item.id, checkAvailability(item, WEDNESDAY_MORNING, WEDNESDAY_MORNING)]),
       );
       const isRaining = seed % 2 === 0;
       for (const style of OCCASIONS) {
@@ -154,9 +154,9 @@ describe('every outfit suggested from a random wardrobe', () => {
 
   it('leaves out clothes for at home, nightwear and swimwear', () => {
     for (const { scored } of suggested) {
-      for (const piece of pieces(scored.o)) {
+      for (const piece of getPieces(scored.o)) {
         expect(piece.home).toBeFalsy();
-        expect(slot(piece)).not.toBe('base');
+        expect(getSlot(piece)).not.toBe('base');
       }
     }
   });
@@ -169,7 +169,7 @@ describe('every outfit suggested from a random wardrobe', () => {
 
   it('can be named', () => {
     for (const { scored } of suggested) {
-      expect(outfitName(scored.o).length).toBeGreaterThan(4);
+      expect(getOutfitName(scored.o).length).toBeGreaterThan(4);
     }
   });
 
@@ -177,7 +177,7 @@ describe('every outfit suggested from a random wardrobe', () => {
     for (const { scored, style, temp } of suggested) {
       const context = { occ: style, now: WEDNESDAY_MORNING, temp, rain: false };
 
-      expect(() => styling(scored.o, context)).not.toThrow();
+      expect(() => getStylingTips(scored.o, context)).not.toThrow();
     }
   });
 });
@@ -193,7 +193,7 @@ describe('a wash that is offered', () => {
       items =>
         OCCASIONS.flatMap(style =>
           [-5, 8, 18, 30].map(temp =>
-            answer(items, { occ: style, now: WEDNESDAY_MORNING, at, temp, rain: false }),
+            suggestOutfit(items, { occ: style, now: WEDNESDAY_MORNING, at, temp, rain: false }),
           ),
         ),
     );
@@ -231,10 +231,10 @@ describe('an unusual wardrobe', () => {
   it('with nothing in it has no plans, washes, style or ideas, and does not fail', () => {
     const state = aState({ now: WEDNESDAY_MORNING });
 
-    expect(upcoming(state)).toEqual([]);
-    expect(washTasks(state)).toEqual([]);
-    expect(styleOf([])).toBeNull();
-    expect(gaps(state, []).ideas).toEqual([]);
+    expect(getUpcomingOutfits(state)).toEqual([]);
+    expect(getWashTasks(state)).toEqual([]);
+    expect(getWardrobeStyle([])).toBeNull();
+    expect(findGaps(state, []).ideas).toEqual([]);
   });
 
   it('with one pair of sweatpants misses a bottom for smart', () => {
@@ -254,8 +254,8 @@ describe('an unusual wardrobe', () => {
 });
 
 describe('a wardrobe without shoes', () => {
-  const sampleItems = sample(WEDNESDAY_MORNING).items;
-  const withoutShoes = sampleItems.filter(item => slot(item) !== 'shoes');
+  const sampleItems = createSampleWardrobe(WEDNESDAY_MORNING).items;
+  const withoutShoes = sampleItems.filter(item => getSlot(item) !== 'shoes');
 
   it('still gets outfits when it is new, and is told that shoes are missing', () => {
     const { ready, missing } = askFor(withoutShoes, 'casual', 16);
@@ -267,7 +267,7 @@ describe('a wardrobe without shoes', () => {
 
   it('never leaves them out quietly when there are some that cannot be worn', () => {
     const atTheCobbler: Item = {
-      ...sampleItems.find(item => slot(item) === 'shoes')!,
+      ...sampleItems.find(item => getSlot(item) === 'shoes')!,
       status: 'repair',
     };
 
@@ -280,25 +280,25 @@ describe('the deadline of a wash', () => {
   const deadlines = randomWardrobe(80, 9).flatMap(item =>
     [6, 20, 40, 90, 200].flatMap(hours => {
       const neededAt = WEDNESDAY_MORNING + hours * HOUR;
-      const { k: answered, by } = availability(
+      const { k: answered, by: deadline } = checkAvailability(
         { ...item, status: 'basket' },
         neededAt,
         WEDNESDAY_MORNING,
         { dryer: false },
       );
-      return answered === 'wash' ? [{ item, neededAt, by: by! }] : [];
+      return answered === 'wash' ? [{ item, neededAt, by: deadline! }] : [];
     }),
   );
 
   it('leaves time to wash and dry', () => {
-    for (const { item, neededAt, by } of deadlines) {
-      expect(neededAt - by).toBeGreaterThanOrEqual(turnaround(item));
+    for (const { item, neededAt, by: deadline } of deadlines) {
+      expect(neededAt - deadline).toBeGreaterThanOrEqual(getTurnaroundHours(item));
     }
   });
 
   it('is never at night', () => {
-    for (const { by } of deadlines) {
-      const hour = new Date(by).getHours();
+    for (const { by: deadline } of deadlines) {
+      const hour = new Date(deadline).getHours();
 
       expect(hour).toBeGreaterThanOrEqual(8);
       expect(hour).toBeLessThan(22);
@@ -325,7 +325,7 @@ describe.each([
     laundry,
   });
   const items = allClean(randomWardrobe(90, 21));
-  const packing = pack(aState({ now: WEDNESDAY_MORNING, items, trips: [trip] }), trip);
+  const packing = planTripOutfits(aState({ now: WEDNESDAY_MORNING, items, trips: [trip] }), trip);
 
   it('plans every day', () => {
     expect(packing.days.length).toBe(days);
@@ -343,7 +343,9 @@ describe.each([
         day => day.outfit?.ids.includes(item.id) && !isMarkedStale(day.d, item),
       );
 
-      expect(daysWorn.length).toBeLessThanOrEqual(WEARS_BEFORE_WASH[after(item)] * washCycles);
+      expect(daysWorn.length).toBeLessThanOrEqual(
+        WEARS_BEFORE_WASH[getStatusAfterWearing(item)] * washCycles,
+      );
     }
   });
 });

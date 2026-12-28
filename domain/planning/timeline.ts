@@ -1,19 +1,25 @@
 // Everything that is coming up, worked out in the order it happens, so each thing knows what the ones before it leave in the laundry.
-import { availability } from '../laundry/availability.ts';
-import { resting } from '../outfits/outfit.ts';
+import { checkAvailability } from '../laundry/availability.ts';
+import { getRestingOutfits } from '../outfits/outfit.ts';
 import { DAY, HOUR } from '../time.ts';
 import type { Item, State } from '../types.ts';
 import { planOutfit } from './plan-outfit.ts';
-import { type Planned, passTrips, soiledBy, type Timeline, usesToday } from './planned-use.ts';
+import {
+  countTripsBefore,
+  getSoiledItems,
+  getUsesToday,
+  type Planned,
+  type Timeline,
+} from './planned-use.ts';
 
 function buildTimeline(state: State, days: number): Timeline {
   const timeline: Timeline = {
     state,
     days,
     planned: [],
-    uses: usesToday(state),
+    uses: getUsesToday(state),
     shown: [],
-    isRefused: resting(state),
+    isRefused: getRestingOutfits(state),
     started: new Set((state.day ?? []).map(outing => outing.planId)),
     tripsAhead: state.trips
       .filter(
@@ -36,7 +42,7 @@ function buildTimeline(state: State, days: number): Timeline {
 
 const known = new WeakMap<State, Timeline>();
 /** The menu, the screens and the wash list all ask about the same state: once is enough. A shorter span is the start of a longer one. */
-function timelineOf(state: State, days = 14): Timeline {
+function getTimeline(state: State, days = 14): Timeline {
   let timeline = known.get(state);
   if (!timeline || timeline.days < days) {
     timeline = buildTimeline(state, Math.max(14, days));
@@ -45,17 +51,18 @@ function timelineOf(state: State, days = 14): Timeline {
   return timeline;
 }
 /** Outfits for upcoming plans, in order, without repeating the visible top, and which items must be kept back for them. */
-export const upcoming = (state: State, days = 14): Planned[] =>
-  timelineOf(state, days).planned.filter(({ plan }) => plan.at < state.now + days * DAY);
+export const getUpcomingOutfits = (state: State, days = 14): Planned[] =>
+  getTimeline(state, days).planned.filter(({ plan }) => plan.at < state.now + days * DAY);
 
 /** What is in the laundry by a given time because something before it wears it. `self`: the plan or trip that asks. */
-export function usedBy(state: State, at: number, self?: string) {
-  const timeline = timelineOf(state);
-  passTrips(timeline, at);
-  return soiledBy(timeline.uses, at, self);
+export function getUsedItems(state: State, at: number, self?: string) {
+  const timeline = getTimeline(state);
+  countTripsBefore(timeline, at);
+  return getSoiledItems(timeline.uses, at, self);
 }
 /** Can a piece be worn then? Counts everything before it, not only where the piece is today. */
-export function availFor(state: State, at: number, self?: string) {
-  const used = usedBy(state, at, self);
-  return (item: Item) => availability(item, at, state.now, state.settings, used.get(item.id)?.end);
+export function getAvailabilityAt(state: State, at: number, self?: string) {
+  const used = getUsedItems(state, at, self);
+  return (item: Item) =>
+    checkAvailability(item, at, state.now, state.settings, used.get(item.id)?.end);
 }

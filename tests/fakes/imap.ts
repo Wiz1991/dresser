@@ -14,36 +14,36 @@ export interface Letter {
   text?: string;
   id?: string;
 }
-const word = (s: string) =>
-  /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`;
-const b64 = (s: string) => Buffer.from(s).toString('base64').replace(/.{76}/g, '$&\r\n');
-const when = (l: Letter) => new Date(Date.now() - l.days * 864e5);
+const word = (text: string) =>
+  /^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${Buffer.from(text).toString('base64')}?=`;
+const b64 = (text: string) => Buffer.from(text).toString('base64').replace(/.{76}/g, '$&\r\n');
+const when = (letter: Letter) => new Date(Date.now() - letter.days * 864e5);
 /** The letter as it travels. */
-export function eml(l: Letter): Buffer {
+export function eml(letter: Letter): Buffer {
   const h = [
-    `From: ${word(l.name)} <${l.from}>`,
+    `From: ${word(letter.name)} <${letter.from}>`,
     'To: me@example.com',
-    `Subject: ${word(l.subject)}`,
-    `Date: ${when(l).toUTCString().replace('GMT', '+0000')}`,
+    `Subject: ${word(letter.subject)}`,
+    `Date: ${when(letter).toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${
-      l.id ??
+      letter.id ??
       'm' +
-        Buffer.from(l.from + l.subject + l.days)
+        Buffer.from(letter.from + letter.subject + letter.days)
           .toString('hex')
           .slice(-40)
     }@example.com>`,
     'MIME-Version: 1.0',
   ];
-  const part = (t: string, s: string) =>
-    `Content-Type: text/${t}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(s)}\r\n`;
+  const part = (t: string, text: string) =>
+    `Content-Type: text/${t}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(text)}\r\n`;
   return Buffer.from(
-    l.html && l.text
-      ? `${h.join('\r\n')}\r\nContent-Type: multipart/alternative; boundary="b1"\r\n\r\n--b1\r\n${part('plain', l.text)}--b1\r\n${part('html', l.html)}--b1--\r\n`
-      : `${h.join('\r\n')}\r\n${part(l.html ? 'html' : 'plain', l.html ?? l.text ?? '')}`,
+    letter.html && letter.text
+      ? `${h.join('\r\n')}\r\nContent-Type: multipart/alternative; boundary="b1"\r\n\r\n--b1\r\n${part('plain', letter.text)}--b1\r\n${part('html', letter.html)}--b1--\r\n`
+      : `${h.join('\r\n')}\r\n${part(letter.html ? 'html' : 'plain', letter.html ?? letter.text ?? '')}`,
   );
 }
-const shell = (s: string, foot = '') =>
-  `<!doctype html><html><body style="margin:0"><table width="100%" cellpadding="0"><tr><td align="center"><table width="600"><tr><td><img src="{shop}/img/logo.png" width="120" alt="logo"></td></tr>${s}<tr><td style="font-size:11px">${foot || 'Return within 30 days. If you cancelled your order you can ignore this email. Gift cards cannot be returned.'} <a href="{shop}/unsubscribe">Unsubscribe</a></td></tr></table></td></tr></table><img src="{shop}/o.png?u=1" width="1" height="1"></body></html>`;
+const shell = (text: string, foot = '') =>
+  `<!doctype html><html><body style="margin:0"><table width="100%" cellpadding="0"><tr><td align="center"><table width="600"><tr><td><img src="{shop}/img/logo.png" width="120" alt="logo"></td></tr>${text}<tr><td style="font-size:11px">${foot || 'Return within 30 days. If you cancelled your order you can ignore this email. Gift cards cannot be returned.'} <a href="{shop}/unsubscribe">Unsubscribe</a></td></tr></table></td></tr></table><img src="{shop}/o.png?u=1" width="1" height="1"></body></html>`;
 /** {shop} becomes the address of the fake shop that serves the pictures. */
 export const LETTERS: Record<string, Letter> = {
   zara: {
@@ -210,7 +210,7 @@ export interface FakeImap {
   port: number;
   commands: string[];
   mails: { uid: number; l: Letter; raw: Buffer }[] /** adds a letter to the mailbox */;
-  add: (l: Letter) => void;
+  add: (letter: Letter) => void;
   validity: number;
   close: () => Promise<void>;
 }
@@ -220,9 +220,9 @@ export async function startFakeImap(
 ): Promise<FakeImap> {
   const user = o.user ?? 'me@example.com';
   const pass = o.pass ?? 'app-password';
-  const fill = (l: Letter): Letter => ({
-    ...l,
-    html: l.html?.replaceAll('{shop}', o.shop ?? 'https://shop.example'),
+  const fill = (letter: Letter): Letter => ({
+    ...letter,
+    html: letter.html?.replaceAll('{shop}', o.shop ?? 'https://shop.example'),
   });
   const sockets = new Set<net.Socket>();
   const box: FakeImap = {
@@ -230,13 +230,13 @@ export async function startFakeImap(
     commands: [],
     mails: [],
     validity: 7,
-    add: l => {
-      const x = fill(l);
+    add: letter => {
+      const x = fill(letter);
       box.mails.push({ uid: (box.mails.at(-1)?.uid ?? 0) + 1, l: x, raw: eml(x) });
     },
     close: () =>
       new Promise(ok => {
-        sockets.forEach(s => s.destroy());
+        sockets.forEach(socket => socket.destroy());
         srv.close(() => ok());
       }),
   };
@@ -246,10 +246,10 @@ export async function startFakeImap(
   const addr = (n: string, a: string) =>
     `((${q(word(n))} NIL ${q(a.split('@')[0])} ${q(a.split('@')[1])}))`;
   const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
-  const envelope = (l: Letter, raw: Buffer) => {
+  const envelope = (letter: Letter, raw: Buffer) => {
     const me = '((NIL NIL "me" "example.com"))';
-    const f = addr(l.name, l.from);
-    return `(${q(when(l).toUTCString().replace('GMT', '+0000'))} ${q(word(l.subject))} ${f} ${f} ${f} ${me} NIL NIL NIL ${q(/Message-ID: (.*)/.exec(raw.toString())![1].trim())})`;
+    const f = addr(letter.name, letter.from);
+    return `(${q(when(letter).toUTCString().replace('GMT', '+0000'))} ${q(word(letter.subject))} ${f} ${f} ${f} ${me} NIL NIL NIL ${q(/Message-ID: (.*)/.exec(raw.toString())![1].trim())})`;
   };
   const inRange = (uid: number, set: string) =>
     set.split(',').some(p => {
@@ -259,12 +259,12 @@ export async function startFakeImap(
   const match = (m: FakeImap['mails'][number], t: Tok[]): boolean => {
     const s = [...t];
     const one = (): boolean => {
-      const k = s.shift()!;
-      if (Array.isArray(k)) {
-        return match(m, k);
+      const tok = s.shift()!;
+      if (Array.isArray(tok)) {
+        return match(m, tok);
       }
       const next = () => String(s.shift());
-      switch (k.toUpperCase()) {
+      switch (tok.toUpperCase()) {
         case 'ALL':
           return true;
         case 'NOT':
@@ -295,7 +295,7 @@ export async function startFakeImap(
           );
         }
         default:
-          return /^[\d,:*]+$/.test(k) ? true : false;
+          return /^[\d,:*]+$/.test(tok) ? true : false;
       }
     };
     while (s.length) {
@@ -312,13 +312,13 @@ export async function startFakeImap(
     let buf = Buffer.alloc(0);
     let wait = '';
     let auth = false;
-    const say = (s: string) => {
-      sock.write(s + '\r\n');
+    const say = (text: string) => {
+      sock.write(text + '\r\n');
     };
     say(`* OK [CAPABILITY ${caps}] ready`);
-    const login = (tag: string, u: string, p: string) => {
-      box.commands.push(`LOGIN ${u}`);
-      if (u === user && p === pass) {
+    const login = (tag: string, url: string, p: string) => {
+      box.commands.push(`LOGIN ${url}`);
+      if (url === user && p === pass) {
         auth = true;
         say(`${tag} OK [CAPABILITY ${caps}] welcome`);
       } else {
@@ -337,9 +337,9 @@ export async function startFakeImap(
         return login(tag, String(a[0]), String(a[1]));
       }
       if (c === 'AUTHENTICATE') {
-        const go = (s: string) => {
-          const [, u, p] = Buffer.from(s, 'base64').toString().split('\0');
-          login(tag, u, p);
+        const go = (text: string) => {
+          const [, url, p] = Buffer.from(text, 'base64').toString().split('\0');
+          login(tag, url, p);
         };
         if (a[1]) {
           return go(String(a[1]));
@@ -392,7 +392,7 @@ export async function startFakeImap(
         case 'SEARCH':
           say(
             `* SEARCH ${mails
-              .map((m, i) => ({ m, n: uid ? m.uid : i + 1 }))
+              .map((mail, i) => ({ m: mail, n: uid ? mail.uid : i + 1 }))
               .filter(x => match(x.m, a))
               .map(x => x.n)
               .join(' ')}`.trim(),
@@ -400,19 +400,19 @@ export async function startFakeImap(
           return say(`${tag} OK done`);
         case 'FETCH': {
           const want = JSON.stringify(a[1]).toUpperCase();
-          mails.forEach((m, i) => {
-            if (!inRange(uid ? m.uid : i + 1, String(a[0]))) {
+          mails.forEach((mail, i) => {
+            if (!inRange(uid ? mail.uid : i + 1, String(a[0]))) {
               return;
             }
-            const p = [`UID ${m.uid}`];
+            const p = [`UID ${mail.uid}`];
             if (want.includes('ENVELOPE')) {
-              p.push(`ENVELOPE ${envelope(m.l, m.raw)}`);
+              p.push(`ENVELOPE ${envelope(mail.l, mail.raw)}`);
             }
             if (want.includes('RFC822.SIZE')) {
-              p.push(`RFC822.SIZE ${m.raw.length}`);
+              p.push(`RFC822.SIZE ${mail.raw.length}`);
             }
             if (want.includes('INTERNALDATE')) {
-              const d = when(m.l);
+              const d = when(mail.l);
               p.push(
                 `INTERNALDATE "${String(d.getUTCDate()).padStart(2, '0')}-${MON[d.getUTCMonth()]}-${d.getUTCFullYear()} 10:00:00 +0000"`,
               );
@@ -421,11 +421,11 @@ export async function startFakeImap(
               p.push('FLAGS ()');
             }
             if (want.includes('X-GM-MSGID')) {
-              p.push(`X-GM-MSGID ${1000 + m.uid}`);
+              p.push(`X-GM-MSGID ${1000 + mail.uid}`);
             }
             if (/BODY(\.PEEK)?\[/.test(want)) {
-              sock.write(`* ${i + 1} FETCH (${p.join(' ')} BODY[] {${m.raw.length}}\r\n`);
-              sock.write(m.raw);
+              sock.write(`* ${i + 1} FETCH (${p.join(' ')} BODY[] {${mail.raw.length}}\r\n`);
+              sock.write(mail.raw);
               say(')');
             } else {
               say(`* ${i + 1} FETCH (${p.join(' ')})`);
@@ -478,8 +478,8 @@ export async function startFakeImap(
         if (wait) {
           const tag = wait;
           wait = '';
-          const [, u, p] = Buffer.from(line, 'base64').toString().split('\0');
-          login(tag, u, p);
+          const [, url, p] = Buffer.from(line, 'base64').toString().split('\0');
+          login(tag, url, p);
           continue;
         }
         if (!line.trim()) {
@@ -510,9 +510,11 @@ export async function startFakeImap(
   return box;
 }
 if (import.meta.main) {
-  const m = await startFakeImap(Object.values(LETTERS), {
+  const fakeImap = await startFakeImap(Object.values(LETTERS), {
     port: +(process.argv[2] ?? 1143),
     shop: process.argv[3],
   });
-  console.log(`IMAP on 127.0.0.1:${m.port}, user me@example.com, password app-password, no TLS`);
+  console.log(
+    `IMAP on 127.0.0.1:${fakeImap.port}, user me@example.com, password app-password, no TLS`,
+  );
 }

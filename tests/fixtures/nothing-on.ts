@@ -11,6 +11,6 @@ export const CLOTHES = {
 /** The app with the sample clothes and nothing on, not even the clothes for at home. */
 export async function startWithNothingOn(options: StartOptions = {}) {
   const dresser = await startDresser({ sample: true, ...options });
-  dresser.server.store.setKv('day', null);
+  dresser.server.store.setValue('day', null);
   return dresser;
 }

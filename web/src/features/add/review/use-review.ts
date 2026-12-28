@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
-import { linkToReview, listWaiting } from '../drafts/draft-words.ts';
+import { getReviewLink, listWaiting } from '../drafts/draft-words.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 
 /** Saving gives the new item, deleting says true. Nothing or false: it failed. */
@@ -9,7 +9,7 @@ type Decision = () => Promise<Item | boolean | null>;
 export type GoOnAfter = (decide: Decision) => Promise<void>;
 
 /** Replaces the page, so that Back does not lead to something that is gone. */
-const openReview = (draft?: Draft) => location.replace(draft ? linkToReview(draft.id) : '#add');
+const openReview = (draft?: Draft) => location.replace(draft ? getReviewLink(draft.id) : '#add');
 
 /** Which one is open, and what comes after it. */
 export function useReview(id: string, { state }: Drafts) {
@@ -20,10 +20,11 @@ export function useReview(id: string, { state }: Drafts) {
     lastFound.current = found;
   }
   // stays on the screen until the next one is known
-  const kept = isLeaving && lastFound.current?.id === id ? lastFound.current : undefined;
+  const stored = isLeaving && lastFound.current?.id === id ? lastFound.current : undefined;
   const waiting = listWaiting(state.drafts);
   const index = waiting.findIndex(draft => draft.id === id);
-  const step = (by: number) => openReview(waiting[(index + by + waiting.length) % waiting.length]);
+  const step = (deadline: number) =>
+    openReview(waiting[(index + deadline + waiting.length) % waiting.length]);
 
   /** After the last one the new item opens. Where to go has to be known before this one is gone. */
   const goOnAfter: GoOnAfter = async decide => {
@@ -40,5 +41,5 @@ export function useReview(id: string, { state }: Drafts) {
       location.replace(`#item-${encodeURIComponent(result.id)}`);
     }
   };
-  return { draft: found ?? kept, index, count: waiting.length, step, goOnAfter };
+  return { draft: found ?? stored, index, count: waiting.length, step, goOnAfter };
 }

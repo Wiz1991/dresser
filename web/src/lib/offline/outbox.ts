@@ -1,6 +1,6 @@
 // Changes that wait for a connection. They are in the browser's own storage, so closing the app loses none. The name begins with "dresser", so they go when somebody else signs in.
 import { create } from 'zustand';
-import { ApiFail, api } from '../api.ts';
+import { api, RequestError } from '../api.ts';
 import { readStored, writeStored } from '../stored.ts';
 import type { SentChange } from './everyday-changes.ts';
 
@@ -86,7 +86,7 @@ export function addToOutbox(change: WaitingChange) {
 }
 
 /** Call it when a state from the server is there that was asked for after these were sent. */
-export function dropFromOutbox(keys: string[]) {
+export function removeFromOutbox(keys: string[]) {
   if (keys.length) {
     update(listWaiting().filter(({ key }) => !keys.includes(key)));
   }
@@ -98,13 +98,13 @@ export const listSentKeys = () =>
 
 /** Nobody answered, or something that is not Dresser did. */
 export const isUnreachable = (error: unknown) =>
-  error instanceof ApiFail && (error.code === 'offline' || error.code === 'away');
+  error instanceof RequestError && (error.code === 'offline' || error.code === 'away');
 
 const isForLater = (error: unknown) =>
-  isUnreachable(error) || (error instanceof ApiFail && TRY_LATER.includes(error.status));
+  isUnreachable(error) || (error instanceof RequestError && TRY_LATER.includes(error.status));
 /** The page starts afresh by itself then, and what waits is kept for its person. */
 const isSignedOut = (error: unknown) =>
-  error instanceof ApiFail && ['signed_out', 'other_person'].includes(error.code);
+  error instanceof RequestError && ['signed_out', 'other_person'].includes(error.code);
 
 export const sendChange = <T>(
   { method, url, body, key, at }: SentChange,
@@ -120,7 +120,7 @@ const edit = (key: string, edits: Partial<WaitingChange>) =>
 
 /** Whether the server stumbled over it, which may be over the next time. */
 function isWorthAnotherTry({ key, failures = 0 }: WaitingChange, error: unknown) {
-  if (!(error instanceof ApiFail) || error.status < 500 || failures + 1 >= MOST_FAILURES) {
+  if (!(error instanceof RequestError) || error.status < 500 || failures + 1 >= MOST_FAILURES) {
     return false;
   }
   edit(key, { failures: failures + 1, failedAt: Date.now() });
@@ -153,7 +153,7 @@ async function sendOne(change: WaitingChange, onRefused: (change: WaitingChange)
     if (isForLater(error) || isSignedOut(error) || isWorthAnotherTry(change, error)) {
       return false;
     }
-    dropFromOutbox([change.key]);
+    removeFromOutbox([change.key]);
     onRefused(change);
     return true;
   }
@@ -181,7 +181,7 @@ export function sendOutbox(onRefused: (change: WaitingChange) => void) {
 }
 
 /** Sends what waits, and again after a while as long as something is left. Gives the way to stop. */
-export function keepSending(
+export function startSending(
   onRefused: (change: WaitingChange) => void,
   afterwards: () => Promise<void>,
 ) {
@@ -211,7 +211,7 @@ const toUndo = ({ key }: WaitingChange): WaitingChange => ({
 });
 
 /** Takes a change back. When it has been sent already, this gives what the server needs for that. */
-export async function takeBack(key: string): Promise<string | undefined> {
+export async function removeChange(key: string): Promise<string | undefined> {
   await sending;
   const change = listWaiting().find(waiting => waiting.key === key && !waiting.isSent);
   if (!change) {
@@ -220,7 +220,7 @@ export async function takeBack(key: string): Promise<string | undefined> {
   if (change.isMaybeSent) {
     update(listWaiting().map(waiting => (waiting === change ? toUndo(change) : waiting)));
   } else {
-    dropFromOutbox([key]);
+    removeFromOutbox([key]);
   }
   return undefined;
 }

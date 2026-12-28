@@ -97,7 +97,7 @@ test('a sent change stays until a state shows it', async () => {
   expect(outbox.hasUnsent()).toBe(false);
   expect(outbox.listSentKeys()).toEqual(['first']);
 
-  outbox.dropFromOutbox(['first']);
+  outbox.removeFromOutbox(['first']);
   expect(outbox.listWaiting()).toEqual([]);
   expect(kept.size).toBe(0);
 });
@@ -139,9 +139,9 @@ test('Undo takes back what waits, and gives the way back for what was sent', asy
   await outbox.sendOutbox(() => {});
   outbox.addToOutbox(wash('waits'));
 
-  expect(await outbox.takeBack('waits')).toBeUndefined();
+  expect(await outbox.removeChange('waits')).toBeUndefined();
   expect(outbox.hasUnsent()).toBe(false);
-  expect(await outbox.takeBack('sent')).toBe('token');
+  expect(await outbox.removeChange('sent')).toBe('token');
 });
 
 test('an outfit put on and taken off without a connection leaves nothing to send', async () => {
@@ -167,7 +167,7 @@ describe('with a connection', () => {
     outbox.addToOutbox(wash('first'));
     answers = [answer, answer];
 
-    const stop = outbox.keepSending(() => {}, refresh);
+    const stop = outbox.startSending(() => {}, refresh);
     await vi.advanceTimersByTimeAsync(1000);
     expect(outbox.hasUnsent()).toBe(true);
     await vi.advanceTimersByTimeAsync(25_000);
@@ -189,7 +189,7 @@ describe('with a connection', () => {
       }
     };
 
-    const stop = outbox.keepSending(() => {}, addOne);
+    const stop = outbox.startSending(() => {}, addOne);
     await vi.advanceTimersByTimeAsync(20_000);
 
     expect(sent.map(change => change.key)).toEqual(['first', 'second']);
@@ -204,7 +204,7 @@ describe('with a connection', () => {
     answers = Array(10).fill(stumble);
     const onRefused = vi.fn();
 
-    const stop = outbox.keepSending(onRefused, refresh);
+    const stop = outbox.startSending(onRefused, refresh);
     await vi.advanceTimersByTimeAsync(LONG);
 
     expect(onRefused).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'broken' }));
@@ -220,12 +220,12 @@ describe('with a connection', () => {
     answers = Array(500).fill(() => (Date.now() < end ? stumble() : done()));
     const onRefused = vi.fn();
 
-    let stop = outbox.keepSending(onRefused, refresh);
+    let stop = outbox.startSending(onRefused, refresh);
     for (let tap = 0; tap < 30; tap++) {
       await vi.advanceTimersByTimeAsync(1000);
       stop();
       outbox.addToOutbox(wash(`tap ${tap}`));
-      stop = outbox.keepSending(onRefused, refresh);
+      stop = outbox.startSending(onRefused, refresh);
     }
     await vi.advanceTimersByTimeAsync(LONG);
 
@@ -240,7 +240,7 @@ describe('with a connection', () => {
     outbox.addToOutbox(wash('first'));
     answers = [isBusy];
 
-    const stop = outbox.keepSending(() => {}, refresh);
+    const stop = outbox.startSending(() => {}, refresh);
     await vi.advanceTimersByTimeAsync(1000);
     stop();
     await vi.advanceTimersByTimeAsync(LONG);
@@ -255,7 +255,7 @@ test('Undo of one that got no answer asks the server to take it back', async () 
   answers = [loseConnection];
   await outbox.sendOutbox(() => {});
 
-  expect(await outbox.takeBack('unclear')).toBeUndefined();
+  expect(await outbox.removeChange('unclear')).toBeUndefined();
   await outbox.sendOutbox(() => {});
 
   expect(sent.map(change => change.url)).toEqual([

@@ -1,19 +1,19 @@
 // Prints a link that signs one address in, once, within ten minutes. For the first look before Google is set up, or when it does not work:
 //   docker compose exec dresser node server/sign-in.ts you@example.com
 import { DATA, openDb } from './database/db.ts';
-import { authSecret } from './database/secrets.ts';
+import { getAuthSecret } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
-import { isAllowed, ownerMail, plainMail } from './features/session/addresses.ts';
-import { makeAuth, oneTime } from './features/session/auth.ts';
+import { getOwnerEmail, isAllowed, normaliseEmail } from './features/session/addresses.ts';
+import { createOneTimeToken, makeAuth } from './features/session/auth.ts';
 import { People } from './features/session/people.ts';
-import { signInWay } from './features/session/sign-in-way.ts';
+import { getSignInWay } from './features/session/sign-in-way.ts';
 
-if (signInWay() !== 'google') {
+if (getSignInWay() !== 'google') {
   stop(
     'These links are for servers with Google sign-in. For a new password: node server/new-password.ts',
   );
 }
-const email = plainMail(process.argv[2] ?? ownerMail());
+const email = normaliseEmail(process.argv[2] ?? getOwnerEmail());
 const db = openDb();
 const people = new People(db, new Store(db));
 if (!email) {
@@ -22,8 +22,8 @@ if (!email) {
 if (!isAllowed(email)) {
   stop(`${email} is not on the list. Put it in OWNER_EMAIL or ALLOWED_EMAILS.`);
 }
-const auth = makeAuth({ db, secret: authSecret(DATA), people, warn: () => {} });
-const token = await oneTime(auth, email);
+const auth = makeAuth({ db, secret: getAuthSecret(DATA), people, warn: () => {} });
+const token = await createOneTimeToken(auth, email);
 const link = `${serverAddress()}/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`;
 console.log(`\n  ${link}\n\n  Works once, for ten minutes.\n`);
 process.exit(0);

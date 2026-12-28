@@ -1,7 +1,7 @@
 // What a route may say about itself.
 
 /** So many requests from one address in that many minutes. */
-export const limited = (max: number, minutes = 1) => ({
+export const rateLimit = (max: number, minutes = 1) => ({
   config: { rateLimit: { max, timeWindow: `${minutes} minute${minutes === 1 ? '' : 's'}` } },
 });
 

@@ -27,10 +27,10 @@ async function packFiles(files: File[]) {
 }
 
 function useManual(of: Which, { brand }: Machine, onDone?: () => void) {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [isBusy, run] = useBusy();
   const send = async (manual: FormData | { url: string; title?: string }) => {
-    const isSent = await run(() => act('POST', getMachineUrl(of, '/manual'), manual));
+    const isSent = await run(() => submitChange('POST', getMachineUrl(of, '/manual'), manual));
     if (isSent) {
       onDone?.();
     }
@@ -42,15 +42,15 @@ function useManual(of: Which, { brand }: Machine, onDone?: () => void) {
       isSent = await send(await run(() => packFiles(files)));
     } catch (error) {
       // one of them cannot be opened as a picture
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
       return;
     }
     if (isSent && files.length > MAX_FILES) {
-      say(`Only the first ${MAX_FILES} pages were read`, { bad: true });
+      showToast(`Only the first ${MAX_FILES} pages were read`, { bad: true });
     }
   };
   const chooseModel = (model: string) =>
-    run(() => act('POST', getMachineUrl(of), { brand, model }));
+    run(() => submitChange('POST', getMachineUrl(of), { brand, model }));
   return { isBusy, send, sendFiles, chooseModel };
 }
 
@@ -62,7 +62,7 @@ interface ManualFormProps {
 }
 
 export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { isBusy, send, sendFiles, chooseModel } = useManual(of, machine, onDone);
   const hasFailed = machine.state === 'failed';
   return (
@@ -100,7 +100,7 @@ export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormPro
             <Button variant="outline" onClick={onChangeModel}>
               Change model
             </Button>
-            <Button variant="outline" onClick={() => act('PATCH', getMachineUrl(of), {})}>
+            <Button variant="outline" onClick={() => submitChange('PATCH', getMachineUrl(of), {})}>
               Enter by hand
             </Button>
           </>

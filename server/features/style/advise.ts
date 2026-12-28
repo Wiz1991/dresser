@@ -1,14 +1,14 @@
 // Advice from a model: what suits the person, how their own clothes work on them, and what is worth buying.
 
 import { z } from 'zod';
-import { itemFrom } from '../../../domain/clothes/item-from.ts';
+import { createItem } from '../../../domain/clothes/item-from.ts';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { judge } from '../../../domain/stylist/judge.ts';
-import { person } from '../../../domain/stylist/person.ts';
+import { judgePiece } from '../../../domain/stylist/judge.ts';
+import { getPerson } from '../../../domain/stylist/person.ts';
 import type { Advice, Item } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import { quoted } from '../../ai/attachments.ts';
-import type { Dresser } from '../../context.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
+import type { AppContext } from '../../context.ts';
 import { mostWorn, numberedSheet, readPicture } from '../shop/finds/style-from-pictures.ts';
 import { describePerson } from './describe-person.ts';
 import { readNewPhotos } from './read-photos.ts';
@@ -60,19 +60,19 @@ type SaidIdea = z.infer<typeof Idea>;
 type SaidAboutPiece = z.infer<typeof AboutPiece>;
 
 /** Asks for advice and keeps it. The rules have the last word on every idea. `photos` only when the person asked for that. */
-export async function advise(
-  dresser: Dresser,
+export async function createAdvice(
+  context: AppContext,
   { photos = false }: { photos?: boolean } = {},
 ): Promise<Advice> {
-  const { store } = dresser;
+  const { store } = context;
   if (photos) {
-    await readWhatIsMissing(dresser);
+    await readWhatIsMissing(context);
   }
-  const items = store.all('item');
-  const before = store.kv<Advice>('advice');
-  const ofPerson = photos ? await picturesOfPerson(dresser) : [];
-  const clothes = await numberedSheet(dresser, mostWorn(items));
-  const reply = await ask(dresser, {
+  const items = store.getAll('item');
+  const before = store.getValue<Advice>('advice');
+  const ofPerson = photos ? await picturesOfPerson(context) : [];
+  const clothes = await numberedSheet(context, mostWorn(items));
+  const reply = await askAI(context, {
     what: 'style',
     job: 'think',
     system: GIVE_ADVICE,
@@ -80,7 +80,7 @@ export async function advise(
     schema: AdviceReply,
     maxTokens: 10_000,
     text: [
-      describePerson(dresser),
+      describePerson(context),
       sayPicturesOfPerson(ofPerson.length, before),
       clothes && 'The last picture shows the clothes they wear most, numbered.',
       'What suits this person, and what is worth buying?',
@@ -91,29 +91,29 @@ export async function advise(
   const now = Date.now();
   const advice: Advice = {
     at: now,
-    ...suitableIdeas(dresser, items, reply.ideas, now),
+    ...suitableIdeas(context, items, reply.ideas, now),
     suits: phrases(reply.suits),
     avoid: phrases(reply.avoid),
     pieces: clothes ? aboutPieces(reply.pieces ?? [], clothes.shown) : [],
     ...(reply.sum.trim() && { sum: reply.sum.trim().slice(0, 600) }),
   };
-  store.change(() => store.setKv('advice', advice));
+  store.change(() => store.setValue('advice', advice));
   return advice;
 }
 
 /** Advice goes on without it when it does not work. */
-async function readWhatIsMissing(dresser: Dresser): Promise<void> {
+async function readWhatIsMissing(context: AppContext): Promise<void> {
   try {
-    await readNewPhotos(dresser);
+    await readNewPhotos(context);
   } catch (error) {
-    dresser.log.warn({ err: error }, 'the photos of the person were not read');
+    context.log.warn({ err: error }, 'the photos of the person were not read');
   }
 }
-async function picturesOfPerson(dresser: Dresser): Promise<Buffer[]> {
+async function picturesOfPerson(context: AppContext): Promise<Buffer[]> {
   const pictures: Buffer[] = [];
   for (const kind of ['face', 'front'] as const) {
-    const photo = dresser.store.all('bodyphoto').find(one => one.kind === kind);
-    const picture = photo && (await readPicture(dresser, photo.id));
+    const photo = context.store.getAll('bodyphoto').find(one => one.kind === kind);
+    const picture = photo && (await readPicture(context, photo.id));
     if (picture) {
       pictures.push(picture);
     }
@@ -124,7 +124,9 @@ function sayPicturesOfPerson(count: number, before?: Advice | null): string {
   if (count) {
     return `The first ${count === 1 ? 'picture shows' : 'two pictures show'} this person.`;
   }
-  return before?.sum ? `What was seen in their photos before: ${quoted('before', before.sum)}` : '';
+  return before?.sum
+    ? `What was seen in their photos before: ${quoteUntrustedText('before', before.sum)}`
+    : '';
 }
 
 /* ---------- reading the answer ---------- */
@@ -155,16 +157,16 @@ function aboutPieces(said: SaidAboutPiece[], shown: Item[]): NonNullable<Advice[
 const MOST_IDEAS = 6;
 /** Without what the rules say does not suit this person. */
 function suitableIdeas(
-  { store }: Dresser,
+  { store }: AppContext,
   items: Item[],
   said: SaidIdea[],
   now: number,
 ): Pick<Advice, 'ideas' | 'why'> {
-  const who = person(items, store.settings());
+  const who = getPerson(items, store.getSettings());
   const suitable = said
     .slice(0, 8)
     .map((idea, index) => ({ idea, item: ideaItem(idea, index, now) }))
-    .filter(({ idea, item }) => isColour(idea.hex) && item.name && !judge(item, who).no)
+    .filter(({ idea, item }) => isColour(idea.hex) && item.name && !judgePiece(item, who).no)
     .slice(0, MOST_IDEAS);
   const why: Record<string, string> = {};
   for (const { idea, item } of suitable) {
@@ -180,7 +182,7 @@ const isColour = (text: string) => /^#[0-9a-f]{6}$/i.test(text);
 /** An idea as a garment that nobody owns yet, so that it can be drawn and judged like one. */
 function ideaItem(idea: SaidIdea, index: number, now: number): Item {
   const hex = idea.hex.toLowerCase();
-  return itemFrom(
+  return createItem(
     {
       id: `advice-${now.toString(36)}-${index}`,
       type: idea.type,

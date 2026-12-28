@@ -1,9 +1,9 @@
 // A picture as a product box shows it: the garment is as large, and as far from the edges, as in every other box, however the shop or the camera framed it.
 
 import sharp from 'sharp';
-import { boundsOf } from '../../../domain/photos/pose.ts';
-import { rgbaOf } from '../capture/pixels.ts';
-import { maskOf } from './plain-ground.ts';
+import { getBounds } from '../../../domain/photos/pose.ts';
+import { readRgba } from '../capture/pixels.ts';
+import { createMask } from './plain-ground.ts';
 
 /** The shape of the cut-outs and the drawings. */
 const SHAPE = 5 / 6;
@@ -32,7 +32,7 @@ async function findFrame(picture: Buffer): Promise<Box | null> {
   if (hasAlpha) {
     return null;
   }
-  const { data, width, height } = await rgbaOf(
+  const { data, width, height } = await readRgba(
     sharp(picture).resize({
       width: LOOK_AT,
       height: LOOK_AT,
@@ -40,7 +40,7 @@ async function findFrame(picture: Buffer): Promise<Box | null> {
       withoutEnlargement: true,
     }),
   );
-  const garment = boundsOf(maskOf(data, width, height), width, height);
+  const garment = getBounds(createMask(data, width, height), width, height);
   if (!garment) {
     return null;
   }

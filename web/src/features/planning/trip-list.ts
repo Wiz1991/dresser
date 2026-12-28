@@ -1,10 +1,10 @@
 // The packing list as text, for paper and for the clipboard.
 
-import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { getSlot, SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
-import { date } from '../../lib/words.ts';
+import { formatFullDate } from '../../lib/words.ts';
 import { formatDateSpan, formatWeather, nameInSentence } from './plan-words.ts';
 import { getBasicId, type Suitcase } from './suitcase.ts';
 import { nameTripDay } from './trip-words.ts';
@@ -22,7 +22,7 @@ function describeItem({ name, colour, brand }: Item) {
 
 /** One group for each kind of garment, and the basics last. */
 export function groupSuitcase({ items, basics }: Suitcase): ListGroup[] {
-  const garments = [...Map.groupBy(items, slot)].map(([kind, group]) => ({
+  const garments = [...Map.groupBy(items, getSlot)].map(([kind, group]) => ({
     name: SLOT_NAMES[kind],
     lines: group.map(item => ({ id: item.id, text: describeItem(item) })),
   }));
@@ -31,7 +31,7 @@ export function groupSuitcase({ items, basics }: Suitcase): ListGroup[] {
 }
 
 export const describeOutfit = ({ outfit }: TripDay) =>
-  outfit ? pieces(outfit.o).map(nameInSentence).join(', ') : 'No outfit';
+  outfit ? getPieces(outfit.o).map(nameInSentence).join(', ') : 'No outfit';
 
 export function writeTripAsText(trip: Trip, suitcase: Suitcase) {
   const { temp, rain } = trip;
@@ -42,7 +42,8 @@ export function writeTripAsText(trip: Trip, suitcase: Suitcase) {
     '',
   ]);
   const days = suitcase.packing.days.map(
-    day => `${date(day.at)}, ${nameTripDay(trip, day).toLowerCase()}: ${describeOutfit(day)}`,
+    day =>
+      `${formatFullDate(day.at)}, ${nameTripDay(trip, day).toLowerCase()}: ${describeOutfit(day)}`,
   );
   const title = `${trip.place}, ${formatDateSpan(trip.from, trip.days)}${weather}`;
   return [title, '', ...groups, 'Days', ...days].join('\n');

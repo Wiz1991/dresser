@@ -91,7 +91,7 @@ function chooseExample({ subject, isPlanning }: Pick<MessageBoxProps, 'subject' 
 
 /** The field to write in, with the microphone beside it. It grows with the text. Enter sends, Shift and Enter starts a new line. */
 export function MessageBox({ field, isBusy, onStop, subject, isPlanning }: MessageBoxProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { text, voice, isTalking } = useAssistant();
   const hasMicrophone = !!canHear(state);
   const isListening = voice === 'on' || voice === 'asking';

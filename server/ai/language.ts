@@ -1,21 +1,21 @@
 // The only door to a language model, whichever service it runs on: ask() for one question with checked JSON, talk() for a conversation.
-import { Fail } from '../../domain/fail.ts';
+import { AppError } from '../../domain/fail.ts';
 import { NOT_HERE } from './failures.ts';
-import { choices } from './models.ts';
+import { getModelChoices } from './models.ts';
 
 /** This deployment has a model that reads. */
-export const hasAI = () => choices().length > 0;
+export const hasAI = () => getModelChoices().length > 0;
 /** It can search the web as well. */
-export const hasSearch = () => !!choices({ web: true })[0]?.can.web;
+export const hasSearch = () => !!getModelChoices({ web: true })[0]?.can.web;
 
 /** For a request that is of no use without a model. */
-export function needAI() {
+export function requireAI() {
   if (!hasAI()) {
-    throw new Fail(409, 'no_ai', NOT_HERE);
+    throw new AppError(409, 'no_ai', NOT_HERE);
   }
 }
-export function needSearch() {
+export function requireSearch() {
   if (!hasSearch()) {
-    throw new Fail(409, 'no_ai', NOT_HERE);
+    throw new AppError(409, 'no_ai', NOT_HERE);
   }
 }

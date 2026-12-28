@@ -4,7 +4,7 @@ import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { AnswerCard } from './AnswerCard.tsx';
 import { sendMessage, setMessageField, updateAssistant, useAssistant } from './assistant-store.ts';
 import { Conversation, WorkingStep } from './Conversation.tsx';
@@ -196,7 +196,7 @@ function useMessageField(field: RefObject<HTMLTextAreaElement | null>) {
   }, []);
 }
 
-const wordsOf = (message?: Message) =>
+const getWords = (message?: Message) =>
   message?.role === 'assistant'
     ? message.parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('\n')
     : '';
@@ -211,11 +211,11 @@ function useSpokenAnswer(messages: Message[], isBusy: boolean, error?: Error) {
         isFollowed.current = true;
         beginAnswer();
       }
-      followAnswer(wordsOf(messages.at(-1)));
+      followAnswer(getWords(messages.at(-1)));
     } else if (isFollowed.current) {
       isFollowed.current = false;
       // the last words can be ahead of what is drawn
-      void endAnswer(wordsOf(getChat().messages.at(-1)), error?.message);
+      void endAnswer(getWords(getChat().messages.at(-1)), error?.message);
     }
   }, [isTalking, isBusy, messages, error]);
 }
@@ -227,7 +227,7 @@ interface AssistantPanelProps {
 }
 
 export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   return canDo(state, 'read') ? (
     <TalkPanel close={close} isPlanning={isPlanning} />
   ) : (
@@ -242,7 +242,7 @@ export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
 }
 
 function TalkPanel({ close, isPlanning }: AssistantPanelProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { step, voiceProblem, about, isTalking } = useAssistant();
   const conversation = useConversation();
   const { messages, isBusy, error } = conversation;

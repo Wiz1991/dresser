@@ -1,30 +1,30 @@
 // What one garment brings to any outfit for a question.
 
-import { isChunky, isPatterned, warmth } from '../clothes/cloth.ts';
+import { getWarmth, isChunky, isPatterned } from '../clothes/cloth.ts';
 import { isNeutral } from '../clothes/colour.ts';
-import { visibleColours } from '../clothes/colour-harmony.ts';
-import { dressy, slot } from '../clothes/kinds.ts';
+import { getVisibleColours } from '../clothes/colour-harmony.ts';
+import { getDressiness, getSlot } from '../clothes/kinds.ts';
 import { isWorn } from '../laundry/availability.ts';
-import { suit } from '../stylist/suitability.ts';
+import { getSuitability } from '../stylist/suitability.ts';
 import { DAY } from '../time.ts';
 import type { Item } from '../types.ts';
-import { type Ctx, styleWanted } from './context.ts';
+import { getWantedStyle, type OutfitContext } from './context.ts';
 
 /** How well it matches the style: 0 at best. */
-export function dressinessValue(item: Item, context: Ctx) {
-  const wanted = styleWanted(context);
-  const above = dressy(item) - wanted.f;
+export function getDressinessValue(item: Item, context: OutfitContext) {
+  const requested = getWantedStyle(context);
+  const above = getDressiness(item) - requested.f;
   // a good coat goes over jeans, a rain jacket does not go over a suit
-  const allowance = above > 0 && slot(item) === 'outer' && context.occ !== 'sporty' ? 0.6 : 0;
-  const off = Math.max(0, Math.abs(above) - wanted.tol - allowance);
+  const allowance = above > 0 && getSlot(item) === 'outer' && context.occ !== 'sporty' ? 0.6 : 0;
+  const off = Math.max(0, Math.abs(above) - requested.tol - allowance);
   // somebody said it belongs here
   const weight = item.styles?.includes(context.occ) ? 0.3 : 1;
   return -(off * off * 2.2 + off * 0.8) * weight;
 }
 
 /** What was worn yesterday rests. What is on the pile goes before a clean piece. */
-export function recencyValue(item: Item, context: Ctx) {
-  const place = slot(item);
+export function getRecencyValue(item: Item, context: OutfitContext) {
+  const place = getSlot(item);
   const daysAgo = ((context.at ?? context.now) - (item.last ?? 0)) / DAY;
   if (place === 'outer') {
     return daysAgo < 1.5 ? -0.25 : 0;
@@ -38,21 +38,21 @@ export function recencyValue(item: Item, context: Ctx) {
   return !context.packed && isWorn(item, context.now) ? 0.6 : Math.min(0.45, daysAgo / 40);
 }
 
-export function likedValue(item: Item, context: Ctx) {
+export function getLikedValue(item: Item, context: OutfitContext) {
   const learned = Math.max(-1.2, Math.min(1.2, (context.likes?.[item.id] ?? 0) * 0.25));
   const isForDates = context.occ === 'smartcasual' && item.tags?.some(tag => /^dates?$/i.test(tag));
   return learned + (isForDates ? 0.55 : 0);
 }
 
 /** On a trip, what is in the suitcase already goes first, and a second coat or pair of shoes last. */
-function luggageValue(item: Item, { packed, light }: Ctx) {
+function luggageValue(item: Item, { packed, light }: OutfitContext) {
   if (!packed) {
     return 0;
   }
   if (packed.has(item.id)) {
     return 0.8;
   }
-  const place = slot(item);
+  const place = getSlot(item);
   if (place === 'outer' || place === 'shoes') {
     return light ? -3.2 : -1.6;
   }
@@ -72,28 +72,28 @@ export interface PieceValue {
   /** The last two weeks: how long ago it was worn, and with what. */
   worn: { daysAgo: number; ids: string[] }[];
 }
-export function pieceValue(item: Item, context: Ctx): PieceValue {
-  const isCore = slot(item) !== 'extra';
+export function getPieceValue(item: Item, context: OutfitContext): PieceValue {
+  const isCore = getSlot(item) !== 'extra';
   // asked for it: nothing counts against wearing it twice
   const isWanted = !!context.again?.has(item.id);
-  const freshness = isWanted ? 2.6 : recencyValue(item, context);
+  const freshness = isWanted ? 2.6 : getRecencyValue(item, context);
   return {
     value:
-      (isCore ? dressinessValue(item, context) + freshness : 0) +
-      likedValue(item, context) +
-      (context.person ? suit(item, context.person) : 0) +
+      (isCore ? getDressinessValue(item, context) + freshness : 0) +
+      getLikedValue(item, context) +
+      (context.person ? getSuitability(item, context.person) : 0) +
       luggageValue(item, context),
-    warmth: warmth(item),
-    dressiness: dressy(item),
+    warmth: getWarmth(item),
+    dressiness: getDressiness(item),
     isCore,
     isLoud: !isNeutral(item.hex),
-    isColoured: visibleColours(item).length > 0,
+    isColoured: getVisibleColours(item).length > 0,
     isPatterned: isPatterned(item),
     isChunky: isChunky(item),
     worn: isWanted ? [] : lastWorn(item, context),
   };
 }
-function lastWorn(item: Item, context: Ctx) {
+function lastWorn(item: Item, context: OutfitContext) {
   const at = context.at ?? context.now;
   return (context.log ?? [])
     .filter(entry => entry.ids.includes(item.id))
@@ -101,9 +101,9 @@ function lastWorn(item: Item, context: Ctx) {
     .filter(({ daysAgo }) => !(daysAgo < 0 || daysAgo > 14));
 }
 
-const known = new WeakMap<Ctx, Map<Item, PieceValue>>();
+const known = new WeakMap<OutfitContext, Map<Item, PieceValue>>();
 /** The values worked out so far. A question tries up to a hundred thousand combinations of a few dozen garments, so each garment is weighed once. */
-export function valuesFor(context: Ctx) {
+export function getCachedValues(context: OutfitContext) {
   let values = known.get(context);
   if (!values) {
     values = new Map();

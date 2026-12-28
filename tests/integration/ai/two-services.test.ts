@@ -2,11 +2,11 @@
 import { type ToolSet, tool } from 'ai';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { abilities, report, where } from '../../../server/ai/abilities.ts';
-import { ask } from '../../../server/ai/ask.ts';
+import { getAbilities, getServiceName, logAbilities } from '../../../server/ai/abilities.ts';
+import { askAI } from '../../../server/ai/ask.ts';
 import type { Job } from '../../../server/ai/models.ts';
-import { wanted } from '../../../server/ai/services.ts';
-import { talk } from '../../../server/ai/talk.ts';
+import { getConfiguredServices } from '../../../server/ai/services.ts';
+import { streamAnswer } from '../../../server/ai/talk.ts';
 import type { Odd } from '../../fakes/ai.ts';
 import { type AgentService, answers, startAgentService, uses } from '../../fixtures/agents.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -40,7 +40,7 @@ afterEach(async () => {
 
 const run = (job: Job, isWeb = false) => {
   service.script('some-job', answers({ name: 'Shirt' }));
-  return ask(dresser.server, {
+  return askAI(dresser.server, {
     what: 'some-job',
     job,
     text: 'Hello',
@@ -52,7 +52,7 @@ const asked = () => service.fake.calls.map(({ from, model }) => `${from}:${model
 const chat = async (tools: ToolSet = {}, first?: ReturnType<typeof uses>) => {
   service.script('chat', ...(first ? [first] : []), { say: 'Hello.' });
   let said = '';
-  const pieces = talk(dresser.server, {
+  const pieces = streamAnswer(dresser.server, {
     what: 'chat',
     system: 'Be brief.',
     messages: [{ role: 'user', content: 'Hello' }],
@@ -85,8 +85,8 @@ describe('Anthropic with OpenRouter behind it', () => {
   });
 
   it('names both before a photo is sent', () => {
-    expect(where().read).toBe('Anthropic or OpenRouter');
-    expect(abilities()).toMatchObject({ read: true, search: true });
+    expect(getServiceName().read).toBe('Anthropic or OpenRouter');
+    expect(getAbilities()).toMatchObject({ read: true, search: true });
   });
 
   it('is OpenRouter alone without the key for Anthropic', async () => {
@@ -94,10 +94,10 @@ describe('Anthropic with OpenRouter behind it', () => {
     const warnings: string[] = [];
 
     await run('think');
-    report({ info: () => {}, warn: (text: string) => warnings.push(text) });
+    logAbilities({ info: () => {}, warn: (text: string) => warnings.push(text) });
 
     expect(asked()).toEqual(['openrouter:anthropic/claude-sonnet-5.6']);
-    expect(where().read).toBe('OpenRouter');
+    expect(getServiceName().read).toBe('OpenRouter');
     expect(warnings.join()).toMatch(/ANTHROPIC_API_KEY is empty\. The others/);
   });
 
@@ -112,8 +112,10 @@ describe('Anthropic with OpenRouter behind it', () => {
   it('is off when none of them has a key', () => {
     withEnv({ ANTHROPIC_API_KEY: undefined, OPENROUTER_API_KEY: undefined });
 
-    expect(wanted().bad).toMatch(/ANTHROPIC_API_KEY is empty.*OPENROUTER_API_KEY is empty/);
-    expect(abilities()).toMatchObject({ read: false });
+    expect(getConfiguredServices().bad).toMatch(
+      /ANTHROPIC_API_KEY is empty.*OPENROUTER_API_KEY is empty/,
+    );
+    expect(getAbilities()).toMatchObject({ read: false });
   });
 });
 

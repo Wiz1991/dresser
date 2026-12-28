@@ -1,13 +1,13 @@
 // Packing, leaving and coming back.
-import { after } from '../clothes/cloth.ts';
+import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import type { Item, Trip } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
-import { type Patch, withPatch } from './patch.ts';
+import { applyPatch, type Patch } from './patch.ts';
 
 export function changeTrip(store: DayStore, day: Day, tripId: string, patch: Patch<Trip>) {
-  const trip = store.need('trip', tripId);
-  const next = withPatch(trip, patch);
+  const trip = store.getOrFail('trip', tripId);
+  const next = applyPatch(trip, patch);
   const isLeaving = patch.state === 'away' && trip.state !== 'away';
   const isBack = patch.state === 'done' && trip.state === 'away';
   if (isLeaving) {
@@ -19,7 +19,7 @@ export function changeTrip(store: DayStore, day: Day, tripId: string, patch: Pat
       day.save(wornOnTrip(item, store.now()));
     }
   }
-  const saved = store.put('trip', next);
+  const saved = store.save('trip', next);
   if (isBack) {
     dressForHome(day);
   }
@@ -27,14 +27,14 @@ export function changeTrip(store: DayStore, day: Day, tripId: string, patch: Pat
 }
 
 export function deleteTrip(store: DayStore, day: Day, tripId: string) {
-  const trip = store.need('trip', tripId);
+  const trip = store.getOrFail('trip', tripId);
   const isAway = trip.state === 'away';
   if (isAway) {
     for (const item of stillPacked(store, trip.packed)) {
       day.save({ ...item, status: 'ready' });
     }
   }
-  store.del('trip', trip.id);
+  store.delete('trip', trip.id);
   if (isAway) {
     dressForHome(day);
   }
@@ -61,7 +61,7 @@ function* stillPacked(store: DayStore, itemIds: string[]) {
 
 /** Whatever was in the suitcase counts as worn once. */
 function wornOnTrip(item: Item, now: number): Item {
-  const goesTo = after(item);
+  const goesTo = getStatusAfterWearing(item);
   return {
     ...item,
     status: goesTo === 'laundry' ? 'basket' : 'ready',

@@ -58,7 +58,7 @@ const findTooSmall = (page: Page) =>
     const seen = new Set<Element>();
 
     /** What a finger can hit: for a box or a switch also the label around it. */
-    const targetOf = (control: HTMLElement): HTMLElement => {
+    const getTarget = (control: HTMLElement): HTMLElement => {
       const canHaveLabel = control.matches('input,[role=switch],[role=checkbox]');
       return (canHaveLabel && control.closest('label')) || control;
     };
@@ -104,7 +104,7 @@ const findTooSmall = (page: Page) =>
     };
 
     for (const control of top.querySelectorAll<HTMLElement>(CONTROLS)) {
-      const target = targetOf(control);
+      const target = getTarget(control);
       const size = target.getBoundingClientRect();
       if (seen.has(target) || !size.width || !size.height || cannotBeUsed(control)) {
         continue;

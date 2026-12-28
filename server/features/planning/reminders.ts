@@ -1,27 +1,27 @@
 // The few moments worth interrupting someone for. Runs every ten minutes; every notice is taken back as soon as it stops being true.
 
-import { OCC } from '../../../domain/clothes/occasions.ts';
-import { dryClean } from '../../../domain/laundry/care.ts';
-import { mostCommon } from '../../../domain/most-common.ts';
-import { outfitName } from '../../../domain/outfits/outfit.ts';
-import { answer } from '../../../domain/outfits/suggest-outfit.ts';
-import { upcoming } from '../../../domain/planning/timeline.ts';
+import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
+import { needsDryCleaning } from '../../../domain/laundry/care.ts';
+import { getMostCommon } from '../../../domain/most-common.ts';
+import { getOutfitName } from '../../../domain/outfits/outfit.ts';
+import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
 import { isOnTrip, isTripOver } from '../../../domain/planning/trip-rules.ts';
-import { pack } from '../../../domain/planning/trips.ts';
-import { ctxOf } from '../../../domain/planning/weather.ts';
-import { clock, DAY, dayKey, HOUR } from '../../../domain/time.ts';
+import { planTripOutfits } from '../../../domain/planning/trips.ts';
+import { getOutfitContext } from '../../../domain/planning/weather.ts';
+import { DAY, formatClock, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Item, Occasion, State, Trip } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { isNight, notify, sendWaiting, unnotify } from '../notifications/notifications.ts';
+import type { AppContext } from '../../context.ts';
+import { addNotice, isNight, removeNotice, sendWaiting } from '../notifications/notifications.ts';
 
-import { onDay } from './reminder-words.ts';
+import { formatDay } from './reminder-words.ts';
 import {
-  eveBefore,
-  fullBasket,
-  lastClean,
+  getEveningBefore,
   type Reminder,
-  washesForPlans,
-  wetLoads,
+  remindOfFullBasket,
+  remindOfLastClean,
+  remindOfPlans,
+  remindOfWetLoads,
 } from './wash-reminders.ts';
 
 /** Everything that is true right now. Pure, so it can be asked about any moment. */
@@ -36,10 +36,10 @@ function reminders(
   const aboutLaundry = isAway
     ? []
     : [
-        ...washesForPlans(state),
-        ...lastClean(state),
-        ...wetLoads(state),
-        ...fullBasket(state, options.usualWashDay),
+        ...remindOfPlans(state),
+        ...remindOfLastClean(state),
+        ...remindOfWetLoads(state),
+        ...remindOfFullBasket(state, options.usualWashDay),
       ];
   const aboutPacking = state.trips.flatMap(trip => packingFor(state, trip) ?? []);
   const aboutComingBack = state.trips.flatMap(trip => comingBackFrom(state, trip) ?? []);
@@ -56,10 +56,10 @@ function reminders(
 function packingFor(state: State, trip: Trip): Reminder | null {
   const { now, settings } = state;
   const isPlanned = (trip.state ?? 'planned') === 'planned';
-  if (!isPlanned || trip.from <= now || now < eveBefore(trip.from, settings.notifyAt)) {
+  if (!isPlanned || trip.from <= now || now < getEveningBefore(trip.from, settings.notifyAt)) {
     return null;
   }
-  const { list } = pack(state, trip);
+  const { list } = planTripOutfits(state, trip);
   const packed = new Set(trip.packed);
   const left = list.filter(item => !packed.has(item.id)).length;
   if (!left) {
@@ -72,7 +72,7 @@ function packingFor(state: State, trip: Trip): Reminder | null {
     key: `pack:${trip.id}`,
     kind: 'trip',
     title: `Pack for ${trip.place}`,
-    body: `${things}${weather}. You leave ${onDay(trip.from, now)} at ${clock(trip.from)}.`,
+    body: `${things}${weather}. You leave ${formatDay(trip.from, now)} at ${formatClock(trip.from)}.`,
     link: `#trip-${trip.id}`,
     due: trip.from,
     push: true,
@@ -106,22 +106,24 @@ function morningOutfit(state: State): Reminder | null {
   if (!state.settings.morning || state.wearing || !isMorning) {
     return null;
   }
-  const next = upcoming(state, 1).find(
-    ({ plan }) => dayKey(plan.at) === dayKey(now) && plan.at > now,
+  const next = getUpcomingOutfits(state, 1).find(
+    ({ plan }) => toDayKey(plan.at) === toDayKey(now) && plan.at > now,
   );
   const occasion = next?.plan.occ ?? usualOccasion(state) ?? 'casual';
-  const pick = next ? next.pick : answer(state.items, ctxOf(state, occasion), { n: 1 }).ready[0];
+  const pick = next
+    ? next.pick
+    : suggestOutfit(state.items, getOutfitContext(state, occasion), { n: 1 }).ready[0];
   if (!pick) {
     return null;
   }
-  const weather = state.forecast ? ctxOf(state, occasion, next?.plan.at) : null;
+  const weather = state.forecast ? getOutfitContext(state, occasion, next?.plan.at) : null;
   const reason = next
-    ? `${next.plan.title} at ${clock(next.plan.at)}.`
-    : `For ${OCC[occasion].label.toLowerCase()}.`;
+    ? `${next.plan.title} at ${formatClock(next.plan.at)}.`
+    : `For ${OCCASION_INFO[occasion].label.toLowerCase()}.`;
   return {
-    key: `morning:${dayKey(now)}`,
+    key: `morning:${toDayKey(now)}`,
     kind: 'plan',
-    title: outfitName(pick.o),
+    title: getOutfitName(pick.o),
     body: weather
       ? `${Math.round(weather.temp)}° and ${weather.rain ? 'rain' : 'dry'}. ${reason}`
       : reason,
@@ -133,26 +135,29 @@ function morningOutfit(state: State): Reminder | null {
 /** What this weekday usually asks for. */
 function usualOccasion({ log, now }: State): Occasion | undefined {
   const weekday = new Date(now).getDay();
-  return mostCommon(
-    log.filter(({ at }) => new Date(at).getDay() === weekday).map(({ occ }) => occ),
+  return getMostCommon(
+    log.filter(({ at }) => new Date(at).getDay() === weekday).map(({ occ: occasion }) => occasion),
   );
 }
 
 /* ---------- running it ---------- */
 const OUR_KEYS = /^(wash1|wash2|clean1|clean2|last|hang|hang2|basket|pack|back|morning):/;
 /** Learn the usual wash day from the days washes were started. */
-function learnWashDay({ store }: Dresser, state: State) {
-  const history = store.kv<{ days: number[]; last: string }>('washdays') ?? { days: [], last: '' };
+function learnWashDay({ store }: AppContext, state: State) {
+  const history = store.getValue<{ days: number[]; last: string }>('washdays') ?? {
+    days: [],
+    last: '',
+  };
   const lastWash = Math.max(
     0,
     ...state.items
-      .filter(item => item.status === 'washing' && !dryClean(item))
+      .filter(item => item.status === 'washing' && !needsDryCleaning(item))
       .map(item => item.washAt ?? 0),
   );
-  if (lastWash && dayKey(lastWash) > history.last) {
+  if (lastWash && toDayKey(lastWash) > history.last) {
     history.days = [...history.days, new Date(lastWash).getDay()].slice(-10);
-    history.last = dayKey(lastWash);
-    store.setKv('washdays', history);
+    history.last = toDayKey(lastWash);
+    store.setValue('washdays', history);
   }
   const timesOn = (weekday: number) => history.days.filter(day => day === weekday).length;
   const favourite = [0, 1, 2, 3, 4, 5, 6].sort((one, other) => timesOn(other) - timesOn(one))[0];
@@ -160,17 +165,17 @@ function learnWashDay({ store }: Dresser, state: State) {
   return isClear ? favourite : null;
 }
 /** `onlyTakeBack`: only take back what is no longer true, used right after a change. */
-export async function updateReminders(dresser: Dresser, onlyTakeBack = false) {
-  const state = dresser.store.state('owner');
+export async function updateReminders(context: AppContext, onlyTakeBack = false) {
+  const state = context.store.getState('owner');
   const ours = state.notices.filter(notice => OUR_KEYS.test(notice.key));
   if (onlyTakeBack && !ours.length) {
     return;
   }
-  const due = reminders(state, { usualWashDay: learnWashDay(dresser, state) });
+  const due = reminders(state, { usualWashDay: learnWashDay(context, state) });
   const dueKeys = new Set(due.map(reminder => reminder.key));
   for (const notice of ours) {
     if (!dueKeys.has(notice.key)) {
-      unnotify(dresser, notice.key);
+      removeNotice(context, notice.key);
     }
   }
   if (onlyTakeBack) {
@@ -180,13 +185,13 @@ export async function updateReminders(dresser: Dresser, onlyTakeBack = false) {
     const isOver = !!notice.due && notice.due < state.now - 12 * HOUR;
     const isOld = notice.at < state.now - 30 * DAY;
     if (!dueKeys.has(notice.key) && (isOver || isOld)) {
-      unnotify(dresser, notice.key); // anyone's old news
+      removeNotice(context, notice.key); // anyone's old news
     }
   }
   if (!isNight(state.now)) {
     for (const { push, ...notice } of due.sort((one, other) => (one.due ?? 0) - (other.due ?? 0))) {
-      await notify(dresser, notice, { push });
+      await addNotice(context, notice, { push });
     }
   }
-  await sendWaiting(dresser);
+  await sendWaiting(context);
 }

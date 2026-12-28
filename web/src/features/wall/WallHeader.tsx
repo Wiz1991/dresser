@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { State } from '../../../../domain/types.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { summariseWeather } from '../weather/forecast.ts';
 import { SkyIcon } from '../weather/SkyIcon.tsx';
 import type { Wall } from './use-wall.ts';
@@ -58,7 +58,7 @@ export function WallHeader({ wall, isFit, isBeside }: HeaderProps) {
       </div>
       {wall.isOffline && (
         <p className="text-base sm:text-2xl" role="status">
-          Offline since {time(wall.savedAt)}
+          Offline since {formatTimeOfDay(wall.savedAt)}
         </p>
       )}
     </header>
@@ -70,10 +70,10 @@ const Clock = ({ now, onOpen }: { now: number; onOpen: () => void }) => (
   <button
     type="button"
     className="min-h-11 cursor-default text-5xl leading-none font-medium tracking-tight tabular-nums select-none [-webkit-touch-callout:none] sm:text-[88px] sm:leading-20"
-    aria-label={`${time(now)}. This tablet`}
+    aria-label={`${formatTimeOfDay(now)}. This tablet`}
     onClick={onOpen}
   >
-    {time(now)}
+    {formatTimeOfDay(now)}
   </button>
 );
 

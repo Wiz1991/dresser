@@ -1,12 +1,12 @@
 // What a button under an answer does: choosing one of the garments, and taking something back. The buttons and the assistant use the same.
 
-import { Fail } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import type { ChatMessage, ChatPart } from '../../../../domain/types.ts';
-import type { Dresser } from '../../../context.ts';
-import { fulfil } from '../actions.ts';
+import type { AppContext } from '../../../context.ts';
+import { completeAction } from '../actions.ts';
 import { type Conversation, findCard } from './stored-conversation.ts';
 
-const dealtWith = () => new Fail(409, 'done', 'That is dealt with already.');
+const dealtWith = () => new AppError(409, 'done', 'That is dealt with already.');
 
 interface Picked {
   ask: string;
@@ -22,14 +22,14 @@ interface PickResult {
 }
 
 /** No model is asked again: what is to be done is known since the question. */
-export function answerWhichOne(
-  dresser: Dresser,
+export function answerChoice(
+  context: AppContext,
   conversation: Conversation,
   picked: Picked,
 ): PickResult {
   const { message, card } = findCard(conversation, 'data-ask', picked.ask);
-  const deed = conversation.asks?.[card.id];
-  if (card.state !== 'open' || !deed) {
+  const action = conversation.asks?.[card.id];
+  if (card.state !== 'open' || !action) {
     throw dealtWith();
   }
   if (!picked.item) {
@@ -38,21 +38,21 @@ export function answerWhichOne(
   }
   const group = card.groups[picked.group];
   if (!group?.ids.includes(picked.item)) {
-    throw new Fail(400, 'invalid', 'That was not one of them.');
+    throw new AppError(400, 'invalid', 'That was not one of them.');
   }
-  dresser.store.need('item', picked.item);
+  context.store.getOrFail('item', picked.item);
   group.chosen = picked.item;
   const chosen = card.groups.flatMap(one => one.chosen || []);
   if (chosen.length < card.groups.length) {
     return { message };
   }
   card.state = 'done';
-  return { message, outcome: fulfil(dresser, deed, [...new Set(chosen)]) };
+  return { message, outcome: completeAction(context, action, [...new Set(chosen)]) };
 }
 
 /** Gives the message it was done in, as it is now. */
-export function takeBack(
-  { store }: Dresser,
+export function undoAnswer(
+  { store }: AppContext,
   conversation: Conversation,
   doneId: string,
 ): ChatMessage {

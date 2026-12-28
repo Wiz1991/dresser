@@ -36,7 +36,7 @@ const LABEL = [
   'SIZE M',
 ];
 
-function pictureOf(lines: string[]) {
+function getPicture(lines: string[]) {
   const text = lines.map(
     (line, i) =>
       `<text x="70" y="${110 + i * 80}" font-family="Helvetica,Arial,sans-serif" font-size="46" fill="#222">${line}</text>`,
@@ -47,7 +47,7 @@ function pictureOf(lines: string[]) {
 
 /** Stores a picture of these words and gives its id. */
 async function savePicture(kind: string, lines = LABEL) {
-  const { id } = await dresser.server.media.save(await pictureOf(lines), kind);
+  const { id } = await dresser.server.media.save(await getPicture(lines), kind);
   return id;
 }
 
@@ -63,14 +63,14 @@ const scanLabel = async ({ id }: Item, lines = LABEL) =>
 async function readDraft(photos: ItemPhotos) {
   const started = await dresser.post('/api/drafts', { photos });
   await dresser.jobsDone();
-  return dresser.server.store.need('draft', started.body.data.id);
+  return dresser.server.store.getOrFail('draft', started.body.data.id);
 }
 
 const claudeReads = (details: Partial<LabelAnswer>) =>
   Object.assign(claude.answers, { label: aLabelAnswer(details) });
-const shellOf = (...fibres: Fibre[]): LabelAnswer['parts'] => [{ part: 'shell', fibres }];
+const getShell = (...fibres: Fibre[]): LabelAnswer['parts'] => [{ part: 'shell', fibres }];
 const cottonAndElastane = (cotton: number, elastane: number) =>
-  shellOf({ fibre: 'cotton', pct: cotton }, { fibre: 'elastane', pct: elastane });
+  getShell({ fibre: 'cotton', pct: cotton }, { fibre: 'elastane', pct: elastane });
 
 describe('a label scanned for a garment', () => {
   // fibres stay a guess until the person has checked them, and a guess does not replace a sure reading
@@ -128,7 +128,7 @@ describe('a label on which nothing can be read', () => {
 
     expect(scanned.status).toBe(422);
     expect(scanned.body.code).toBe('unreadable');
-    expect(dresser.server.store.need('item', item.id).size).toBe('M');
+    expect(dresser.server.store.getOrFail('item', item.id).size).toBe('M');
   });
 
   it('gives a draft the same note', async () => {

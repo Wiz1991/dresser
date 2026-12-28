@@ -9,10 +9,15 @@ import { cn } from '../../../lib/cn.ts';
 import { getMediaUrl } from '../../../lib/garment.ts';
 import { MovingList } from '../../../lib/motion/moving.tsx';
 import { useBusy } from '../../../lib/use-busy.ts';
-import { n as countWord } from '../../../lib/words.ts';
+import { formatCount as countWord } from '../../../lib/words.ts';
 import { DraftPicture } from '../DraftPicture.tsx';
 import { describeDoubts, listDoubts } from '../drafts/draft-doubts.ts';
-import { describeSource, linkToReview, SOURCE_ICONS, suggestName } from '../drafts/draft-words.ts';
+import {
+  describeSource,
+  getReviewLink,
+  SOURCE_ICONS,
+  suggestDraftName,
+} from '../drafts/draft-words.ts';
 import { findReasonNotToSave, isBought, isReadyToSave, isSaveable } from '../drafts/save-rules.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 import { HeldPhotoRow, REVIEW_PICTURE, REVIEW_ROW, UnfinishedRow } from '../ProgressRows.tsx';
@@ -154,8 +159,8 @@ interface DraftRowProps {
 function DraftRow({ draft, drafts, isSelected, isDisabled }: DraftRowProps) {
   const [isSaving, run] = useBusy();
   const item = drafts.getItem(draft);
-  const name = item.name || suggestName(item) || item.code || 'New item';
-  const href = linkToReview(draft.id);
+  const name = item.name || suggestDraftName(item) || item.code || 'New item';
+  const href = getReviewLink(draft.id);
   const save = () => run(() => drafts.accept(draft, item.name ? {} : { extra: { name } }));
   return (
     <li className={cn(REVIEW_ROW, isSelected && 'bg-accent')}>

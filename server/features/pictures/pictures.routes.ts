@@ -2,16 +2,16 @@
 
 import { type MultipartFile } from '@fastify/multipart';
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { type BodyPhoto, type TryOn } from '../../../domain/types.ts';
-import type { Module } from '../../context.ts';
-import { type Dresser, type Req } from '../../context.ts';
-import { flatLays } from './flat-lays.ts';
-import { pictureOrders } from './picture-orders.ts';
-import { studioPhotos } from './studio-photo.ts';
+import type { FeatureModule } from '../../context.ts';
+import { type AppContext, type Req } from '../../context.ts';
+import { registerFlatLays } from './flat-lays.ts';
+import { createPictureOrders } from './picture-orders.ts';
+import { registerStudioPhotos } from './studio-photo.ts';
 import { photoProblems } from './try-on/body-photo.ts';
-import { needAdult } from './try-on.ts';
-import { forget, tryOns } from './try-ons.ts';
+import { requireAdult } from './try-on.ts';
+import { deleteTryOn, registerTryOns } from './try-ons.ts';
 
 // Upkeep: deleted pictures really go once they can no longer be brought back by undo, and work that lost its job is not left spinning.
 
@@ -21,46 +21,46 @@ const UNDO = 10 * MINUTE;
 /** A job that is really under way is in the queue long before this. */
 const LOST_AFTER = 2 * MINUTE;
 
-export async function tidyPictures(r: Dresser, now = Date.now()) {
+export async function deleteUnusedOrders(context: AppContext, now = Date.now()) {
   const queued = new Set(
-    r.jobs
-      .open('flatlay', 'tryon')
+    context.jobs
+      .getOpenJobs('flatlay', 'tryon')
       .map(({ kind, payload }) => `${kind}:${payload.itemId ?? payload.id}`),
   );
-  tidyFlatLays(r, queued, now);
-  tidyTryOns(r, queued, now);
-  await removeUnused(r, now);
+  tidyFlatLays(context, queued, now);
+  tidyTryOns(context, queued, now);
+  await removeUnused(context, now);
 }
 
-function tidyFlatLays({ store, jobs }: Dresser, queued: Set<string>, now: number) {
-  const unkept = new Set(store.unkept().map(item => item.id));
-  for (const { id, itemId, state, created } of store.all('flatlay')) {
+function tidyFlatLays({ store, jobs }: AppContext, queued: Set<string>, now: number) {
+  const unkept = new Set(store.getUntrackedItems().map(item => item.id));
+  for (const { id, itemId, state, created } of store.getAll('flatlay')) {
     const isOrphan = !unkept.has(itemId) && !store.get('item', itemId);
     const key = 'flatlay:' + itemId;
     if (isOrphan && created < now - UNDO) {
-      store.change(() => store.del('flatlay', id));
+      store.change(() => store.delete('flatlay', id));
     } else if (state === 'working' && created < now - LOST_AFTER && !queued.has(key)) {
       jobs.add('flatlay', { itemId }, { key });
     }
   }
 }
 
-function tidyTryOns(r: Dresser, queued: Set<string>, now: number) {
-  for (const { id, state, created } of r.store.all('tryon')) {
+function tidyTryOns(context: AppContext, queued: Set<string>, now: number) {
+  for (const { id, state, created } of context.store.getAll('tryon')) {
     const key = 'tryon:' + id;
     if (state === 'working' && created < now - LOST_AFTER && !queued.has(key)) {
-      r.jobs.add('tryon', { id }, { key });
+      context.jobs.add('tryon', { id }, { key });
     }
   }
-  for (const tryOn of r.store.all('tryon')) {
-    if (tryOn.state !== 'working' && isFindGone(r, tryOn, now)) {
-      forget(r, tryOn);
+  for (const tryOn of context.store.getAll('tryon')) {
+    if (tryOn.state !== 'working' && isFindGone(context, tryOn, now)) {
+      deleteTryOn(context, tryOn);
     }
   }
 }
 
 /** The picture of a discarded find goes once undo has run out; the find itself and its shop picture stay. */
-function isFindGone({ store }: Dresser, { deal, created }: TryOn, now: number) {
+function isFindGone({ store }: AppContext, { deal, created }: TryOn, now: number) {
   if (!deal) {
     return false;
   }
@@ -72,12 +72,12 @@ function isFindGone({ store }: Dresser, { deal, created }: TryOn, now: number) {
   return find.state === 'hidden' && (find.discarded ?? 0) < outOfUndo;
 }
 
-async function removeUnused({ store, media }: Dresser, now: number) {
-  const old = media.old(now - UNDO, ['flat', 'tryon', 'body', 'raw']);
+async function removeUnused({ store, media }: AppContext, now: number) {
+  const old = media.getOldRows(now - UNDO, ['flat', 'tryon', 'body', 'raw']);
   if (!old.length) {
     return;
   }
-  const used = store.mentions([], now);
+  const used = store.getPictureReferences([], now);
   for (const picture of old) {
     if (!used.includes(picture)) {
       await media.remove(picture);
@@ -90,38 +90,38 @@ async function removeUnused({ store, media }: Dresser, now: number) {
 const Kind = z.enum(['front', 'threequarter', 'side', 'back', 'face']);
 
 const unreadable = () =>
-  new Fail(
+  new AppError(
     415,
     'bad_image',
     'That file is not a picture this app can read. JPEG, PNG and WebP work.',
   );
 
-function bodyPhotos(r: Dresser) {
-  const { app, store, media } = r;
+function bodyPhotos(context: AppContext) {
+  const { app, store, media } = context;
   app.post('/api/body/photos', async req => {
-    needAdult(r);
+    requireAdult(context);
     const { picture, field, kind } = await receivePhoto(req);
     const problems = await photoProblems(picture, kind).catch(() => {
       throw unreadable();
     });
     if (problems.length && field('anyway') !== '1') {
-      throw new Fail(422, 'photo_check', problems.join(' '));
+      throw new AppError(422, 'photo_check', problems.join(' '));
     }
     const { id } = await media.save(picture, 'body', { max: 3000 });
     const saved = store.change(() => {
-      for (const old of store.all('bodyphoto')) {
+      for (const old of store.getAll('bodyphoto')) {
         if (old.kind === kind) {
-          store.del('bodyphoto', old.id);
+          store.delete('bodyphoto', old.id);
         }
       }
-      return store.put('bodyphoto', { id, kind, at: Date.now() } satisfies BodyPhoto);
+      return store.save('bodyphoto', { id, kind, at: Date.now() } satisfies BodyPhoto);
     }, 'Photo added');
     return { ...saved, notes: problems };
   });
   app.delete<{ Params: { id: string } }>('/api/body/photos/:id', async req => {
-    const { id } = store.need('bodyphoto', req.params.id);
+    const { id } = store.getOrFail('bodyphoto', req.params.id);
     return store.change(() => {
-      store.del('bodyphoto', id);
+      store.delete('bodyphoto', id);
     }, 'Photo deleted');
   });
 }
@@ -129,7 +129,7 @@ function bodyPhotos(r: Dresser) {
 async function receivePhoto(req: Req) {
   const file: MultipartFile | undefined = await req.file();
   if (!file) {
-    throw new Fail(400, 'no_file', 'Choose a photo first.');
+    throw new AppError(400, 'no_file', 'Choose a photo first.');
   }
   const picture = await file.toBuffer();
   const field = (name: string) => (file.fields[name] as { value?: unknown } | undefined)?.value;
@@ -139,10 +139,10 @@ async function receivePhoto(req: Req) {
 const TIDY_EVERY = 5 * 60_000;
 const FIRST_TIDY = 20_000;
 
-export const images: Module = r => {
-  flatLays(r, pictureOrders(r, 'flatlay'));
-  bodyPhotos(r);
-  studioPhotos(r);
-  tryOns(r, pictureOrders(r, 'tryon'));
-  r.jobs.every(TIDY_EVERY, () => tidyPictures(r), FIRST_TIDY);
+export const pictureRoutes: FeatureModule = context => {
+  registerFlatLays(context, createPictureOrders(context, 'flatlay'));
+  bodyPhotos(context);
+  registerStudioPhotos(context);
+  registerTryOns(context, createPictureOrders(context, 'tryon'));
+  context.jobs.schedule(TIDY_EVERY, () => deleteUnusedOrders(context), FIRST_TIDY);
 };

@@ -1,6 +1,6 @@
 // The six-digit codes that let a tablet in. They live in memory only, for ten minutes.
 import { randomInt } from 'node:crypto';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 
 export const CODE_MINUTES = 10;
 /** Six digits are few, so a code is gone after this many wrong ones, from wherever they come. */
@@ -28,7 +28,7 @@ export class PairingCodes {
     const found = this.#codes.get(code);
     if (!found || found.until < Date.now()) {
       this.#countWrongTry();
-      throw new Fail(403, 'bad_code', 'That code is wrong or has run out. Make a new one.');
+      throw new AppError(403, 'bad_code', 'That code is wrong or has run out. Make a new one.');
     }
     this.#codes.delete(code);
     return found.userId;

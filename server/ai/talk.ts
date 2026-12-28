@@ -1,12 +1,18 @@
 // A conversation with a language model: words piece by piece, with tools in between.
 import { isStepCount, type ModelMessage, streamText, type ToolSet } from 'ai';
-import { Fail } from '../../domain/fail.ts';
-import type { Dresser } from '../context.ts';
-import { connect, tagForTests } from './connect.ts';
-import { areToolsRefused, cannot, failure, mayAskNext, NOT_HERE } from './failures.ts';
-import { type Chosen, choices, idOf, learnRouterModels } from './models.ts';
+import { AppError } from '../../domain/fail.ts';
+import type { AppContext } from '../context.ts';
+import { connectModel, createTestTag } from './connect.ts';
+import {
+  areToolsRefused,
+  canTryNextService,
+  createUnsupportedError,
+  NOT_HERE,
+  toAppError,
+} from './failures.ts';
+import { type Chosen, getModelChoices, getModelKey, loadRouterModels } from './models.ts';
 
-interface Talk {
+interface ConversationRequest {
   /** Tag for the log. */
   what: string;
   system: string;
@@ -24,45 +30,48 @@ const RULES =
 const refusesTools = new Set<string>();
 
 /** An answer in words, piece by piece, with tools in between. Fails like ask(). Nothing that is said here is logged. */
-export async function* talk(r: Dresser, question: Talk): AsyncGenerator<Piece> {
-  await learnRouterModels();
-  const models = choices();
+export async function* streamAnswer(
+  context: AppContext,
+  question: ConversationRequest,
+): AsyncGenerator<Piece> {
+  await loadRouterModels();
+  const models = getModelChoices();
   for (const model of models) {
     const progress = { hasBegun: false };
     try {
-      yield* talkWith(r, question, model, progress);
+      yield* talkWith(context, question, model, progress);
       return;
     } catch (error) {
       if (!progress.hasBegun && areToolsRefused(error, model)) {
-        refusesTools.add(idOf(model));
-        throw cannot(r, model, 'tools');
+        refusesTools.add(getModelKey(model));
+        throw createUnsupportedError(context, model, 'tools');
       }
-      const fail = failure(r, error, model);
+      const fail = toAppError(context, error, model);
       // once something was said or done it does not start again
       const others = progress.hasBegun ? [model] : models;
-      if (!mayAskNext(r, question.what, fail, model, others)) {
+      if (!canTryNextService(context, question.what, fail, model, others)) {
         throw fail;
       }
     }
   }
-  throw new Fail(409, 'no_ai', NOT_HERE);
+  throw new AppError(409, 'no_ai', NOT_HERE);
 }
 
 async function* talkWith(
-  r: Dresser,
-  { what, system, signal, mostSteps, messages, tools }: Talk,
+  context: AppContext,
+  { what, system, signal, mostSteps, messages, tools }: ConversationRequest,
   model: Chosen,
   progress: { hasBegun: boolean },
 ): AsyncGenerator<Piece> {
   // OpenRouter's list says with the same word whether a model can search and whether it takes tools
-  if (refusesTools.has(idOf(model)) || (model.from === 'openrouter' && !model.can.web)) {
-    throw cannot(r, model, 'tools');
+  if (refusesTools.has(getModelKey(model)) || (model.from === 'openrouter' && !model.can.web)) {
+    throw createUnsupportedError(context, model, 'tools');
   }
   const {
     model: languageModel,
     reasoning,
     providerOptions,
-  } = connect(model, {
+  } = connectModel(model, {
     job: 'think',
     hasManySteps: true,
   });
@@ -78,7 +87,7 @@ async function* talkWith(
     maxOutputTokens: 6000,
     abortSignal: AbortSignal.any([signal, over.signal, AbortSignal.timeout(240_000)]),
     stopWhen: isStepCount(mostSteps),
-    headers: tagForTests(model, what),
+    headers: createTestTag(model, what),
     onError: () => {
       // thrown below, and never written to the log as it is: it can hold the conversation
     },
@@ -99,13 +108,13 @@ async function* talkWith(
       } else if (part.type === 'finish-step') {
         progress.hasBegun = true;
         if (part.finishReason === 'content-filter' && !hasSpoken) {
-          throw new Fail(422, 'unreadable', 'No answer to that. Try other words.');
+          throw new AppError(422, 'unreadable', 'No answer to that. Try other words.');
         }
       } else if (part.type === 'abort' && !signal.aborted) {
         throw new DOMException('late', 'TimeoutError');
       }
     }
-    r.log.info({ what, from: model.from, model: model.model, steps }, 'ai');
+    context.log.info({ what, from: model.from, model: model.model, steps }, 'ai');
   } finally {
     over.abort();
   }

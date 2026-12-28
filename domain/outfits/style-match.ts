@@ -1,7 +1,7 @@
 // Which styles a piece can be part of.
 import { isPatterned } from '../clothes/cloth.ts';
-import { dressy, isShoe, slot } from '../clothes/kinds.ts';
-import { OCC, OCCASIONS } from '../clothes/occasions.ts';
+import { getDressiness, getSlot, isShoe } from '../clothes/kinds.ts';
+import { OCCASION_INFO, OCCASIONS } from '../clothes/occasions.ts';
 import type { GarmentType, Item, Occasion } from '../types.ts';
 
 /** For sport: sports clothes, and what people wear to it anyway. Never jeans. */
@@ -38,12 +38,12 @@ const LEFT_OUT: Record<Exclude<Occasion, 'sporty'>, Set<GarmentType>> = {
   ]),
 };
 /** The styles one piece can be part of: what was chosen for it, else what its kind allows. */
-export function forOcc(item: Item, style: Occasion): boolean {
+export function suitsStyle(item: Item, style: Occasion): boolean {
   if (item.home) {
     return false;
   }
   if (item.styles?.length) {
-    const goesWithAll = slot(item) === 'extra' || (slot(item) === 'outer' && !!item.rain);
+    const goesWithAll = getSlot(item) === 'extra' || (getSlot(item) === 'outer' && !!item.rain);
     return item.styles.includes(style) || goesWithAll;
   }
   if (style === 'sporty') {
@@ -58,9 +58,9 @@ export function forOcc(item: Item, style: Occasion): boolean {
 }
 /** Dressy enough for a style and not too dressy, or chosen for it. */
 export const isDressedFor = (item: Item, style: Occasion, tolerance: number) =>
-  slot(item) === 'extra' ||
+  getSlot(item) === 'extra' ||
   !!item.styles?.includes(style) ||
-  Math.abs(dressy(item) - (OCC[style] ?? OCC.casual).f) <= tolerance;
+  Math.abs(getDressiness(item) - (OCCASION_INFO[style] ?? OCCASION_INFO.casual).f) <= tolerance;
 
-export const stylesOf = (item: Item) =>
-  OCCASIONS.filter(style => forOcc(item, style) && isDressedFor(item, style, 1.3));
+export const getStyles = (item: Item) =>
+  OCCASIONS.filter(style => suitsStyle(item, style) && isDressedFor(item, style, 1.3));

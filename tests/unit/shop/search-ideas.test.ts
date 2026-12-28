@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { similar } from '../../../domain/outfits/gaps.ts';
-import { sample } from '../../../domain/sample.ts';
+import { isSimilar } from '../../../domain/outfits/gaps.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import type { SavedLook } from '../../../domain/types.ts';
 import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
 import { sizeFor, whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const settings = DEFAULT_SETTINGS;
-const wardrobe = () => sample(NOW).items;
+const wardrobe = () => createSampleWardrobe(NOW).items;
 
 describe('the size to ask for', () => {
   it('is the one this person owns most of', () => {
@@ -90,7 +90,7 @@ describe('what to look for', () => {
     const more = whatToLookFor([favourite, jeans], settings).find(want => /most/.test(want.why));
 
     expect(more?.item).toMatchObject({ type: 'overshirt', colour: 'Navy', texture: 'fleece' });
-    expect(similar(more!.item, favourite)).toBe(false);
+    expect(isSimilar(more!.item, favourite)).toBe(false);
   });
   it('looks for one idea only when asked to', () => {
     const items = wardrobe();

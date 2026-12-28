@@ -4,7 +4,9 @@ import { S3 } from './s3.ts';
 const NEEDED = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
 
 /** The bucket from the environment, or null when there is none. Half a set-up stops the start: otherwise pictures would quietly land on the disk. */
-export function bucketFrom(env: Record<string, string | undefined> = process.env): S3 | null {
+export function readBucketSettings(
+  env: Record<string, string | undefined> = process.env,
+): S3 | null {
   const read = (name: string) => env[name]?.trim() ?? '';
   const missing = NEEDED.filter(name => !read(name));
   if (missing.length === NEEDED.length) {

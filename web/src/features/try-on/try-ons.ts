@@ -1,20 +1,23 @@
 // Try-ons and the clothes in them.
 
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { type Outfit, outfitName, pieces } from '../../../../domain/outfits/outfit.ts';
-import { answer } from '../../../../domain/outfits/suggest-outfit.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { getOutfitName, getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
+import { suggestOutfit } from '../../../../domain/outfits/suggest-outfit.ts';
 import { isStudioPhoto } from '../../../../domain/photos/studio.ts';
-import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { getOutfitContext } from '../../../../domain/planning/weather.ts';
 import type { Item, State, TryOn } from '../../../../domain/types.ts';
 
 export const toOutfit = (items: Item[]): Outfit =>
-  Object.fromEntries(items.map(item => [slot(item), item]));
+  Object.fromEntries(items.map(item => [getSlot(item), item]));
 
 export const nameClothes = (items: Item[]) =>
-  items.length === 1 ? items[0].name : outfitName(toOutfit(items));
+  items.length === 1 ? items[0].name : getOutfitName(toOutfit(items));
 
 /** Which photo the next picture of the same clothes starts from: the same side, and from the front the best one there is now. */
-export const photoForAnother = ({ bodyPhotos }: State, { photo }: TryOn): string | undefined => {
+export const getPhotoForNextTryOn = (
+  { bodyPhotos }: State,
+  { photo }: TryOn,
+): string | undefined => {
   const last = bodyPhotos.find(({ id }) => id === photo);
   return last && last.kind !== 'front' && last.kind !== 'studio' ? last.id : undefined;
 };
@@ -37,6 +40,6 @@ export function listClothesOfToday(state: State): string[] {
   if (state.wearing) {
     return state.wearing.ids;
   }
-  const best = answer(state.items, ctxOf(state, 'casual')).ready[0];
-  return best ? pieces(best.o).map(item => item.id) : [];
+  const best = suggestOutfit(state.items, getOutfitContext(state, 'casual')).ready[0];
+  return best ? getPieces(best.o).map(item => item.id) : [];
 }

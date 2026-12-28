@@ -101,17 +101,17 @@ export async function converse(
   const { body } = response;
   const raw = response.text ?? (typeof body === 'string' ? body : JSON.stringify(body));
   const chunks = response.status === 200 ? chunksIn(raw) : [];
-  const dataOf = (type: string) => chunks.filter(one => one.type === type).map(one => one.data);
+  const getData = (type: string) => chunks.filter(one => one.type === type).map(one => one.data);
   return {
     status: response.status,
     code: body?.code,
     raw,
     chunks,
     text: chunks.flatMap(one => (one.type === 'text-delta' ? [one.delta] : [])).join(''),
-    steps: dataOf('data-step').map(step => step.text),
-    cards: dataOf('data-card'),
-    done: dataOf('data-done')[0],
-    ask: dataOf('data-ask')[0],
+    steps: getData('data-step').map(step => step.text),
+    cards: getData('data-card'),
+    done: getData('data-done')[0],
+    ask: getData('data-ask')[0],
     error: chunks.find(one => one.type === 'error')?.errorText ?? '',
   };
 }

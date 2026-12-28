@@ -12,7 +12,7 @@ import { getMediaUrl } from '../../lib/garment.ts';
 import { isCalm } from '../../lib/motion/play.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { type GarmentView, listViews } from './garment-views.ts';
 
 type Candidate = FlatLay['candidates'][number];
@@ -126,7 +126,7 @@ function scrollToPicture() {
 
 /** The newest flat lay of a garment, and what can be done with it. */
 function useFlatLay(item: Item) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [isBusy, run] = useBusy();
   const photo = listViews(item).find(({ kind }) => kind === 'front' || kind === 'back');
   const flatLay = state.flatlays
@@ -134,7 +134,7 @@ function useFlatLay(item: Item) {
     .sort((one, other) => other.created - one.created)[0] as FlatLay | undefined;
 
   const make = async ({ thenShow }: { thenShow: boolean }) => {
-    const isStarted = await run(() => act('POST', `/api/items/${item.id}/flatlay`, {}));
+    const isStarted = await run(() => submitChange('POST', `/api/items/${item.id}/flatlay`, {}));
     if (isStarted && thenShow) {
       scrollToPicture();
     }
@@ -142,7 +142,7 @@ function useFlatLay(item: Item) {
   /** Without a picture the photo stays the main one. */
   const choose = async (media: string | null) => {
     const text = media ? 'Main picture changed' : `${photo?.name} kept`;
-    await run(() => act('POST', `/api/flatlays/${flatLay?.id}/choose`, { media }, text));
+    await run(() => submitChange('POST', `/api/flatlays/${flatLay?.id}/choose`, { media }, text));
   };
   return {
     /** The real picture. Without one there is nothing to make a flat lay from. */
@@ -153,7 +153,7 @@ function useFlatLay(item: Item) {
     isBusy,
     make,
     choose,
-    dismiss: () => act('DELETE', `/api/flatlays/${flatLay?.id}`),
+    dismiss: () => submitChange('DELETE', `/api/flatlays/${flatLay?.id}`),
   };
 }
 

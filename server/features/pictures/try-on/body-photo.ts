@@ -1,8 +1,8 @@
 // Photos of the person: which one is used, and what is wrong with a new one.
 import sharp from 'sharp';
-import { type Fault, standing } from '../../../../domain/photos/pose.ts';
+import { type Fault, measurePose } from '../../../../domain/photos/pose.ts';
 import type { BodyPhoto, BodySide } from '../../../../domain/types.ts';
-import { quantile } from '../statistics.ts';
+import { getQuantile } from '../statistics.ts';
 import { smallPicture } from './small-picture.ts';
 
 const MOST_USEFUL: BodyPhoto['kind'][] = ['studio', 'front', 'threequarter', 'side', 'back'];
@@ -93,13 +93,13 @@ function isBlurred({ data, width, height }: GreyCopy) {
       );
     }
   }
-  return edges.length > 0 && quantile(edges, 0.995) < 26;
+  return edges.length > 0 && getQuantile(edges, 0.995) < 26;
 }
 
 /** Whether somebody stands in it from head to toe. Null as well when the room is too lively to tell. */
 async function standingFault(photo: Buffer): Promise<Fault | null> {
   const small = await smallPicture(photo, 320);
-  const seen = standing(small.data, small.width, small.height);
+  const seen = measurePose(small.data, small.width, small.height);
   if (seen.k !== 'person') {
     return seen.k === 'nobody' ? 'nobody' : null;
   }

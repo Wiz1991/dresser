@@ -1,7 +1,7 @@
 // Correcting what was read from the photos. What is changed here stays, also when the photos are read again.
 
 import { type ReactNode, useState } from 'react';
-import { shapeOf } from '../../../../domain/stylist/shape.ts';
+import { getBodyShape } from '../../../../domain/stylist/shape.ts';
 import type { Build } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
@@ -50,7 +50,7 @@ function ColourSwatches({ label, value, colours, onChange, children }: ColourSwa
 }
 
 export function ChangeLook({ close }: { close: () => void }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { look, save } = useLook();
   const [isTapping, setIsTapping] = useState(false);
   const face = state.bodyPhotos.find(photo => photo.kind === 'face');
@@ -117,9 +117,9 @@ const NoHairButton = ({ isOn, onClick }: { isOn: boolean; onClick: () => void })
 const AUTO = 'auto';
 
 function BuildSelect() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { look, save } = useLook();
-  const measured = shapeOf({ ...state.settings, look: { ...look, build: undefined } }).build;
+  const measured = getBodyShape({ ...state.settings, look: { ...look, build: undefined } }).build;
   const measuredName = BUILDS.find(([build]) => build === measured)?.[1];
   const choose = (value: string) =>
     save(

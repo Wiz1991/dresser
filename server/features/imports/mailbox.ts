@@ -1,7 +1,7 @@
 // Signing in to a mailbox over IMAP, and saying what went wrong. A mailbox is only ever opened read-only: nothing is marked, moved or deleted.
 import { ImapFlow } from 'imapflow';
-import { Fail } from '../../../domain/fail.ts';
-import { privateOk } from '../../http/network-address.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { isPrivateAllowed } from '../../http/network-address.ts';
 
 export interface MailLogin {
   host: string;
@@ -27,7 +27,7 @@ const HOSTS: [RegExp, string][] = [
   [/@(?:mailbox\.org)$/i, 'imap.mailbox.org'],
   [/@posteo\./i, 'posteo.de'],
 ];
-export const hostFor = (user: string) => HOSTS.find(([address]) => address.test(user))?.[1];
+export const getMailHost = (user: string) => HOSTS.find(([address]) => address.test(user))?.[1];
 const OUTLOOK = /@(?:outlook|hotmail|live|msn)\./i;
 const NEEDS_APP_PASSWORD = /gmail|google|icloud|mail\.me|yahoo|aol/i;
 
@@ -53,7 +53,7 @@ export async function withMailbox<T>(
 
 function clientFor(login: MailLogin) {
   // the test server speaks no TLS; everywhere else a password never travels in the open
-  const mayBePlain = privateOk() && /^(?:127\.|localhost$)/.test(login.host);
+  const mayBePlain = isPrivateAllowed() && /^(?:127\.|localhost$)/.test(login.host);
   const client = new ImapFlow({
     host: login.host,
     port: login.port,
@@ -74,7 +74,7 @@ function clientFor(login: MailLogin) {
 }
 
 /** Signs in and opens the inbox, to know the details work before they are saved. */
-export const testMail = (login: MailLogin) =>
+export const checkMailbox = (login: MailLogin) =>
   withMailbox(login, async client => {
     const inbox = await client.mailboxOpen('INBOX', { readOnly: true });
     return { messages: inbox.exists };
@@ -89,8 +89,8 @@ interface ConnectionError {
   authenticationFailed?: boolean;
 }
 /** What went wrong, for the person. Never contains the password. */
-function mailFail(error: unknown, login: MailLogin): Fail {
-  if (error instanceof Fail) {
+function mailFail(error: unknown, login: MailLogin): AppError {
+  if (error instanceof AppError) {
     return error;
   }
   const { host, port } = login;
@@ -101,30 +101,30 @@ function mailFail(error: unknown, login: MailLogin): Fail {
     details.authenticationFailed ||
     /AUTHENTICATIONFAILED|invalid credentials|login fail|authenticate fail/i.test(text)
   ) {
-    return new Fail(409, 'mail_login', refusedLogin(login));
+    return new AppError(409, 'mail_login', refusedLogin(login));
   }
   if (/ENOTFOUND|EAI_AGAIN/.test(code)) {
-    return new Fail(
+    return new AppError(
       400,
       'mail_host',
       `There is no mail server called ${host}. Check the spelling.`,
     );
   }
   if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS|ALTNAME/i.test(code + text)) {
-    return new Fail(
+    return new AppError(
       502,
       'mail_tls',
       `${host} has a security certificate that cannot be trusted, so the password was not sent.`,
     );
   }
   if (/STARTTLS/i.test(text)) {
-    return new Fail(
+    return new AppError(
       502,
       'mail_tls',
       `${host} offers no encryption on port ${port}, so the password was not sent. Use port 993 with TLS.`,
     );
   }
-  return new Fail(
+  return new AppError(
     502,
     'mail_down',
     `${host} did not answer on port ${port}. Check the server name and port.`,

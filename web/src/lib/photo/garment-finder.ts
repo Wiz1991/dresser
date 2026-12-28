@@ -1,4 +1,4 @@
-import { lab } from '../../../../domain/clothes/lab.ts';
+import { rgbToLab } from '../../../../domain/clothes/lab.ts';
 import { type Box, clamp, type Px } from './pixels.ts';
 
 export interface Found {
@@ -66,7 +66,7 @@ class LabPicture {
     this.values = new Float32Array(width * height * 3);
     for (let index = 0; index < width * height; index++) {
       const at = index * 4;
-      this.values.set(lab(data[at], data[at + 1], data[at + 2]), index * 3);
+      this.values.set(rgbToLab(data[at], data[at + 1], data[at + 2]), index * 3);
     }
   }
 
@@ -92,11 +92,11 @@ class LabPicture {
 
   /** The middle value of each of the three numbers; 0 where there are no pixels. */
   findMedian(indexes: number[]): LabColour {
-    const medianOf = (channel: number) => {
+    const getMedian = (channel: number) => {
       const sorted = indexes.map(index => this.values[index * 3 + channel]).sort(ascending);
       return sorted[sorted.length >> 1] ?? 0;
     };
-    return [medianOf(0), medianOf(1), medianOf(2)];
+    return [getMedian(0), getMedian(1), getMedian(2)];
   }
 }
 

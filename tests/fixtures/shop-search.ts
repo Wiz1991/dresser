@@ -67,8 +67,8 @@ export async function startShopSearch() {
       const photo = await media.save(await garment('#4b4f3a'), 'cut');
       store.change(() =>
         store
-          .all('item')
-          .forEach(item => store.put('item', { ...item, photos: { cut: photo.id } } as Item)),
+          .getAll('item')
+          .forEach(item => store.save('item', { ...item, photos: { cut: photo.id } } as Item)),
       );
     },
     questions: (what: string) => ai.calls.filter(call => call.what === what),

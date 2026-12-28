@@ -1,23 +1,23 @@
 // The pieces worth trying for a question, and every way to combine them.
-import { warmth } from '../clothes/cloth.ts';
-import { slot } from '../clothes/kinds.ts';
-import type { Avail } from '../laundry/availability.ts';
-import { suit } from '../stylist/suitability.ts';
+import { getWarmth } from '../clothes/cloth.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import type { Availability } from '../laundry/availability.ts';
+import { getSuitability } from '../stylist/suitability.ts';
 import type { Item, Slot } from '../types.ts';
-import { type Ctx, cloFor } from './context.ts';
+import { getNeededInsulation, type OutfitContext } from './context.ts';
 import type { Outfit } from './outfit.ts';
-import { dressinessValue, likedValue, recencyValue } from './piece-value.ts';
-import { forOcc, isDressedFor } from './style-match.ts';
+import { getDressinessValue, getLikedValue, getRecencyValue } from './piece-value.ts';
+import { isDressedFor, suitsStyle } from './style-match.ts';
 
 /** Pieces that have to be in the outfit. `null`: nothing in that place. */
 export type Lock = Partial<Record<Slot, Item | null>>;
-export interface Opts {
+export interface OutfitOptions {
   usable?: (item: Item) => boolean;
   lock?: Lock;
   n?: number;
   ban?: (outfit: Outfit) => boolean;
   /** when more is known than the state of today, see availFor */
-  avail?: (item: Item) => Avail;
+  avail?: (item: Item) => Availability;
 }
 
 /** More than this many of a kind are never tried. */
@@ -33,9 +33,9 @@ const MOST: [Slot, number][] = [
 const isSmart = (item: Item) => isDressedFor(item, 'smart', 1.6) && item.type !== 'jeans';
 
 export type Candidates = Record<Slot, Item[]>;
-export function candidatesFor(
+export function getCandidates(
   items: Item[],
-  context: Ctx,
+  context: OutfitContext,
   isUsable: (item: Item) => boolean,
   lock: Lock,
 ): Candidates {
@@ -52,15 +52,15 @@ export function candidatesFor(
   // jeans to a wedding only when there is nothing better, clean or not
   const hasSmart = new Set(
     context.occ === 'smart'
-      ? items.filter(item => forOcc(item, 'smart') && isSmart(item)).map(slot)
+      ? items.filter(item => suitsStyle(item, 'smart') && isSmart(item)).map(getSlot)
       : [],
   );
   for (const item of items) {
-    if (!forOcc(item, context.occ) || !isUsable(item)) {
+    if (!suitsStyle(item, context.occ) || !isUsable(item)) {
       continue;
     }
-    if (hasSmart.has(slot(item)) ? isSmart(item) : isDressedFor(item, context.occ, 2)) {
-      candidates[slot(item)].push(item);
+    if (hasSmart.has(getSlot(item)) ? isSmart(item) : isDressedFor(item, context.occ, 2)) {
+      candidates[getSlot(item)].push(item);
     }
   }
   for (const [place, most] of MOST) {
@@ -75,21 +75,21 @@ export function candidatesFor(
   }
   return candidates;
 }
-function mostPromising(items: Item[], context: Ctx) {
-  const promise = new Map(items.map(item => [item.id, promiseOf(item, context)]));
+function mostPromising(items: Item[], context: OutfitContext) {
+  const promise = new Map(items.map(item => [item.id, getPromise(item, context)]));
   return items.sort((one, other) => promise.get(other.id)! - promise.get(one.id)!);
 }
 /** A guess at what a piece is worth, without the rest of the outfit. */
-function promiseOf(item: Item, context: Ctx) {
-  const warmthWanted = Math.max(0, cloFor(context.temp, context.warm) - 0.75);
+function getPromise(item: Item, context: OutfitContext) {
+  const warmthWanted = Math.max(0, getNeededInsulation(context.temp, context.warm) - 0.75);
   return (
-    dressinessValue(item, context) +
-    recencyValue(item, context) * 1.5 +
-    likedValue(item, context) +
-    (context.person ? suit(item, context.person) : 0) +
+    getDressinessValue(item, context) +
+    getRecencyValue(item, context) * 1.5 +
+    getLikedValue(item, context) +
+    (context.person ? getSuitability(item, context.person) : 0) +
     (context.packed?.has(item.id) ? 1.2 : 0) +
     (context.rain && item.rain ? 1 : 0) -
-    (slot(item) === 'outer' ? Math.abs(warmth(item) - warmthWanted) * 2 : 0)
+    (getSlot(item) === 'outer' ? Math.abs(getWarmth(item) - warmthWanted) * 2 : 0)
   );
 }
 

@@ -1,8 +1,8 @@
 // Which kind of garment a name means, in English, German, Dutch, French, Spanish and Italian, and what is not clothing at all. Polish has a file of its own.
 
 import type { GarmentType } from '../../../domain/types.ts';
-import { bestMatch } from './best-match.ts';
-import { polishKind } from './polish-words.ts';
+import { findBestMatch } from './best-match.ts';
+import { findPolishKind } from './polish-words.ts';
 
 /** 'unkept': socks and underwear, which Dresser does not keep. They are known, so that they are left out and not taken for something else. */
 type Kind = GarmentType | 'unkept';
@@ -184,11 +184,11 @@ const DECORATION = /print|graphic|motif|with|mit\b|avec/i;
 const CAN_BE_IN_A_NAME =
   /^(?:book|rings?|watch|plate|bowl|dog|cat|toy|table|laces?|towel|repair)$/i;
 
-export const notClothes = (name: string) => {
-  if (unkept(name)) {
+export const isNotClothing = (name: string) => {
+  if (isUntracked(name)) {
     return true;
   }
-  const polish = polishKind(name);
+  const polish = findPolishKind(name);
   if (polish) {
     return polish === 'thing';
   }
@@ -196,19 +196,19 @@ export const notClothes = (name: string) => {
   if (!match || DECORATION.test(name.slice(match.index))) {
     return false;
   }
-  return !(typeOf(name) && CAN_BE_IN_A_NAME.test(match[0]));
+  return !(findType(name) && CAN_BE_IN_A_NAME.test(match[0]));
 };
 
-export const typeOf = (name: string): GarmentType | null => {
-  const kind = kindOf(name);
+export const findType = (name: string): GarmentType | null => {
+  const kind = getKind(name);
   return kind === 'unkept' ? null : kind;
 };
 
 /** Socks or underwear by its name. */
-export const unkept = (name: string) => kindOf(name) === 'unkept';
+export const isUntracked = (name: string) => getKind(name) === 'unkept';
 
-function kindOf(name: string): Kind | null {
-  const polish = polishKind(name);
+function getKind(name: string): Kind | null {
+  const polish = findPolishKind(name);
   if (polish) {
     return polish === 'thing' ? null : polish === 'loafer' ? kindOfShoe(name) : polish;
   }
@@ -233,10 +233,10 @@ const mainPart = (name: string) =>
 const LAST_WORDS = KINDS.map(([kind, words]) => [kind, words] as const);
 const FIRST_WORDS = KINDS.map(([kind, , words]) => [kind, words] as const);
 /** The word that ends last names the thing. Of two that end together, the longer one. */
-const kindByLastWord = (text: string) => bestMatch(LAST_WORDS, text, 'last');
+const kindByLastWord = (text: string) => findBestMatch(LAST_WORDS, text, 'last');
 
 /** The word that starts first names the thing. Of two that start together, the longer one. */
-const kindByFirstWord = (text: string) => bestMatch(FIRST_WORDS, text, 'first');
+const kindByFirstWord = (text: string) => findBestMatch(FIRST_WORDS, text, 'first');
 
 const MORE_EXACT_SHOES: Kind[] = ['sandal', 'heel', 'boot', 'sneaker'];
 

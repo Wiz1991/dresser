@@ -1,9 +1,9 @@
 // The style profile: colouring, build, age, likes. Everything the stylist concludes from it is shown here, so it can be corrected.
 
 import { type ReactNode, useMemo, useState } from 'react';
-import { guide } from '../../../../domain/stylist/guide.ts';
-import { person } from '../../../../domain/stylist/person.ts';
-import { ruleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { getStyleGuide } from '../../../../domain/stylist/guide.ts';
+import { getPerson } from '../../../../domain/stylist/person.ts';
+import { getRuleName as nameRule } from '../../../../domain/stylist/rules.ts';
 import { TONES } from '../../../../domain/stylist/tones.ts';
 import { type StyleRule, type Tone } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
@@ -14,7 +14,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { ChangeLook } from '../you/ChangeLook.tsx';
 import { YourStyle } from '../you/YourStyle.tsx';
@@ -238,7 +238,7 @@ const YourLook = () => (
 );
 
 function ChangeButton() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { look } = useLook();
   const [isOpen, setIsOpen] = useState(false);
   const isKnown = !!(look.skin || look.hair || look.eyes || look.build);
@@ -258,11 +258,11 @@ function ChangeButton() {
 }
 
 export function FitStyleScreen() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { look } = useLook();
   const { advice, bodyPhotos, items, settings } = state;
   const [openSheet, setOpenSheet] = useState<'compare' | 'rule' | null>(null);
-  const advised = useMemo(() => guide(person(items, settings)), [items, settings]);
+  const advised = useMemo(() => getStyleGuide(getPerson(items, settings)), [items, settings]);
   const face = bodyPhotos.find(photo => photo.kind === 'face');
   const closeSheet = () => setOpenSheet(null);
   return (

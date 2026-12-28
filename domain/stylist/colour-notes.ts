@@ -1,18 +1,18 @@
 // Whether a colour suits a person next to the face.
-import { hsl } from '../clothes/colour.ts';
-import { slot } from '../clothes/kinds.ts';
+import { getHsl } from '../clothes/colour.ts';
+import { getSlot } from '../clothes/kinds.ts';
 import type { Item, Tone } from '../types.ts';
-import { contrastOf, depthOf, eyesOf } from './colouring.ts';
+import { getContrast, getEyeColour, getSkinDepth } from './colouring.ts';
 import type { Note } from './judge.ts';
 import { isNearFace, type Person } from './person.ts';
-import { colourDistance, TONES, toneOf } from './tones.ts';
+import { getColourDistance, getTone, TONES } from './tones.ts';
 
 /** What the person said about a colour goes before every rule. Without that eyes, skin and contrast speak. */
-export function colourNotes(item: Item, { look }: Person): Note[] {
+export function getColourNotes(item: Item, { look }: Person): Note[] {
   if (!isNearFace(item)) {
     return [];
   }
-  const tone = toneOf(item.hex);
+  const tone = getTone(item.hex);
   const { name } = TONES[tone];
   const said = look.tones?.[tone];
   if (said !== undefined && Math.abs(said) > 0.15) {
@@ -23,16 +23,16 @@ export function colourNotes(item: Item, { look }: Person): Note[] {
   return [
     look.eyes && eyeNote(item, tone, look.eyes),
     look.skin && skinNote(item, tone, look.skin),
-    contrastOf(look) === 'low' &&
+    getContrast(look) === 'low' &&
       isStark &&
-      ['top', 'mid'].includes(slot(item)) &&
+      ['top', 'mid'].includes(getSlot(item)) &&
       note(-0.2, `${name} is strong next to your soft colouring`),
   ].filter(one => !!one);
 }
 const note = (value: number, text: string): Note => ({ k: 'colour', v: value, text });
 
 function eyeNote(item: Item, tone: Tone, eyes: string): Note | null {
-  const depth = eyesOf(eyes);
+  const depth = getEyeColour(eyes);
   const value = depth === 'dark' ? withDarkEyes(item, tone) : withLightEyes(item, tone);
   if (!value) {
     return null;
@@ -41,7 +41,7 @@ function eyeNote(item: Item, tone: Tone, eyes: string): Note | null {
   return note(value, `${TONES[tone].name} ${works} with ${depth} eyes`);
 }
 function withDarkEyes({ hex }: Item, tone: Tone) {
-  const { l } = hsl(hex);
+  const { l } = getHsl(hex);
   const isWarm = TONES[tone].warm === 1 && tone !== 'cream';
   let forLightness = 0;
   if (l < 0.4) {
@@ -55,15 +55,15 @@ function withLightEyes({ hex }: Item, tone: Tone) {
   if (['navy', 'blue', 'sky', 'teal'].includes(tone)) {
     return 0.45;
   }
-  const { s, l } = hsl(hex);
+  const { s, l } = getHsl(hex);
   const isStrong = s > 0.25 && l > 0.12 && l < 0.85;
   return TONES[tone].warm === 1 && isStrong ? -0.25 : 0;
 }
 
 function skinNote({ hex }: Item, tone: Tone, skin: string): Note | null {
   const { name } = TONES[tone];
-  const depth = depthOf(skin);
-  if (colourDistance(hex, skin) < 17) {
+  const depth = getSkinDepth(skin);
+  if (getColourDistance(hex, skin) < 17) {
     return note(-0.7, `${name} is too close to your skin colour`);
   }
   if (depth === 'fair') {

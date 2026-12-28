@@ -2,20 +2,24 @@
 
 import { z } from 'zod';
 import type { ShopMatch } from '../../../../domain/types.ts';
-import { ask } from '../../../ai/ask.ts';
+import { askAI } from '../../../ai/ask.ts';
 import { hasSearch } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { tidyColour, tidyName } from '../product/names.ts';
-import { fibresInText } from '../product/page-text.ts';
-import { codeIn, isWebAddress, tidyUrl } from '../product/product-address.ts';
+import type { AppContext } from '../../../context.ts';
+import { cleanColourName, cleanProductName } from '../product/names.ts';
+import { findFibres } from '../product/page-text.ts';
+import {
+  getCodeFromUrl,
+  isWebAddress,
+  removeTrackingParameters,
+} from '../product/product-address.ts';
 import type { Product } from '../product/product-types.ts';
 import { readProduct } from '../product/read-product.ts';
-import { shopPicture } from '../product/shop-pictures.ts';
-import { shopNamed, shopOf } from '../product/shops.ts';
+import { downloadShopPicture } from '../product/shop-pictures.ts';
+import { findShopByName, getShopByUrl } from '../product/shops.ts';
 import { findInZaraLists } from '../product/zara-pictures.ts';
 import type { Code } from '../product-code.ts';
-import { codeOf } from '../product-code.ts';
-import { articleOf, colourCodeOf } from './article-number.ts';
+import { getProductCode } from '../product-code.ts';
+import { getArticle, getColourCode } from './article-number.ts';
 import { findPrompt, findQuestion, labelPrompt, labelQuestion } from './product-finder.prompt.ts';
 
 // Opens the page of a product straight from the number on its label, for shops whose addresses can be made from it. Quicker than a web search, and it costs nothing.
@@ -29,15 +33,15 @@ interface ByNumber {
 }
 
 async function findByNumber(
-  dresser: Dresser,
+  context: AppContext,
   { style, numbers = [], brand, site, maker }: LabelClues,
 ): Promise<ByNumber | null> {
-  const { country } = dresser.store.settings();
-  const shop = shopNamed([brand, site, maker].filter(Boolean).join(' '))?.name;
+  const { country } = context.store.getSettings();
+  const shop = findShopByName([brand, site, maker].filter(Boolean).join(' '))?.name;
   const printed = [style, ...numbers].filter(number => !!number) as string[];
   for (const number of printed.slice(0, MOST_NUMBERS)) {
-    const code = codeOf(number, country);
-    const product = code && (await openByCode(dresser, code, { shop, brand, country }));
+    const code = getProductCode(number, country);
+    const product = code && (await openByCode(context, code, { shop, brand, country }));
     if (product) {
       return { product, number };
     }
@@ -52,17 +56,17 @@ interface Whose {
   country: string;
 }
 
-async function openByCode(dresser: Dresser, code: Code, { shop, brand, country }: Whose) {
+async function openByCode(context: AppContext, code: Code, { shop, brand, country }: Whose) {
   if (code.kind === 'zara') {
     // its sister brands number in the same way, so another name on the label rules it out
-    return brand && shop !== 'Zara' ? null : openAtZara(dresser, code, country);
+    return brand && shop !== 'Zara' ? null : openAtZara(context, code, country);
   }
   // six or ten digits alone could be anybody's
   if (!code.shop || code.shop !== shop) {
     return null;
   }
   for (const url of code.urls) {
-    const page = await readProduct(dresser, url, { web: false }).catch(() => null);
+    const page = await readProduct(context, url, { web: false }).catch(() => null);
     if (page?.state === 'ok') {
       return page.product;
     }
@@ -70,14 +74,18 @@ async function openByCode(dresser: Dresser, code: Code, { shop, brand, country }
   return null;
 }
 
-async function openAtZara(dresser: Dresser, code: Code, country: string): Promise<Product | null> {
-  const colour = colourCodeOf(code);
+async function openAtZara(
+  context: AppContext,
+  code: Code,
+  country: string,
+): Promise<Product | null> {
+  const colour = getColourCode(code);
   const listed = await findInZaraLists(code.code, country);
   if (!listed) {
     return null;
   }
   const { url, name, pictures, isColourShownFirst } = listed;
-  const page = await readProduct(dresser, url, { web: false }).catch(() => null);
+  const page = await readProduct(context, url, { web: false }).catch(() => null);
   const product: Product =
     page?.state === 'ok'
       ? page.product
@@ -135,12 +143,12 @@ interface OpenedMatch {
 
 /** Shop pages that may be the garment, best first, each checked and with its picture stored here. */
 export async function findProducts(
-  dresser: Dresser,
+  context: AppContext,
   text: string,
   code: Code | null,
 ): Promise<ShopMatch[]> {
-  const settings = dresser.store.settings();
-  const answer = await ask(dresser, {
+  const settings = context.store.getSettings();
+  const answer = await askAI(context, {
     what: 'link:search',
     job: 'search',
     system: findPrompt(code),
@@ -148,8 +156,8 @@ export async function findProducts(
     schema: matches,
     web: { maxUses: 5, country: settings.country, domains: code ? code.domains : sitesIn(text) },
   });
-  const opened = await openAll(dresser, answer.matches);
-  return Promise.all(opened.map(one => toShopMatch(dresser, one)));
+  const opened = await openAll(context, answer.matches);
+  return Promise.all(opened.map(one => toShopMatch(context, one)));
 }
 
 /** A name alone fits too many things, and a number alone finds hardly anything unless the web knows it. */
@@ -171,16 +179,16 @@ interface LabelSearch {
   /** pages that may be it, for the person to choose from */
   maybe: ShopMatch[];
 }
-export async function findByLabel(dresser: Dresser, clues: LabelClues): Promise<LabelSearch> {
-  const known = await findByNumber(dresser, clues);
+export async function findByLabel(context: AppContext, clues: LabelClues): Promise<LabelSearch> {
+  const known = await findByNumber(context, clues);
   if (known) {
     return { exact: known.product, number: known.number, others: [], maybe: [] };
   }
   if (!hasSearch()) {
     return { others: [], maybe: [] };
   }
-  const settings = dresser.store.settings();
-  const answer = await ask(dresser, {
+  const settings = context.store.getSettings();
+  const answer = await askAI(context, {
     what: 'find',
     job: 'search',
     system: labelPrompt,
@@ -188,20 +196,20 @@ export async function findByLabel(dresser: Dresser, clues: LabelClues): Promise<
     schema: matches,
     web: { maxUses: 4, country: settings.country },
   });
-  const opened = await openAll(dresser, answer.matches);
+  const opened = await openAll(context, answer.matches);
   const [best, ...rest] = opened.filter(one => numberOn(one, clues));
   if (best) {
-    const others = rest.map(productOf);
-    return { exact: productOf(best), others, number: numberOn(best, clues), maybe: [] };
+    const others = rest.map(getProduct);
+    return { exact: getProduct(best), others, number: numberOn(best, clues), maybe: [] };
   }
   return {
     others: [],
-    maybe: await Promise.all(opened.slice(0, 4).map(one => toShopMatch(dresser, one))),
+    maybe: await Promise.all(opened.slice(0, 4).map(one => toShopMatch(context, one))),
   };
 }
 
 /* ---------- opening what was found ---------- */
-async function openAll(dresser: Dresser, found: FoundMatch[]): Promise<OpenedMatch[]> {
+async function openAll(context: AppContext, found: FoundMatch[]): Promise<OpenedMatch[]> {
   const urls = new Map<string, FoundMatch>();
   for (const match of found) {
     const url = tidied(match.url);
@@ -210,14 +218,18 @@ async function openAll(dresser: Dresser, found: FoundMatch[]): Promise<OpenedMat
     }
   }
   const opened = await Promise.all(
-    [...urls].slice(0, 6).map(([url, match]) => open(dresser, url, match)),
+    [...urls].slice(0, 6).map(([url, match]) => open(context, url, match)),
   );
   return opened.filter(one => !!one);
 }
 
 /** Null for an address that does not exist: it was made up, or is out of date. */
-async function open(dresser: Dresser, url: string, match: FoundMatch): Promise<OpenedMatch | null> {
-  const page = await readProduct(dresser, match.url, { web: false }).catch(() => null);
+async function open(
+  context: AppContext,
+  url: string,
+  match: FoundMatch,
+): Promise<OpenedMatch | null> {
+  const page = await readProduct(context, match.url, { web: false }).catch(() => null);
   if (!page || page.state === 'gone') {
     return null;
   }
@@ -228,13 +240,13 @@ async function open(dresser: Dresser, url: string, match: FoundMatch): Promise<O
 
 const tidied = (url: string) => {
   try {
-    return tidyUrl(url);
+    return removeTrackingParameters(url);
   } catch {
     return null;
   }
 };
 const sitesIn = (text: string) => {
-  const shop = shopNamed(text);
+  const shop = findShopByName(text);
   const word = shop?.hosts.split('|')[0];
   return word ? [`${word}.com`] : undefined;
 };
@@ -256,26 +268,31 @@ function numberOn({ product, text }: OpenedMatch, clues: LabelClues): string | u
 }
 /** Labels add the colour to the number of the article, "5755/403/717", and web addresses leave it out. */
 const isSameArticle = (number: string, { url }: Product) => {
-  const code = codeIn(url);
-  return !!code && articleOf(number) === code;
+  const code = getCodeFromUrl(url);
+  return !!code && getArticle(number) === code;
 };
 /** "501" is on many pages. */
 const isTelling = (number: string) => number.length >= 6 && /\d{4}/.test(number);
 
 /* ---------- into what the app keeps ---------- */
-const productOf = (opened: OpenedMatch) => opened.product ?? fromSearch(opened);
+const getProduct = (opened: OpenedMatch) => opened.product ?? fromSearch(opened);
 /** The product as the search results describe it, for a shop that keeps servers out. */
 function fromSearch({ match, url }: OpenedMatch): Product {
-  const shop = shopOf(new URL(url).hostname);
-  const code = codeIn(url) ?? match.code ?? undefined;
+  const shop = getShopByUrl(new URL(url).hostname);
+  const code = getCodeFromUrl(url) ?? match.code ?? undefined;
   return {
-    name: tidyName(match.name, match.brand ?? undefined, shop.name, match.colour ?? undefined),
+    name: cleanProductName(
+      match.name,
+      match.brand ?? undefined,
+      shop.name,
+      match.colour ?? undefined,
+    ),
     ...(match.brand && { brand: match.brand }),
-    ...(match.colour && { colour: tidyColour(match.colour) }),
+    ...(match.colour && { colour: cleanColourName(match.colour) }),
     ...(match.price && { price: match.price }),
     ...(match.currency && { currency: match.currency }),
     sizes: [],
-    comp: fibresInText(match.composition ?? ''),
+    comp: findFibres(match.composition ?? ''),
     images: match.image && isWebAddress(match.image) ? [match.image] : [],
     ...(code && { code }),
     url,
@@ -284,14 +301,16 @@ function fromSearch({ match, url }: OpenedMatch): Product {
   };
 }
 
-async function toShopMatch(dresser: Dresser, opened: OpenedMatch): Promise<ShopMatch> {
+async function toShopMatch(context: AppContext, opened: OpenedMatch): Promise<ShopMatch> {
   const { match, url } = opened;
-  const product = productOf(opened);
+  const product = getProduct(opened);
   const pictures = [
     ...product.images,
     ...(match.image && isWebAddress(match.image) ? [match.image] : []),
   ];
-  const image = await shopPicture(dresser, pictures.slice(0, 3), { max: 800 }).catch(() => null);
+  const image = await downloadShopPicture(context, pictures.slice(0, 3), { max: 800 }).catch(
+    () => null,
+  );
   const brand = product.brand ?? match.brand;
   const price = product.price ?? match.price;
   const currency = product.currency ?? match.currency;

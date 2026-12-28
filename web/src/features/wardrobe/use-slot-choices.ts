@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { availability } from '../../../../domain/laundry/availability.ts';
-import type { Ctx } from '../../../../domain/outfits/context.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { checkAvailability } from '../../../../domain/laundry/availability.ts';
+import type { OutfitContext } from '../../../../domain/outfits/context.ts';
 import type { Outfit } from '../../../../domain/outfits/outfit.ts';
-import { score } from '../../../../domain/outfits/score.ts';
-import { forOcc } from '../../../../domain/outfits/style-match.ts';
-import { usedBy } from '../../../../domain/planning/timeline.ts';
+import { scoreOutfit } from '../../../../domain/outfits/score.ts';
+import { suitsStyle } from '../../../../domain/outfits/style-match.ts';
+import { getUsedItems } from '../../../../domain/planning/timeline.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
@@ -16,25 +16,25 @@ export const OPTIONAL_SLOTS: Slot[] = ['outer', 'mid', 'extra'];
 export function useSlotChoices(
   place: Slot | undefined,
   outfit: Outfit,
-  context: Ctx,
+  context: OutfitContext,
   items: Item[],
 ) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const at = context.at ?? context.now;
   return useMemo(() => {
-    const used = usedBy(state, at);
+    const used = getUsedItems(state, at);
     if (!place) {
       return { ready: [], unavailable: [], used };
     }
     const currentId = outfit[place]?.id;
-    const fitting = items.filter(item => slot(item) === place && forOcc(item, context.occ));
+    const fitting = items.filter(item => getSlot(item) === place && suitsStyle(item, context.occ));
     const canWear = (item: Item) => {
       const usedUntil = used.get(item.id)?.end;
-      const answer = availability(item, at, context.now, state.settings, usedUntil);
+      const answer = checkAvailability(item, at, context.now, state.settings, usedUntil);
       return item.id === currentId || answer.k === 'yes';
     };
     const scores = new Map(
-      fitting.map(item => [item.id, score({ ...outfit, [place]: item }, context)]),
+      fitting.map(item => [item.id, scoreOutfit({ ...outfit, [place]: item }, context)]),
     );
     const compare = (one: Item, other: Item) =>
       +(other.id === currentId) - +(one.id === currentId) ||

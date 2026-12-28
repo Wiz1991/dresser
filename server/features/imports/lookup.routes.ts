@@ -1,14 +1,14 @@
 // A link, a code or a few words that somebody typed or shared, turned into a draft.
 import { z } from 'zod';
-import { namesUnkept } from '../../../domain/clothes/garment-words.ts';
+import { mentionsOnlyUnderwear } from '../../../domain/clothes/garment-words.ts';
 import { NOT_KEPT } from '../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Draft } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { webUrl } from '../../http/safe-fetch.ts';
-import { changeDraft, newDraft } from './intake/drafts.ts';
-import { linkIn } from './intake/shared-link.ts';
-import { codeOf } from './product-code.ts';
+import type { AppContext } from '../../context.ts';
+import { parseWebUrl } from '../../http/safe-fetch.ts';
+import { createDraft, updateDraft } from './intake/drafts.ts';
+import { findLink } from './intake/shared-link.ts';
+import { getProductCode } from './product-code.ts';
 import { LIMITED } from './request-limits.ts';
 
 const LookupBody = z.object({
@@ -16,31 +16,31 @@ const LookupBody = z.object({
   draft: z.string().max(40).optional(),
 });
 
-export function lookupRoutes(dresser: Dresser) {
-  dresser.app.post('/api/lookup', LIMITED, async request => {
+export function lookupRoutes(context: AppContext) {
+  context.app.post('/api/lookup', LIMITED, async request => {
     const { text, draft } = LookupBody.parse(request.body);
-    return lookUp(dresser, text, draft);
+    return lookUp(context, text, draft);
   });
 }
 
 /** Starts looking for what the text stands for, in a new draft or once more in one that is there. */
-export function lookUp(dresser: Dresser, text: string, draftId?: string) {
-  const { store, jobs } = dresser;
-  const link = linkIn(text);
+export function lookUp(context: AppContext, text: string, draftId?: string) {
+  const { store, jobs } = context;
+  const link = findLink(text);
   if (link) {
-    webUrl(link);
-  } else if (text.length < 300 && namesUnkept(text)) {
-    throw new Fail(422, 'not_kept', NOT_KEPT);
+    parseWebUrl(link);
+  } else if (text.length < 300 && mentionsOnlyUnderwear(text)) {
+    throw new AppError(422, 'not_kept', NOT_KEPT);
   }
   const draft = draftId
-    ? startAgain(dresser, store.need('draft', draftId))
-    : startWith(dresser, text, !!link || text.length > 300);
+    ? startAgain(context, store.getOrFail('draft', draftId))
+    : startWith(context, text, !!link || text.length > 300);
   jobs.add('draft.link', { id: draft.id, text });
-  return { ok: true, rev: store.rev(), data: draft };
+  return { ok: true, rev: store.getRevision(), data: draft };
 }
 
-const startAgain = (dresser: Dresser, { id, item, notes }: Draft) =>
-  changeDraft(dresser, id, {
+const startAgain = (context: AppContext, { id, item, notes }: Draft) =>
+  updateDraft(context, id, {
     state: 'working',
     step: 'Starting',
     error: undefined,
@@ -51,9 +51,9 @@ const startAgain = (dresser: Dresser, { id, item, notes }: Draft) =>
     candidates: undefined,
   })!;
 
-function startWith(dresser: Dresser, text: string, isPage: boolean) {
-  const code = isPage ? null : codeOf(text);
-  return newDraft(dresser, {
+function startWith(context: AppContext, text: string, isPage: boolean) {
+  const code = isPage ? null : getProductCode(text);
+  return createDraft(context, {
     from: isPage ? 'link' : 'code',
     step: 'Starting',
     ...(code && { item: { code: code.code, src: { code: 'label' } } }),

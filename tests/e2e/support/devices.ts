@@ -20,11 +20,11 @@ const openContext = (browser: Browser, dresser: Dresser, options: ContextOptions
   });
 
 /** The kind of screen this test runs on. */
-const screenOf = (testInfo: TestInfo) => testInfo.project.use as ContextOptions;
+const getScreen = (testInfo: TestInfo) => testInfo.project.use as ContextOptions;
 
 /** Another device of the owner. */
 export async function openSignedInDevice(browser: Browser, dresser: Dresser, testInfo?: TestInfo) {
-  const context = await openContext(browser, dresser, testInfo && screenOf(testInfo));
+  const context = await openContext(browser, dresser, testInfo && getScreen(testInfo));
   await signInBrowser(context, dresser);
   return context.newPage();
 }
@@ -36,7 +36,7 @@ export async function openSignedOutDevice(
   testInfo: TestInfo,
   options: ContextOptions = {},
 ) {
-  const context = await openContext(browser, dresser, { ...screenOf(testInfo), ...options });
+  const context = await openContext(browser, dresser, { ...getScreen(testInfo), ...options });
   return context.newPage();
 }
 

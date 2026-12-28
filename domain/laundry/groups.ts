@@ -2,10 +2,10 @@
 
 import type { Item } from '../types.ts';
 import { mustWashAlone } from './care-rules.ts';
-import { actionOf, clothOf, isDark, isDenim, isPale, losesDye } from './cloths.ts';
+import { getCloth, getWashAction, isDark, isDenim, isPale, losesDye } from './cloths.ts';
 import { LOADS, type LoadKey } from './loads.ts';
-import { safeFor, targetOf, type Washer } from './programmes.ts';
-import { weigh } from './weight.ts';
+import { getSafeProgrammes, getTargetTemperature, type Washer } from './programmes.ts';
+import { weighItem } from './weight.ts';
 
 export interface Group {
   cls: string;
@@ -18,20 +18,20 @@ export interface Group {
 const ROUGH = ['jeans', 'hoodie', 'overshirt', 'jacket', 'sweats'];
 
 /** Groups for everything in the drum, in the order of their first piece. */
-export function groupsFor(items: Item[], washer: Washer): Group[] {
+export function getWashGroups(items: Item[], washer: Washer): Group[] {
   const groups = separatePale(byClothAndShade(items)).filter(group => group.items.length);
   while (joinTwo(groups, items, washer)) {
     // until no two of them may share a wash any more
   }
-  const placeOf = (group: Group) => items.indexOf(group.items[0]);
-  return groups.sort((one, other) => placeOf(one) - placeOf(other));
+  const getPlace = (group: Group) => items.indexOf(group.items[0]);
+  return groups.sort((one, other) => getPlace(one) - getPlace(other));
 }
 
 function byClothAndShade(items: Item[]): Group[] {
   const groups: Group[] = [];
   for (const item of items) {
-    const cloth = clothOf(item);
-    const cls = cloth === 'cotton' && actionOf(item) !== 'normal' ? 'synthetic' : cloth;
+    const cloth = getCloth(item);
+    const cls = cloth === 'cotton' && getWashAction(item) !== 'normal' ? 'synthetic' : cloth;
     const shade = isDark(item) ? 'dark' : 'light';
     if (mustWashAlone(item)) {
       groups.push({ cls, shade, items: [item], alone: item.id });
@@ -87,11 +87,14 @@ function mayShare(one: Group, other: Group) {
   const isFineWithRough =
     (classes.includes('delicate') || classes.includes('silk')) &&
     [...one.items, ...other.items].some(item => ROUGH.includes(item.type));
-  return !isFineWithRough && Math.abs(targetOf(one.items) - targetOf(other.items)) < 20;
+  return (
+    !isFineWithRough &&
+    Math.abs(getTargetTemperature(one.items) - getTargetTemperature(other.items)) < 20
+  );
 }
 /** Small groups share a wash when one programme is safe for all of it and it fits. */
 function joinTwo(groups: Group[], items: Item[], washer: Washer) {
-  const weightOf = (group: Group) => weigh(group.items);
+  const getWeight = (group: Group) => weighItem(group.items);
   const pairs = groups
     .flatMap((one, index) =>
       groups
@@ -99,14 +102,14 @@ function joinTwo(groups: Group[], items: Item[], washer: Washer) {
         .filter(other => mayShare(one, other))
         .map(other => ({ one, other })),
     )
-    .sort((a, b) => weightOf(a.one) + weightOf(a.other) - weightOf(b.one) - weightOf(b.other));
+    .sort((a, b) => getWeight(a.one) + getWeight(a.other) - getWeight(b.one) - getWeight(b.other));
   for (const { one, other } of pairs) {
     const all = items.filter(item => one.items.includes(item) || other.items.includes(item));
-    const setting = safeFor(washer, all)[0];
-    if (!setting || (setting.max && weigh(all) > setting.max)) {
+    const setting = getSafeProgrammes(washer, all)[0];
+    if (!setting || (setting.max && weighItem(all) > setting.max)) {
       continue;
     }
-    const [big, small] = weightOf(one) >= weightOf(other) ? [one, other] : [other, one];
+    const [big, small] = getWeight(one) >= getWeight(other) ? [one, other] : [other, one];
     big.items = all;
     groups.splice(groups.indexOf(small), 1);
     return true;
@@ -114,11 +117,11 @@ function joinTwo(groups: Group[], items: Item[], washer: Washer) {
   return false;
 }
 
-export function keyOf({ cls, shade, items }: Group): LoadKey {
+export function getGroupKey({ cls, shade, items }: Group): LoadKey {
   if (cls === 'wool') {
     return 'wool';
   }
-  const isAllFine = items.every(item => ['delicate', 'silk'].includes(clothOf(item)));
+  const isAllFine = items.every(item => ['delicate', 'silk'].includes(getCloth(item)));
   return isAllFine ? 'delicate' : shade;
 }
 
@@ -127,17 +130,17 @@ export function nameOf(group: Group, all: Group[]): string {
   if (group.alone) {
     return 'Wash separately';
   }
-  const key = keyOf(group);
-  const others = all.filter(other => other !== group && !other.alone && keyOf(other) === key);
+  const key = getGroupKey(group);
+  const others = all.filter(other => other !== group && !other.alone && getGroupKey(other) === key);
   if (key === 'wool' || key === 'delicate') {
-    const isSilk = group.items.every(item => clothOf(item) === 'silk');
+    const isSilk = group.items.every(item => getCloth(item) === 'silk');
     const name = isSilk ? 'Silk' : LOADS[key].name;
     const hasOtherShade = others.some(other => other.shade !== group.shade);
     return hasOtherShade
       ? `${group.shade === 'dark' ? 'Dark' : 'Light'} ${name.toLowerCase()}`
       : name;
   }
-  const cloths = new Set(group.items.map(clothOf));
+  const cloths = new Set(group.items.map(getCloth));
   if (cloths.size === 1 && cloths.has('down')) {
     return 'Down';
   }

@@ -1,12 +1,12 @@
 // Measuring pictures of clothes and people, on drawn ones.
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { type Lab, lab } from '../../../domain/clothes/lab.ts';
+import { type Lab, rgbToLab } from '../../../domain/clothes/lab.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { deltaE } from '../../../server/features/capture/colour-space.ts';
+import { getColourDifference } from '../../../server/features/capture/colour-space.ts';
 import type { Check } from '../../../server/features/pictures/check.ts';
-import { matchColour } from '../../../server/features/pictures/cloth-colour.ts';
-import { plainCut } from '../../../server/features/pictures/plain-ground.ts';
+import { matchClothColour } from '../../../server/features/pictures/cloth-colour.ts';
+import { cutFromPlainBackground } from '../../../server/features/pictures/plain-ground.ts';
 import { photoProblems } from '../../../server/features/pictures/try-on/body-photo.ts';
 import { drift } from '../../../server/features/pictures/try-on/check-result.ts';
 import { framePhoto } from '../../../server/features/pictures/try-on/person-photo.ts';
@@ -14,7 +14,7 @@ import { hemAt } from '../../../server/features/pictures/try-on/try-on.prompt.ts
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
-const failedOf = (checks: Check[]) => checks.filter(check => !check.ok).map(check => check.name);
+const getFailed = (checks: Check[]) => checks.filter(check => !check.ok).map(check => check.name);
 
 describe('the distance of two colours', () => {
   it.each<[Lab, Lab, number]>([
@@ -22,7 +22,7 @@ describe('the distance of two colours', () => {
     [[50, 2.5, 0], [73, 25, -18], 27.1492],
     [[2.0776, 0.0795, -1.135], [0.9033, -0.0636, -0.5514], 0.9082],
   ])('matches the published CIEDE2000 example %j and %j', (one, other, distance) => {
-    expect(deltaE(one, other)).toBeCloseTo(distance, 3);
+    expect(getColourDifference(one, other)).toBeCloseTo(distance, 3);
   });
 });
 
@@ -32,19 +32,19 @@ describe('correcting the colour of a made picture', () => {
     const chest = { left: 400, top: 500, width: 200, height: 200 };
     const { channels } = await sharp(await sharp(picture).extract(chest).toBuffer()).stats();
     const [red, green, blue] = channels.map(({ mean }) => Math.round(mean));
-    return lab(red, green, blue);
+    return rgbToLab(red, green, blue);
   };
 
   it('brings a mild cast back to the real colour', async () => {
     const real = await shirt({ noise: 5 });
     const warm = await shirt({ fill: '#47587a' });
 
-    const corrected = await matchColour(real, warm);
+    const corrected = await matchClothColour(real, warm);
 
     expect(corrected).not.toBeNull();
     const cloth = await clothColour(real);
-    const before = deltaE(cloth, await clothColour(warm));
-    const after = deltaE(cloth, await clothColour(corrected!.image));
+    const before = getColourDifference(cloth, await clothColour(warm));
+    const after = getColourDifference(cloth, await clothColour(corrected!.image));
     expect(before).toBeGreaterThan(4);
     expect(after).toBeLessThan(1.5);
   });
@@ -53,7 +53,7 @@ describe('correcting the colour of a made picture', () => {
     const real = await shirt({ noise: 5 });
     const red = await shirt({ fill: '#8a2030' });
 
-    expect(await matchColour(real, red)).toBeNull();
+    expect(await matchClothColour(real, red)).toBeNull();
   });
 });
 
@@ -61,7 +61,7 @@ describe('the simple cut-out', () => {
   it('finds a garment on plain ground', async () => {
     const picture = await shirt({ ground: '#f0f0ee', shade: 0.05 });
 
-    const cut = await sharp(await plainCut(picture))
+    const cut = await sharp(await cutFromPlainBackground(picture))
       .raw()
       .toBuffer({ resolveWithObject: true });
 
@@ -111,7 +111,7 @@ describe('a photo of the person', () => {
 describe('a try-on compared with the photo of the person', () => {
   type Person = Parameters<typeof figure>[0];
   const failedWhen = async (person: Person) =>
-    failedOf(await drift(await figure(), await figure(person)));
+    getFailed(await drift(await figure(), await figure(person)));
 
   it('passes when only the clothes changed', async () => {
     expect(await failedWhen({ top: '#7a2230', legs: '#c9b48a' })).toEqual([]);
@@ -137,7 +137,7 @@ describe('a try-on compared with the photo of the person', () => {
       .jpeg()
       .toBuffer();
 
-    expect(failedOf(await drift(person, shorter))).toContain('Body');
+    expect(getFailed(await drift(person, shorter))).toContain('Body');
   });
 });
 

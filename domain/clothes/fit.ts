@@ -1,7 +1,7 @@
 // Whether a garment fits a body, and how it differs from another one.
 import type { Body, GarmentFit, GarmentType, Item } from '../types.ts';
-import { stretchy } from './cloth.ts';
-import { slot } from './kinds.ts';
+import { isStretchy } from './cloth.ts';
+import { getSlot } from './kinds.ts';
 
 /** How much wider than the body, in cm: below `tight` it is too tight, `from` to `to` is good, above `loose` it is too wide. */
 type Band = [tight: number, from: number, to: number, loose: number];
@@ -55,7 +55,7 @@ const SHOULDER_WORDS: Record<Verdict, string> = {
   loose: 'Too wide',
 };
 
-function verdictOf(difference: number, [tight, from, to, loose]: Band): Verdict {
+function getVerdict(difference: number, [tight, from, to, loose]: Band): Verdict {
   if (difference < tight) {
     return 'tight';
   }
@@ -67,14 +67,14 @@ function verdictOf(difference: number, [tight, from, to, loose]: Band): Verdict 
   }
   return difference <= loose ? 'roomy' : 'loose';
 }
-function rowOf(
+function getRow(
   part: string,
   difference: number,
   band: Band,
   words: Record<Verdict, string>,
   fixes: Partial<Record<Verdict, string>>,
 ): FitRow {
-  const verdict = verdictOf(difference, band);
+  const verdict = getVerdict(difference, band);
   return {
     part,
     diff: Math.round(difference * 10) / 10,
@@ -107,7 +107,7 @@ function chestRow({ type, garment, body, give }: Fitting) {
   if (!garment.chest || !body.chest || !band) {
     return null;
   }
-  return rowOf('Chest', garment.chest * 2 - body.chest, stretched(band, give), WIDTH_WORDS, {
+  return getRow('Chest', garment.chest * 2 - body.chest, stretched(band, give), WIDTH_WORDS, {
     tight: 'Size up',
     roomy: 'Can be taken in',
     loose: 'Size down',
@@ -118,7 +118,7 @@ function shoulderRow({ type, garment, body }: Fitting) {
     return null;
   }
   const no = 'Not alterable';
-  return rowOf(
+  return getRow(
     'Shoulders',
     garment.shoulder - body.shoulder,
     [-2, -1, HAS_ROOMY_SHOULDERS.includes(type) ? 4 : 2, 6],
@@ -136,7 +136,7 @@ function sleeveRow({ garment, body }: Fitting) {
     0,
     ((garment.shoulder ?? body.shoulder ?? 0) - (body.shoulder ?? 0)) / 2,
   );
-  return rowOf('Sleeves', garment.sleeve! - body.arm + dropped, [-4, -1.5, 2, 4], LENGTH_WORDS, {
+  return getRow('Sleeves', garment.sleeve! - body.arm + dropped, [-4, -1.5, 2, 4], LENGTH_WORDS, {
     roomy: 'Can be shortened',
     loose: 'Can be shortened',
     tight: 'Not alterable',
@@ -148,13 +148,13 @@ function waistRow({ garment, body, isWholeBody, give }: Fitting) {
   }
   const difference = garment.waist - body.waist;
   if (isWholeBody) {
-    return rowOf('Waist', difference, stretched([0, 3, 14, 22], give), WIDTH_WORDS, {
+    return getRow('Waist', difference, stretched([0, 3, 14, 22], give), WIDTH_WORDS, {
       tight: 'Size up',
       roomy: 'Can be taken in',
       loose: 'Can be taken in',
     });
   }
-  return rowOf(
+  return getRow(
     'Waist',
     difference,
     stretched([-2, 0, 3, 6], give),
@@ -170,7 +170,7 @@ function hipRow({ type, garment, body, isWholeBody, give }: Fitting) {
   if (!garment.hip || !body.hip) {
     return null;
   }
-  return rowOf(
+  return getRow(
     'Hips',
     garment.hip - body.hip,
     stretched([-1, 2, 9, isWholeBody || type === 'skirt' ? 40 : 16], give),
@@ -182,7 +182,7 @@ function legRow({ type, garment, body }: Fitting) {
   if (!garment.inseam || garment.inseam <= 40 || !body.inseam) {
     return null;
   }
-  return rowOf(
+  return getRow(
     'Leg',
     garment.inseam - body.inseam,
     type === 'leggings' ? [-18, -12, 2, 5] : [-5, -2, 2, 4],
@@ -194,11 +194,11 @@ function giveOf(item: Measured) {
   if (item.type === 'leggings') {
     return 14;
   }
-  return stretchy(item) ? 3 : 0;
+  return isStretchy(item) ? 3 : 0;
 }
 
 /** Garment against body, in cm. What a tailor can and cannot change follows published menswear alteration limits. */
-export function fit(item: Measured, body?: Body) {
+export function checkFit(item: Measured, body?: Body) {
   if (!item.fit || !body) {
     return null;
   }
@@ -206,7 +206,7 @@ export function fit(item: Measured, body?: Body) {
     type: item.type,
     garment: item.fit,
     body,
-    isWholeBody: slot(item) === 'full',
+    isWholeBody: getSlot(item) === 'full',
     give: giveOf(item),
   };
   const rows = [chestRow, shoulderRow, sleeveRow, waistRow, hipRow, legRow]
@@ -244,7 +244,7 @@ function sizeOfDifference(difference: number) {
   return distance <= 5 ? ('noticeable' as const) : ('size' as const);
 }
 /** The better test: how does it differ from the one you own that fits best? In cm around the garment. */
-export function compare(item: Pick<Item, 'fit'>, reference?: Pick<Item, 'fit'>) {
+export function compareFit(item: Pick<Item, 'fit'>, reference?: Pick<Item, 'fit'>) {
   const [mine, theirs] = [item.fit, reference?.fit];
   if (!mine || !theirs) {
     return null;

@@ -1,12 +1,12 @@
 // Puts right an outfit that somebody chose for a day of a trip. What is right stays as it was chosen.
-import { SLOTS, slot } from '../clothes/kinds.ts';
+import { getSlot, SLOTS } from '../clothes/kinds.ts';
 import type { Lock } from '../outfits/candidates.ts';
-import type { Ctx } from '../outfits/context.ts';
-import { type Outfit, pieces, upper } from '../outfits/outfit.ts';
+import type { OutfitContext } from '../outfits/context.ts';
+import { getPieces, getUpperPiece, type Outfit } from '../outfits/outfit.ts';
 import type { Item, Slot } from '../types.ts';
 import type { Suitcase } from './packing.ts';
-import { bestFor, isFresh, isWet } from './trip-day.ts';
-import { staysAtHome } from './trip-rules.ts';
+import { getBestOutfit, isFresh, isWet } from './trip-day.ts';
+import { isLeftAtHome } from './trip-rules.ts';
 
 /** What was changed in outfits that somebody chose for a trip. worn: it needed a wash by then; wet: still drying; away: not at home or not clean in time; left: it was to stay at home; bare: something was missing. Without `to` there was nothing else. */
 export interface Fix {
@@ -18,7 +18,7 @@ export interface Fix {
 type Why = Exclude<Fix['why'], 'bare'>;
 
 function whatIsWrong(suitcase: Suitcase, item: Item, day: number): Why | null {
-  if (staysAtHome(item, suitcase.leftOut)) {
+  if (isLeftAtHome(item, suitcase.leftOut)) {
     return 'left';
   }
   if (suitcase.avail.get(item.id)!.k === 'no') {
@@ -56,14 +56,14 @@ function lockRight(outfit: Outfit, open: Set<Slot>): Lock {
   return lock;
 }
 
-export function mendOutfit(
+export function repairOutfit(
   suitcase: Suitcase,
   day: number,
-  context: Ctx,
+  context: OutfitContext,
   chosen: Outfit,
   fixes: Fix[],
 ): Outfit | null {
-  const wrong = pieces(chosen).flatMap(item => {
+  const wrong = getPieces(chosen).flatMap(item => {
     const why = whatIsWrong(suitcase, item, day);
     return why ? [{ item, why }] : [];
   });
@@ -74,13 +74,14 @@ export function mendOutfit(
   if (!wrong.length && !missing.length) {
     return chosen;
   }
-  const open = new Set([...wrong.map(({ item }) => slot(item)), ...missing]);
-  const mended = bestFor(suitcase, day, context, lockRight(chosen, open))?.o;
+  const open = new Set([...wrong.map(({ item }) => getSlot(item)), ...missing]);
+  const mended = getBestOutfit(suitcase, day, context, lockRight(chosen, open))?.o;
   if (!mended) {
     return withoutWrong(chosen, wrong, day, fixes);
   }
   for (const { item, why } of wrong) {
-    const to = mended[slot(item)] ?? (slot(item) === 'full' ? upper(mended) : undefined);
+    const to =
+      mended[getSlot(item)] ?? (getSlot(item) === 'full' ? getUpperPiece(mended) : undefined);
     if (to?.id !== item.id) {
       fixes.push({ d: day, why, item, ...(to && { to }) });
     }
@@ -102,9 +103,9 @@ function withoutWrong(
   const rest = { ...chosen };
   for (const { item, why } of wrong) {
     if (why !== 'worn') {
-      delete rest[slot(item)];
+      delete rest[getSlot(item)];
       fixes.push({ d: day, why, item });
     }
   }
-  return upper(rest) ? rest : null;
+  return getUpperPiece(rest) ? rest : null;
 }

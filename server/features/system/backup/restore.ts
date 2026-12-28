@@ -4,16 +4,16 @@ import { statfs } from 'node:fs/promises';
 import { and, eq, inArray, like, or } from 'drizzle-orm';
 import pLimit from 'p-limit';
 import type * as yauzl from 'yauzl';
-import { dayKey } from '../../../../domain/time.ts';
+import { toDayKey } from '../../../../domain/time.ts';
 import type { Settings, WearLog } from '../../../../domain/types.ts';
-import type { Dresser } from '../../../context.ts';
-import { me } from '../../../current-user.ts';
+import type { AppContext } from '../../../context.ts';
+import { getCurrentUserId } from '../../../current-user.ts';
 import type { Kinds } from '../../../database/schema/index.ts';
 import { jobs, seen, undo, wearLog } from '../../../database/schema/index.ts';
-import { keepBoard } from '../../../database/store/board.ts';
-import { id } from '../../../database/store/id.ts';
+import { storeBoard } from '../../../database/store/board.ts';
+import { createId } from '../../../database/store/id.ts';
 import type { Store } from '../../../database/store/store.ts';
-import { home } from '../../../storage/storage.ts';
+import { getUserFolder } from '../../../storage/storage.ts';
 import { restoreMemories } from '../../assistant/memory.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
@@ -42,15 +42,15 @@ interface Restored {
 }
 
 /** Only this person's things are replaced. */
-export async function restoreZip(dresser: Dresser, path: string): Promise<Restored> {
+export async function restoreZip(context: AppContext, path: string): Promise<Restored> {
   const zip = await openZip(path);
   try {
     const files = await listFiles(zip);
     const backup = await readData(zip, files.data);
-    await checkRoom(dresser, files.bytes);
+    await checkRoom(context, files.bytes);
     await checkPictures(zip, backup.media, files.pictures);
-    const safety = await copyDatabase(dresser, safetyCopyName());
-    await switchOver(dresser, zip, backup, files.pictures);
+    const safety = await copyDatabase(context, safetyCopyName());
+    await switchOver(context, zip, backup, files.pictures);
     return {
       items: backup.docs.item.length,
       pictures: backup.media.length,
@@ -64,9 +64,9 @@ export async function restoreZip(dresser: Dresser, path: string): Promise<Restor
 }
 
 const safetyCopyName = () =>
-  `before-restore-${dayKey()}-${id().replace(/[-_]/g, 'x').slice(0, 5)}.db`;
+  `before-restore-${toDayKey()}-${createId().replace(/[-_]/g, 'x').slice(0, 5)}.db`;
 
-async function checkRoom({ media: { files } }: Dresser, bytes: number) {
+async function checkRoom({ media: { files } }: AppContext, bytes: number) {
   if (files.kind !== 'disk') {
     return;
   }
@@ -77,19 +77,19 @@ async function checkRoom({ media: { files } }: Dresser, bytes: number) {
 }
 
 async function switchOver(
-  dresser: Dresser,
+  context: AppContext,
   zip: yauzl.ZipFile,
   backup: Backup,
   pictures: BackupFiles['pictures'],
 ) {
-  const { files } = dresser.media;
+  const { files } = context.media;
   const added: string[] = [];
   try {
-    await addPictures(dresser, zip, backup.media, pictures, added);
-    dresser.store.change(() => replaceEverything(dresser, backup));
+    await addPictures(context, zip, backup.media, pictures, added);
+    context.store.change(() => replaceEverything(context, backup));
   } catch (error) {
     if (added.length) {
-      await files.remove(added).catch(problem => dresser.log.error(problem));
+      await files.remove(added).catch(problem => context.log.error(problem));
     }
     throw error;
   }
@@ -97,18 +97,18 @@ async function switchOver(
 
 /** Names are unique and pictures never change, so adding files is invisible until the rows appear. What is new is written down in `added`, to be taken away again when something fails. */
 async function addPictures(
-  { media }: Dresser,
+  { media }: AppContext,
   zip: yauzl.ZipFile,
   rows: Backup['media'],
   pictures: BackupFiles['pictures'],
   added: string[],
 ) {
-  const stored = await media.files.list(home(me()) + 'media/');
+  const stored = await media.files.list(getUserFolder(getCurrentUserId()) + 'media/');
   const bytesOf = new Map(stored.map(file => [file.key, file.bytes]));
-  const missing = rows.filter(row => bytesOf.get(media.key(row)) !== row.bytes);
+  const missing = rows.filter(row => bytesOf.get(media.getKey(row)) !== row.bytes);
   const limit = pLimit(PICTURES_AT_A_TIME);
   const add = async (row: Backup['media'][number]) => {
-    const key = media.key(row);
+    const key = media.getKey(row);
     const picture = await readEntry(zip, pictures.get(row.id)!);
     if (!bytesOf.has(key)) {
       added.push(key);
@@ -124,24 +124,24 @@ async function addPictures(
 }
 
 /* ---------- the switch, inside one change ---------- */
-function replaceEverything(dresser: Dresser, backup: Backup) {
-  const { store, media } = dresser;
+function replaceEverything(context: AppContext, backup: Backup) {
+  const { store, media } = context;
   replaceRecords(store, backup.docs);
   replaceSettings(store, backup.settings);
-  store.setKv('day', backup.day ?? null);
-  store.setKv('again', backup.again ?? null);
-  store.setKv('skips', backup.skips ?? null);
-  store.setKv('homeAt', backup.homeAt ?? null);
-  replaceWhatWasLearned(dresser, backup);
-  store.setKv('machine', readyMachine(backup.machine));
-  store.setKv('dryer', readyMachine(backup.dryer));
-  store.setKv('forecast', null);
+  store.setValue('day', backup.day ?? null);
+  store.setValue('again', backup.again ?? null);
+  store.setValue('skips', backup.skips ?? null);
+  store.setValue('homeAt', backup.homeAt ?? null);
+  replaceWhatWasLearned(context, backup);
+  store.setValue('machine', readyMachine(backup.machine));
+  store.setValue('dryer', readyMachine(backup.dryer));
+  store.setValue('forecast', null);
   replaceWearLog(store, backup.log);
-  for (const row of media.rows()) {
-    media.forget(row.id);
+  for (const row of media.getRows()) {
+    media.deleteRow(row.id);
   }
   for (const row of backup.media) {
-    media.add(row);
+    media.addRow(row);
   }
   addSeen(store, backup.seen);
   dropWhatWaits(store);
@@ -149,18 +149,18 @@ function replaceEverything(dresser: Dresser, backup: Backup) {
 
 function replaceRecords(store: Store, records: Backup['docs']) {
   for (const kind of KINDS) {
-    for (const record of store.all(kind)) {
-      store.del(kind, record.id);
+    for (const record of store.getAll(kind)) {
+      store.delete(kind, record.id);
     }
     for (const record of records[kind]) {
-      store.put(kind, record as unknown as Kinds[typeof kind]);
+      store.save(kind, record as unknown as Kinds[typeof kind]);
     }
   }
 }
 
 function replaceSettings(store: Store, settings: Backup['settings']) {
-  const { calendars, ntfy } = store.kv<Partial<Settings>>('settings') ?? {};
-  store.setKv('settings', {
+  const { calendars, ntfy } = store.getValue<Partial<Settings>>('settings') ?? {};
+  store.setValue('settings', {
     ...settings,
     // never from a file: Dresser sends to these
     calendars: undefined,
@@ -173,21 +173,21 @@ function replaceSettings(store: Store, settings: Backup['settings']) {
 
 /** A backup from before they were in it says nothing about them. */
 function replaceWhatWasLearned(
-  dresser: Dresser,
+  context: AppContext,
   { findsStyle, forgotten, board, memories }: Backup,
 ) {
   if (findsStyle !== undefined) {
-    dresser.store.setKv(STYLE, findsStyle);
+    context.store.setValue(STYLE, findsStyle);
   }
   if (forgotten !== undefined) {
-    dresser.store.setKv(FORGOTTEN, forgotten);
+    context.store.setValue(FORGOTTEN, forgotten);
   }
   if (board !== undefined) {
     // read again when it is next due, and only what is new
-    keepBoard(dresser.store, board && { ...board, reading: undefined });
+    storeBoard(context.store, board && { ...board, reading: undefined });
   }
   if (memories) {
-    restoreMemories(dresser, memories);
+    restoreMemories(context, memories);
   }
 }
 
@@ -209,7 +209,7 @@ function readyMachine(machine: Backup['machine']) {
 }
 
 function replaceWearLog(store: Store, log: Backup['log']) {
-  store.db.delete(wearLog).where(eq(wearLog.userId, me())).run();
+  store.db.delete(wearLog).where(eq(wearLog.userId, getCurrentUserId())).run();
   for (const entry of log) {
     store.addLog(entry as WearLog);
   }
@@ -217,15 +217,15 @@ function replaceWearLog(store: Store, log: Backup['log']) {
 
 function addSeen({ db }: Store, handled: Backup['seen']) {
   for (const [key, at] of handled) {
-    db.insert(seen).values({ userId: me(), key, at }).onConflictDoNothing().run();
+    db.insert(seen).values({ userId: getCurrentUserId(), key, at }).onConflictDoNothing().run();
   }
 }
 
 /** Undo and queued work are about things that are not there any more. */
 function dropWhatWaits({ db }: Store) {
-  db.delete(undo).where(eq(undo.userId, me())).run();
+  db.delete(undo).where(eq(undo.userId, getCurrentUserId())).run();
   const isAboutThings = or(like(jobs.kind, 'draft.%'), inArray(jobs.kind, ['flatlay', 'tryon']));
   db.delete(jobs)
-    .where(and(eq(jobs.userId, me()), eq(jobs.state, 'queued'), isAboutThings))
+    .where(and(eq(jobs.userId, getCurrentUserId()), eq(jobs.state, 'queued'), isAboutThings))
     .run();
 }

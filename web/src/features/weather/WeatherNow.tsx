@@ -4,7 +4,7 @@ import { type Hour } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { TownSheet } from '../you/settings/TownSheet.tsx';
 import {
   formatDegrees,
@@ -62,8 +62,8 @@ function CurrentFacts({ current, today }: { current: Forecast['now']; today?: Da
     ['Feels like', formatDegrees(current.feels)],
     ['Wind', current.wind === undefined ? undefined : `${current.wind} km/h`],
     ['Humidity', current.humidity === undefined ? undefined : `${current.humidity}%`],
-    ['Sunrise', today?.sunrise ? time(today.sunrise) : undefined],
-    ['Sunset', today?.sunset ? time(today.sunset) : undefined],
+    ['Sunrise', today?.sunrise ? formatTimeOfDay(today.sunrise) : undefined],
+    ['Sunset', today?.sunset ? formatTimeOfDay(today.sunset) : undefined],
   ];
   return (
     <dl className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-5">

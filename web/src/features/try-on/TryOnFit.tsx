@@ -1,19 +1,19 @@
 import type { Item, TryOn } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { cap as startWithCapital } from '../../lib/words.ts';
+import { capitalise as startWithCapital } from '../../lib/words.ts';
 import { describeFit } from '../fit/fit-note.ts';
 import { VerdictIcon } from '../fit/Verdict.tsx';
 
 function FitOfPiece({ item }: { item: Item }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const note = describeFit(item, state);
   return (
     <li>
       <a
-        href={`${linkToGarment(item)}/fit`}
+        href={`${getGarmentLink(item)}/fit`}
         className="flex min-h-[67px] items-center gap-3 py-1.5 no-underline"
       >
         <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" />

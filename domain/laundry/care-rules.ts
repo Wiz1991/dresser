@@ -22,7 +22,7 @@ export const hasRule = (item: Pick<Item, 'careRules'>, rule: CareRule) =>
   !!item.careRules?.includes(rule);
 
 /** The label says its colour comes off on other things. "Separately or with like colours" is about dye too. */
-export const labelSaysDyeRuns = (item: Pick<Item, 'careRules'>) =>
+export const labelWarnsOfDye = (item: Pick<Item, 'careRules'>) =>
   hasRule(item, 'dye-runs') || hasRule(item, 'like-colours') || hasRule(item, 'alone');
 
 /** Nothing else may be in the drum. A label that also allows like colours does not ask for that. */

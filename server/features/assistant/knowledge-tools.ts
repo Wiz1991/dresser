@@ -1,61 +1,69 @@
 // Looks things up for an answer: a garment, the laundry, the machine and its manual, what was worn, the person, what they want. Nothing here changes anything.
 
 import { z } from 'zod';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { lookOf } from '../../../domain/clothes/names.ts';
-import { OCC } from '../../../domain/clothes/occasions.ts';
-import { Fail } from '../../../domain/fail.ts';
-import { where } from '../../../domain/laundry/availability.ts';
-import { care } from '../../../domain/laundry/care.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { describeLook } from '../../../domain/clothes/names.ts';
+import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { getLocation } from '../../../domain/laundry/availability.ts';
+import { getCareRules } from '../../../domain/laundry/care.ts';
 import { CARE_RULES } from '../../../domain/laundry/care-rules.ts';
-import { wearsAgain } from '../../../domain/planning/trip-rules.ts';
-import { profileInWords } from '../../../domain/stylist/profile.ts';
-import { clock, DAY, dayKey } from '../../../domain/time.ts';
+import { describeWearDays } from '../../../domain/planning/trip-rules.ts';
+import { describeProfile } from '../../../domain/stylist/profile.ts';
+import { DAY, formatClock, toDayKey } from '../../../domain/time.ts';
 import { type Item, type State } from '../../../domain/types.ts';
 import { askManual } from '../laundry/manual-pages.ts';
-import { describeItem, placeOf } from './garment-facts.ts';
+import { describeItem, describeLocation } from './garment-facts.ts';
 import { describeLaundry, describeMachine } from './laundry-facts.ts';
-import { type Kit, make, nil, short, state, type Turn, text } from './turn.ts';
+import {
+  createTool,
+  formatShortDate,
+  getCurrentState,
+  type Kit,
+  optional,
+  optionalText,
+  type Turn,
+} from './turn.ts';
 
 // What the app knows about single garments, what was worn, the person and what they want to buy, in the words the assistant works with.
 
 const MOST_DAYS_WORN = 40;
 const nameOf = (state: State, id: string) =>
   state.items.find(item => item.id === id)?.name.slice(0, 60);
-const namesOf = (state: State, ids: string[]) => ids.flatMap(id => nameOf(state, id) ?? []);
-const moment = (time: number) => `${short(time)} ${clock(time)}`;
+const getNames = (state: State, ids: string[]) => ids.flatMap(id => nameOf(state, id) ?? []);
+const moment = (time: number) => `${formatShortDate(time)} ${formatClock(time)}`;
 
 const describePurchase = (item: Item) => ({
   ...(item.store && { shop: item.store.slice(0, 60) }),
   ...(item.price !== undefined && { paid: `${item.price} ${item.currency ?? ''}`.trim() }),
-  ...(item.bought && { bought: dayKey(item.bought) }),
+  ...(item.bought && { bought: toDayKey(item.bought) }),
 });
 const describeWear = (item: Item) => ({
   worn_in_all: item.total,
   worn_since_wash: item.wears,
-  ...(item.last && { last_worn: dayKey(item.last) }),
+  ...(item.last && { last_worn: toDayKey(item.last) }),
 });
 
 /** Everything on file about one garment. */
 function describeWhole(state: State, item: Item) {
-  const place = where(item, state.now, state.settings);
+  const place = getLocation(item, state.now, state.settings);
   const judged = state.advice?.pieces?.find(piece => piece.id === item.id);
   return {
     ...describeItem(item),
-    look: lookOf(item).slice(0, 300),
+    look: describeLook(item).slice(0, 300),
     size: item.size || 'unknown',
     ...(judged && {
       a_stylist_said: { suits_them: judged.works, why: judged.text.slice(0, 300) },
     }),
     ...(item.fit && { measurements_and_fit: item.fit }),
     material: item.comp.map(({ pct, fibre }) => `${pct}% ${fibre}`).join(', ') || 'unknown',
-    how_to_wash: { ...care(item), from_its_label: !!item.care },
+    how_to_wash: { ...getCareRules(item), from_its_label: !!item.care },
     ...(item.careRules?.length && {
       its_label_also_says: item.careRules.map(rule => CARE_RULES[rule]),
     }),
     ...(item.origin && { made_in: item.origin.slice(0, 40) }),
-    can_be_worn: wearsAgain(item),
-    now: placeOf(state, item),
+    can_be_worn: describeWearDays(item),
+    now: describeLocation(state, item),
     ...(place.ready && { ready: moment(place.ready) }),
     ...describeWear(item),
     ...describePurchase(item),
@@ -71,9 +79,9 @@ function describeWorn(state: State, days: number, itemId?: string) {
   return {
     kept_for: '60 days',
     worn: lines.slice(0, MOST_DAYS_WORN).map(entry => ({
-      date: short(entry.at),
-      style: OCC[entry.occ].label,
-      garments: namesOf(state, entry.ids),
+      date: formatShortDate(entry.at),
+      style: OCCASION_INFO[entry.occ].label,
+      garments: getNames(state, entry.ids),
       ...(entry.feel && { felt: entry.feel }),
       ...(entry.like && { liked: entry.like > 0 }),
     })),
@@ -86,14 +94,14 @@ function describePerson(state: State) {
   const { refs, ...measurements } = settings.body;
   const kinds = Object.groupBy(
     state.items.filter(item => !item.home),
-    item => slot(item),
+    item => getSlot(item),
   );
   return {
     sizes: settings.sizes,
     measurements_cm: measurements,
-    pieces_that_fit_best: namesOf(state, Object.values(refs ?? {}).filter(Boolean) as string[]),
-    style_profile: profileInWords(state) || 'nothing is known yet',
-    usually_at_home: namesOf(state, settings.homeSet),
+    pieces_that_fit_best: getNames(state, Object.values(refs ?? {}).filter(Boolean) as string[]),
+    style_profile: describeProfile(state) || 'nothing is known yet',
+    usually_at_home: getNames(state, settings.homeSet),
     wash_days: settings.washDays.map(day =>
       new Date(2023, 0, 1 + day).toLocaleDateString('en-GB', { weekday: 'long' }),
     ),
@@ -122,7 +130,7 @@ const describeWanted = (state: State) => ({
     })),
 });
 
-const WhichMachine = nil(z.enum(['machine', 'dryer'])).describe(
+const WhichMachine = optional(z.enum(['machine', 'dryer'])).describe(
   'machine: the washing machine, and what is meant when they do not say',
 );
 const MISSING = {
@@ -132,26 +140,28 @@ const MISSING = {
 };
 
 const garmentDetails = (turn: Turn) =>
-  make(
+  createTool(
     turn,
     'Everything on file about garments whose ids you know: material, care, size and fit, price, where it is, when it was worn.',
-    z.object({ ids: z.array(text(60)).min(1).max(8) }),
+    z.object({ ids: z.array(optionalText(60)).min(1).max(8) }),
     ({ ids }) => {
-      const now = state(turn);
+      const now = getCurrentState(turn);
       const items = now.items.filter(item => ids.includes(item.id));
       if (!items.length) {
-        throw new Fail(404, 'not_found', 'That is not in the wardrobe.');
+        throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
       }
       return { garments: items.map(item => describeWhole(now, item)) };
     },
   );
 
 const machineManual = (turn: Turn) =>
-  make(
+  createTool(
     turn,
     'Look something up in the manual of their own machine: an error code, a symbol, the drawer, cleaning the filter, a programme. Answers with the pages that speak about it. Tell them the page number.',
     z.object({
-      question: text(200).describe('The words that stand on the page: "E18 drain pump filter"'),
+      question: optionalText(200).describe(
+        'The words that stand on the page: "E18 drain pump filter"',
+      ),
       which: WhichMachine,
     }),
     async ({ question, which }) => {
@@ -161,40 +171,40 @@ const machineManual = (turn: Turn) =>
     },
   );
 
-export const knowledgeKit: Kit = turn => ({
+export const createKnowledgeTools: Kit = turn => ({
   garment_details: garmentDetails(turn),
-  laundry: make(
+  laundry: createTool(
     turn,
     'The laundry: the loads that wait and what is in each, what to select on the machine and how to dry it, what is running, and what has to be washed by when.',
     z.object({}),
     () => {
       turn.step('Checking the laundry');
-      return describeLaundry(state(turn));
+      return describeLaundry(getCurrentState(turn));
     },
   ),
-  machine: make(
+  machine: createTool(
     turn,
     'Their own washing machine or dryer: every programme with temperatures, spin, load and time, the drawer and the warnings from the manual.',
     z.object({ which: WhichMachine }),
-    ({ which }) => describeMachine(state(turn), which ?? 'machine'),
+    ({ which }) => describeMachine(getCurrentState(turn), which ?? 'machine'),
   ),
   machine_manual: machineManual(turn),
-  worn_before: make(
+  worn_before: createTool(
     turn,
     'What was worn on which day, up to 60 days back. With an id only the days of that garment.',
-    z.object({ days: z.number().int().min(1).max(60), garment: nil(text(60)) }),
-    ({ days, garment }) => describeWorn(state(turn), days, garment ?? undefined),
+    z.object({ days: z.number().int().min(1).max(60), garment: optional(optionalText(60)) }),
+    ({ days, garment }) => describeWorn(getCurrentState(turn), days, garment ?? undefined),
   ),
-  about_me: make(
+  about_me: createTool(
     turn,
     'The person: their style profile (what they like and never wear, build, colouring, what suits them), sizes, measurements, home clothes and wash days.',
     z.object({}),
-    () => describePerson(state(turn)),
+    () => describePerson(getCurrentState(turn)),
   ),
-  wanted: make(
+  wanted: createTool(
     turn,
     'What they want to buy: prices being watched and saved finds.',
     z.object({}),
-    () => describeWanted(state(turn)),
+    () => describeWanted(getCurrentState(turn)),
   ),
 });

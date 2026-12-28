@@ -5,9 +5,9 @@ import { SidePanel, type SidePanelProps } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SheetInPlace } from '../../components/ui/Sheet.tsx';
-import { tryOn } from '../../lib/route.ts';
+import { openTryOn } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able, statusText, wornNote } from '../../lib/words.ts';
+import { getStatusText, getWornNote, hasAbility } from '../../lib/words.ts';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, type Look } from './looks.ts';
 import { NameOutfitSheet } from './NameOutfitSheet.tsx';
@@ -24,10 +24,10 @@ function WearButton({
   missing: Item[];
   onWorn: () => void;
 }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const wear = async () => {
     const ids = look.items.map(item => item.id);
-    if (await act('POST', '/api/wear', { ids, occ: look.occ }, 'Wearing')) {
+    if (await submitChange('POST', '/api/wear', { ids, occ: look.occ }, 'Wearing')) {
       onWorn();
     }
   };
@@ -55,10 +55,10 @@ interface SavedOutfitButtonsProps {
   onDeleted?: () => void;
 }
 function SavedOutfitButtons({ saved, onChange, onRename, onDeleted }: SavedOutfitButtonsProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const remove = async () => {
     const url = `/api/outfits/${encodeURIComponent(saved.id)}`;
-    if (await act('DELETE', url, undefined, 'Deleted')) {
+    if (await submitChange('DELETE', url, undefined, 'Deleted')) {
       onDeleted?.();
     }
   };
@@ -82,7 +82,7 @@ function SavedOutfitButtons({ saved, onChange, onRename, onDeleted }: SavedOutfi
 
 /** Other pieces in a saved outfit, more or fewer of them. */
 function ChangeOutfitSheet({ saved, close }: { saved: SavedOutfit; close: () => void }) {
-  const { s: state, act, byId } = useApp();
+  const { state: state, submitChange, getItem } = useApp();
   const url = `/api/outfits/${encodeURIComponent(saved.id)}`;
   return (
     // there is more room for it than beside the list
@@ -91,10 +91,10 @@ function ChangeOutfitSheet({ saved, close }: { saved: SavedOutfit; close: () => 
         title={`Change ${saved.name}`}
         items={state.items.filter(item => item.status !== 'away' || saved.ids.includes(item.id))}
         // a piece that was deleted since is still in the list of the outfit
-        chosen={saved.ids.filter(byId)}
+        chosen={saved.ids.filter(getItem)}
         action="Save"
         atLeast={2}
-        onSave={ids => act('PATCH', url, { ids }, 'Saved')}
+        onSave={ids => submitChange('PATCH', url, { ids }, 'Saved')}
         close={close}
       />
     </SheetInPlace>
@@ -114,7 +114,7 @@ export function LookActions({
   close,
   onDeleted,
 }: LookBodyProps & { missing: Item[] }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [isNaming, setIsNaming] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
   const { items, saved } = look;
@@ -124,8 +124,8 @@ export function LookActions({
         <WearButton look={look} missing={missing} onWorn={close} />
         {/* three in a row, four in two rows */}
         <div className="flex flex-wrap gap-2 *:grow has-[>:nth-child(4)]:*:basis-[40%]">
-          {able(state, 'tryon') && (
-            <Button variant="outline" href={tryOn(items)}>
+          {hasAbility(state, 'tryon') && (
+            <Button variant="outline" href={openTryOn(items)}>
               <Icon name="person" size={18} />
               Try on
             </Button>
@@ -152,7 +152,7 @@ export function LookActions({
 
 /** What to do with a whole outfit, and its pieces. */
 export function LookBody({ look, close, onDeleted }: LookBodyProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { items } = look;
   const missing = findNotReady(items, state);
   const isMissing = (item: Item) => missing.includes(item);
@@ -164,7 +164,7 @@ export function LookBody({ look, close, onDeleted }: LookBodyProps) {
         items={items}
         isFaded={isMissing}
         describe={item =>
-          isMissing(item) ? statusText(item, state.settings) : wornNote(item, state)
+          isMissing(item) ? getStatusText(item, state.settings) : getWornNote(item, state)
         }
       />
     </>

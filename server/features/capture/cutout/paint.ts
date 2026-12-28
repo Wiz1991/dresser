@@ -11,7 +11,7 @@ interface ClothAround {
 }
 
 /** RGBA. `gains` holds a table for each colour that takes out the tint of the light. */
-export function paint(
+export function paintCutout(
   rgb: Uint8Array,
   alpha: Float32Array,
   width: number,

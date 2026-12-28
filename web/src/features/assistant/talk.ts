@@ -1,7 +1,7 @@
 // A conversation out loud. A tap starts it; from then on it goes on by itself: it listens, answers with a voice, and listens again, until nobody says anything. Nothing of it needs the screen.
 import { getAssistant, sendMessage, updateAssistant, useAssistant } from './assistant-store.ts';
 import { stopAnswer } from './conversation.ts';
-import { allowSpeaking, closeSound, playCue, setAudioSession, speaksHere } from './sound.ts';
+import { allowSpeaking, closeSound, hasSpeech, playCue, setAudioSession } from './sound.ts';
 import { finishReading, readAlong, setLanguage, startReading, stopReading } from './speaker.ts';
 import { NOTHING_HEARD } from './speech-events.ts';
 import { cancelListening, finishSentence, startListening } from './voice.ts';
@@ -41,7 +41,7 @@ useAssistant.subscribe(() => {
 
 /** Has to be called right from the tap. Without a voice, or on a silent device, it only listens once. */
 export function startTalk() {
-  if (!speaksHere()) {
+  if (!hasSpeech()) {
     updateAssistant({ isTalking: false });
     void startListening();
     return;

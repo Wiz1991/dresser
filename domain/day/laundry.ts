@@ -1,8 +1,8 @@
 // The wash basket, and loads in the machine.
-import { Fail } from '../fail.ts';
-import { where } from '../laundry/availability.ts';
-import { type LoadKey, loadOf } from '../laundry/loads.ts';
-import { type Stain, withStain } from '../laundry/stains.ts';
+import { AppError } from '../fail.ts';
+import { getLocation } from '../laundry/availability.ts';
+import { getLoad, type LoadKey } from '../laundry/loads.ts';
+import { type Stain, setStainTag } from '../laundry/stains.ts';
 import type { Item } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
@@ -20,7 +20,7 @@ interface WashStart {
   minutes?: number;
 }
 
-const emptyLoad = () => new Fail(409, 'empty', 'There is nothing in that load.');
+const emptyLoad = () => new AppError(409, 'empty', 'There is nothing in that load.');
 
 export function setBasket(store: DayStore, day: Day, { ids, on }: { ids: string[]; on: boolean }) {
   const home = day.today().findLast(outing => outing.home && !outing.end);
@@ -30,7 +30,7 @@ export function setBasket(store: DayStore, day: Day, { ids, on }: { ids: string[
       day.piece(itemId, 'basket', home.id);
       continue;
     }
-    const item = store.need('item', itemId);
+    const item = store.getOrFail('item', itemId);
     if (on ? day.isWashedSince(item) : day.isWornSince(item)) {
       continue;
     }
@@ -44,8 +44,8 @@ export function setStain(
   day: Day,
   { id, stain, basket }: { id: string; stain: Stain | null; basket?: boolean },
 ) {
-  const item = day.settle(store.need('item', id));
-  day.save({ ...item, tags: withStain(item.tags, stain) });
+  const item = day.settle(store.getOrFail('item', id));
+  day.save({ ...item, tags: setStainTag(item.tags, stain) });
   if (basket) {
     setBasket(store, day, { ids: [id], on: true });
   }
@@ -54,8 +54,8 @@ export function setStain(
 export function startWash(store: DayStore, day: Day, wash: WashStart) {
   const { ids, load, minutes, minutesAgo = 0 } = wash;
   const isInLoad = (item: Item) =>
-    ids ? ids.includes(item.id) : item.status === 'basket' && loadOf(item) === load;
-  const washed = store.all('item').filter(item => isInLoad(item) && !day.isWashedSince(item));
+    ids ? ids.includes(item.id) : item.status === 'basket' && getLoad(item) === load;
+  const washed = store.getAll('item').filter(item => isInLoad(item) && !day.isWashedSince(item));
   if (!washed.length) {
     throw emptyLoad();
   }
@@ -73,30 +73,30 @@ export function startWash(store: DayStore, day: Day, wash: WashStart) {
 /** Taken out of the machine. The clock says when a wash is over, but not whether somebody was there. Taken out early, it dries from now on. `load` is the id of the run. */
 export function emptyMachine(store: DayStore, day: Day, { load }: { load: string }) {
   const taken = store
-    .all('item')
+    .getAll('item')
     .filter(item => item.status === 'washing' && (item.load ?? String(item.washAt)) === load);
   if (!taken.length) {
     throw emptyLoad();
   }
   const now = store.now();
   for (const item of taken) {
-    if (where(item, now, store.settings()).k === 'washing') {
+    if (getLocation(item, now, store.getSettings()).k === 'washing') {
       day.save({ ...item, washMin: Math.floor((now - item.washAt!) / MINUTE) });
     }
   }
-  const emptiedBefore = (store.kv<string[]>('emptied') ?? []).filter(run => run !== load);
-  store.setKv('emptied', [...emptiedBefore, load].slice(-MOST_EMPTIED));
+  const emptiedBefore = (store.getValue<string[]>('emptied') ?? []).filter(run => run !== load);
+  store.setValue('emptied', [...emptiedBefore, load].slice(-MOST_EMPTIED));
 }
 
 export function markClean(store: DayStore, day: Day, { ids }: { ids: string[] }) {
   for (const itemId of ids) {
-    const item = store.need('item', itemId);
+    const item = store.getOrFail('item', itemId);
     if (!day.isWornSince(item)) {
       day.save({
         ...item,
         status: 'ready',
         wears: 0,
-        tags: withStain(item.tags),
+        tags: setStainTag(item.tags),
         ...NOT_IN_A_WASH,
       });
     }

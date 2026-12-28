@@ -2,21 +2,21 @@
 // Nobody dresses up for a day at home, so that is what the app assumes: the home outfit stays on, day after day, until somebody changes it or goes out.
 // Everything here writes, so it belongs inside store.change().
 
-import { slot } from '../clothes/kinds.ts';
-import { look, makesWay, outfitOf } from '../outfits/outfit.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import { createOutfit, getLookKey, mustComeOff } from '../outfits/outfit.ts';
 import { isOnTrip } from '../planning/trip-rules.ts';
-import { DAY, wday } from '../time.ts';
+import { DAY, getWardrobeDay } from '../time.ts';
 import type { Did, Occasion, Outing } from '../types.ts';
 import { type Item } from '../types.ts';
 import type { DayStore } from './day-store.ts';
-import { type Outings, outingsOf, without } from './outings.ts';
-import { type Pieces, piecesOf } from './pieces.ts';
+import { getOutings, type Outings, removeFromOutings } from './outings.ts';
+import { getPieceIds, type Pieces } from './pieces.ts';
 
 // The clothes for at home. Nobody dresses up for a day at home, so they stay on, day after day, until somebody changes them or goes out.
 
-function atHomeOf(store: DayStore, pieces: Pieces, outings: Outings) {
+function getAtHome(store: DayStore, pieces: Pieces, outings: Outings) {
   /** On a trip that is not over yet, whether or not somebody said that they are back. The screens see it the same way. */
-  const away = () => store.all('trip').some(trip => isOnTrip(trip, store.now()));
+  const away = () => store.getAll('trip').some(trip => isOnTrip(trip, store.now()));
 
   /** At home. With `ids` that is what is worn there from now on, until somebody says something else; without, the usual clothes go on again, as far as they are clean. `set`: what belongs to the home outfit, when some of it is in the laundry. */
   const home = (ids?: string[], set = ids) => {
@@ -26,7 +26,7 @@ function atHomeOf(store: DayStore, pieces: Pieces, outings: Outings) {
     outings.closeYesterday();
     if (ids) {
       for (const itemId of ids) {
-        store.need('item', itemId);
+        store.getOrFail('item', itemId);
       }
       store.setSettings({ homeSet: set! });
     }
@@ -34,8 +34,8 @@ function atHomeOf(store: DayStore, pieces: Pieces, outings: Outings) {
       // since then somebody has put on something else
       return;
     }
-    store.setKv('homeAt', store.now());
-    const clothes = ids ?? store.settings().homeSet.filter(pieces.isClean);
+    store.setValue('homeAt', store.now());
+    const clothes = ids ?? store.getSettings().homeSet.filter(pieces.isClean);
     const today = outings.today();
     const earlier = today.findLast(outing => outing.home);
     if (earlier) {
@@ -69,14 +69,16 @@ function atHomeOf(store: DayStore, pieces: Pieces, outings: Outings) {
 
   /** One more piece at home, in the place of what fills that part of the body. The rest stays, also what is in the laundry. */
   const addHome = (itemId: string) => {
-    const added = store.need('item', itemId);
-    const kept = store.settings().homeSet.filter(otherId => {
+    const added = store.getOrFail('item', itemId);
+    const stored = store.getSettings().homeSet.filter(otherId => {
       const other = store.get('item', otherId);
-      return !!other && otherId !== itemId && (slot(other) === 'base' || !makesWay(other, added));
+      return (
+        !!other && otherId !== itemId && (getSlot(other) === 'base' || !mustComeOff(other, added))
+      );
     });
     const on = outings.today().findLast(outing => outing.home && !outing.end);
-    const stillOn = kept.filter(otherId => pieces.isClean(otherId) && !on?.did[otherId]);
-    home([...stillOn, itemId], [...kept, itemId]);
+    const stillOn = stored.filter(otherId => pieces.isClean(otherId) && !on?.did[otherId]);
+    home([...stillOn, itemId], [...stored, itemId]);
   };
 
   /** Something clean of the same kind for what went into the laundry at home: rather clothes for at home, then what was not worn for the longest time. */
@@ -87,29 +89,29 @@ function atHomeOf(store: DayStore, pieces: Pieces, outings: Outings) {
       (other.wears ? 8 : 0) +
       (other.sport ? 1 : 0);
     return store
-      .all('item')
+      .getAll('item')
       .map(pieces.settle)
       .filter(
         other =>
           other.id !== item.id &&
           !worn.includes(other.id) &&
           pieces.isClean(other.id) &&
-          slot(other) === slot(item) &&
+          getSlot(other) === getSlot(item) &&
           (other.type === item.type || !!other.home),
       )
       .sort((a, b) => rank(a) - rank(b) || (a.last ?? 0) - (b.last ?? 0))[0];
   };
   /** A piece went into the laundry at home: a clean one goes on, and belongs to the home outfit from now on. */
   const replaceAtHome = (today: Outing[], outing: Outing, itemId: string) => {
-    const spare = spareFor(store.need('item', itemId), outing.ids);
+    const spare = spareFor(store.getOrFail('item', itemId), outing.ids);
     if (!spare) {
       return;
     }
     const swapIn = (ids: string[]) => ids.map(other => (other === itemId ? spare.id : other));
     outing.ids = swapIn(outing.ids);
-    outing.did = without(outing.did, itemId);
+    outing.did = removeFromOutings(outing.did, itemId);
     outings.putOn(today, outing, [spare.id]);
-    store.setSettings({ homeSet: swapIn(store.settings().homeSet) });
+    store.setSettings({ homeSet: swapIn(store.getSettings().homeSet) });
   };
 
   return { away, home, addHome, replaceAtHome };
@@ -122,35 +124,36 @@ const REMEMBERED = 60 * DAY;
 /** When each outfit was passed over, by the ids of its pieces with commas between them. */
 type Skips = Record<string, number[]>;
 
-function skipsOf(store: DayStore) {
-  const all = () => store.kv<Skips>('skips') ?? {};
-  const saveAll = (skips: Skips) => store.setKv('skips', Object.keys(skips).length ? skips : null);
-  const keyOf = (ids: string[]) =>
-    look(outfitOf(ids.flatMap(itemId => store.get('item', itemId) ?? [])));
+function getSkips(store: DayStore) {
+  const all = () => store.getValue<Skips>('skips') ?? {};
+  const saveAll = (skips: Skips) =>
+    store.setValue('skips', Object.keys(skips).length ? skips : null);
+  const getKey = (ids: string[]) =>
+    getLookKey(createOutfit(ids.flatMap(itemId => store.get('item', itemId) ?? [])));
 
   /** Passed over. The same outfit counts once a day, however often it comes round. */
   const skip = (ids: string[], now = store.now()) => {
-    const key = keyOf(ids);
+    const key = getKey(ids);
     const recent = Object.fromEntries(
       Object.entries(all()).filter(([, times]) => now - times.at(-1)! < REMEMBERED),
     );
     const times = recent[key] ?? [];
-    if (key.length > 1 && !times.some(time => wday(time) === wday(now))) {
+    if (key.length > 1 && !times.some(time => getWardrobeDay(time) === getWardrobeDay(now))) {
       saveAll({ ...recent, [key]: [...times, now].slice(-2) });
     }
   };
   /** It is worn after all. */
   const unskip = (ids: string[]) => {
-    const { [keyOf(ids)]: wasSkipped, ...others } = all();
+    const { [getKey(ids)]: wasSkipped, ...others } = all();
     if (wasSkipped) {
       saveAll(others);
     }
   };
   const forgetItems = (deleted: Set<string>) => {
     const skips = Object.entries(all());
-    const kept = skips.filter(([key]) => !key.split(',').some(itemId => deleted.has(itemId)));
-    if (kept.length < skips.length) {
-      saveAll(Object.fromEntries(kept));
+    const stored = skips.filter(([key]) => !key.split(',').some(itemId => deleted.has(itemId)));
+    if (stored.length < skips.length) {
+      saveAll(Object.fromEntries(stored));
     }
   };
   return { skip, unskip, forgetItems };
@@ -160,22 +163,22 @@ export const DID = ['again', 'worn', 'basket', 'washing'] as const;
 /** Two outfits this close together: the second one ended the first. */
 const SAME_MOMENT = 2000;
 
-export type Day = ReturnType<typeof dayOf>;
+export type Day = ReturnType<typeof getDay>;
 
-export function dayOf(store: DayStore) {
-  const pieces = piecesOf(store);
-  const outings = outingsOf(store, pieces);
-  const atHome = atHomeOf(store, pieces, outings);
-  const skips = skipsOf(store);
+export function getDay(store: DayStore) {
+  const pieces = getPieceIds(store);
+  const outings = getOutings(store, pieces);
+  const atHome = getAtHome(store, pieces, outings);
+  const skips = getSkips(store);
   const { today, saveToday, current, finish } = outings;
 
-  const wear = (ids: string[], occ: Occasion, planId?: string) => {
+  const wear = (ids: string[], occasion: Occasion, planId?: string) => {
     outings.closeYesterday();
     if (outings.isOvertaken(today())) {
-      outings.startEarlier({ ids, occ, planId });
+      outings.startEarlier({ ids, occ: occasion, planId });
     } else {
-      outings.start({ ids, occ, planId });
-      store.setKv('homeAt', null);
+      outings.start({ ids, occ: occasion, planId });
+      store.setValue('homeAt', null);
     }
     skips.unskip(ids);
   };
@@ -196,7 +199,7 @@ export function dayOf(store: DayStore) {
       Object.entries(outing.did).filter(([itemId]) => ids.includes(itemId)),
     );
     saveToday(all);
-    store.setKv('homeAt', null);
+    store.setValue('homeAt', null);
     return true;
   };
 
@@ -229,7 +232,7 @@ export function dayOf(store: DayStore) {
     all.findLast(outing => outing.ids.includes(itemId));
   /** One tap on one piece, of today's outfits or of anything else that hangs around worn. After the last one of an outfit nobody is outside any more. */
   const piece = (itemId: string, to: Did, outingId?: string) => {
-    const item = store.need('item', itemId);
+    const item = store.getOrFail('item', itemId);
     if (pieces.isWashedSince(item)) {
       return;
     }
@@ -261,7 +264,7 @@ export function dayOf(store: DayStore) {
     const all = today();
     const hasNothingToDo = all.length
       ? all.some(outings.isFromToday)
-      : atHome.away() || !store.settings().homeSet.some(pieces.isClean);
+      : atHome.away() || !store.getSettings().homeSet.some(pieces.isClean);
     if (hasNothingToDo) {
       return;
     }
@@ -281,7 +284,7 @@ export function dayOf(store: DayStore) {
       const left = all.map(outing => ({ ...outing, ids: outing.ids.filter(isLeft) }));
       saveToday(left.filter(outing => outing.ids.length));
     }
-    const { homeSet } = store.settings();
+    const { homeSet } = store.getSettings();
     if (!homeSet.every(isLeft)) {
       store.setSettings({ homeSet: homeSet.filter(isLeft) });
     }
@@ -303,12 +306,12 @@ export function dayOf(store: DayStore) {
 
 /** One piece alone is no outfit. */
 function forgetInSavedOutfits(store: DayStore, isLeft: (itemId: string) => boolean) {
-  for (const outfit of store.all('outfit')) {
+  for (const outfit of store.getAll('outfit')) {
     const ids = outfit.ids.filter(isLeft);
     if (ids.length < 2) {
-      store.del('outfit', outfit.id);
+      store.delete('outfit', outfit.id);
     } else if (ids.length < outfit.ids.length) {
-      store.put('outfit', { ...outfit, ids });
+      store.save('outfit', { ...outfit, ids });
     }
   }
 }

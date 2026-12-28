@@ -1,8 +1,8 @@
 // Lines of an order as Dresser goes on with them: only things to wear, with names in sentence case.
-import { notClothes } from '../wardrobe/kind-words.ts';
+import { isNotClothing } from '../wardrobe/kind-words.ts';
 import type { Line } from './order-types.ts';
-import { tidyName } from './product/names.ts';
-import { shopNamed } from './product/shops.ts';
+import { cleanProductName } from './product/names.ts';
+import { findShopByName } from './product/shops.ts';
 
 export interface OrderShop {
   name: string;
@@ -11,18 +11,18 @@ export interface OrderShop {
 }
 
 /** Only letters and digits, to compare words however they are written. */
-export const squash = (text = '') => text.toLowerCase().replace(/[^\p{L}\d]/gu, '');
+export const toComparableText = (text = '') => text.toLowerCase().replace(/[^\p{L}\d]/gu, '');
 
-export const wearable = (lines: Line[], shop: OrderShop) =>
-  lines.filter(line => !notClothes(line.name)).map(line => tidy(line, shop));
+export const isWearable = (lines: Line[], shop: OrderShop) =>
+  lines.filter(line => !isNotClothing(line.name)).map(line => cleanOrder(line, shop));
 
 /** Lines as they go on: only things to wear, names in sentence case. */
-export const clean = (lines: Line[], shop = '') =>
-  wearable(lines, { name: shop, own: !!shopNamed(shop)?.own });
+export const cleanLines = (lines: Line[], shop = '') =>
+  isWearable(lines, { name: shop, own: !!findShopByName(shop)?.own });
 
-export function tidy(line: Line, shop: OrderShop): Line {
+export function cleanOrder(line: Line, shop: OrderShop): Line {
   const brand = line.brand ?? (shop.own ? shop.name : undefined) ?? brandInName(line.name);
-  let name = tidyName(line.name, brand, shop.name, line.colour);
+  let name = cleanProductName(line.name, brand, shop.name, line.colour);
   if (line.colour) {
     const colour = line.colour.replace(/[^\p{L}\d ]/gu, '.');
     name = name.replace(new RegExp(`\\s+(?:in|-|–)\\s+${colour}$`, 'i'), '');
@@ -42,7 +42,7 @@ function brandInName(name: string) {
   if (asosLine) {
     return asosLine;
   }
-  const shop = shopNamed(name);
+  const shop = findShopByName(name);
   return shop?.own ? shop.name : undefined;
 }
 const isAddress = (text?: string) => !!text && /^(?:https?|cid):/i.test(text);

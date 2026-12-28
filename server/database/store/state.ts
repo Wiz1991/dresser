@@ -1,7 +1,7 @@
 // What a screen loads after every change.
 
-import { withoutOldStain } from '../../../domain/laundry/availability.ts';
-import { wearingOf } from '../../../domain/outfits/outfit.ts';
+import { removeOldStain } from '../../../domain/laundry/availability.ts';
+import { toWearing } from '../../../domain/outfits/outfit.ts';
 import { DAY } from '../../../domain/time.ts';
 import type {
   Advice,
@@ -13,9 +13,9 @@ import type {
   Settings,
   State,
 } from '../../../domain/types.ts';
-import { boardOf } from './board.ts';
+import { getBoard } from './board.ts';
 import type { Store } from './store.ts';
-import { isNoticeForTablet, itemForTablet, settingsForTablet } from './tablet-view.ts';
+import { isNoticeForTablet, toTabletItem, toTabletSettings } from './tablet-view.ts';
 
 const PLANS_STAY_FOR = 2 * DAY;
 const LOG_REACHES_BACK = 60 * DAY;
@@ -36,33 +36,33 @@ type OwnersLists = Pick<
 type ForRole = OwnersLists &
   Pick<State, 'items' | 'settings' | 'notices' | 'rates' | 'advice' | 'board'>;
 
-export function stateOf(store: Store, role: State['role']): State {
-  const unkept = new Set(store.unkept().map(item => item.id));
+export function buildState(store: Store, role: State['role']): State {
+  const unkept = new Set(store.getUntrackedItems().map(item => item.id));
   const keptOnly = (ids: string[]) => withoutThese(ids, unkept);
   const now = Date.now();
-  const stored = store.settings();
-  const items = store.all('item').map(item => withoutOldStain(item, now, stored));
+  const stored = store.getSettings();
+  const items = store.getAll('item').map(item => removeOldStain(item, now, stored));
   const settings = { ...stored, homeSet: keptOnly(stored.homeSet) };
-  const day = (store.kv<Outing[]>('day') ?? []).map(outing => ({
+  const day = (store.getValue<Outing[]>('day') ?? []).map(outing => ({
     ...outing,
     ids: keptOnly(outing.ids),
   }));
-  const machine = store.kv<Machine>('machine');
-  const dryer = store.kv<Machine>('dryer');
+  const machine = store.getValue<Machine>('machine');
+  const dryer = store.getValue<Machine>('dryer');
   return {
-    rev: store.rev(),
+    rev: store.getRevision(),
     now,
     role,
-    plans: store.all('plan').filter(plan => plan.at > now - PLANS_STAY_FOR),
-    trips: store.all('trip'),
-    skips: store.kv<Record<string, number[]>>('skips') ?? {},
+    plans: store.getAll('plan').filter(plan => plan.at > now - PLANS_STAY_FOR),
+    trips: store.getAll('trip'),
+    skips: store.getValue<Record<string, number[]>>('skips') ?? {},
     day,
-    again: keptOnly(store.kv<string[]>('again') ?? []),
-    emptied: store.kv<string[]>('emptied') ?? [],
-    wearing: wearingOf(day),
-    homeAt: store.kv<number>('homeAt'),
-    log: store.log(now - LOG_REACHES_BACK),
-    forecast: store.kv<Forecast>('forecast'),
+    again: keptOnly(store.getValue<string[]>('again') ?? []),
+    emptied: store.getValue<string[]>('emptied') ?? [],
+    wearing: toWearing(day),
+    homeAt: store.getValue<number>('homeAt'),
+    log: store.getWearLog(now - LOG_REACHES_BACK),
+    forecast: store.getValue<Forecast>('forecast'),
     ...(machine && { machine }),
     ...(dryer && { dryer }),
     ...(role === 'owner'
@@ -72,10 +72,10 @@ export function stateOf(store: Store, role: State['role']): State {
 }
 
 function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<string>): ForRole {
-  const rates = store.kv<Rates>('rates');
-  const advice = store.kv<Advice>('advice');
-  const board = boardOf(store);
-  const outfits = store.all('outfit').map(outfit => ({
+  const rates = store.getValue<Rates>('rates');
+  const advice = store.getValue<Advice>('advice');
+  const board = getBoard(store);
+  const outfits = store.getAll('outfit').map(outfit => ({
     ...outfit,
     ids: withoutThese(outfit.ids, unkept),
   }));
@@ -87,23 +87,23 @@ function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<s
     ...(advice && { advice }),
     ...(board && { board }),
     outfits: outfits.sort(newestFirst),
-    drafts: store.all('draft').sort(newestFirst),
+    drafts: store.getAll('draft').sort(newestFirst),
     deals: store
-      .all('deal')
+      .getAll('deal')
       .filter(deal => deal.state !== 'hidden')
       .sort((a, b) => b.checked - a.checked),
-    watches: store.all('watch'),
-    flatlays: store.all('flatlay').filter(flatLay => !unkept.has(flatLay.itemId)),
-    tryons: store.all('tryon').sort(newestFirst),
-    bodyPhotos: store.all('bodyphoto'),
-    integrations: store.all('integration'),
-    tablets: store.all('tablet'),
+    watches: store.getAll('watch'),
+    flatlays: store.getAll('flatlay').filter(flatLay => !unkept.has(flatLay.itemId)),
+    tryons: store.getAll('tryon').sort(newestFirst),
+    bodyPhotos: store.getAll('bodyphoto'),
+    integrations: store.getAll('integration'),
+    tablets: store.getAll('tablet'),
   };
 }
 
 const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => ({
-  items: items.map(itemForTablet),
-  settings: settingsForTablet(settings, items),
+  items: items.map(toTabletItem),
+  settings: toTabletSettings(settings, items),
   notices: newestNotices(store).filter(isNoticeForTablet),
   outfits: [],
   drafts: [],
@@ -118,5 +118,5 @@ const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => 
 
 const withoutThese = (ids: string[], left: Set<string>) =>
   left.size > 0 ? ids.filter(id => !left.has(id)) : ids;
-const newestNotices = (store: Store) => store.all('notice').sort((a, b) => b.at - a.at);
+const newestNotices = (store: Store) => store.getAll('notice').sort((a, b) => b.at - a.at);
 const newestFirst = (a: { created: number }, b: { created: number }) => b.created - a.created;

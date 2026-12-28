@@ -42,9 +42,10 @@ export const TYPES = {
   swimwear: { slot: 'base', label: 'Swimwear', after: 'laundry', clo: 0.02, dry: 8, f: 1.4 },
 } satisfies Record<string, TypeInfo>;
 /** Two kinds there once were. People wash and count their own socks and underwear, so they are not kept here: what is in the database from before stays there and is never read. Only a packing list says how many to take. */
-export const UNKEPT = ['socks', 'underwear'];
+export const UNTRACKED_TYPES = ['socks', 'underwear'];
 export const NOT_KEPT = 'Socks and underwear are not kept here.';
-export const isKept = (item?: { type?: string | null }) => !UNKEPT.includes(item?.type ?? '');
+export const isTracked = (item?: { type?: string | null }) =>
+  !UNTRACKED_TYPES.includes(item?.type ?? '');
 /** Slots drawn in an outfit, outermost first. */
 export const SLOTS: Slot[] = ['outer', 'mid', 'top', 'full', 'bottom', 'shoes', 'extra'];
 export const SLOT_NAMES: Record<Slot, string> = {
@@ -58,8 +59,8 @@ export const SLOT_NAMES: Record<Slot, string> = {
   base: 'Sleep and swim',
 };
 
-export const info = (item: Pick<Item, 'type'>) => TYPES[item.type] ?? TYPES.tee;
-export const slot = (item: Pick<Item, 'type'>) => info(item).slot;
-export const isShoe = (item: Item) => slot(item) === 'shoes';
+export const getTypeInfo = (item: Pick<Item, 'type'>) => TYPES[item.type] ?? TYPES.tee;
+export const getSlot = (item: Pick<Item, 'type'>) => getTypeInfo(item).slot;
+export const isShoe = (item: Item) => getSlot(item) === 'shoes';
 /** From 1, for sport, to 5, for a black tie. */
-export const dressy = (item: Item) => item.f ?? info(item).f;
+export const getDressiness = (item: Item) => item.f ?? getTypeInfo(item).f;

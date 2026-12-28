@@ -2,8 +2,15 @@
 import sharp from 'sharp';
 import { type Lab } from '../../../domain/clothes/lab.ts';
 import type { Pattern } from '../../../domain/types.ts';
-import { colourName } from './colour-names.ts';
-import { clothDist, deltaE, labHex, palette, type Swatch, toLab } from './colour-space.ts';
+import { getColourName } from './colour-names.ts';
+import {
+  getClothDistance,
+  getColourDifference,
+  getPalette,
+  labToHex,
+  type Swatch,
+  toLab,
+} from './colour-space.ts';
 
 // Whether a cloth is plain, striped, checked or printed, measured on small tiles of the picture.
 
@@ -225,7 +232,7 @@ export interface GarmentColour {
 const WIDTH = 400;
 
 /** From a cut-out with a transparent background. */
-export async function garmentColour(cutout: Buffer): Promise<GarmentColour> {
+export async function measureGarmentColour(cutout: Buffer): Promise<GarmentColour> {
   const { data, info } = await sharp(cutout)
     .ensureAlpha()
     .resize({ width: WIDTH })
@@ -237,7 +244,7 @@ export async function garmentColour(cutout: Buffer): Promise<GarmentColour> {
     width: WIDTH,
     height: info.height,
   };
-  const swatches = palette(cloth.lab, pixel => !!cloth.solid[pixel], 11, 6);
+  const swatches = getPalette(cloth.lab, pixel => !!cloth.solid[pixel], 11, 6);
   if (!swatches.length) {
     return { hex: '#8a8d94', name: 'grey', metrics: {} };
   }
@@ -245,13 +252,13 @@ export async function garmentColour(cutout: Buffer): Promise<GarmentColour> {
   const second = swatches
     .slice(1)
     .map(swatch => ({ share: swatch.share, lab: inTheLight(cloth, swatch) }))
-    .find(other => other.share > 0.12 && deltaE(other.lab, main) > 14);
+    .find(other => other.share > 0.12 && getColourDifference(other.lab, main) > 14);
   const { pattern, metrics } = findPattern(cloth, swatches);
   return {
-    hex: labHex(main),
-    name: colourName(main),
+    hex: labToHex(main),
+    name: getColourName(main),
     ...(second && {
-      second: { hex: labHex(second.lab), name: colourName(second.lab), share: second.share },
+      second: { hex: labToHex(second.lab), name: getColourName(second.lab), share: second.share },
     }),
     ...(pattern && { pattern }),
     metrics,
@@ -284,7 +291,7 @@ function insideOutline(rgba: Buffer, width: number, height: number) {
 function inTheLight({ lab, solid }: Cloth, swatch: Swatch): Lab {
   const brightness: number[] = [];
   for (let i = 0; i < solid.length; i += 2) {
-    if (solid[i] && clothDist(lab, swatch.lab, i * 3) < 11) {
+    if (solid[i] && getClothDistance(lab, swatch.lab, i * 3) < 11) {
       brightness.push(lab[i * 3]);
     }
   }

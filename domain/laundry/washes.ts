@@ -1,28 +1,34 @@
 // Sorts dirty clothes into washes, each on the programme that suits it.
 
-import { hsl } from '../clothes/colour.ts';
+import { getHsl } from '../clothes/colour.ts';
 import type { Action, Item, Machine } from '../types.ts';
 import { hasRule } from './care-rules.ts';
 import {
   ACTIONS,
-  actionOf,
-  clothOf,
-  gentleness,
+  getCloth,
+  getGentleness,
+  getLightness,
+  getMaxSpin,
+  getMaxTemperature,
+  getWashAction,
+  isCareUnknown,
   isDenim,
   isPale,
-  lightness,
   losesDye,
-  spinOf,
-  unknown,
-  warmestFor,
 } from './cloths.ts';
-import { drying, heatOf, splitByWeight, type Tumble } from './dryer.ts';
-import { type Group, groupsFor, keyOf, nameOf } from './groups.ts';
-import { LOADS, type LoadKey, loadOf } from './loads.ts';
-import { type Setting, safeFor, targetOf, USUAL, type Washer } from './programmes.ts';
-import { stainOf, treatmentOf } from './stains.ts';
+import { getMaxDryerHeat, planDrying, splitByWeight, type Tumble } from './dryer.ts';
+import { type Group, getGroupKey, getWashGroups, nameOf } from './groups.ts';
+import { getLoad, LOADS, type LoadKey } from './loads.ts';
+import {
+  getSafeProgrammes,
+  getTargetTemperature,
+  type Setting,
+  USUAL,
+  type Washer,
+} from './programmes.ts';
+import { getStain, getStainTreatment } from './stains.ts';
 import type { Dry } from './wash-time.ts';
-import { weigh } from './weight.ts';
+import { weighItem } from './weight.ts';
 
 // What to do to a load besides choosing the programme.
 
@@ -42,19 +48,19 @@ const ZIPS = [
   'overshirt',
   'skirt',
 ];
-const isFine = (item: Item) => ['delicate', 'silk'].includes(clothOf(item));
+const isFine = (item: Item) => ['delicate', 'silk'].includes(getCloth(item));
 
 const TIPS: [string, (item: Item) => boolean][] = [
   // a tag of their own, which does not say what made it
-  ['Treat stain', item => !stainOf(item) && item.tags.some(tag => /\bstain/i.test(tag))],
+  ['Treat stain', item => !getStain(item) && item.tags.some(tag => /\bstain/i.test(tag))],
   [
     'Inside out',
     item =>
       hasRule(item, 'inside-out') ||
       isDenim(item) ||
       item.pattern === 'print' ||
-      lightness(item) < 0.35 ||
-      clothOf(item) === 'wool',
+      getLightness(item) < 0.35 ||
+      getCloth(item) === 'wool',
   ],
   ['Zips closed', item => hasRule(item, 'fasten') || ZIPS.includes(item.type)],
   ['Mesh bag', item => hasRule(item, 'wash-bag') || isFine(item) || item.type === 'swimwear'],
@@ -62,8 +68,8 @@ const TIPS: [string, (item: Item) => boolean][] = [
 /** What each stain needs, one tip for the pieces that need the same. */
 function stainTips(items: Item[]): Tip[] {
   const stained = items.flatMap(item => {
-    const stain = stainOf(item);
-    return stain ? [{ id: item.id, text: treatmentOf(item, stain) }] : [];
+    const stain = getStain(item);
+    return stain ? [{ id: item.id, text: getStainTreatment(item, stain) }] : [];
   });
   return [...Map.groupBy(stained, ({ text }) => text)].map(([text, pieces]) => ({
     text,
@@ -77,7 +83,7 @@ function tipsFor(items: Item[], setting?: Setting): Tip[] {
   })).filter(tip => tip.ids.length);
   const tips = [...stainTips(items), ...general];
   const hatesSoftener = (item: Item) =>
-    item.sport || ['outdoor', 'down'].includes(clothOf(item)) || hasRule(item, 'no-softener');
+    item.sport || ['outdoor', 'down'].includes(getCloth(item)) || hasRule(item, 'no-softener');
   if (items.some(hatesSoftener) || setting?.programme.softener === false) {
     tips.push({ text: 'No softener' });
   }
@@ -85,7 +91,7 @@ function tipsFor(items: Item[], setting?: Setting): Tip[] {
 }
 
 function detergentFor(items: Item[]): string {
-  const cloths = new Set(items.map(clothOf));
+  const cloths = new Set(items.map(getCloth));
   if (cloths.has('wool') || cloths.has('silk')) {
     return 'Wool and silk detergent';
   }
@@ -96,14 +102,14 @@ function detergentFor(items: Item[]): string {
     return 'Liquid detergent';
   }
   const isWhite = items.every(
-    item => lightness(item) > 0.88 && hsl(item.hex).s < 0.3 && item.pattern === 'plain',
+    item => getLightness(item) > 0.88 && getHsl(item.hex).s < 0.3 && item.pattern === 'plain',
   );
   return isWhite && items.every(item => item.care?.bleach) ? 'White detergent' : 'Colour detergent';
 }
 
 /** Why nothing on this machine is safe for it. */
 function noProgrammeText(items: Item[]): string {
-  const cloths = new Set(items.map(clothOf));
+  const cloths = new Set(items.map(getCloth));
   if (cloths.has('wool')) {
     return 'No wool programme on this machine';
   }
@@ -116,7 +122,7 @@ function noProgrammeText(items: Item[]): string {
   if (cloths.has('outdoor')) {
     return 'No programme for rainwear on this machine';
   }
-  return `No programme this gentle at ${Math.min(...items.map(warmestFor))}° or cooler`;
+  return `No programme this gentle at ${Math.min(...items.map(getMaxTemperature))}° or cooler`;
 }
 
 /** Dye could run: which pieces to leave out, the smaller side. */
@@ -173,7 +179,7 @@ interface Equipment {
   isOnFile: boolean;
   dryer?: Dry;
 }
-function equipmentOf(machine?: Machine | null, dryer?: Dry): Equipment {
+function getEquipment(machine?: Machine | null, dryer?: Dry): Equipment {
   const isOnFile = !!machine?.programmes.some(programme => programme.use === 'wash');
   return { washer: isOnFile ? machine! : USUAL, isOnFile, dryer };
 }
@@ -184,26 +190,26 @@ const isByHand = (key: LoadKey) => (BY_HAND as readonly LoadKey[]).includes(key)
 const USUAL_KG = 4;
 
 /** Sorts everything into washes: what is safe together, on the programme that suits it. Pieces keep the order they come in, so the urgent ones go first when a load has to be split. */
-export function washes(items: Item[], machine?: Machine | null, dryer?: Dry): Wash[] {
-  const equipment = equipmentOf(machine, dryer);
+export function sortIntoWashes(items: Item[], machine?: Machine | null, dryer?: Dry): Wash[] {
+  const equipment = getEquipment(machine, dryer);
   const { washer } = equipment;
-  const inDrum = items.filter(item => !isByHand(loadOf(item)));
-  const groups = groupsFor(inDrum, washer);
+  const inDrum = items.filter(item => !isByHand(getLoad(item)));
+  const groups = getWashGroups(inDrum, washer);
   const loads = groups.flatMap(group => {
     const name = nameOf(group, groups);
     const ordered = inDrum.filter(item => group.items.includes(item));
     // too heavy for one go: as many as fit, then the rest
-    const parts = splitByWeight(ordered, safeFor(washer, group.items)[0]?.max);
+    const parts = splitByWeight(ordered, getSafeProgrammes(washer, group.items)[0]?.max);
     return parts.map((part, index) => {
       const numbered = parts.length > 1 ? `${name} ${index + 1}` : name;
-      return washOf(group, part, equipment, numbered, index);
+      return getWash(group, part, equipment, numbered, index);
     });
   });
   numberSameNames(loads);
   const others = BY_HAND.map(key =>
     withoutDrum(
       key,
-      items.filter(item => loadOf(item) === key),
+      items.filter(item => getLoad(item) === key),
       equipment,
     ),
   );
@@ -232,30 +238,30 @@ function withoutDrum(
     k: key,
     name: LOADS[key].name,
     items,
-    kg: weigh(items),
+    kg: weighItem(items),
     fill: null,
     tips: stainTips(items),
     tumble: [],
     hang: [],
     flat: [],
-    blind: items.filter(unknown),
+    blind: items.filter(isCareUnknown),
     dye: [],
   };
   if (key !== 'hand') {
     return wash;
   }
-  const also = isOnFile && items.length ? safeFor(washer, items, true)[0] : undefined;
+  const also = isOnFile && items.length ? getSafeProgrammes(washer, items, true)[0] : undefined;
   return {
     ...wash,
-    ...drying(items, dryer),
-    temp: Math.min(30, ...items.map(warmestFor)),
+    ...planDrying(items, dryer),
+    temp: Math.min(30, ...items.map(getMaxTemperature)),
     detergent: 'Gentle detergent',
     ...(also && { also }),
   };
 }
 
 /** One load of a group. `index`: which part of it, when it is too heavy for one go. */
-function washOf(
+function getWash(
   group: Group,
   items: Item[],
   equipment: Equipment,
@@ -264,27 +270,30 @@ function washOf(
 ): Wash {
   const { cls, shade, alone } = group;
   const { washer, isOnFile, dryer } = equipment;
-  const setting = safeFor(washer, items).at(0);
-  const kg = weigh(items);
-  const temp = setting?.temp ?? targetOf(items);
-  const strictest = [...items].sort((one, other) => warmestFor(one) - warmestFor(other))[0];
+  const setting = getSafeProgrammes(washer, items).at(0);
+  const kg = weighItem(items);
+  const temp = setting?.temp ?? getTargetTemperature(items);
+  const strictest = [...items].sort(
+    (one, other) => getMaxTemperature(one) - getMaxTemperature(other),
+  )[0];
   const isLimited =
-    temp <= warmestFor(strictest) && items.some(item => warmestFor(item) > warmestFor(strictest));
-  const dried = drying(items, dryer);
+    temp <= getMaxTemperature(strictest) &&
+    items.some(item => getMaxTemperature(item) > getMaxTemperature(strictest));
+  const dried = planDrying(items, dryer);
   const canAllTumble = !!dryer?.dryer && !dried.hang.length && !dried.flat.length;
   const both = isOnFile && canAllTumble ? washAndDry(items, kg, washer) : undefined;
   return {
     id: `${cls}-${shade}${alone ? `-${alone}` : ''}${index ? `-${index + 1}` : ''}`,
     cls,
     shade,
-    k: keyOf({ ...group, items }),
+    k: getGroupKey({ ...group, items }),
     name,
     items,
     kg,
     fill: kg / (setting?.max || USUAL_KG),
     temp,
-    spin: spinOf(items),
-    action: ACTIONS[Math.max(...items.map(item => gentleness(actionOf(item))))],
+    spin: getMaxSpin(items),
+    action: ACTIONS[Math.max(...items.map(item => getGentleness(getWashAction(item))))],
     ...(isOnFile && setting && { set: setting, check: hasUnsureFigure(setting) }),
     ...(isOnFile && !setting && { none: noProgrammeText(items) }),
     ...(isLimited && { because: strictest }),
@@ -292,7 +301,7 @@ function washOf(
     tips: tipsFor(items, setting),
     ...dried,
     ...(both && { both }),
-    blind: items.filter(unknown),
+    blind: items.filter(isCareUnknown),
     dye: dyeRiskIn(items),
   };
 }
@@ -300,24 +309,24 @@ const hasUnsureFigure = ({ programme }: Setting) =>
   programme.unsure.some(figure => figure !== 'name');
 /** A programme that washes and dries in one go. */
 function washAndDry(items: Item[], kg: number, washer: Washer) {
-  const canBeHot = items.every(item => heatOf(item) === 2);
-  return safeFor(washer, items, false, 'washdry').find(
+  const canBeHot = items.every(item => getMaxDryerHeat(item) === 2);
+  return getSafeProgrammes(washer, items, false, 'washdry').find(
     ({ programme, max }) => (programme.action !== 'normal' || canBeHot) && (!max || kg <= max),
   );
 }
 
 /** The same load with fewer or more pieces in it. */
-export function changed(wash: Wash, items: Item[], machine?: Machine | null, dryer?: Dry): Wash {
+export function changeWash(wash: Wash, items: Item[], machine?: Machine | null, dryer?: Dry): Wash {
   if (!items.length || !wash.cls) {
     return {
       ...wash,
       items,
-      kg: weigh(items),
-      ...(wash.k === 'hand' && drying(items, dryer)),
-      blind: items.filter(unknown),
+      kg: weighItem(items),
+      ...(wash.k === 'hand' && planDrying(items, dryer)),
+      blind: items.filter(isCareUnknown),
       dye: [],
     };
   }
   const group = { cls: wash.cls, shade: wash.shade!, items };
-  return { ...washOf(group, items, equipmentOf(machine, dryer), wash.name, 0), id: wash.id };
+  return { ...getWash(group, items, getEquipment(machine, dryer), wash.name, 0), id: wash.id };
 }

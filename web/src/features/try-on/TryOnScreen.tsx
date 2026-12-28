@@ -1,8 +1,8 @@
 // Clothes on the person, made from their own photo. First what goes on, then the picture with the fit beside it. The fit is worked out from sizes and never read from the picture, because pictures flatter.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { getOutfitContext } from '../../../../domain/planning/weather.ts';
 import type { Item, Slot, TryOn } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
@@ -14,7 +14,7 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
 import { useWide } from '../../lib/use-is-wide.ts';
@@ -28,11 +28,11 @@ import { TryOnActions } from './TryOnActions.tsx';
 import { TryOnFit } from './TryOnFit.tsx';
 import {
   findItems,
+  getPhotoForNextTryOn,
   hasPhoto,
   listClothesOfToday,
   listOwnTryOns,
   nameClothes,
-  photoForAnother,
   toOutfit,
 } from './try-ons.ts';
 
@@ -94,7 +94,7 @@ interface EarlierTryOnsProps {
 }
 
 function EarlierTryOns({ chosenId, onChoose }: EarlierTryOnsProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const tryOns = listOwnTryOns(state);
   // the one on screen already is no choice
   const hasChoice = tryOns.length > 1 || (tryOns.length === 1 && tryOns[0].id !== chosenId);
@@ -133,11 +133,13 @@ const TryOnTitle = ({ items, onBack }: { items: Item[]; onBack: () => void }) =>
 
 /** Asks the server for a picture. `chosenId`: the try-on on screen, empty while the clothes are chosen. */
 function useTryOn(startId: string) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [chosenId, setChosenId] = useState(startId);
   const [isSending, run] = useBusy();
   const send = async (ids: string[], photo?: string) => {
-    const answer = await run(() => act('POST', '/api/tryon', { ids, ...(photo && { photo }) }));
+    const answer = await run(() =>
+      submitChange('POST', '/api/tryon', { ids, ...(photo && { photo }) }),
+    );
     if (answer) {
       setChosenId((answer.data as TryOn).id);
     }
@@ -154,14 +156,14 @@ export interface TryOnScreenProps {
 }
 
 export function TryOnScreen({ id, part }: TryOnScreenProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isWide = useWide();
   const { askFirst, sheet: consentSheet } = usePhotoConsent();
   const [ids, setIds] = useState(() => (id ? id.split(',') : listClothesOfToday(state)));
   const [picking, setPicking] = useState<Slot | 'any' | null>(null);
   const { tried, chosenId, setChosenId, isSending, send } = useTryOn(part);
   const shown = findItems(state, tried ? tried.ids : ids);
-  const items = sortCoatDown(shown.filter(item => slot(item) !== 'base'));
+  const items = sortCoatDown(shown.filter(item => getSlot(item) !== 'base'));
   useEffect(() => {
     scrollTo(0, 0);
   }, [chosenId]);
@@ -172,7 +174,7 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
     } else if (history.length > 1) {
       history.back();
     } else {
-      go('today');
+      navigate('today');
     }
   };
   const sendClothes = (photo: string) => {
@@ -184,7 +186,7 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
     <TryOnActions
       tried={tried}
       items={items}
-      onRetry={() => askFirst(() => send(tried.ids, photoForAnother(state, tried)))}
+      onRetry={() => askFirst(() => send(tried.ids, getPhotoForNextTryOn(state, tried)))}
       onDeleted={() => setChosenId('')}
       isSending={isSending}
     />
@@ -229,7 +231,7 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
           title="Clothes"
           start={toOutfit(items)}
           firstKind={picking === 'any' ? undefined : picking}
-          context={ctxOf(state, 'casual')}
+          context={getOutfitContext(state, 'casual')}
           checkAvailability={() => ({ k: 'yes' })}
           onSave={async next => {
             setIds(next);
@@ -266,7 +268,7 @@ function ChooseClothes({ items, isWide, onPick }: ChooseClothesProps) {
       <ClothesToTry
         items={items}
         isWide={isWide}
-        onSwap={item => onPick(slot(item))}
+        onSwap={item => onPick(getSlot(item))}
         onAdd={() => onPick('any')}
       />
     </>

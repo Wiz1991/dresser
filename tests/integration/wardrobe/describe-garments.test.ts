@@ -39,7 +39,7 @@ async function described(details: Parameters<typeof anItem>[0] = {}) {
   const { store, media, jobs } = dresser.server;
   const front = (await media.save(await shirt(), 'front')).id;
   const item = anItem({ photos: { front }, ...details });
-  store.change(() => store.put('item', item));
+  store.change(() => store.save('item', item));
   jobs.add('item.look', {}, { key: 'item.look' });
   await dresser.jobsDone();
   return dresser.item(item.id);

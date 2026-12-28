@@ -1,7 +1,7 @@
 // The one place where a change of the page turns into movement. React changes everything at once: what is where, how high it is and how far the page is scrolled. Right before that this notes where everything stood, right after it looks again, and lets what has moved slide from the old place on the screen to the new one. Each movement is added to those that still run, so a press half way is fine.
 import { Component, type ComponentPropsWithoutRef, createRef, type ReactNode } from 'react';
 import { canMove, makeGhost } from './keep-for-exit.ts';
-import { fadeIn, isCalm, spring } from './play.ts';
+import { fadeIn, getSpring, isCalm } from './play.ts';
 
 interface Noted {
   rect: DOMRect;
@@ -45,7 +45,7 @@ addEventListener(
 );
 
 const isSheet = (element: Element) => element.matches('[data-slot=sheet]');
-const childrenOf = (box: Element) =>
+const getChildren = (box: Element) =>
   ([...box.children] as HTMLElement[]).filter(child => !('leaving' in child.dataset));
 
 function note(element: Element, isPath = false) {
@@ -69,7 +69,7 @@ function noteBeforeChange(box: HTMLElement, kind: Kind, isText?: boolean) {
     // everything has its new place by then, also how far it is scrolled, and nothing has been drawn yet
     queueMicrotask(showChange);
   }
-  const old = childrenOf(box);
+  const old = getChildren(box);
   changing.set(box, { kind, isText, old });
   note(box);
   old.forEach(child => {
@@ -92,14 +92,14 @@ function noteBeforeChange(box: HTMLElement, kind: Kind, isText?: boolean) {
 
 /** Is it another list, and not the same one with a few changes? Then nothing can be followed on its way. */
 function isOtherList(old: HTMLElement[], now: HTMLElement[]) {
-  const kept = old.filter(child => child.isConnected);
-  const isSameOrder = now.filter(child => old.includes(child)).every((c, i) => c === kept[i]);
+  const stored = old.filter(child => child.isConnected);
+  const isSameOrder = now.filter(child => old.includes(child)).every((c, i) => c === stored[i]);
   const sides = new Set(now.map(child => Math.round(child.offsetLeft)));
   if (sides.size < 2) {
     // one below the other: up and down is easy to follow
     return !isSameOrder && now.length > FEW_ROWS;
   }
-  const [gone, come] = [old.length - kept.length, now.length - kept.length];
+  const [gone, come] = [old.length - stored.length, now.length - stored.length];
   return !isSameOrder || gone > FEW || come > FEW || (gone > 0 && come > 0);
 }
 
@@ -133,7 +133,7 @@ function putBack(box: HTMLElement, element: HTMLElement, from: DOMRect, corner: 
 const slide = (element: Element, x: number, y: number) =>
   element.animate(
     { transform: [`translate(${x}px, ${y}px)`, 'translate(0, 0)'] },
-    { ...spring('move'), composite: 'add' },
+    { ...getSpring('move'), composite: 'add' },
   );
 
 function showChange() {
@@ -152,7 +152,7 @@ function showChange() {
       rect => rect && rect.bottom > 0 && rect.top < innerHeight,
     );
   const changes = boxes.map(([box, { old, ...change }]) => {
-    const now = childrenOf(box);
+    const now = getChildren(box);
     return {
       ...change,
       box,
@@ -191,10 +191,10 @@ function showChange() {
     if (kind === 'passing' && gone[0] && come[0]) {
       const isForward = Number(come[0].dataset.position) > Number(gone[0].dataset.position);
       const side = isCalm() ? 0 : TO_SIDE * (isForward ? 1 : -1);
-      gone[0].animate({ transform: ['none', `translateX(${-side}%)`] }, spring('page'));
+      gone[0].animate({ transform: ['none', `translateX(${-side}%)`] }, getSpring('page'));
       come[0].animate(
         { opacity: [0, 1], transform: [`translateX(${side}%)`, 'none'] },
-        spring('page'),
+        getSpring('page'),
       );
       continue;
     }
@@ -205,7 +205,7 @@ function showChange() {
     if (kind === 'reveal' && from.height !== to.height && !isCalm()) {
       // its lower edge goes with what is below, and nothing is seen under it
       const cut = (below: number) => `inset(-9999px -100vmax ${below}px)`;
-      box.animate({ clipPath: [cut(to.height - from.height), cut(0)] }, spring('move'));
+      box.animate({ clipPath: [cut(to.height - from.height), cut(0)] }, getSpring('move'));
     }
   }
   if (!isCalm()) {

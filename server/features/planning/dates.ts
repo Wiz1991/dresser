@@ -1,7 +1,7 @@
 // Days and hours, on this server's clock and on the clock of another place.
 
 /** The calendar and the clock of a place: the date as YYYY-MM-DD, the hour from 0 to 23. */
-export function clockIn(timeZone: string) {
+export function getLocalTime(timeZone: string) {
   const date = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

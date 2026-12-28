@@ -73,7 +73,7 @@ async function labelWithQr(text: string) {
     .toBuffer();
 }
 const save = async (picture: Buffer) => (await dresser.server.media.save(picture, 'label')).id;
-const read = (id: string) => dresser.server.store.need('draft', id) as Draft;
+const read = (id: string) => dresser.server.store.getOrFail('draft', id) as Draft;
 async function photographed(picture?: Buffer) {
   const photo = await save(picture ?? (await blank().jpeg().toBuffer()));
   const { body } = await dresser.post('/api/drafts', { photos: { label: photo } });
@@ -216,7 +216,7 @@ describe('a second label page of a garment in the wardrobe', () => {
     ai.answers.label = label;
     const second = await save(await labelWithQr('second page'));
     await dresser.post(`/api/items/${body.data.id}/label`, { media: second });
-    const { photos, comp } = dresser.server.store.need('item', body.data.id);
+    const { photos, comp } = dresser.server.store.getOrFail('item', body.data.id);
     expect(photos).toMatchObject({ label: second, labelMore: [draft.item.photos!.label] });
     expect(comp).toEqual([{ fibre: 'cotton', pct: 100 }]);
   });
@@ -258,11 +258,11 @@ describe('several photos of one label', () => {
     const accept = async (body: object) =>
       dresser.post(`/api/drafts/${(await photographed()).id}/accept`, body);
     const { body } = await accept({ item: { name: 'Oxford shirt', type: 'shirt' } });
-    const { label: kept } = body.data.photos;
+    const { label: stored } = body.data.photos;
     await accept({ into: body.data.id });
 
-    const { photos } = dresser.server.store.need('item', body.data.id);
-    expect(photos.label).toBe(kept);
+    const { photos } = dresser.server.store.getOrFail('item', body.data.id);
+    expect(photos.label).toBe(stored);
     expect(photos.labelMore).toHaveLength(1);
     expect(photos.more).toBeUndefined();
   });
@@ -281,7 +281,7 @@ describe('the label of a garment in the wardrobe', () => {
     const media = await save(await labelWithQr('label'));
     await dresser.post(`/api/items/${id}/label`, { media });
     await dresser.jobsDone();
-    return dresser.server.store.need('item', id);
+    return dresser.server.store.getOrFail('item', id);
   };
 
   it('brings the shop, the price and the picture, and leaves the name and colour', async () => {
@@ -336,12 +336,12 @@ describe('a label photo that is deleted', () => {
     await dresser.delete(`/api/items/${id}/label/${photos.label}`);
     await dresser.jobsDone();
 
-    const kept = dresser.server.store.need('item', id);
-    expect(kept.photos.label).toBeUndefined();
-    expect(kept.comp).toEqual([]);
-    expect(kept.care).toBeUndefined();
+    const stored = dresser.server.store.getOrFail('item', id);
+    expect(stored.photos.label).toBeUndefined();
+    expect(stored.comp).toEqual([]);
+    expect(stored.care).toBeUndefined();
     // typed by the person
-    expect(kept.size).toBe('L');
+    expect(stored.size).toBe('L');
   });
   it('has to be one of that garment', async () => {
     const { id } = await photographed();

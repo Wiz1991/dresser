@@ -5,7 +5,7 @@ import type { ChatCard, Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { say } from './conversation.ts';
+import { askAssistant } from './conversation.ts';
 
 type Questions = Extract<ChatCard, { kind: 'choices' }>['questions'];
 type Choice = Questions[number]['choices'][number];
@@ -15,8 +15,8 @@ const Picture = ({ item }: { item: Item }) => (
 );
 
 function ChoiceText({ choice }: { choice: Choice }) {
-  const { byId } = useApp();
-  const item = choice.item && byId(choice.item);
+  const { getItem } = useApp();
+  const item = choice.item && getItem(choice.item);
   return (
     <>
       {item && <Picture item={item} />}
@@ -33,7 +33,7 @@ function OneQuestion({ question, choices }: Questions[number]) {
           key={choice.label}
           variant="outline"
           className="h-auto! min-h-11 max-w-full gap-3 py-1.5 text-left font-normal"
-          onClick={() => void say(choice.label, choice.item)}
+          onClick={() => void askAssistant(choice.label, choice.item)}
         >
           <ChoiceText choice={choice} />
         </Button>
@@ -53,7 +53,7 @@ function SeveralQuestions({ questions }: { questions: Questions }) {
   }));
   const send = (form: HTMLFormElement) => {
     const answers = new FormData(form);
-    void say(
+    void askAssistant(
       questions
         .map(({ question }, index) => `${question} ${answers.get(String(index))}`)
         .join('\n'),

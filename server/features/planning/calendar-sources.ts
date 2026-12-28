@@ -1,10 +1,10 @@
 // Fetches the calendars of a person: private iCal addresses and Google. The address is as good as a password, so it never reaches a log or an error message.
 import { createHash } from 'node:crypto';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser } from '../../context.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
-import { apart } from '../../jobs/child-process.ts';
-import { connected, type GoogleEvent, googleEvents } from '../session/google.ts';
+import { runInChildProcess } from '../../jobs/child-process.ts';
+import { type GoogleEvent, getGoogleEvents, isConnected } from '../session/google.ts';
 import { type CalendarEvent, readGoogle } from './calendar-events.ts';
 
 export interface FetchedCalendar {
@@ -13,30 +13,30 @@ export interface FetchedCalendar {
   events: CalendarEvent[] | null;
   error: string;
 }
-export const shortHash = (text: string) =>
+export const createShortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 12);
 
 /** The calendars somebody has set up now. */
-export const calendarsOf = (dresser: Dresser) => ({
-  addresses: dresser.store.settings().calendars,
-  google: connected(dresser, 'calendar'),
+export const getCalendars = (context: AppContext) => ({
+  addresses: context.store.getSettings().calendars,
+  google: isConnected(context, 'calendar'),
 });
 
 export async function fetchCalendars(
-  dresser: Dresser,
-  { addresses, google }: ReturnType<typeof calendarsOf>,
+  context: AppContext,
+  { addresses, google }: ReturnType<typeof getCalendars>,
   from: number,
   to: number,
 ): Promise<FetchedCalendar[]> {
   const fetched = await Promise.all(addresses.map(address => fetchAddress(address, from, to)));
   if (google) {
-    fetched.push(await fetchGoogle(dresser, from, to));
+    fetched.push(await fetchGoogle(context, from, to));
   }
   return fetched;
 }
 
 async function fetchAddress(address: string, from: number, to: number): Promise<FetchedCalendar> {
-  const key = shortHash(address);
+  const key = createShortHash(address);
   try {
     return { key, events: await readAddress(address, from, to), error: '' };
   } catch (error) {
@@ -44,7 +44,7 @@ async function fetchAddress(address: string, from: number, to: number): Promise<
   }
 }
 function sentenceFor(error: unknown) {
-  if (!(error instanceof Fail)) {
+  if (!(error instanceof AppError)) {
     return 'A calendar could not be read.';
   }
   const isAway = error.code === 'unreachable' || error.code === 'timeout';
@@ -57,35 +57,39 @@ async function readAddress(address: string, from: number, to: number) {
     accept: 'text/calendar, text/plain;q=0.8, */*;q=0.5',
   });
   if ([401, 403, 404, 410].includes(status)) {
-    throw new Fail(
+    throw new AppError(
       422,
       'calendar_gone',
       'A calendar address no longer works. Copy its private address again.',
     );
   }
   if (status >= 400) {
-    throw new Fail(502, 'calendar_down', `The calendar service answered ${status}.`);
+    throw new AppError(502, 'calendar_down', `The calendar service answered ${status}.`);
   }
   const text = body.toString('utf8');
   if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) {
-    throw new Fail(
+    throw new AppError(
       422,
       'not_calendar',
       'That address is a web page, not a calendar. Use the private address in iCal format.',
     );
   }
-  return apart('calendar', text, from, to);
+  return runInChildProcess('calendar', text, from, to);
 }
 
-async function fetchGoogle(dresser: Dresser, from: number, to: number): Promise<FetchedCalendar> {
+async function fetchGoogle(
+  context: AppContext,
+  from: number,
+  to: number,
+): Promise<FetchedCalendar> {
   let events: GoogleEvent[];
   try {
-    events = await googleEvents(dresser, from, to);
+    events = await getGoogleEvents(context, from, to);
   } catch (error) {
     return {
       key: 'google',
       events: null,
-      error: error instanceof Fail ? error.message : 'The calendar could not be read.',
+      error: error instanceof AppError ? error.message : 'The calendar could not be read.',
     };
   }
   return { key: 'google', events: readGoogle(events), error: '' };

@@ -1,11 +1,11 @@
 // Connecting a mailbox, and asking for a look at it.
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser } from '../../context.ts';
-import { mark } from '../../integrations.ts';
-import { hasGmail, leaveGmail } from './gmail.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext } from '../../context.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
+import { disconnectGmail, hasGmail } from './gmail.ts';
 import { hasMail } from './mail.ts';
-import { hostFor, type MailLogin, testMail } from './mailbox.ts';
+import { checkMailbox, getMailHost, type MailLogin } from './mailbox.ts';
 import { LIMITED, STRICTLY_LIMITED } from './request-limits.ts';
 
 const LoginBody = z.object({
@@ -22,29 +22,29 @@ const LoginBody = z.object({
 });
 const ScanBody = z.object({ months: z.number().int().min(1).max(120).optional() });
 
-export function mailRoutes(dresser: Dresser) {
-  loginRoutes(dresser);
-  gmailRoutes(dresser);
-  const { app, store, jobs } = dresser;
+export function mailRoutes(context: AppContext) {
+  loginRoutes(context);
+  gmailRoutes(context);
+  const { app, store, jobs } = context;
 
   app.post('/api/mail/scan', LIMITED, async request => {
     const { months } = ScanBody.parse(request.body ?? {});
-    if (!hasMail(dresser)) {
-      throw new Fail(409, 'no_mail', 'Connect a mailbox in Settings first.');
+    if (!hasMail(context)) {
+      throw new AppError(409, 'no_mail', 'Connect a mailbox in Settings first.');
     }
-    const busy = jobs.open('mail.scan').some(job => job.state === 'running');
+    const busy = jobs.getOpenJobs('mail.scan').some(job => job.state === 'running');
     if (!busy) {
       jobs.clear('mail.scan');
       jobs.add('mail.scan', { months, quiet: true }, { key: 'mail.scan' });
-      mark(dresser, 'mail', 'on', 'Looking for order emails');
+      setIntegrationStatus(context, 'mail', 'on', 'Looking for order emails');
     }
-    return { ok: true, rev: store.rev(), data: { busy } };
+    return { ok: true, rev: store.getRevision(), data: { busy } };
   });
 }
 
 /** Any mailbox, with its own password. */
-function loginRoutes(dresser: Dresser) {
-  const { app, store, jobs, secrets } = dresser;
+function loginRoutes(context: AppContext) {
+  const { app, store, jobs, secrets } = context;
 
   app.get('/api/mail', async () => {
     const login = secrets.json<MailLogin>('mail');
@@ -52,39 +52,45 @@ function loginRoutes(dresser: Dresser) {
       return { data: { set: false } };
     }
     const { host, port, user, tls } = login;
-    return { data: { set: true, host, port, user, tls, last: store.kv<number>('mail:last') } };
+    return {
+      data: { set: true, host, port, user, tls, last: store.getValue<number>('mail:last') },
+    };
   });
 
   app.put('/api/mail', STRICTLY_LIMITED, async request => {
     const login = loginFrom(LoginBody.parse(request.body));
-    const { messages } = await testMail(login);
+    const { messages } = await checkMailbox(login);
     const before = secrets.json<MailLogin>('mail');
     store.change(() => {
       secrets.set('mail', JSON.stringify(login));
       if (before?.user !== login.user) {
-        store.setKv('mail:last', null);
+        store.setValue('mail:last', null);
       }
     });
-    mark(dresser, 'mail', 'on', 'Connected');
-    return { ok: true, rev: store.rev(), data: { host: login.host, user: login.user, messages } };
+    setIntegrationStatus(context, 'mail', 'on', 'Connected');
+    return {
+      ok: true,
+      rev: store.getRevision(),
+      data: { host: login.host, user: login.user, messages },
+    };
   });
 
   app.delete('/api/mail', async () => {
     store.change(() => {
       secrets.set('mail', null);
-      store.setKv('mail:cursor', null);
-      store.setKv('mail:last', null);
+      store.setValue('mail:cursor', null);
+      store.setValue('mail:last', null);
       jobs.cancel('mail.scan');
     });
-    mark(dresser, 'mail', hasGmail(dresser) ? 'on' : 'off');
-    return { ok: true, rev: store.rev() };
+    setIntegrationStatus(context, 'mail', hasGmail(context) ? 'on' : 'off');
+    return { ok: true, rev: store.getRevision() };
   });
 }
 
 function loginFrom({ user, pass, port, tls, ...body }: z.infer<typeof LoginBody>): MailLogin {
-  const host = body.host ?? hostFor(user);
+  const host = body.host ?? getMailHost(user);
   if (!host) {
-    throw new Fail(
+    throw new AppError(
       400,
       'mail_host',
       'Which mail server is it? It usually looks like imap.example.com.',
@@ -102,13 +108,13 @@ function loginFrom({ user, pass, port, tls, ...body }: z.infer<typeof LoginBody>
 }
 
 /** Gmail, with Google's permission. */
-function gmailRoutes(dresser: Dresser) {
-  const { app, store, jobs, secrets } = dresser;
+function gmailRoutes(context: AppContext) {
+  const { app, store, jobs, secrets } = context;
 
   // somebody came back from Google's page with the permission
   app.server.on('dresser:google', (part: string) => {
     const isConnected =
-      store.kv('mail:address') && store.get('integration', 'mail')?.state === 'on';
+      store.getValue('mail:address') && store.get('integration', 'mail')?.state === 'on';
     if (part !== 'mail' || isConnected) {
       return; // it was the calendar that was connected
     }
@@ -117,16 +123,16 @@ function gmailRoutes(dresser: Dresser) {
   });
 
   app.delete('/api/google/mail', async () => {
-    await leaveGmail(dresser);
+    await disconnectGmail(context);
     store.change(() => {
-      store.setKv('mail:address', null);
-      store.setKv('mail:gmail', null);
+      store.setValue('mail:address', null);
+      store.setValue('mail:gmail', null);
       if (!secrets.has('mail')) {
-        store.setKv('mail:last', null);
+        store.setValue('mail:last', null);
       }
       jobs.cancel('mail.scan');
     });
-    mark(dresser, 'mail', secrets.has('mail') ? 'on' : 'off');
-    return { ok: true, rev: store.rev() };
+    setIntegrationStatus(context, 'mail', secrets.has('mail') ? 'on' : 'off');
+    return { ok: true, rev: store.getRevision() };
   });
 }

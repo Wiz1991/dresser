@@ -1,7 +1,7 @@
 // OpenRouter answers 402 when several requests at once have set aside all the credit there is.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ask } from '../../../server/ai/ask.ts';
+import { askAI } from '../../../server/ai/ask.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';
@@ -58,7 +58,7 @@ const ANSWER = {
   usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.001 },
 };
 const askForName = () =>
-  ask(dresser.server, { what: 'x', text: 'Hello', schema: z.object({ name: z.string() }) });
+  askAI(dresser.server, { what: 'x', text: 'Hello', schema: z.object({ name: z.string() }) });
 
 const IN_FLIGHT = 'in_flight_budget_exhausted';
 

@@ -48,9 +48,9 @@ function forgetEdits(id: string) {
 /** Answers for drafts that are gone are of no use to anyone. */
 function keepEditsOf(draftIds: string[]) {
   const edits = getEdits();
-  const kept = Object.entries(edits).filter(([id]) => draftIds.includes(id));
-  if (kept.length < Object.keys(edits).length) {
-    setEdits(Object.fromEntries(kept));
+  const stored = Object.entries(edits).filter(([id]) => draftIds.includes(id));
+  if (stored.length < Object.keys(edits).length) {
+    setEdits(Object.fromEntries(stored));
   }
 }
 
@@ -122,13 +122,13 @@ function useSendEdits() {
 
 /** Taking a draft into the wardrobe, or throwing it away. */
 function useDraftDecisions() {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const accept = async (draft: Draft, options: AcceptOptions = {}) => {
     const { into, extra } = options;
     const edited = mergeItems(getEdits()[draft.id] ?? {}, extra ?? {});
     const item = into ? dropIdentity(edited) : edited;
     cancelSending(draft.id);
-    const answer = await act<Item>(
+    const answer = await submitChange<Item>(
       'POST',
       `/api/drafts/${draft.id}/accept`,
       {
@@ -143,7 +143,7 @@ function useDraftDecisions() {
     return answer?.data ?? null;
   };
   const remove = async (draft: Draft, message = 'Deleted') => {
-    const answer = await act('DELETE', `/api/drafts/${draft.id}`, undefined, message);
+    const answer = await submitChange('DELETE', `/api/drafts/${draft.id}`, undefined, message);
     if (answer) {
       forgetEdits(draft.id);
     }
@@ -163,7 +163,7 @@ function useDraftDecisions() {
     onProgress(0);
     // otherwise the reason stays on screen
     if (saved.length === drafts.length) {
-      say(`${saved.length} saved`);
+      showToast(`${saved.length} saved`);
     }
     return saved;
   };
@@ -171,7 +171,7 @@ function useDraftDecisions() {
 }
 
 export function useDrafts() {
-  const { s: state, act, say } = useApp();
+  const { state: state, submitChange, showToast } = useApp();
   const edits = useEdits();
   const send = useSendEdits();
   useEffect(() => keepEditsOf(state.drafts.map(draft => draft.id)), [state.drafts]);
@@ -181,7 +181,7 @@ export function useDrafts() {
     return edited ? mergeItems(draft.item, edited) : draft.item;
   };
   const edit = (id: string, change: Partial<Item>) => addEdit(id, change, send);
-  return { state, act, say, getItem, edit, ...useDraftDecisions() };
+  return { state, act: submitChange, say: showToast, getItem, edit, ...useDraftDecisions() };
 }
 
 /** The drafts, and all that can be done with them. */

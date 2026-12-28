@@ -1,8 +1,8 @@
 // The weather service, Open-Meteo: free, no key. Only rounded coordinates are sent, never who is asking.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Forecast, Hour, Sky } from '../../../domain/types.ts';
-import { clockIn } from './dates.ts';
+import { getLocalTime } from './dates.ts';
 
 /** Days ahead that a forecast can cover. */
 export const FORECAST_DAYS = 16;
@@ -33,7 +33,7 @@ const coordinates = (lat: number, lon: number) =>
   `latitude=${roundCoordinate(lat)}&longitude=${roundCoordinate(lon)}`;
 
 const weatherDown = () =>
-  new Fail(
+  new AppError(
     502,
     'weather_down',
     'The weather service did not answer. The last forecast is still shown.',
@@ -68,7 +68,7 @@ export interface Place {
   region?: string;
   code?: string;
 }
-export async function places(query: string): Promise<Place[]> {
+export async function searchPlaces(query: string): Promise<Place[]> {
   const name = query.trim();
   if (name.length < 2) {
     return [];
@@ -96,7 +96,7 @@ export async function places(query: string): Promise<Place[]> {
 }
 
 /** Only how warm it is there now. */
-export async function temperatureAt({ lat, lon }: Pick<Place, 'lat' | 'lon'>) {
+export async function getTemperature({ lat, lon }: Pick<Place, 'lat' | 'lon'>) {
   const { current } = await getJson<ForecastAnswer>(
     `${forecastAddress()}?${coordinates(lat, lon)}&current=temperature_2m`,
   );
@@ -158,7 +158,7 @@ export async function fetchForecast(
   };
 }
 
-const skyOf = (code: unknown, chance: unknown, wind: unknown, isDay?: unknown): Sky => ({
+const getSky = (code: unknown, chance: unknown, wind: unknown, isDay?: unknown): Sky => ({
   ...(isNumber(code) && { code }),
   ...(isNumber(chance) && { chance: Math.round(chance) }),
   ...(isNumber(wind) && { wind: Math.round(wind) }),
@@ -185,7 +185,7 @@ function readHours(hourly: Columns): Hour[] {
         temp,
         feels: feels[i] ?? temp,
         rain: rain[i] ?? 0,
-        ...skyOf(codes[i], chances[i], winds[i], isDay[i]),
+        ...getSky(codes[i], chances[i], winds[i], isDay[i]),
       },
     ];
   });
@@ -197,7 +197,7 @@ function readNow(current: NonNullable<ForecastAnswer['current']>, thisHour: Hour
     temp: roundToTenth(current.temperature_2m ?? thisHour.temp),
     feels: roundToTenth(current.apparent_temperature ?? thisHour.feels),
     rain: (current.precipitation ?? 0) >= 0.1 || thisHour.rain >= 0.3,
-    ...skyOf(
+    ...getSky(
       current.weather_code ?? thisHour.code,
       thisHour.chance,
       current.wind_speed_10m ?? thisHour.wind,
@@ -208,7 +208,7 @@ function readNow(current: NonNullable<ForecastAnswer['current']>, thisHour: Hour
 }
 
 function readDays(daily: Columns, timeZone: string): Forecast['days'] {
-  const { dateOf } = clockIn(timeZone);
+  const { dateOf } = getLocalTime(timeZone);
   const highs = numbersIn(daily.temperature_2m_max);
   const lows = numbersIn(daily.temperature_2m_min);
   const rain = numbersIn(daily.precipitation_sum);
@@ -231,7 +231,7 @@ function readDays(daily: Columns, timeZone: string): Forecast['days'] {
         min,
         max,
         rain: rain[i] ?? 0,
-        ...skyOf(codes[i], chances[i], winds[i]),
+        ...getSky(codes[i], chances[i], winds[i]),
         ...(isNumber(sunrise) && { sunrise: sunrise * 1000 }),
         ...(isNumber(sunset) && { sunset: sunset * 1000 }),
       },
@@ -263,7 +263,7 @@ export async function fetchPast(
   const measured = answers.flatMap(answer =>
     answer.status === 'fulfilled' ? [answer.value.daily ?? {}] : [],
   );
-  const valuesOf = (name: string) =>
+  const getValues = (name: string) =>
     measured.flatMap(daily => numbersIn(daily[name])).filter(isNumber);
-  return Object.fromEntries(PAST.map(name => [name, valuesOf(name)])) as PastWeather;
+  return Object.fromEntries(PAST.map(name => [name, getValues(name)])) as PastWeather;
 }

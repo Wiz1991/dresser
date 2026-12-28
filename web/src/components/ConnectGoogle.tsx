@@ -19,7 +19,7 @@ export function ConnectGoogle({
   children,
   ...rest
 }: ConnectGoogleProps) {
-  const { say } = useApp();
+  const { showToast } = useApp();
   const [isBusy, setIsBusy] = useState(false);
   const service = part === 'mail' ? 'Gmail' : 'Google Calendar';
   const connect = async () => {
@@ -28,7 +28,7 @@ export function ConnectGoogle({
       const answer = await api<{ data: { url: string } }>('POST', `/api/google/${part}`);
       location.href = answer.data.url;
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
       setIsBusy(false);
     }
   };

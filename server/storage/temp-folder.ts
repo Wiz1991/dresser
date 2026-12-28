@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const PREFIX = 'dresser-tmp-';
 
-export async function temp<T>(work: (dir: string) => Promise<T>): Promise<T> {
+export async function getTempFolder<T>(work: (dir: string) => Promise<T>): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), `${PREFIX}${process.pid}-`));
   try {
     return await work(dir);
@@ -16,7 +16,7 @@ export async function temp<T>(work: (dir: string) => Promise<T>): Promise<T> {
 }
 
 /** Bytes that still fit in there. */
-export async function room() {
+export async function getFreeSpace() {
   const { bavail, bsize } = await statfs(tmpdir());
   return bavail * bsize;
 }
@@ -31,7 +31,7 @@ const isAlive = (pid: number) => {
   }
 };
 /** The process that made this folder, or 0 when it is not one of ours. */
-const makerOf = (name: string) =>
+const getMaker = (name: string) =>
   name.startsWith(PREFIX) ? +name.slice(PREFIX.length).split('-')[0] || 0 : 0;
 
 /** In a container the new server often has the same number as the one before, so then the age of the folder decides. */
@@ -43,12 +43,12 @@ async function isLeftBehind(path: string, pid: number, started: number) {
   return !!info && info.mtimeMs < started;
 }
 /** Takes away what a server left behind that was cut off in the middle. */
-export async function sweep() {
+export async function deleteOldTempFiles() {
   // in the container it is in the data volume, which starts empty
   mkdirSync(tmpdir(), { recursive: true, mode: 0o700 });
   const started = Date.now() - process.uptime() * 1000;
   for (const name of await readdir(tmpdir()).catch(() => [])) {
-    const pid = makerOf(name);
+    const pid = getMaker(name);
     const path = join(tmpdir(), name);
     if (pid && (await isLeftBehind(path, pid, started))) {
       await rm(path, { recursive: true, force: true }).catch(() => {});

@@ -1,8 +1,8 @@
 // One trip: an outfit for each day, and beside them the packing list to tick off with what has to be washed first.
 import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { skyOn, tripWashes } from '../../../../domain/planning/trip-rules.ts';
-import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { getSkyOnDay, getTripWashDays } from '../../../../domain/planning/trip-rules.ts';
+import { getOutfitContext } from '../../../../domain/planning/weather.ts';
 import { DAY } from '../../../../domain/time.ts';
 import type { Slot, Trip } from '../../../../domain/types.ts';
 import { type Item } from '../../../../domain/types.ts';
@@ -14,7 +14,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { SHEET_FOOTER, Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { date } from '../../lib/words.ts';
+import { formatFullDate } from '../../lib/words.ts';
 import { PickSheet } from '../wardrobe/PickSheet.tsx';
 import { PiecePicker } from '../wardrobe/PiecePicker.tsx';
 import { GarmentStrip } from './GarmentStrip.tsx';
@@ -54,14 +54,14 @@ function DayOutfitPicker({ view, actions, dayIndex, kind, close }: DayOutfitPick
   const { trip, state, stage, suitcase, getAvailability } = view;
   const day = suitcase.packing.days[dayIndex];
   const typed = trip.temp === undefined ? null : { temp: trip.temp, rain: !!trip.rain };
-  const weather = skyOn(trip, dayIndex) ?? typed ?? USUAL_WEATHER;
+  const weather = getSkyOnDay(trip, dayIndex) ?? typed ?? USUAL_WEATHER;
   const isInSuitcase = (item: Item) => item.status === 'packed';
   return (
     <PiecePicker
-      title={date(day.at)}
+      title={formatFullDate(day.at)}
       start={day.outfit?.o ?? {}}
       firstKind={kind}
-      context={ctxOf(state, day.occ, day.at, weather)}
+      context={getOutfitContext(state, day.occ, day.at, weather)}
       checkAvailability={item =>
         stage === 'away' ? { k: isInSuitcase(item) ? 'yes' : 'no' } : getAvailability(item)
       }
@@ -180,7 +180,9 @@ function PrintedTrip({ trip, suitcase }: { trip: Trip; suitcase: Suitcase }) {
         <tbody>
           {suitcase.packing.days.map(day => (
             <tr key={day.d} className="break-inside-avoid border-t border-neutral-300 align-top">
-              <th className="py-1 pr-4 text-left font-normal whitespace-nowrap">{date(day.at)}</th>
+              <th className="py-1 pr-4 text-left font-normal whitespace-nowrap">
+                {formatFullDate(day.at)}
+              </th>
               <td className="py-1 pr-4 whitespace-nowrap">{nameTripDay(trip, day)}</td>
               <td className="py-1">{describeOutfit(day)}</td>
             </tr>
@@ -192,7 +194,7 @@ function PrintedTrip({ trip, suitcase }: { trip: Trip; suitcase: Suitcase }) {
 }
 
 export function TripScreen({ id }: { id: string }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const trip = state.trips.find(trip => trip.id === id);
   if (trip) {
     return <TripPage saved={trip} />;
@@ -210,7 +212,9 @@ export function TripScreen({ id }: { id: string }) {
 
 /** "Thu 31 Dec – Sun 3 Jan. 8° to 14°. Hand luggage. Washing on Sat" */
 function describeTrip(trip: Trip) {
-  const washDays = tripWashes(trip).map(day => date(trip.from + day * DAY).split(' ')[0]);
+  const washDays = getTripWashDays(trip).map(
+    day => formatFullDate(trip.from + day * DAY).split(' ')[0],
+  );
   return [
     formatDateSpan(trip.from, trip.days),
     describeTripWeather(trip),

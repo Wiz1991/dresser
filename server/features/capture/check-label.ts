@@ -1,5 +1,5 @@
 // What a model read on a care label, as facts about a garment. A wrong temperature or fibre ruins clothes, so what cannot be right is marked for the person to check.
-import { cap } from '../../../domain/clothes/names.ts';
+import { capitalise } from '../../../domain/clothes/names.ts';
 import type { Care, Fibre, Item } from '../../../domain/types.ts';
 import type { LabelAnswer } from './care-label.schema.ts';
 
@@ -20,8 +20,8 @@ export const NOTHING_READ: LabelRead = { item: {}, unsure: [], notes: [], number
 export const isEmpty = (label: LabelRead) => !Object.keys(label.item).length;
 
 export function checkLabel(answer: LabelAnswer): LabelRead {
-  const { comp, notes } = fibresOf(answer);
-  const { care, problem } = careOf(answer);
+  const { comp, notes } = getFibres(answer);
+  const { care, problem } = getCare(answer);
   const { size, brand, origin, maker, product, colour, rules, numbers } = answer;
   return {
     item: {
@@ -56,16 +56,17 @@ const withWords = <Key extends string>(words: Record<Key, string | null | undefi
 const PART_WORDS: Record<string, string> = { lining: 'Lining', filling: 'Filling', trim: 'Trim' };
 const total = (comp: Fibre[]) => comp.reduce((sum, fibre) => sum + fibre.pct, 0);
 const isWhole = (comp: Fibre[]) => Math.abs(total(comp) - 100) < 0.6;
-const inWords = (comp: Fibre[]) => comp.map(f => `${+f.pct.toFixed(1)}% ${f.fibre}`).join(', ');
+const inWords = (comp: Fibre[]) =>
+  comp.map(fibre => `${+fibre.pct.toFixed(1)}% ${fibre.fibre}`).join(', ');
 
 /** The main fabric. The other parts are only told. */
-function fibresOf(answer: LabelAnswer): { comp?: Fibre[]; notes: string[] } {
+function getFibres(answer: LabelAnswer): { comp?: Fibre[]; notes: string[] } {
   const parts = answer.parts
     .map(({ part, fibres }) => ({
       name: part,
       comp: fibres
-        .filter(f => f.pct > 0 && f.fibre.trim())
-        .map(f => ({ fibre: f.fibre.trim().toLowerCase(), pct: f.pct })),
+        .filter(fibre => fibre.pct > 0 && fibre.fibre.trim())
+        .map(fibre => ({ fibre: fibre.fibre.trim().toLowerCase(), pct: fibre.pct })),
     }))
     .filter(part => part.comp.length);
   const main = parts.find(part => part.name === 'shell') ?? parts[0];
@@ -89,7 +90,7 @@ const TEMPERATURES = [20, 30, 40, 50, 60, 70, 90, 95];
 const HOTTEST_GENTLE = 40;
 
 /** A temperature that no label has is left out: without one it is washed at 30. */
-function careOf(answer: LabelAnswer): { care?: Care; problem?: string } {
+function getCare(answer: LabelAnswer): { care?: Care; problem?: string } {
   if (!answer.wash) {
     return {};
   }
@@ -121,5 +122,5 @@ const styleCode = (code: string | null) =>
 /** Labels print in capitals. The app writes "Mixed sherpa overshirt". */
 function printedName(text: string) {
   const words = text.replace(/\s+/g, ' ').trim();
-  return words === words.toUpperCase() ? cap(words.toLowerCase()) : words;
+  return words === words.toUpperCase() ? capitalise(words.toLowerCase()) : words;
 }

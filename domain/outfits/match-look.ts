@@ -1,14 +1,14 @@
 // A look from a picture, put together from clean clothes somebody owns. Rules only: the picture was read once before, so this costs nothing.
-import { info, slot } from '../clothes/kinds.ts';
-import { cap, kindOf } from '../clothes/names.ts';
-import { where } from '../laundry/availability.ts';
-import { ctxOf } from '../planning/weather.ts';
-import { cutOf } from '../stylist/rules.ts';
-import { colourDistance } from '../stylist/tones.ts';
+import { getSlot, getTypeInfo } from '../clothes/kinds.ts';
+import { capitalise, getKindName } from '../clothes/names.ts';
+import { getLocation } from '../laundry/availability.ts';
+import { getOutfitContext } from '../planning/weather.ts';
+import { getCut } from '../stylist/rules.ts';
+import { getColourDistance } from '../stylist/tones.ts';
 import type { GarmentType, Item, LookPiece, Occasion, SavedLook, State } from '../types.ts';
-import { outfits } from './build-outfits.ts';
+import { buildOutfits } from './build-outfits.ts';
 import type { Lock } from './candidates.ts';
-import { pieces } from './outfit.ts';
+import { getPieces } from './outfit.ts';
 
 /** One piece of the look, and the own one that takes its place. */
 export interface LookMatch {
@@ -62,20 +62,20 @@ function kinship(one: GarmentType, other: GarmentType): number {
 }
 
 /** 1: could be the one in the picture. 0: something else. */
-function likeness(wanted: LookPiece, item: Item): number {
-  const kind = slot(wanted) === slot(item) ? kinship(wanted.type, item.type) : 0;
+function likeness(requested: LookPiece, item: Item): number {
+  const kind = getSlot(requested) === getSlot(item) ? kinship(requested.type, item.type) : 0;
   if (!kind) {
     return 0;
   }
-  const distance = colourDistance(wanted.hex, item.hex);
+  const distance = getColourDistance(requested.hex, item.hex);
   const colour = (OTHER_COLOUR - distance) / (OTHER_COLOUR - SAME_COLOUR);
-  const cut = cutOf(item);
-  const isOtherCut = wanted.cut && cut && wanted.cut !== cut;
+  const cut = getCut(item);
+  const isOtherCut = requested.cut && cut && requested.cut !== cut;
   return (
     kind *
     (0.35 +
       0.55 * Math.min(1, Math.max(0, colour)) +
-      (wanted.pattern === item.pattern ? 0.1 : 0) -
+      (requested.pattern === item.pattern ? 0.1 : 0) -
       (isOtherCut ? 0.05 : 0))
   );
 }
@@ -84,14 +84,16 @@ function likeness(wanted: LookPiece, item: Item): number {
 /** The nearest pairs first, and no piece twice. */
 function pairUp(look: SavedLook, items: Item[]): Map<LookPiece, { item: Item; value: number }> {
   const pairs = look.pieces
-    .flatMap(wanted => items.map(item => ({ wanted, item, value: likeness(wanted, item) })))
+    .flatMap(requested =>
+      items.map(item => ({ wanted: requested, item, value: likeness(requested, item) })),
+    )
     .filter(({ value }) => value >= NEAR)
     .sort((one, other) => other.value - one.value);
   const found = new Map<LookPiece, { item: Item; value: number }>();
   const taken = new Set<Item>();
-  for (const { wanted, item, value } of pairs) {
-    if (!found.has(wanted) && !taken.has(item)) {
-      found.set(wanted, { item, value });
+  for (const { wanted: requested, item, value } of pairs) {
+    if (!found.has(requested) && !taken.has(item)) {
+      found.set(requested, { item, value });
       taken.add(item);
     }
   }
@@ -104,7 +106,7 @@ function sortByPlace({ items, now, settings }: Wardrobe) {
   const ready: Item[] = [];
   const inLaundry: Item[] = [];
   for (const item of items.filter(one => !one.home)) {
-    const { k } = where(item, now, settings);
+    const { k } = getLocation(item, now, settings);
     if (k === 'ready') {
       ready.push(item);
     } else if (k !== 'away') {
@@ -118,13 +120,13 @@ function matchPieces(look: SavedLook, ready: Item[], inLaundry: Item[]): LookMat
   const found = pairUp(look, ready);
   const washed = pairUp(look, inLaundry);
   return look.pieces
-    .filter(wanted => found.has(wanted) || slot(wanted) !== 'extra')
-    .map(wanted => {
-      const own = found.get(wanted);
-      const nearer = washed.get(wanted);
+    .filter(requested => found.has(requested) || getSlot(requested) !== 'extra')
+    .map(requested => {
+      const own = found.get(requested);
+      const nearer = washed.get(requested);
       const isWorthAWord = nearer && nearer.value > (own?.value ?? 0) + CLEARLY;
       return {
-        wanted,
+        wanted: requested,
         ...(own && { item: own.item }),
         ...(own && own.value < ALIKE && { isStandIn: true }),
         ...(isWorthAWord && { inLaundry: nearer.item }),
@@ -146,7 +148,7 @@ export function countReady(looks: SavedLook[], state: Wardrobe) {
 /* ---------- the whole outfit ---------- */
 /** What the picture decides: the own pieces for it, and which layers it goes without. */
 function lockFor(look: SavedLook, matches: LookMatch[]): Lock {
-  const shows = (place: string) => look.pieces.some(piece => slot(piece) === place);
+  const shows = (place: string) => look.pieces.some(piece => getSlot(piece) === place);
   const lock: Lock = {};
   if (!shows('mid')) {
     lock.mid = null;
@@ -156,14 +158,14 @@ function lockFor(look: SavedLook, matches: LookMatch[]): Lock {
   }
   for (const { item } of matches) {
     if (item) {
-      lock[slot(item)] ??= item;
+      lock[getSlot(item)] ??= item;
     }
   }
   return lock;
 }
 
 /** The look from clean clothes. What the picture does not show or nothing comes near is filled by the rules for every other outfit. */
-export function wearLook(look: SavedLook, state: State): WornLook {
+export function matchLook(look: SavedLook, state: State): WornLook {
   const { ready, inLaundry } = sortByPlace(state);
   const matches = matchPieces(look, ready, inLaundry);
   const lock = lockFor(look, matches);
@@ -171,9 +173,9 @@ export function wearLook(look: SavedLook, state: State): WornLook {
   const styles: Occasion[] = look.style === 'casual' ? ['casual'] : [look.style, 'casual'];
   let whole: Item[] = [];
   for (const style of styles) {
-    const [best] = outfits(ready, ctxOf(state, style), { lock, n: 1 });
+    const [best] = buildOutfits(ready, getOutfitContext(state, style), { lock, n: 1 });
     if (best) {
-      whole = pieces(best.o);
+      whole = getPieces(best.o);
       break;
     }
   }
@@ -182,7 +184,7 @@ export function wearLook(look: SavedLook, state: State): WornLook {
 }
 
 /** "Washed black jeans", "Striped shirt" when its colour has no name. */
-export function lookPieceName({ type, colour, pattern }: LookPiece): string {
+export function getLookPieceName({ type, colour, pattern }: LookPiece): string {
   const words = {
     plain: '',
     stripe: 'striped',
@@ -190,10 +192,10 @@ export function lookPieceName({ type, colour, pattern }: LookPiece): string {
     print: 'printed',
     colourblock: '',
   };
-  const kind = kindOf({ type });
+  const kind = getKindName({ type });
   const isSaid = colour.toLowerCase().includes(kind.toLowerCase());
-  return cap(
+  return capitalise(
     [colour.toLowerCase(), words[pattern], !isSaid && kind].filter(Boolean).join(' ') ||
-      info({ type }).label,
+      getTypeInfo({ type }).label,
   );
 }

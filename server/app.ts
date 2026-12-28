@@ -9,21 +9,21 @@ import rateLimit from '@fastify/rate-limit';
 import statics from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
-import { Fail } from '../domain/fail.ts';
-import type { Dresser, Module } from './context.ts';
-import { as } from './current-user.ts';
+import { AppError } from '../domain/fail.ts';
+import type { AppContext, FeatureModule } from './context.ts';
+import { runAsUser } from './current-user.ts';
 import { DATA, openDb } from './database/db.ts';
-import { authSecret, Secrets } from './database/secrets.ts';
+import { getAuthSecret, Secrets } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
 import { MODULES } from './features/index.ts';
 import { makeAuth } from './features/session/auth.ts';
 import { People } from './features/session/people.ts';
-import { session } from './features/session/session.routes.ts';
+import { sessionRoutes } from './features/session/session.routes.ts';
 import { Jobs } from './jobs/jobs.ts';
-import { webDir } from './paths.ts';
+import { getWebDir } from './paths.ts';
 import { Media } from './storage/media.ts';
 import { openFiles } from './storage/move-to-bucket.ts';
-import type { Away } from './storage/storage.ts';
+import type { StorageUnavailable } from './storage/storage.ts';
 
 const CSP = [
   "default-src 'self'",
@@ -47,10 +47,10 @@ interface BuildOptions {
   dir?: string;
   quiet?: boolean;
   /** The default is all of them. */
-  modules?: Module[];
+  modules?: FeatureModule[];
 }
 
-export async function build(options: BuildOptions = {}): Promise<Dresser> {
+export async function buildApp(options: BuildOptions = {}): Promise<AppContext> {
   const app = Fastify({
     logger: options.quiet
       ? { level: 'silent' }
@@ -61,23 +61,23 @@ export async function build(options: BuildOptions = {}): Promise<Dresser> {
     trustProxy: trustedProxies(process.env.TRUST_PROXY),
     bodyLimit: 2 * MEGABYTE,
   });
-  const dresser = await makeParts(app, options);
+  const context = await makeParts(app, options);
   app.addHook('onRoute', route => {
     route.logLevel ||= 'warn';
   });
   await addPlugins(app);
   app.addHook('onSend', async (request, reply) => addSecurityHeaders(request, reply));
   app.setErrorHandler(answerError);
-  await session(dresser);
+  await sessionRoutes(context);
   for (const start of options.modules ?? Object.values(MODULES)) {
-    await start(dresser);
+    await start(context);
   }
   await serveWebApp(app);
   app.addHook('onClose', async () => {
-    await dresser.jobs.stop();
-    dresser.store.db.$client.close();
+    await context.jobs.stop();
+    context.store.db.$client.close();
   });
-  return dresser;
+  return context;
 }
 
 /** TRUST_PROXY: 1 when a reverse proxy on this machine or network stands in front, or its exact addresses. Then the visitor's address and https are taken from its headers. */
@@ -91,7 +91,7 @@ function trustedProxies(setting = ''): string | false {
   return setting;
 }
 
-async function makeParts(app: Dresser['app'], options: BuildOptions): Promise<Dresser> {
+async function makeParts(app: AppContext['app'], options: BuildOptions): Promise<AppContext> {
   const dir = options.dir ?? DATA;
   const store = new Store(openDb(options.db ?? join(dir, 'dresser.db')));
   const media = new Media(store, await openFiles(dir));
@@ -100,18 +100,18 @@ async function makeParts(app: Dresser['app'], options: BuildOptions): Promise<Dr
   const people = new People(store.db, store);
   const auth = makeAuth({
     db: store.db,
-    secret: authSecret(dir),
+    secret: getAuthSecret(dir),
     people,
     warn: text => app.log.warn(text),
     onGranted: (userId, part) =>
-      as(userId, () => {
+      runAsUser(userId, () => {
         app.server.emit('dresser:google', part);
       }),
   });
   return { app, store, jobs, media, secrets, dir, log: app.log, people, auth };
 }
 
-async function addPlugins(app: Dresser['app']) {
+async function addPlugins(app: AppContext['app']) {
   await app.register(cookie);
   await app.register(compress, { threshold: 1024 });
   await app.register(rateLimit, {
@@ -145,8 +145,8 @@ function addSecurityHeaders(request: FastifyRequest, reply: FastifyReply) {
 }
 
 /** Errors that say themselves what to tell the person: a Fail, or the bucket being away. */
-const isForPeople = (error: Error & { code?: string }): error is Fail | Away =>
-  error instanceof Fail || error.code === 'storage';
+const isForPeople = (error: Error & { code?: string }): error is AppError | StorageUnavailable =>
+  error instanceof AppError || error.code === 'storage';
 
 /** What zod says by itself is for programmers. */
 const FROM_ZOD = /^(Invalid |Too (big|small): |Unrecognized key)/;
@@ -170,7 +170,7 @@ function describeIssue(issue?: z.core.$ZodIssue) {
 }
 
 function answerError(
-  error: FastifyError | ZodError | Fail | Away,
+  error: FastifyError | ZodError | AppError | StorageUnavailable,
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
@@ -207,8 +207,8 @@ function answerError(
 }
 
 /** The built web app, and index.html for every address that is a screen of it. */
-async function serveWebApp(app: Dresser['app']) {
-  const root = webDir();
+async function serveWebApp(app: AppContext['app']) {
+  const root = getWebDir();
   if (existsSync(root)) {
     await app.register(statics, {
       root,

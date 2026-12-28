@@ -1,12 +1,12 @@
 import type { ChatMessage, ChatPart } from '../../../../domain/types.ts';
-import { id } from '../../../database/store/id.ts';
+import { createId } from '../../../database/store/id.ts';
 import type { AnswerStream } from './answer-stream.ts';
 
 type TextPart = Extract<ChatPart, { type: 'text' }>;
 
 /** Writes one answer twice: piece by piece for whoever is listening, and as the message that is kept. */
 export class ReplyWriter {
-  readonly message: ChatMessage = { id: id('c'), role: 'assistant', parts: [] };
+  readonly message: ChatMessage = { id: createId('c'), role: 'assistant', parts: [] };
   /** Whether it did something, or showed a card. */
   #stream: AnswerStream;
   #texts = new Map<string, TextPart>();

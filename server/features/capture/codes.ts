@@ -20,9 +20,9 @@ const engine = () =>
         fireImmediately: true,
       }),
     )
-    .catch(e => {
+    .catch(error => {
       ready = undefined;
-      throw e;
+      throw error;
     }));
 const OPT: ReaderOptions = {
   tryHarder: true,
@@ -47,11 +47,11 @@ const OPT: ReaderOptions = {
   minLineCount: 2,
 };
 /** EAN and UPC end in a check digit. */
-export function validEan(s: string) {
-  if (!/^(\d{8}|\d{12,14})$/.test(s)) {
+export function isValidEan(text: string) {
+  if (!/^(\d{8}|\d{12,14})$/.test(text)) {
     return false;
   }
-  const d = [...s].map(Number);
+  const d = [...text].map(Number);
   const c = d.pop()!;
   return (10 - (d.reverse().reduce((t, v, i) => t + v * (i % 2 ? 1 : 3), 0) % 10)) % 10 === c;
 }
@@ -68,8 +68,14 @@ const pretty = (f: string) =>
     DataMatrix: 'Data Matrix',
   })[f] ?? f;
 /** A product number is worth more than a web address, and that more than a store's own number. */
-const rank = (c: Code) =>
-  validEan(c.text) ? 0 : /^https?:\/\//i.test(c.text) ? 1 : /^[\w-]{6,24}$/.test(c.text) ? 2 : 3;
+const rank = (code: Code) =>
+  isValidEan(code.text)
+    ? 0
+    : /^https?:\/\//i.test(code.text)
+      ? 1
+      : /^[\w-]{6,24}$/.test(code.text)
+        ? 2
+        : 3;
 
 /** Every code in the photo, the most useful first. Looks at the whole picture, then at enlarged parts, then at slanted copies, and stops as soon as something is found. */
 export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]> {
@@ -85,13 +91,13 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
   } = await base.raw().toBuffer({ resolveWithObject: true });
   const src = () => sharp(data, { raw: { width: W, height: H, channels: 1 } });
   const scan = async (img: Sharp): Promise<Code[]> => {
-    const { data: g, info } = await img
+    const { data: buffer, info } = await img
       .toColourspace('b-w')
       .raw()
       .toBuffer({ resolveWithObject: true });
     const rgba = new Uint8ClampedArray(info.width * info.height * 4);
     for (let i = 0, n = info.width * info.height; i < n; i++) {
-      rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = g[i * info.channels];
+      rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = buffer[i * info.channels];
       rgba[i * 4 + 3] = 255;
     }
     const seen = new Set<string>();
@@ -104,7 +110,7 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
         r =>
           r.isValid &&
           r.text.trim() &&
-          (!/^(EAN|UPC)/.test(r.format) || r.format === 'UPCE' || validEan(r.text)) &&
+          (!/^(EAN|UPC)/.test(r.format) || r.format === 'UPCE' || isValidEan(r.text)) &&
           !seen.has(r.text) &&
           seen.add(r.text),
       )
@@ -142,8 +148,8 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
         .normalise(),
   );
   steps.splice(2, 0, ...slant);
-  for (const s of steps) {
-    const r = await scan(s());
+  for (const step of steps) {
+    const r = await scan(step());
     if (r.length) {
       return r;
     }

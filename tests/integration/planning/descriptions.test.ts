@@ -1,7 +1,7 @@
 // The sentence that says what a garment looks like, and the styles it fits. Both are written from its picture after it was added.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { lookOf } from '../../../domain/clothes/names.ts';
+import { describeLook } from '../../../domain/clothes/names.ts';
 import type { Item } from '../../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -130,7 +130,7 @@ describe('a garment the model has nothing to say about', () => {
     await pause(AFTER_A_CHANGE);
 
     expect(questions()).toHaveLength(1);
-    expect(lookOf(await dresser.item(tee.id))).toBe('Printed faded blue T-shirt by Uniqlo');
+    expect(describeLook(await dresser.item(tee.id))).toBe('Printed faded blue T-shirt by Uniqlo');
   });
 
   it('does not hold up the others, and does not cost again', async () => {

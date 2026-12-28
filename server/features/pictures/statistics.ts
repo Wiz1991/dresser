@@ -2,7 +2,7 @@
 const sorted = (values: number[]) => [...values].sort((a, b) => a - b);
 
 /** 0 when there are no values. */
-export function median(values: number[]) {
+export function getMedian(values: number[]) {
   if (!values.length) {
     return 0;
   }
@@ -12,7 +12,7 @@ export function median(values: number[]) {
 }
 
 /** The value that this share of the values lies below. */
-export function quantile(values: number[], share: number) {
+export function getQuantile(values: number[], share: number) {
   const inOrder = sorted(values);
   return inOrder[Math.min(inOrder.length - 1, Math.floor(inOrder.length * share))] ?? 0;
 }

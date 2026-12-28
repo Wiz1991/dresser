@@ -4,9 +4,9 @@ import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo, createServer as createTcpServer, type Server } from 'node:net';
 import fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { abilities, report } from '../../../server/ai/abilities.ts';
-import { ai } from '../../../server/ai/ai.routes.ts';
-import type { Dresser } from '../../../server/context.ts';
+import { getAbilities, logAbilities } from '../../../server/ai/abilities.ts';
+import { aiRoutes } from '../../../server/ai/ai.routes.ts';
+import type { AppContext } from '../../../server/context.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';
@@ -82,24 +82,24 @@ describe('keys for AI belong to the deployment', () => {
   it('those of earlier versions are dropped at the start, and nothing else', async () => {
     const { store, secrets } = dresser.server;
     store.change(() => {
-      store.setKv('secret:anthropic', 'x');
-      store.setKv('secret:gemini', 'x');
+      store.setValue('secret:anthropic', 'x');
+      store.setValue('secret:gemini', 'x');
       secrets.set('mail', '{"user":"sam"}');
-      store.setKv('settings', {
+      store.setValue('settings', {
         name: 'Sam',
         models: { read: 'claude-sonnet-5-6' },
         prices: { x: 1 },
       });
-      store.put('integration', { id: 'claude' as 'mail', state: 'on' });
-      store.put('integration', { id: 'mail', state: 'on' });
+      store.save('integration', { id: 'claude' as 'mail', state: 'on' });
+      store.save('integration', { id: 'mail', state: 'on' });
     });
 
-    await ai({ ...dresser.server, app: fastify() } as Dresser);
+    await aiRoutes({ ...dresser.server, app: fastify() } as AppContext);
 
-    expect(store.kv('secret:anthropic')).toBeNull();
-    expect(store.kv('secret:gemini')).toBeNull();
-    expect(store.kv('settings')).toEqual({ name: 'Sam' });
-    expect(store.all('integration').map(({ id }) => id)).toEqual(['mail']);
+    expect(store.getValue('secret:anthropic')).toBeNull();
+    expect(store.getValue('secret:gemini')).toBeNull();
+    expect(store.getValue('settings')).toEqual({ name: 'Sam' });
+    expect(store.getAll('integration').map(({ id }) => id)).toEqual(['mail']);
     expect(secrets.json('mail')).toEqual({ user: 'sam' });
   });
 });
@@ -144,7 +144,7 @@ describe('what is said at the start about the setup', () => {
   const warningsFor = (variables: Record<string, string>) => {
     withEnv({ ...NOTHING_SET, ...variables });
     const warnings: string[] = [];
-    report({ info: () => {}, warn: (text: string) => warnings.push(text) });
+    logAbilities({ info: () => {}, warn: (text: string) => warnings.push(text) });
     return warnings.join(' ');
   };
 
@@ -156,7 +156,7 @@ describe('what is said at the start about the setup', () => {
     expect(warningsFor({ AI_PROVIDER: 'openai', ANTHROPIC_API_KEY: 'k' })).toBe(
       'AI_PROVIDER is openai, but OPENAI_API_KEY is empty. That part stays off.',
     );
-    expect(abilities()).toMatchObject({ read: false });
+    expect(getAbilities()).toMatchObject({ read: false });
   });
 
   it.each([
@@ -183,7 +183,7 @@ describe('what is said at the start about the setup', () => {
     });
 
     expect(warnings).toBe('');
-    expect(abilities()).toEqual({
+    expect(getAbilities()).toEqual({
       read: true,
       search: true,
       pictures: true,

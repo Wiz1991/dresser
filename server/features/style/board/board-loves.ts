@@ -1,7 +1,7 @@
 // The likes that a board stands for, counted from what is worn in its pictures. Rules only, no AI.
 import { randomUUID } from 'node:crypto';
-import { ruleName } from '../../../../domain/stylist/rules.ts';
-import { sameColour, TONES, toneOf } from '../../../../domain/stylist/tones.ts';
+import { getRuleName } from '../../../../domain/stylist/rules.ts';
+import { getTone, isSameColour, TONES } from '../../../../domain/stylist/tones.ts';
 import type {
   Cut,
   GarmentType,
@@ -21,7 +21,7 @@ const LEAST_SHARE = 0.25;
 const CUT_SHARE = 0.6;
 /** In nearly every picture there is, so they say nothing about taste unless their cut repeats. */
 const EVERYDAY: GarmentType[] = ['tee', 'sneaker'];
-const isWhite = (hex: string) => sameColour(hex, TONES.white.hex);
+const isWhite = (hex: string) => isSameColour(hex, TONES.white.hex);
 
 const isFromBoard = (rule: StyleRule) => rule.from === 'board';
 export const withoutBoard = (rules: StyleRule[] = []) => rules.filter(rule => !isFromBoard(rule));
@@ -48,7 +48,7 @@ function whatRepeats(looks: SavedLook[]): Taste[] {
     for (const piece of pieces) {
       note({ type: piece.type }, piece, id);
       if (!isWhite(piece.hex)) {
-        note({ tone: toneOf(piece.hex) }, piece, id);
+        note({ tone: getTone(piece.hex) }, piece, id);
       }
       if (piece.pattern !== 'plain') {
         note({ pattern: piece.pattern }, piece, id);
@@ -84,16 +84,16 @@ interface Before {
 /** All rules with those of the board brought up to date. What the person said themselves is never doubled or contradicted, and what they took away stays away. */
 export function withBoardLoves(rules: StyleRule[], looks: SavedLook[], before: Before) {
   const others = withoutBoard(rules);
-  const earlier = new Map(rules.filter(isFromBoard).map(rule => [ruleName(rule), rule]));
+  const earlier = new Map(rules.filter(isFromBoard).map(rule => [getRuleName(rule), rule]));
   const takenAway = before.loves.filter(name => !earlier.has(name));
   const refused = [...new Set([...before.refused, ...takenAway])].slice(-MOST_REFUSED);
-  const known = new Set([...others.map(ruleName), ...refused]);
+  const known = new Set([...others.map(getRuleName), ...refused]);
   const loves = whatRepeats(looks)
-    .filter(taste => !known.has(ruleName(taste)) && !isRuledOut(taste, others))
+    .filter(taste => !known.has(getRuleName(taste)) && !isRuledOut(taste, others))
     .slice(0, MOST_LOVES)
     .map(
       (taste): StyleRule =>
-        earlier.get(ruleName(taste)) ?? {
+        earlier.get(getRuleName(taste)) ?? {
           id: randomUUID().slice(0, 12),
           say: 'love',
           at: Date.now(),
@@ -101,5 +101,5 @@ export function withBoardLoves(rules: StyleRule[], looks: SavedLook[], before: B
           ...taste,
         },
     );
-  return { rules: [...others, ...loves], loves: loves.map(ruleName), refused };
+  return { rules: [...others, ...loves], loves: loves.map(getRuleName), refused };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/context.ts';
-import { readChart, sizeChart } from '../../../server/features/imports/size-chart.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { readChart, readSizeChart } from '../../../server/features/imports/size-chart.ts';
 
 const JUMPER_CHART = `Product measurements (cm)
 Size\tS\tM\tL
@@ -130,9 +130,9 @@ describe('text without a table', () => {
   });
 
   it('stays unread without a key when the rules cannot read it', async () => {
-    const withoutKey = { secrets: { has: () => false } } as unknown as Dresser;
+    const withoutKey = { secrets: { has: () => false } } as unknown as AppContext;
 
-    const chart = await sizeChart(withoutKey, 'the chest is about fifty', 'tee', 'M');
+    const chart = await readSizeChart(withoutKey, 'the chest is about fifty', 'tee', 'M');
 
     expect(chart.kind).toBe('none');
   });

@@ -10,9 +10,9 @@ export const MOST_OF_A_KIND = 6;
 
 /** The place of a photo in a garment. The first of a kind has the name of the kind, the next is "label-2". */
 export type ShotSlot = ShotKind | `${ShotKind}-${number}`;
-export const kindOf = (slot: ShotSlot) => slot.split('-')[0] as ShotKind;
+export const getShotKind = (slot: ShotSlot) => slot.split('-')[0] as ShotKind;
 /** 1 for the first of its kind. */
-export const numberOf = (slot: ShotSlot) => Number(slot.split('-')[1] ?? 1);
+export const getShotNumber = (slot: ShotSlot) => Number(slot.split('-')[1] ?? 1);
 const slotAt = (kind: ShotKind, number: number): ShotSlot =>
   number > 1 ? `${kind}-${number}` : kind;
 
@@ -60,9 +60,11 @@ export const listPhotos = (garment: QueuedGarment): QueuedPhoto[] =>
 /** The places that are taken, by kind and then in the order they were photographed. */
 export const listSlots = ({ shots }: Pick<QueuedGarment, 'shots'>, kinds = SHOTS): ShotSlot[] =>
   (Object.keys(shots) as ShotSlot[])
-    .filter(slot => kinds.includes(kindOf(slot)))
+    .filter(slot => kinds.includes(getShotKind(slot)))
     .sort(
-      (a, b) => kinds.indexOf(kindOf(a)) - kinds.indexOf(kindOf(b)) || numberOf(a) - numberOf(b),
+      (a, b) =>
+        kinds.indexOf(getShotKind(a)) - kinds.indexOf(getShotKind(b)) ||
+        getShotNumber(a) - getShotNumber(b),
     );
 
 /** Where one more photo of this kind goes. Nothing when there are enough. */
@@ -75,10 +77,10 @@ export function findFreeSlot(
 }
 
 /** Without one photo. Those after it move up, so that there is always a first of a kind. */
-export function withoutShot({ shots }: QueuedGarment, slot: ShotSlot): QueuedGarment['shots'] {
-  const kind = kindOf(slot);
+export function removeQueuedShot({ shots }: QueuedGarment, slot: ShotSlot): QueuedGarment['shots'] {
+  const kind = getShotKind(slot);
   const left = listSlots({ shots }, [kind]).filter(other => other !== slot);
-  const others = Object.entries(shots).filter(([other]) => kindOf(other as ShotSlot) !== kind);
+  const others = Object.entries(shots).filter(([other]) => getShotKind(other as ShotSlot) !== kind);
   return Object.fromEntries([
     ...others,
     ...left.map((other, index) => [slotAt(kind, index + 1), shots[other]]),

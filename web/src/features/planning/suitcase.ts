@@ -1,10 +1,10 @@
 // What goes in the suitcase of a trip, what is in it already, and what still has to be washed for it.
 
-import { cap } from '../../../../domain/clothes/names.ts';
-import { type Wash, washes } from '../../../../domain/laundry/washes.ts';
-import { basicText } from '../../../../domain/planning/basics.ts';
-import { availFor } from '../../../../domain/planning/timeline.ts';
-import { pack } from '../../../../domain/planning/trips.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
+import { sortIntoWashes, type Wash } from '../../../../domain/laundry/washes.ts';
+import { formatBasic } from '../../../../domain/planning/basics.ts';
+import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../../../domain/planning/trips.ts';
 import type { Item, State, Trip } from '../../../../domain/types.ts';
 
 export interface Basic {
@@ -13,7 +13,7 @@ export interface Basic {
   n: number;
 }
 export interface Suitcase {
-  packing: ReturnType<typeof pack>;
+  packing: ReturnType<typeof planTripOutfits>;
   /** what is worn on the days, and after that what was added by hand */
   items: Item[];
   basics: Basic[];
@@ -36,15 +36,15 @@ export const getBasicId = (what: string) => 'basic:' + what;
 function listLoads(state: State, packing: Suitcase['packing']) {
   const deadlines = new Map(packing.wash.map(need => [need.i.id, need.by]));
   const items = packing.wash.map(need => need.i);
-  return washes(items, state.machine, state.settings)
+  return sortIntoWashes(items, state.machine, state.settings)
     .map(wash => ({ wash, by: Math.min(...wash.items.map(item => deadlines.get(item.id)!)) }))
     .sort((one, other) => one.by - other.by);
 }
 
 /** Everything the packing screen and the trip row count. */
-export function fillSuitcase(state: State, trip: Trip): Suitcase {
-  const packing = pack(state, trip);
-  const getAvailability = availFor(state, trip.from, trip.id);
+export function getSuitcase(state: State, trip: Trip): Suitcase {
+  const packing = planTripOutfits(state, trip);
+  const getAvailability = getAvailabilityAt(state, trip.from, trip.id);
   const listedIds = new Set(packing.list.map(item => item.id));
   const tickedIds = new Set(trip.packed);
   const added = trip.packed
@@ -52,7 +52,7 @@ export function fillSuitcase(state: State, trip: Trip): Suitcase {
     .flatMap(id => state.items.filter(item => item.id === id));
   const items = [...packing.list, ...added];
   const basics = [
-    ...packing.basics.map(basic => ({ ...basic, name: cap(basicText(basic)) })),
+    ...packing.basics.map(basic => ({ ...basic, name: capitalise(formatBasic(basic)) })),
     { what: 'Toiletries', name: 'Toiletries', n: 1 },
   ];
   const isPlanned = getTripStage(trip) === 'planned';

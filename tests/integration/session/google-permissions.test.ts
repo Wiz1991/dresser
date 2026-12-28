@@ -1,6 +1,6 @@
 // Letting Dresser read order emails and the calendar at Google, from the button to the clothes and plans, and taking it back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as, OWNER, pretend } from '../../../server/current-user.ts';
+import { OWNER, runAsUser, setTestUser } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
 import { type Account, startGoogle } from '../../fakes/google.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
@@ -17,7 +17,7 @@ let shop: FakeShop;
 let browser: Browser;
 
 beforeEach(async () => {
-  pretend();
+  setTestUser();
   withEnv(GOOGLE_ENV);
   shop = await startFakeShop();
   google = startGoogle([
@@ -98,7 +98,7 @@ describe('Connect Gmail', () => {
 
     expect((await mailIn(browser))?.state).toBe('on');
     expect(await foundClothes()).toEqual(['Merino Crew Neck Jumper']);
-    expect(as(OWNER, () => dresser.server.store.kv('mail:address'))).toBe(OWNER_EMAIL);
+    expect(runAsUser(OWNER, () => dresser.server.store.getValue('mail:address'))).toBe(OWNER_EMAIL);
   });
 
   it('opens only messages of the shops on the list', async () => {

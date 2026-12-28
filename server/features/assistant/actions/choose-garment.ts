@@ -1,7 +1,7 @@
 // Which garment somebody means by a few words.
-import { find } from '../../../../domain/clothes/find-items.ts';
+import { findItems } from '../../../../domain/clothes/find-items.ts';
 import type { State } from '../../../../domain/types.ts';
-import type { Deed } from './action.ts';
+import type { AssistantAction } from './action.ts';
 
 /** A garment as somebody said it, with the ids a model takes it for, best first. */
 export interface Piece {
@@ -15,14 +15,14 @@ export type Choice = { id: string } | { ids: string[] };
 const POINTS = /^(?:it|this|that|them|these|those|(?:this|that) (?:one|thing|piece)|these ones)$/i;
 const MOST_CANDIDATES = 6;
 /** Undo is one tap, but nobody checks what they believe is done. These are only done when it is certain which piece is meant. */
-export const needsCertainty = (deed: Deed) =>
-  deed.do === 'delete' || (deed.do === 'set' && !!deed.home);
+export const needsCertainty = (action: AssistantAction) =>
+  action.do === 'delete' || (action.do === 'set' && !!action.home);
 
 /** Null when nothing in the wardrobe fits. `about`: what the conversation is about. */
 export function chooseGarment(
   state: State,
   piece: Piece,
-  deed: Deed,
+  action: AssistantAction,
   about?: string,
 ): Choice | null {
   const isOwned = (id: string) => state.items.some(item => item.id === id);
@@ -31,12 +31,12 @@ export function chooseGarment(
   if (topic && POINTS.test(words)) {
     return { id: topic };
   }
-  const isForHome = deed.do === 'wear' && deed.home;
-  const found = find(words, state.items, isForHome ? { home: state.settings.homeSet } : {});
+  const isForHome = action.do === 'wear' && action.home;
+  const found = findItems(words, state.items, isForHome ? { home: state.settings.homeSet } : {});
   const hits = found.hits.map(hit => hit.item.id);
   const suggested = [...new Set((piece.ids ?? []).filter(isOwned))];
   const isTopicMeant = !!topic && hits.includes(topic);
-  const mayGuess = !needsCertainty(deed);
+  const mayGuess = !needsCertainty(action);
 
   // it was just talked about, and the words fit
   if (isTopicMeant && mayGuess && suggested.every(id => id === topic)) {

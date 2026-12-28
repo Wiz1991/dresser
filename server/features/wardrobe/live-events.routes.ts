@@ -1,14 +1,14 @@
 // Tells open screens that something has changed, so that they load again.
 
 import type { ServerResponse } from 'node:http';
-import type { Dresser } from '../../context.ts';
-import { me } from '../../current-user.ts';
+import type { AppContext } from '../../context.ts';
+import { getCurrentUserId } from '../../current-user.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 
 /** Often enough that no proxy in between takes the connection for dead. */
 const HEARTBEAT = 25_000;
 
-export function addLiveEvents({ app, store }: Dresser) {
+export function addLiveEvents({ app, store }: AppContext) {
   const openScreens = new Set<ServerResponse>();
 
   app.get('/api/events', ALSO_TABLETS, (request, reply) => {
@@ -20,7 +20,7 @@ export function addLiveEvents({ app, store }: Dresser) {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    const watcher = me();
+    const watcher = getCurrentUserId();
     const send = (revision: number) => screen.write(`data: ${revision}\n\n`);
     const onChange = (change: { user: string; rev: number }) => {
       if (change.user === watcher) {
@@ -28,7 +28,7 @@ export function addLiveEvents({ app, store }: Dresser) {
       }
     };
     const heartbeat = setInterval(() => screen.write(': \n\n'), HEARTBEAT);
-    send(store.rev());
+    send(store.getRevision());
     store.on('change', onChange);
     openScreens.add(screen);
     request.raw.on('close', () => {

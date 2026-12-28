@@ -1,21 +1,21 @@
 // Events in somebody's calendars become plans, and long ones a suggestion to pack.
 
-import { eventIn } from '../../../domain/clothes/occasions.ts';
-import { DAY, dayKey } from '../../../domain/time.ts';
+import { findEvent } from '../../../domain/clothes/occasions.ts';
+import { DAY, toDayKey } from '../../../domain/time.ts';
 import type { Occasion, Plan } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { id } from '../../database/store/id.ts';
-import { mark } from '../../integrations.ts';
-import { notify, unnotify } from '../notifications/notifications.ts';
+import type { AppContext } from '../../context.ts';
+import { createId } from '../../database/store/id.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
+import { addNotice, removeNotice } from '../notifications/notifications.ts';
 import type { CalendarEvent } from './calendar-events.ts';
 import {
-  calendarsOf,
+  createShortHash,
   type FetchedCalendar,
   fetchCalendars,
-  shortHash,
+  getCalendars,
 } from './calendar-sources.ts';
-import { learnTitles, occasionOf, titleKey } from './calendar-titles.ts';
-import { tripTo } from './calendar-trips.ts';
+import { classifyTitles, getOccasion, getTitleKey } from './calendar-titles.ts';
+import { getTripDestination } from './calendar-trips.ts';
 
 const AHEAD = 21 * DAY;
 /** How long a plan that is over stays, as history. */
@@ -36,14 +36,14 @@ interface Kept {
 }
 const KEPT = 'calendar:kept';
 
-export async function syncCalendar(dresser: Dresser, now = Date.now()) {
-  const { store } = dresser;
-  const calendars = calendarsOf(dresser);
+export async function syncCalendar(context: AppContext, now = Date.now()) {
+  const { store } = context;
+  const calendars = getCalendars(context);
   const hasCalendar = calendars.google || calendars.addresses.length > 0;
-  const kept = store.kv<Kept>(KEPT) ?? { plans: {}, trips: {} };
+  const stored = store.getValue<Kept>(KEPT) ?? { plans: {}, trips: {} };
   const today = new Date(now).setHours(0, 0, 0, 0);
-  const fetched = await fetchCalendars(dresser, calendars, today, now + AHEAD);
-  const calendarsNow = calendarsOf(dresser);
+  const fetched = await fetchCalendars(context, calendars, today, now + AHEAD);
+  const calendarsNow = getCalendars(context);
   if (
     calendars.addresses.join() !== calendarsNow.addresses.join() ||
     calendars.google !== calendarsNow.google
@@ -53,35 +53,35 @@ export async function syncCalendar(dresser: Dresser, now = Date.now()) {
 
   const events = mergeCalendars(fetched);
   const trips = events.flatMap(event => {
-    const place = tripTo(event);
+    const place = getTripDestination(event);
     return place === null ? [] : [{ event, place }];
   });
   const tripIds = new Set(trips.map(({ event }) => event.uid));
   const planned = events.filter(
     event => !tripIds.has(event.uid) && isShort(event) && event.at >= today,
   );
-  const wanted = onePerDay(await wantedPlans(dresser, planned));
+  const requested = onePerDay(await wantedPlans(context, planned));
 
   const failed = new Set(fetched.filter(one => !one.events).map(one => one.key));
-  const plans = updatePlans(dresser, wanted, { kept, failed, now, today, hasCalendar });
-  const suggested = await suggestPacking(dresser, trips, now);
-  const stillSuggested = takeBackSuggestions(dresser, { kept, failed, suggested });
-  store.setKv(KEPT, hasCalendar ? { plans, trips: { ...suggested, ...stillSuggested } } : null);
+  const plans = updatePlans(context, requested, { kept: stored, failed, now, today, hasCalendar });
+  const suggested = await suggestPacking(context, trips, now);
+  const stillSuggested = takeBackSuggestions(context, { kept: stored, failed, suggested });
+  store.setValue(KEPT, hasCalendar ? { plans, trips: { ...suggested, ...stillSuggested } } : null);
 
   const count = Object.keys(plans).length;
   const error = fetched.find(one => one.error)?.error;
-  markCalendar(dresser, hasCalendar, count, error);
+  markCalendar(context, hasCalendar, count, error);
   return { plans: count, error };
 }
 /** What Settings says about the calendars. */
-function markCalendar(dresser: Dresser, hasCalendar: boolean, count: number, error?: string) {
+function markCalendar(context: AppContext, hasCalendar: boolean, count: number, error?: string) {
   if (!hasCalendar) {
-    mark(dresser, 'calendar', 'off');
+    setIntegrationStatus(context, 'calendar', 'off');
   } else if (error) {
-    mark(dresser, 'calendar', 'error', error);
+    setIntegrationStatus(context, 'calendar', 'error', error);
   } else {
     const noun = count === 1 ? 'plan' : 'plans';
-    mark(dresser, 'calendar', 'on', `${count} ${noun} in the next three weeks`);
+    setIntegrationStatus(context, 'calendar', 'on', `${count} ${noun} in the next three weeks`);
   }
 }
 
@@ -103,22 +103,22 @@ const isShort = ({ at, end, allDay }: CalendarEvent) => end - at < (allDay ? 2 *
 
 /* ---------- plans ---------- */
 /** The events that clothes matter for, earliest first. */
-async function wantedPlans(dresser: Dresser, events: SharedEvent[]): Promise<WantedPlan[]> {
-  const unclear = events.filter(event => occasionOf(event.title, event.allDay) === null);
-  const learned = await learnTitles(
-    dresser,
+async function wantedPlans(context: AppContext, events: SharedEvent[]): Promise<WantedPlan[]> {
+  const unclear = events.filter(event => getOccasion(event.title, event.allDay) === null);
+  const learned = await classifyTitles(
+    context,
     unclear.map(event => event.title),
   );
   return events
     .flatMap(event => {
-      const occ = occasionOf(event.title, event.allDay) ?? learned[titleKey(event.title)];
-      if (!occ) {
+      const occasion = getOccasion(event.title, event.allDay) ?? learned[getTitleKey(event.title)];
+      if (!occasion) {
         return [];
       }
       const given: Given = {
         title: event.title.slice(0, 80),
-        occ,
-        at: startOf(event, occ),
+        occ: occasion,
+        at: getStart(event, occasion),
         ...(event.where && { place: event.where }),
       };
       return [{ event, given }];
@@ -133,28 +133,28 @@ const USUAL_HOUR: Record<Occasion, number> = {
   sporty: 10,
 };
 /** An all-day event has no hour, so take the usual one for that occasion. */
-function startOf(event: CalendarEvent, occasion: Occasion) {
+function getStart(event: CalendarEvent, occasion: Occasion) {
   if (!event.allDay) {
     return event.at;
   }
   const start = new Date(event.at);
-  const kind = eventIn(event.title);
+  const kind = findEvent(event.title);
   if (kind === 'date' || kind === 'evening') {
     return start.setHours(19, 30, 0, 0);
   }
   return start.setHours(kind === 'work' ? 9 : USUAL_HOUR[occasion], 0, 0, 0);
 }
 /** Nobody changes between two meetings: one plan a day for each kind of thing, and a lunch only when nothing dressier happens. */
-function onePerDay(wanted: WantedPlan[]): WantedPlan[] {
+function onePerDay(requested: WantedPlan[]): WantedPlan[] {
   const occasionsByDay = new Map<string, Set<Occasion>>();
-  for (const { given } of wanted) {
-    const day = dayKey(given.at);
+  for (const { given } of requested) {
+    const day = toDayKey(given.at);
     occasionsByDay.set(day, (occasionsByDay.get(day) ?? new Set()).add(given.occ));
   }
   const taken = new Set<string>();
-  return wanted.filter(({ given }) => {
-    const day = dayKey(given.at);
-    const kind = day + (eventIn(given.title) ?? given.occ);
+  return requested.filter(({ given }) => {
+    const day = toDayKey(given.at);
+    const kind = day + (findEvent(given.title) ?? given.occ);
     const isOutdressed = given.occ === 'casual' && occasionsByDay.get(day)!.size > 1;
     if (taken.has(kind) || isOutdressed) {
       return false;
@@ -175,10 +175,14 @@ interface PlanSync extends LastSync {
   hasCalendar: boolean;
 }
 /** Brings the plans in line with the calendars. Gives what to keep for the next time. */
-function updatePlans({ store }: Dresser, wanted: WantedPlan[], sync: PlanSync): Kept['plans'] {
-  const { kept } = sync;
+function updatePlans(
+  { store }: AppContext,
+  requested: WantedPlan[],
+  sync: PlanSync,
+): Kept['plans'] {
+  const { kept: stored } = sync;
   const existing = new Map<string, Plan>();
-  for (const plan of store.all('plan')) {
+  for (const plan of store.getAll('plan')) {
     if (plan.source === 'calendar' && plan.uid) {
       existing.set(plan.uid, plan);
     }
@@ -186,12 +190,12 @@ function updatePlans({ store }: Dresser, wanted: WantedPlan[], sync: PlanSync): 
   const next: Kept['plans'] = {};
   const changed: Plan[] = [];
   const gone: string[] = [];
-  for (const { event, given } of wanted) {
+  for (const { event, given } of requested) {
     const plan = existing.get(event.uid);
     next[event.uid] = { given, from: event.from };
     const updated: Plan = plan
-      ? applyCalendar(plan, given, kept.plans[event.uid]?.given)
-      : { id: id('p'), source: 'calendar', uid: event.uid, ...given };
+      ? applyCalendar(plan, given, stored.plans[event.uid]?.given)
+      : { id: createId('p'), source: 'calendar', uid: event.uid, ...given };
     if (!plan || JSON.stringify(updated) !== JSON.stringify(plan)) {
       changed.push(updated);
     }
@@ -200,7 +204,7 @@ function updatePlans({ store }: Dresser, wanted: WantedPlan[], sync: PlanSync): 
     if (next[uid]) {
       continue;
     }
-    const last = kept.plans[uid];
+    const last = stored.plans[uid];
     if (!staysWithoutEvent(plan, last, sync)) {
       gone.push(plan.id);
     } else if (last) {
@@ -209,8 +213,8 @@ function updatePlans({ store }: Dresser, wanted: WantedPlan[], sync: PlanSync): 
   }
   if (changed.length || gone.length) {
     store.change(() => {
-      changed.forEach(plan => store.put('plan', plan));
-      gone.forEach(planId => store.del('plan', planId));
+      changed.forEach(plan => store.save('plan', plan));
+      gone.forEach(planId => store.delete('plan', planId));
     });
   }
   return next;
@@ -247,20 +251,20 @@ function applyCalendar(plan: Plan, given: Given, last: Given | undefined): Plan 
 /* ---------- trips ---------- */
 /** Suggest packing, never add a trip by ourselves. Gives the keys of the suggestions, with their calendars. */
 async function suggestPacking(
-  dresser: Dresser,
+  context: AppContext,
   trips: { event: SharedEvent; place: string }[],
   now: number,
 ): Promise<Kept['trips']> {
   const suggested: Kept['trips'] = {};
-  const ownTrips = dresser.store.all('trip').filter(trip => trip.state !== 'done');
+  const ownTrips = context.store.getAll('trip').filter(trip => trip.state !== 'done');
   for (const { event, place } of trips) {
-    const key = 'trip-suggest:' + shortHash(event.uid);
+    const key = 'trip-suggest:' + createShortHash(event.uid);
     suggested[key] = event.from;
     const isAdded = ownTrips.some(
       trip => trip.from < event.end && trip.from + trip.days * DAY > event.at,
     );
     if (event.at <= now || isAdded) {
-      unnotify(dresser, key);
+      removeNotice(context, key);
       continue;
     }
     const days = Math.round((event.end - event.at) / DAY);
@@ -269,7 +273,7 @@ async function suggestPacking(
       day: 'numeric',
       month: 'short',
     });
-    await notify(dresser, {
+    await addNotice(context, {
       key,
       kind: 'trip',
       title: place ? `Pack for ${place}?` : 'Pack for your trip?',
@@ -282,18 +286,18 @@ async function suggestPacking(
 }
 /** Takes back what no calendar says any more. Gives the suggestions of calendars that did not answer, those stay. */
 function takeBackSuggestions(
-  dresser: Dresser,
-  { kept, failed, suggested }: LastSync & { suggested: Kept['trips'] },
+  context: AppContext,
+  { kept: stored, failed, suggested }: LastSync & { suggested: Kept['trips'] },
 ): Kept['trips'] {
   const staying: Kept['trips'] = {};
-  for (const [key, from] of Object.entries(kept.trips)) {
+  for (const [key, from] of Object.entries(stored.trips)) {
     if (suggested[key]) {
       continue;
     }
     if (from.some(calendar => failed.has(calendar))) {
       staying[key] = from;
     } else {
-      unnotify(dresser, key);
+      removeNotice(context, key);
     }
   }
   return staying;

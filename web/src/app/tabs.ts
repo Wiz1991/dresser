@@ -1,4 +1,4 @@
-import { washTasks } from '../../../domain/planning/wash-tasks.ts';
+import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
 import type { State } from '../../../domain/types.ts';
 import type { IconName } from '../components/ui/Icon.tsx';
 
@@ -29,7 +29,7 @@ const DUE_SOON = 1.5 * 24 * 60 * 60_000;
 /** What the dot beside a tab says. Undefined: no dot. */
 export function describeTabNews(tab: Tab, state: State) {
   if (tab.name === 'laundry') {
-    const due = washTasks(state).filter(task => task.by < state.now + DUE_SOON).length;
+    const due = getWashTasks(state).filter(task => task.by < state.now + DUE_SOON).length;
     return due > 0 ? `${due} due` : undefined;
   }
   if (tab.name === 'wardrobe') {

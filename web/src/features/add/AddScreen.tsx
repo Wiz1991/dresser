@@ -7,8 +7,8 @@ import { Page } from '../../components/Page.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
-import { go } from '../../lib/route.ts';
-import { findLink, takeShared } from '../../lib/share-target.ts';
+import { navigate } from '../../lib/route.ts';
+import { findLink, takeSharedFiles } from '../../lib/share-target.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
 import { useWide } from '../../lib/use-is-wide.ts';
@@ -19,7 +19,7 @@ import { listWaiting } from './drafts/draft-words.ts';
 import { type Drafts, useDrafts } from './drafts/use-drafts.ts';
 import { getHost } from './get-host.ts';
 import { AddHome, ReviewPage, WayPage } from './NarrowPages.tsx';
-import { dropListed, sendWaiting } from './photo-queue/send-photos.ts';
+import { removeSentGarments, sendWaiting } from './photo-queue/send-photos.ts';
 import { type TakeFiles, useArrivals } from './photos/use-arrivals.tsx';
 import { DraftReview } from './review/DraftReview.tsx';
 import { useReview } from './review/use-review.ts';
@@ -137,10 +137,10 @@ interface SharedLinkSheetProps {
 
 /** A link came from the share menu: is that something they have, or something they want? */
 function SharedLinkSheet({ link, close }: SharedLinkSheetProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [isBusy, run] = useBusy();
   const send = async (url: string, body: object, next: string, message?: string) => {
-    if (await run(() => act('POST', url, body, message))) {
+    if (await run(() => submitChange('POST', url, body, message))) {
       close(next);
     }
   };
@@ -167,13 +167,13 @@ function SharedLinkSheet({ link, close }: SharedLinkSheetProps) {
 
 /** Takes in what the share menu sent. Photos go where dropped ones go; a link is given back, for the person to say what it is. */
 function useShared(isOpen: boolean, receive: (files: File[]) => void) {
-  const { say } = useApp();
+  const { showToast } = useApp();
   const [link, setLink] = useState<string>();
   useEffect(() => {
     if (!isOpen) {
       return;
     }
-    takeShared().then(shared => {
+    takeSharedFiles().then(shared => {
       const found = shared && findLink(shared.text);
       if (shared?.photos.length) {
         receive(shared.photos);
@@ -181,16 +181,16 @@ function useShared(isOpen: boolean, receive: (files: File[]) => void) {
         setLink(found);
       } else {
         if (shared) {
-          say('No link or photo in that', { bad: true });
+          showToast('No link or photo in that', { bad: true });
         }
         // it was read before: the page was only loaded again
-        go('add');
+        navigate('add');
       }
     });
   }, [isOpen]);
   const close = (next = 'add') => {
     setLink(undefined);
-    go(next);
+    navigate(next);
   };
   return [link, close] as const;
 }
@@ -209,7 +209,7 @@ export function AddScreen({ id }: { id: string }) {
   const isDragging = useDroppedFiles(receive);
   const [sharedLink, closeShared] = useShared(id === 'shared', receive);
   useEffect(() => sendWaiting(), []);
-  useEffect(() => dropListed(listed), [listed]);
+  useEffect(() => removeSentGarments(listed), [listed]);
 
   const renderNarrow = () => {
     if (reviewId) {
@@ -241,12 +241,12 @@ function sortFiles(files: File[], way: Way | undefined, take: TakeFiles) {
   const pictures = files.filter(file => !isPaper(file));
   if (papers.length) {
     addPapers(papers);
-    go('add-receipt');
+    navigate('add-receipt');
   }
   if (pictures.length) {
     take(pictures);
     if (pictures.length === 1 && way?.id !== 'photos') {
-      go('add-photos');
+      navigate('add-photos');
     }
   }
 }

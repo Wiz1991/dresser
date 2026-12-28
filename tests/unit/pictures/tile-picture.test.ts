@@ -1,8 +1,8 @@
 // How a picture is framed for a product box: every garment about as large, whatever is around it.
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { boundsOf } from '../../../domain/photos/pose.ts';
-import { maskOf } from '../../../server/features/pictures/plain-ground.ts';
+import { getBounds } from '../../../domain/photos/pose.ts';
+import { createMask } from '../../../server/features/pictures/plain-ground.ts';
 import { makeTile } from '../../../server/features/pictures/tile-picture.ts';
 
 interface Shot {
@@ -28,7 +28,7 @@ async function measure(tile: Buffer) {
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width, height } = info;
-  const { x, y, w, h } = boundsOf(maskOf(data, width, height), width, height)!;
+  const { x, y, w, h } = getBounds(createMask(data, width, height), width, height)!;
   return {
     shape: width / height,
     share: Math.max(w / width, h / height),

@@ -22,12 +22,12 @@ export interface KeptBoard extends Omit<LookBoard, 'looks'> {
   learned: boolean;
 }
 
-export const keptBoard = (store: Store) => store.kv<KeptBoard>(BOARD);
-export const keepBoard = (store: Store, board: KeptBoard | null) => store.setKv(BOARD, board);
+export const getStoredBoard = (store: Store) => store.getValue<KeptBoard>(BOARD);
+export const storeBoard = (store: Store, board: KeptBoard | null) => store.setValue(BOARD, board);
 
 /** As its owner sees it. */
-export function boardOf(store: Store): LookBoard | null {
-  const board = keptBoard(store);
+export function getBoard(store: Store): LookBoard | null {
+  const board = getStoredBoard(store);
   if (!board) {
     return null;
   }

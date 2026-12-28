@@ -10,7 +10,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { usePrice } from '../../lib/price.ts';
 import { completeLink, looksLikeLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
-import { cap, date } from '../../lib/words.ts';
+import { capitalise, formatFullDate } from '../../lib/words.ts';
 import { ShopPrice, WantedCard } from './WantedCard.tsx';
 
 const MOST_PRICES = 5;
@@ -22,13 +22,13 @@ interface PriceAlertSheetProps {
 }
 
 function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [url, setUrl] = useState('');
   const [size, setSize] = useState(watch?.size ?? '');
   const [target, setTarget] = useState(watch?.target);
 
   const sendNew = () =>
-    act(
+    submitChange(
       'POST',
       '/api/watches',
       {
@@ -39,7 +39,7 @@ function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
       'Added',
     );
   const sendChange = (id: string) =>
-    act(
+    submitChange(
       'PATCH',
       `/api/watches/${id}`,
       { size: size.trim() || null, target: target ?? null },
@@ -55,7 +55,7 @@ function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
 }
 
 export function PriceAlertSheet({ watch, close }: PriceAlertSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const form = usePriceAlertForm({ watch, close });
   return (
     <Sheet title={watch ? 'Edit price alert' : 'Add price alert'} close={close} onDo={form.save}>
@@ -109,7 +109,7 @@ function PastPrices({ watch }: { watch: Watch }) {
     <dl className="divide-y border-y text-sm">
       {past.map(({ at, price }) => (
         <div key={at} className="flex justify-between py-2">
-          <dt className="text-muted-foreground">{date(at)}</dt>
+          <dt className="text-muted-foreground">{formatFullDate(at)}</dt>
           <dd>{formatPrice(price, watch.currency)}</dd>
         </div>
       ))}
@@ -121,7 +121,7 @@ export const isBroken = (watch: Watch) => watch.state === 'broken';
 
 /** A product whose price is read every day. */
 export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const address = `/api/watches/${watch.id}`;
   return (
     <WantedCard
@@ -132,14 +132,16 @@ export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void 
       menu={
         <>
           {isBroken(watch) && (
-            <DropdownMenuItem onClick={() => act('PATCH', address, { state: 'on' }, 'Reading')}>
+            <DropdownMenuItem
+              onClick={() => submitChange('PATCH', address, { state: 'on' }, 'Reading')}
+            >
               Try again
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
           <DropdownMenuItem
             isDestructive
-            onClick={() => act('DELETE', address, undefined, 'Deleted')}
+            onClick={() => submitChange('DELETE', address, undefined, 'Deleted')}
           >
             Delete
           </DropdownMenuItem>
@@ -166,7 +168,7 @@ function WatchFacts({ watch }: { watch: Watch }) {
     watch.target === undefined
       ? 'price alert'
       : `alert below ${formatPrice(watch.target, watch.currency)}`;
-  return <p>{cap([describeSize(watch), alert].filter(Boolean).join(', '))}</p>;
+  return <p>{capitalise([describeSize(watch), alert].filter(Boolean).join(', '))}</p>;
 }
 
 function WatchStatus({ watch }: { watch: Watch }) {

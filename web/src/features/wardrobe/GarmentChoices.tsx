@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Sheet, SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { TickMark } from './TickMark.tsx';
 
@@ -105,7 +105,7 @@ export function PieceSheet({
   children,
   close,
 }: PieceSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   // beside an outfit there is room for three, in a dialog for more
   const grid = useContext(SheetInPlace) ? 'grid grid-cols-3 gap-x-2 gap-y-4' : DIALOG_GRID;
   return (
@@ -113,7 +113,7 @@ export function PieceSheet({
       {current && (
         <div className="flex flex-wrap gap-2 empty:hidden">
           {state.role !== 'tablet' && (
-            <Button variant="outline" href={linkToGarment(current)}>
+            <Button variant="outline" href={getGarmentLink(current)}>
               Details
             </Button>
           )}

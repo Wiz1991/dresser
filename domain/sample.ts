@@ -487,17 +487,17 @@ const RAW: Raw[] = [
   },
 ];
 /** Things for a full basket, so that every kind of load is there: some that may go in the dryer, wool, something delicate, sportswear. Numbers that are missing here were socks and underwear once and are not used again. */
-const whole = (r: Raw): Raw =>
+const whole = (raw: Raw): Raw =>
   ({
     home: false,
     tags: [],
     src: { name: 'shop', comp: 'label', size: 'label', price: 'order', fit: 'you' },
-    store: r.brand,
+    store: raw.brand,
     pattern: 'plain',
     status: 'ready',
     wears: 0,
-    ...r,
-    art: { type: r.type, color: r.hex, tex: r.texture, ...r.art },
+    ...raw,
+    art: { type: raw.type, color: raw.hex, tex: raw.texture, ...raw.art },
   }) as Raw;
 const BASICS: [
   id: string,
@@ -831,8 +831,8 @@ const IDEAS: Idea[] = [
   ['boot', 'Heeled ankle boots', 'Black', '#1f1d1d', 'leather', 3.9, 'leather', { for: 'women' }],
   ['sandal', 'Leather sandals', 'Tan', '#a5713f', 'leather', 2.8, 'leather', { for: 'women' }],
 ];
-const fill = (r: Raw, now: number): Item => {
-  const { daysAgo, ...i } = r;
+const fill = (raw: Raw, now: number): Item => {
+  const { daysAgo, ...i } = raw;
   return {
     brand: '',
     size: '',
@@ -857,7 +857,7 @@ const fill = (r: Raw, now: number): Item => {
     ...(daysAgo != null && { last: now - daysAgo * DAY, bought: now - 400 * DAY }),
   } as Item;
 };
-export function sample(now = Date.now()): {
+export function createSampleWardrobe(now = Date.now()): {
   items: Item[];
   plans: Plan[];
   trips: Trip[];
@@ -892,8 +892,8 @@ export function sample(now = Date.now()): {
           ...x,
         }),
       ),
-    ].map(r => {
-      const i = fill(r, now);
+    ].map(raw => {
+      const i = fill(raw, now);
       const c = CARE[i.id];
       return {
         ...i,
@@ -946,7 +946,7 @@ export function sample(now = Date.now()): {
 }
 const WOMENS = ['dress', 'skirt', 'jumpsuit', 'heel'];
 /** Things worth buying for one department. 'any' gives all of them. */
-export const ideas = (now = Date.now(), dept: Settings['dept'] = 'any'): Item[] => [
+export const getSampleIdeas = (now = Date.now(), department: Settings['dept'] = 'any'): Item[] => [
   ...IDEAS.map(([type, name, colour, hex, texture, f, fibre, x], n) => ({
     x,
     i: fill(
@@ -966,11 +966,11 @@ export const ideas = (now = Date.now(), dept: Settings['dept'] = 'any'): Item[] 
       now,
     ),
   }))
-    .filter(({ x }) => dept === 'any' || !x?.for || x.for === dept)
+    .filter(({ x }) => department === 'any' || !x?.for || x.for === department)
     .map(({ i }) => i),
 ];
 /** The ideas that make sense for this wardrobe: without a department set, somebody who owns no dress, skirt or heels is not told they lack one. */
-export const ideasFor = (
+export const getIdeasForWardrobe = (
   s: Pick<State, 'items' | 'settings' | 'advice'>,
   now = Date.now(),
 ): Item[] => {
@@ -978,7 +978,7 @@ export const ideasFor = (
   const wears = d !== 'any' || s.items.length < 8 || s.items.some(i => WOMENS.includes(i.type));
   return [
     ...(s.advice?.ideas ?? []),
-    ...ideas(now, d).filter(
+    ...getSampleIdeas(now, d).filter(
       i => wears || (!WOMENS.includes(i.type) && !/blouse|heel/i.test(i.name)),
     ),
   ];

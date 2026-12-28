@@ -124,7 +124,7 @@ export function checkPhoto(picture: Px, kind: ShotKind, full: Size, close?: Px):
 
   const edges = measureSharpness(toGrey(middle), boxToMeasure(middle, small, garment));
   const threads = kind === 'texture' ? measureWeave(close ?? picture) : null;
-  const sharp = kind === 'texture' && close ? sharpestOf(edges, close) : edges.sharp;
+  const sharp = kind === 'texture' && close ? getSharpest(edges, close) : edges.sharp;
   if (threads) {
     checkWeave(add, threads, isDark);
   } else if (kind === 'label') {
@@ -228,7 +228,7 @@ function boxToMeasure(middle: Px, small: Px, garment: Found | null): Box {
   return grown.map(edge => Math.round(edge * scale)) as Box;
 }
 
-function sharpestOf(edges: Sharpness, close: Px): number {
+function getSharpest(edges: Sharpness, close: Px): number {
   const closeUp = measureSharpness(toGrey(halvePicture(close)), [0, 0, close.width, close.height]);
   return Math.max(edges.sharp, closeUp.sharp);
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { chosenStudioPhoto } from '../../../../domain/photos/studio.ts';
+import { getChosenStudioPhoto } from '../../../../domain/photos/studio.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { findLatestPhoto, PHOTO_NAMES } from '../body/body-photos.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
@@ -23,10 +23,10 @@ interface SendTryOnProps {
 
 /** From which photo, the button, and before anything is sent: to whom. */
 export function SendTryOn({ items, isSending, onSend }: SendTryOnProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [chosenView, setChosenView] = useState<View>('front');
   const service = usePhotoServices(true)?.tryon;
-  const studioPhoto = chosenStudioPhoto(state.bodyPhotos);
+  const studioPhoto = getChosenStudioPhoto(state.bodyPhotos);
   // seen from the front, the studio photo stands in for the photo it was made from
   const findPhoto = (kind: View) =>
     (kind === 'front' ? studioPhoto : undefined) ?? findLatestPhoto(state.bodyPhotos, kind);

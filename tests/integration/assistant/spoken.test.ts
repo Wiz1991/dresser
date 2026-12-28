@@ -1,14 +1,14 @@
 // Talking without looking at the screen: what the model is told, answering "Which one?" in words, and taking something back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../../../domain/types.ts';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { DESCRIBED_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
@@ -30,10 +30,17 @@ beforeEach(async () => {
   dresser = await startDresser({ modules: ['chat'] });
   const { store } = dresser.server;
   const [example] = DESCRIBED_CLOTHES;
-  as('owner', () =>
+  runAsUser('owner', () =>
     store.change(() => {
       for (const tee of TEES) {
-        store.put('item', { ...example, type: 'tee', brand: 'Acme', look: '', labels: {}, ...tee });
+        store.save('item', {
+          ...example,
+          type: 'tee',
+          brand: 'Acme',
+          look: '',
+          labels: {},
+          ...tee,
+        });
       }
     }),
   );
@@ -91,8 +98,8 @@ describe('"Which one?" answered in words', () => {
     expect(changed.parts.find(part => part.type === 'data-ask')).toMatchObject({
       data: { state: 'done' },
     });
-    const kept = await messagesOf(dresser);
-    expect(JSON.stringify(kept)).not.toContain('"state":"open"');
+    const stored = await getMessages(dresser);
+    expect(JSON.stringify(stored)).not.toContain('"state":"open"');
   });
 
   it('takes the place in the row as an answer', async () => {
@@ -138,7 +145,7 @@ describe('Undo in words', () => {
 
     expect(await isThere('spoken-black')).toBe(true);
     expect(reply.chunks.some(chunk => chunk.type === 'data-changed')).toBe(true);
-    expect(JSON.stringify(await messagesOf(dresser))).toContain('"undone":true');
+    expect(JSON.stringify(await getMessages(dresser))).toContain('"undone":true');
   });
 
   it('says so when there is nothing', async () => {

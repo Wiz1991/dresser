@@ -13,8 +13,8 @@ const AVERAGE_HEIGHT: Record<Settings['dept'], [number, number]> = {
   men: [171, 186],
   any: [165, 181],
 };
-function tallness(height: number, dept: Settings['dept']): Shape['tall'] {
-  const [lowest, highest] = AVERAGE_HEIGHT[dept] ?? AVERAGE_HEIGHT.any;
+function tallness(height: number, department: Settings['dept']): Shape['tall'] {
+  const [lowest, highest] = AVERAGE_HEIGHT[department] ?? AVERAGE_HEIGHT.any;
   if (height < lowest) {
     return 'short';
   }
@@ -27,7 +27,7 @@ function legLength(height: number, inseam: number): Shape['legs'] {
   }
   return share > 0.487 ? 'long' : 'average';
 }
-function buildOf(height: number, waist: number, chest?: number): Build {
+function getBuild(height: number, waist: number, chest?: number): Build {
   const share = waist / height;
   if (share > 0.57) {
     return 'full';
@@ -40,7 +40,7 @@ function buildOf(height: number, waist: number, chest?: number): Build {
   }
   return share < 0.435 ? 'slim' : 'average';
 }
-function lineOf(chest: number, waist: number, hip: number): Shape['line'] {
+function getLine(chest: number, waist: number, hip: number): Shape['line'] {
   const widerAbove = chest - hip;
   if (Math.min(chest, hip) - waist >= 20 && Math.abs(widerAbove) < 8) {
     return 'hourglass';
@@ -52,20 +52,24 @@ function lineOf(chest: number, waist: number, hip: number): Shape['line'] {
 }
 
 /** Only what the numbers clearly say. Anything near the middle is called average. */
-export function shapeOf({ body, look, dept }: Pick<Settings, 'body' | 'look' | 'dept'>): Shape {
+export function getBodyShape({
+  body,
+  look,
+  dept: department,
+}: Pick<Settings, 'body' | 'look' | 'dept'>): Shape {
   const { height, inseam, waist, chest, hip }: Body = body ?? {};
   const shape: Shape = {};
   if (height) {
-    shape.tall = tallness(height, dept);
+    shape.tall = tallness(height, department);
   }
   if (height && inseam) {
     shape.legs = legLength(height, inseam);
   }
   if (height && waist) {
-    shape.build = buildOf(height, waist, chest);
+    shape.build = getBuild(height, waist, chest);
   }
   if (chest && waist && hip) {
-    shape.line = lineOf(chest, waist, hip);
+    shape.line = getLine(chest, waist, hip);
   }
   // measurements say more than a photo, and the person more than both
   const isOnlyFromPhoto = look?.src?.build === 'photo';

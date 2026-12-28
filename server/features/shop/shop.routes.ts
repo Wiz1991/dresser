@@ -2,13 +2,13 @@
 
 import { DAY, HOUR } from '../../../domain/time.ts';
 import { type Deal } from '../../../domain/types.ts';
-import type { Module } from '../../context.ts';
-import { type Dresser } from '../../context.ts';
-import { notify, unnotify } from '../notifications/notifications.ts';
+import type { FeatureModule } from '../../context.ts';
+import { type AppContext } from '../../context.ts';
+import { addNotice, removeNotice } from '../notifications/notifications.ts';
 import { findClothes, RUNNING } from './finds/finds.agent.ts';
 import { findsRoutes } from './finds.routes.ts';
 import { checkWatch } from './price-watch.ts';
-import { dropPicture, isGone, type ProductPage, readProductPage } from './product-page.ts';
+import { deletePicture, isGone, type ProductPage, readProductPage } from './product-page.ts';
 import { watchRoutes } from './watches.routes.ts';
 
 // Work in the background: a search somebody asked for, and the daily look at prices. Nothing here starts a search, because a search costs money.
@@ -18,10 +18,10 @@ import { watchRoutes } from './watches.routes.ts';
 const KEEP = 21 * DAY;
 const MOST_PAGES = 15;
 
-function removeFind(dresser: Dresser, deal: Deal) {
-  dresser.store.change(() => {
-    dropPicture(dresser, deal);
-    dresser.store.del('deal', deal.id);
+function removeFind(context: AppContext, deal: Deal) {
+  context.store.change(() => {
+    deletePicture(context, deal);
+    context.store.delete('deal', deal.id);
   });
 }
 
@@ -40,18 +40,18 @@ function withPage(deal: Deal, page: ProductPage, now: number): Deal {
   };
 }
 
-async function recheckFind(dresser: Dresser, asked: Deal) {
-  const { store } = dresser;
+async function recheckFind(context: AppContext, asked: Deal) {
+  const { store } = context;
   const now = Date.now();
   let page: ProductPage;
   try {
-    page = await readProductPage(dresser, asked.url, asked.size);
+    page = await readProductPage(context, asked.url, asked.size);
   } catch (error) {
     const deal = store.get('deal', asked.id);
     if (deal && isGone(error) && deal.state === 'new') {
-      removeFind(dresser, deal);
+      removeFind(context, deal);
     } else if (deal) {
-      store.put('deal', { ...deal, checked: now, verified: false, priceConfirmed: false });
+      store.save('deal', { ...deal, checked: now, verified: false, priceConfirmed: false });
     }
     return;
   }
@@ -60,27 +60,27 @@ async function recheckFind(dresser: Dresser, asked: Deal) {
     return; // changed by the person in the meantime
   }
   if (page.inStock === false && deal.state === 'new') {
-    removeFind(dresser, deal);
+    removeFind(context, deal);
     return;
   }
-  store.change(() => store.put('deal', withPage(deal, page, now)));
+  store.change(() => store.save('deal', withPage(deal, page, now)));
 }
 
 const aMoment = () => new Promise(done => setTimeout(done, 1500 + Math.random() * 2500));
 
 /** Discarded finds are left alone: they are kept for good, and never read again. */
-export async function recheckFinds(dresser: Dresser) {
+export async function recheckFinds(context: AppContext) {
   const now = Date.now();
-  const all = dresser.store.all('deal');
+  const all = context.store.getAll('deal');
   const isOld = (deal: Deal) => deal.state === 'new' && (deal.found ?? deal.checked) < now - KEEP;
-  all.filter(isOld).forEach(deal => removeFind(dresser, deal));
+  all.filter(isOld).forEach(deal => removeFind(context, deal));
   const due = all
     .filter(deal => !isOld(deal) && (deal.state === 'new' || deal.state === 'saved'))
     .filter(deal => deal.checked < now - 20 * HOUR)
     .sort((a, b) => a.checked - b.checked)
     .slice(0, MOST_PAGES);
   for (const deal of due) {
-    await recheckFind(dresser, deal);
+    await recheckFind(context, deal);
     if (!process.env.VITEST) {
       await aMoment();
     }
@@ -97,23 +97,23 @@ interface SearchJob {
   only?: string;
 }
 
-function onSearch(dresser: Dresser) {
+function onSearch(context: AppContext) {
   // Its own lane: a search takes minutes, and a photo that someone is waiting for must not stand behind it.
-  dresser.jobs.on(
+  context.jobs.on(
     'deals.run',
     async ({ manual, only, askedAt }: SearchJob) => {
       if (!manual) {
         return; // queued by a version that searched by itself
       }
-      await findClothes(dresser, { only, askedAt });
+      await findClothes(context, { only, askedAt });
     },
     {
       tries: 2,
       retryOn: ['ai_down'],
       lane: 'deals',
       dead: (_job: SearchJob, reason) => {
-        unnotify(dresser, RUNNING);
-        notify(dresser, {
+        removeNotice(context, RUNNING);
+        addNotice(context, {
           key: 'deals',
           kind: 'deal',
           title: 'The search did not finish',
@@ -125,13 +125,13 @@ function onSearch(dresser: Dresser) {
   );
 }
 
-function queueDailyChecks({ store, jobs }: Dresser) {
+function queueDailyChecks({ store, jobs }: AppContext) {
   const now = Date.now();
-  if (now - (store.kv<number>(CHECKED) ?? 0) > 22 * HOUR && store.all('deal').length) {
-    store.setKv(CHECKED, now);
+  if (now - (store.getValue<number>(CHECKED) ?? 0) > 22 * HOUR && store.getAll('deal').length) {
+    store.setValue(CHECKED, now);
     jobs.add('deals.check', {}, { key: 'deals.check' });
   }
-  for (const watch of store.all('watch')) {
+  for (const watch of store.getAll('watch')) {
     if (watch.state === 'on' && (watch.next ?? 0) <= now) {
       // at no fixed minute, so that shops are not all asked at once
       const at = now + Math.random() * 20 * MINUTE;
@@ -140,18 +140,18 @@ function queueDailyChecks({ store, jobs }: Dresser) {
   }
 }
 
-function shopJobs(dresser: Dresser) {
-  onSearch(dresser);
-  dresser.jobs.on('deals.check', () => recheckFinds(dresser), { tries: 1, lane: 'deals' });
-  dresser.jobs.on('watch.check', ({ id }: { id: string }) => checkWatch(dresser, id), {
+function shopJobs(context: AppContext) {
+  onSearch(context);
+  context.jobs.on('deals.check', () => recheckFinds(context), { tries: 1, lane: 'deals' });
+  context.jobs.on('watch.check', ({ id }: { id: string }) => checkWatch(context, id), {
     tries: 1,
     lane: 'net',
   });
-  dresser.jobs.every(HOUR, () => queueDailyChecks(dresser), 15_000);
+  context.jobs.schedule(HOUR, () => queueDailyChecks(context), 15_000);
 }
 
-export const deals: Module = dresser => {
-  shopJobs(dresser);
-  findsRoutes(dresser);
-  watchRoutes(dresser);
+export const shopRoutes: FeatureModule = context => {
+  shopJobs(context);
+  findsRoutes(context);
+  watchRoutes(context);
 };

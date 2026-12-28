@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach } from 'vitest';
-import type { Dresser } from '../../server/context.ts';
+import type { AppContext } from '../../server/context.ts';
 import { OWNER } from '../../server/current-user.ts';
 import { openDb } from '../../server/database/db.ts';
 import { users } from '../../server/database/schema/index.ts';
@@ -99,8 +99,8 @@ export async function startStorage(
   stopAfterTest(() => jobs.stop());
   stopAfterTest(() => files.stop());
   /** For functions that take the whole app, but only use these parts of it. */
-  const dresser = { store, media, jobs, log } as unknown as Dresser;
-  return { dresser, store, media, files, jobs, log, dir, loggedErrors };
+  const context = { store, media, jobs, log } as unknown as AppContext;
+  return { dresser: context, store, media, files, jobs, log, dir, loggedErrors };
 }
 
 function addUser(store: Store, id: string, name: string) {

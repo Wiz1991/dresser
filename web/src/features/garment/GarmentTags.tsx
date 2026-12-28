@@ -24,9 +24,9 @@ const Tag = ({ name, onRemove }: { name: string; onRemove: () => void }) => (
 );
 
 export function GarmentTags({ item }: { item: Item }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [tags, changeTags] = useList(item.tags, (tags, text) =>
-    act('PATCH', `/api/items/${item.id}`, { tags }, text),
+    submitChange('PATCH', `/api/items/${item.id}`, { tags }, text),
   );
   const suggestions = useMemo(() => {
     const used = new Set(state.items.flatMap(other => other.tags));

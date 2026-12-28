@@ -19,7 +19,7 @@ const PATTERNS: [Pattern, RegExp][] = [
   ],
 ];
 
-export const patternOf = (text: string): Pattern =>
+export const findPattern = (text: string): Pattern =>
   PATTERNS.find(([, words]) => words.test(text))?.[0] ?? 'plain';
 
 /** The first one that is mentioned wins. */
@@ -63,7 +63,7 @@ const USUAL_TEXTURE: Partial<Record<GarmentType, Texture>> = {
   blazer: 'melange',
 };
 
-export function textureOf(text: string, type?: GarmentType | null): Texture {
+export function findTexture(text: string, type?: GarmentType | null): Texture {
   const named = TEXTURES.find(
     // an Oxford shoe is a cut, not a cloth
     ([texture, words]) => words.test(text) && !(texture === 'oxford' && type === 'loafer'),
@@ -109,7 +109,7 @@ const FIBRES: [string, RegExp][] = [
 ];
 
 /** Fibre content written as percentages. Reads the main fabric (shell, outer), not the lining. Empty when it does not add up. */
-export function fibresIn(text: string): Fibre[] {
+export function parseFibres(text: string): Fibre[] {
   const lower = text.replace(/\u00a0/g, ' ').toLowerCase();
   const mainFabric =
     /(?:outer(?: ?shell| fabric)?|shell|main(?: fabric| material)?|obermaterial|oberstoff|tissu (?:principal|extérieur)|exterior|esterno|upper|body|materia[łl] (?:zewn[ęe]trzny|g[łl][óo]wny|podstawowy|pierwszy)|tkanina (?:zewn[ęe]trzna|g[łl][óo]wna)|warstwa zewn[ęe]trzna|wierzch|cholewka)\s*[:\-–]?\s*([\s\S]{0,160})/.exec(

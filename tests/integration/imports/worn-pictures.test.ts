@@ -2,16 +2,19 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Draft } from '../../../domain/types.ts';
-import type { Dresser } from '../../../server/context.ts';
-import { as, OWNER } from '../../../server/current-user.ts';
-import { look } from '../../../server/features/imports/analyse-picture.ts';
-import { pick } from '../../../server/features/imports/gallery.ts';
-import { inColour, siblings } from '../../../server/features/imports/gallery-addresses.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { OWNER, runAsUser } from '../../../server/current-user.ts';
+import { analysePicture } from '../../../server/features/imports/analyse-picture.ts';
+import { choosePicture } from '../../../server/features/imports/gallery.ts';
+import {
+  filterByColourCode,
+  findSiblingPictures,
+} from '../../../server/features/imports/gallery-addresses.ts';
 import { runLift } from '../../../server/features/imports/intake/lift-job.ts';
-import { garmentPicture } from '../../../server/features/imports/product/garment-pictures.ts';
+import { getGarmentPicture } from '../../../server/features/imports/product/garment-pictures.ts';
 import type { Product } from '../../../server/features/imports/product/product-types.ts';
-import { liftPrompt } from '../../../server/features/pictures/lift.prompt.ts';
-import { Away } from '../../../server/storage/storage.ts';
+import { buildLiftPrompt } from '../../../server/features/pictures/lift.prompt.ts';
+import { StorageUnavailable } from '../../../server/storage/storage.ts';
 import type { Call } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
@@ -53,14 +56,14 @@ describe('finding the pictures of a product on its page', () => {
       <img src="https://cdn.shop.example/goods/470000/item/us_09_470000.jpg">
       <img src="https://ads.example/489429.jpg">`;
 
-    expect(siblings(page, [MAIN], [], '489429')).toEqual([
+    expect(findSiblingPictures(page, [MAIN], [], '489429')).toEqual([
       'https://cdn.shop.example/goods/489429/sub/us_489429_sub3_3x4.jpg',
       'https://cdn.shop.example/goods/489429/sub/us_489429_sub14_3x4.jpg',
     ]);
   });
 
   it('takes only pictures described with its name when there is no number to go by', () => {
-    const found = siblings(
+    const found = findSiblingPictures(
       '<img src="https://a.example/x.jpg">',
       ['https://a.example/front.jpg'],
       ['https://a.example/back.jpg'],
@@ -80,11 +83,11 @@ describe('finding the pictures of a product on its page', () => {
     it('takes the picture with the number of that colour', () => {
       const page = 'https://s.example/E450535-000?colorDisplayCode=12';
 
-      expect(inColour(page, PICTURES, '450535')).toEqual([BLUE]);
+      expect(filterByColourCode(page, PICTURES, '450535')).toEqual([BLUE]);
     });
 
     it('takes none when the address names no colour', () => {
-      expect(inColour('https://s.example/E450535-000', PICTURES, '450535')).toEqual([]);
+      expect(filterByColourCode('https://s.example/E450535-000', PICTURES, '450535')).toEqual([]);
     });
   });
 });
@@ -97,15 +100,15 @@ describe('telling a garment by itself from anything else', () => {
     ['pink', '#e39aa6', LIGHT_GROUND],
     ['the colour of skin', '#c99a78', LIGHT_GROUND],
   ])('recognises one that is %s', async (_, fill, ground) => {
-    expect((await look(await shirt({ fill, ground }), 'tee')).alone).toBe(true);
+    expect((await analysePicture(await shirt({ fill, ground }), 'tee')).alone).toBe(true);
   });
 
   it('is not misled by somebody wearing it', async () => {
-    expect((await look(await onSomebody(), 'tee')).alone).toBe(false);
+    expect((await analysePicture(await onSomebody(), 'tee')).alone).toBe(false);
   });
 
   it('is not misled by a close-up', async () => {
-    expect((await look(await closeUp(), 'tee')).alone).toBe(false);
+    expect((await analysePicture(await closeUp(), 'tee')).alone).toBe(false);
   });
 
   it('is not misled by two garments side by side', async () => {
@@ -114,7 +117,7 @@ describe('telling a garment by itself from anything else', () => {
       { input: await byItself(DARK_RED), left: 1000 },
     ]);
 
-    expect(await look(two, 'tee')).toMatchObject({ alone: false, why: 'several' });
+    expect(await analysePicture(two, 'tee')).toMatchObject({ alone: false, why: 'several' });
   });
 
   it('is not misled by a fan of the same garment in several colours', async () => {
@@ -124,12 +127,12 @@ describe('telling a garment by itself from anything else', () => {
       { input: await shirt({ fill: GREEN }), left: 250 },
     ]);
 
-    expect((await look(fan, 'tee')).alone).toBe(false);
+    expect((await analysePicture(fan, 'tee')).alone).toBe(false);
   });
 });
 
 describe('choosing a picture without a model', () => {
-  const dresser = { log: { info() {} } } as unknown as Dresser;
+  const context = { log: { info() {} } } as unknown as AppContext;
   const TEE = { type: 'tee' } as const;
   const WITHOUT_ASKING = true;
 
@@ -141,19 +144,19 @@ describe('choosing a picture without a model', () => {
       await byItself(),
     ];
 
-    expect(await pick(dresser, pictures, TEE, 1)).toMatchObject({ main: 3, worn: false });
+    expect(await choosePicture(context, pictures, TEE, 1)).toMatchObject({ main: 3, worn: false });
   });
 
   it('still gives one when none is certain', async () => {
     const pictures = [await onSomebody(), await closeUp(), await byItself(DARK_RED)];
 
-    expect(await pick(dresser, pictures, TEE, 1, WITHOUT_ASKING)).toMatchObject({
+    expect(await choosePicture(context, pictures, TEE, 1, WITHOUT_ASKING)).toMatchObject({
       main: expect.any(Number),
     });
   });
 
   it('says when somebody wears it', async () => {
-    const choice = await pick(dresser, [await onSomebody()], TEE, 1, WITHOUT_ASKING);
+    const choice = await choosePicture(context, [await onSomebody()], TEE, 1, WITHOUT_ASKING);
 
     expect(choice.worn).toBe(true);
   });
@@ -161,7 +164,7 @@ describe('choosing a picture without a model', () => {
   it('rather takes somebody wearing it than the wrong colour', async () => {
     const pictures = [await onSomebody(), await byItself(DARK_RED)];
 
-    expect(await pick(dresser, pictures, TEE, 1, WITHOUT_ASKING)).toMatchObject({
+    expect(await choosePicture(context, pictures, TEE, 1, WITHOUT_ASKING)).toMatchObject({
       main: 0,
       worn: true,
     });
@@ -169,7 +172,7 @@ describe('choosing a picture without a model', () => {
 });
 
 describe('what the picture service is asked to make', () => {
-  const prompt = liftPrompt(
+  const prompt = buildLiftPrompt(
     { type: 'jacket', name: 'Down Parka <b>', colour: 'Olive', pattern: 'check', hex: '#45463c' },
     { views: 2, parts: ['1 hood'], wrong: ['Hood: missing'] },
   );
@@ -288,7 +291,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
     const reply = await dresser.post('/api/lookup', { text: dresser.shop.url + PAGE });
     return (await dresser.drafts()).find(draft => draft.id === reply.body.data.id)!;
   };
-  const readMedia = (id: string) => as(OWNER, () => dresser.server.media.read(id));
+  const readMedia = (id: string) => runAsUser(OWNER, () => dresser.server.media.read(id));
 
   describe('when a picture of it alone is further down the page', () => {
     let draft: Draft;
@@ -329,7 +332,9 @@ describe('adding a garment from a shop that shows it on somebody', () => {
       expect(photos).toMatchObject({ worn: 'done', flat: expect.any(String) });
       expect(photos.more).toHaveLength(2);
       expect(photos.cut, 'nobody is cut out as if they were clothes').toBeUndefined();
-      const leftBehind = as(OWNER, () => dresser.server.store.kv(`lift:${photos.shop}`));
+      const leftBehind = runAsUser(OWNER, () =>
+        dresser.server.store.getValue(`lift:${photos.shop}`),
+      );
       expect(leftBehind).toBeNull();
     });
 
@@ -406,8 +411,8 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         shop: 'Northcote',
         how: 'page',
       };
-      return as(OWNER, () =>
-        garmentPicture(dresser.server, product, { type: 'tee' }, { free: true }),
+      return runAsUser(OWNER, () =>
+        getGarmentPicture(dresser.server, product, { type: 'tee' }, { free: true }),
       );
     };
 
@@ -440,7 +445,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         },
       };
       const { store } = dresser.server;
-      as(OWNER, () => store.change(() => store.put('draft', draft)));
+      runAsUser(OWNER, () => store.change(() => store.save('draft', draft)));
       await dresser.jobsDone();
       expect(pictures.orders).toHaveLength(0);
 
@@ -520,12 +525,12 @@ describe('adding a garment from a shop that shows it on somebody', () => {
       await putOtherShop('Green');
       const { media, store } = dresser.server;
       const save = media.save.bind(media);
-      const shop = (await as(OWNER, async () => save(await onSomebody(), 'shop'))).id;
+      const shop = (await runAsUser(OWNER, async () => save(await onSomebody(), 'shop'))).id;
       let failures = 0;
       media.save = (async (...args: Parameters<typeof save>) => {
         if (searches().length && failures < 2) {
           failures++;
-          throw new Away('test');
+          throw new StorageUnavailable('test');
         }
         return save(...args);
       }) as typeof media.save;
@@ -543,23 +548,23 @@ describe('adding a garment from a shop that shows it on somebody', () => {
           photos: { shop, worn: 'busy' },
         },
       };
-      as(OWNER, () => store.change(() => store.put('draft', draft)));
-      const lift = () => as(OWNER, () => runLift(dresser.server, { shop }));
+      runAsUser(OWNER, () => store.change(() => store.save('draft', draft)));
+      const lift = () => runAsUser(OWNER, () => runLift(dresser.server, { shop }));
 
-      await expect(lift()).rejects.toBeInstanceOf(Away);
-      await expect(lift()).rejects.toBeInstanceOf(Away);
+      await expect(lift()).rejects.toBeInstanceOf(StorageUnavailable);
+      await expect(lift()).rejects.toBeInstanceOf(StorageUnavailable);
       await lift();
 
       expect(searches()).toHaveLength(1);
-      expect(as(OWNER, () => store.get('draft', 'd1'))!.item.photos!.shop).not.toBe(shop);
-      expect(as(OWNER, () => store.kv(`elsewhere:${shop}`))).toBeNull();
+      expect(runAsUser(OWNER, () => store.get('draft', 'd1'))!.item.photos!.shop).not.toBe(shop);
+      expect(runAsUser(OWNER, () => store.getValue(`elsewhere:${shop}`))).toBeNull();
     });
   });
 
   it("has nothing made when there is a photo of one's own", async () => {
     usePictureService();
     const { media } = dresser.server;
-    const front = (await as(OWNER, async () => media.save(await byItself(), 'front'))).id;
+    const front = (await runAsUser(OWNER, async () => media.save(await byItself(), 'front'))).id;
     const { id } = (await dresser.post('/api/drafts', { photos: { front } })).body.data;
     await dresser.drafts();
 

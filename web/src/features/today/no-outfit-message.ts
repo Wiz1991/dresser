@@ -1,8 +1,8 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { availability } from '../../../../domain/laundry/availability.ts';
-import { outfits } from '../../../../domain/outfits/build-outfits.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { checkAvailability } from '../../../../domain/laundry/availability.ts';
+import { buildOutfits } from '../../../../domain/outfits/build-outfits.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Item, Slot, State } from '../../../../domain/types.ts';
 import type { DrawingName } from '../../components/Drawing.tsx';
 import { findLoadMates } from '../laundry/loads.ts';
@@ -36,7 +36,7 @@ export function explainNothing(
   }
   // `missing`: nothing for this occasion, clean or not. That is either not owned at all, or owned but not right for it
   const notOwned = answer.missing.filter(
-    place => !items.some(item => slot(item) === place && !item.home),
+    place => !items.some(item => getSlot(item) === place && !item.home),
   );
   if (notOwned.length) {
     return { title: `No ${joinSlots(notOwned)} yet`, drawing: 'missing', link: ADD_CLOTHES };
@@ -45,7 +45,7 @@ export function explainNothing(
     return { title: 'No match', drawing: 'searched' };
   }
   if (answer.missing.length) {
-    const occasion = OCC[context.occ].label.toLowerCase();
+    const occasion = OCCASION_INFO[context.occ].label.toLowerCase();
     return {
       title: `No ${joinSlots(answer.missing)} for ${occasion}`,
       drawing: 'searched',
@@ -69,15 +69,15 @@ function explainWaiting(
 ): Reason | null {
   const at = context.at ?? state.now;
   const available = new Map(
-    items.map(item => [item.id, availability(item, at, state.now, state.settings)]),
+    items.map(item => [item.id, checkAvailability(item, at, state.now, state.settings)]),
   );
   const getAvailability = (item: Item) => available.get(item.id)!;
   const usable = (item: Item) => getAvailability(item).k !== 'no' || !!getAvailability(item).from;
-  const [soonest] = outfits(items, context, { n: 1, usable });
+  const [soonest] = buildOutfits(items, context, { n: 1, usable });
   if (!soonest) {
     return null;
   }
-  const waiting = pieces(soonest.o).filter(item => getAvailability(item).k !== 'yes');
+  const waiting = getPieces(soonest.o).filter(item => getAvailability(item).k !== 'yes');
   const inBasket = waiting.filter(item => item.status === 'basket');
   const readyAt = Math.max(...waiting.map(item => getAvailability(item).from ?? state.now));
   return {

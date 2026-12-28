@@ -1,26 +1,26 @@
 // Garment measurements out of a size chart. Shops publish two kinds that look alike: what the garment measures, and which body it is meant for. Only the first says how something fits.
 import { z } from 'zod';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { GarmentFit, GarmentType, Slot } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import { quoted } from '../../ai/attachments.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
 import { hasAI } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import {
   type Field,
-  fieldOf,
+  getMeasureField,
+  getUnit,
   isRange,
-  namesAField,
-  numbersIn,
+  mentionsMeasure,
+  parseCentimetres,
+  parseNumbers,
   toDresserMeasure,
   type Unit,
-  unitOf,
-  valueIn,
 } from './chart-measures.ts';
-import { looksLikeSize, sizeMatch } from './chart-sizes.ts';
-import { type Table, tablesIn } from './chart-tables.ts';
-import { pageText } from './product/page-text.ts';
+import { getSizeMatch, isSize } from './chart-sizes.ts';
+import { parseTables, type Table } from './chart-tables.ts';
+import { getPageText } from './product/page-text.ts';
 
 interface Chart {
   fit: GarmentFit;
@@ -74,7 +74,9 @@ function readTable(table: Table, size: string, allowed: Set<Field>): Chart | nul
   if (!cells || cells === 'no such size') {
     return cells && noSuchSize(size);
   }
-  const measured = cells.filter(([label, value]) => fieldOf(label) && numbersIn(value).length);
+  const measured = cells.filter(
+    ([label, value]) => getMeasureField(label) && parseNumbers(value).length,
+  );
   if (!measured.length) {
     return null;
   }
@@ -83,13 +85,13 @@ function readTable(table: Table, size: string, allowed: Set<Field>): Chart | nul
 }
 
 function cellsOfSize(rows: string[][], size: string): Cell[] | 'no such size' | null {
-  const sizesAt = rows.findIndex(row => row.slice(1).filter(looksLikeSize).length > 1);
-  const hasFieldsDown = rows.some((row, i) => i !== sizesAt && fieldOf(row[0]));
+  const sizesAt = rows.findIndex(row => row.slice(1).filter(isSize).length > 1);
+  const hasFieldsDown = rows.some((row, i) => i !== sizesAt && getMeasureField(row[0]));
   if (sizesAt >= 0 && hasFieldsDown) {
     return cellsInColumn(rows, sizesAt, size);
   }
   const fieldsAt = rows.findIndex(row =>
-    row.slice(1).some(cell => fieldOf(cell) || /neck|thigh|height/i.test(cell)),
+    row.slice(1).some(cell => getMeasureField(cell) || /neck|thigh|height/i.test(cell)),
   );
   return fieldsAt >= 0 ? cellsInRow(rows, fieldsAt, size) : null;
 }
@@ -97,7 +99,7 @@ function cellsOfSize(rows: string[][], size: string): Cell[] | 'no such size' | 
 /** Sizes across the top, one measurement in each row. */
 function cellsInColumn(rows: string[][], sizesAt: number, size: string): Cell[] | 'no such size' {
   const [best] = rows[sizesAt]
-    .map((cell, column) => ({ column, match: column ? sizeMatch(cell, size) : 0 }))
+    .map((cell, column) => ({ column, match: column ? getSizeMatch(cell, size) : 0 }))
     .sort((a, b) => b.match - a.match);
   if (!best.match) {
     return 'no such size';
@@ -109,13 +111,15 @@ function cellsInColumn(rows: string[][], sizesAt: number, size: string): Cell[] 
 function cellsInRow(rows: string[][], fieldsAt: number, size: string) {
   const head = rows[fieldsAt];
   const body = rows.slice(fieldsAt + 1);
-  const matchOf = (row: string[]) => {
-    const secondIsSize = row.length > 2 && looksLikeSize(row[1] ?? '') && !fieldOf(head[1] ?? '');
-    return Math.max(sizeMatch(row[0], size), secondIsSize ? sizeMatch(row[1], size) : 0);
+  const getMatch = (row: string[]) => {
+    const secondIsSize = row.length > 2 && isSize(row[1] ?? '') && !getMeasureField(head[1] ?? '');
+    return Math.max(getSizeMatch(row[0], size), secondIsSize ? getSizeMatch(row[1], size) : 0);
   };
-  const best = body.map(row => ({ row, match: matchOf(row) })).sort((a, b) => b.match - a.match)[0];
+  const best = body
+    .map(row => ({ row, match: getMatch(row) }))
+    .sort((a, b) => b.match - a.match)[0];
   if (!best?.match) {
-    return body.some(row => looksLikeSize(row[0])) ? 'no such size' : null;
+    return body.some(row => isSize(row[0])) ? 'no such size' : null;
   }
   return head.map((label, i): Cell => [label, best.row[i] ?? '']).slice(1);
 }
@@ -126,7 +130,7 @@ function judge(cells: Cell[], around: string, allowed: Set<Field>, size: string)
   if (!GARMENT_WORDS.test(around) && looksLikeBody(cells, around)) {
     return BODY_CHART;
   }
-  const unit = unitOf(cells.flat().join(' ')) ?? unitOf(around) ?? guessUnit(cells);
+  const unit = getUnit(cells.flat().join(' ')) ?? getUnit(around) ?? guessUnit(cells);
   const fit = fitFrom(cells, allowed, unit);
   return Object.keys(fit).length
     ? { fit, kind: 'garment', note: shopNote(size, unit) }
@@ -137,7 +141,7 @@ function looksLikeBody(cells: Cell[], around: string) {
   if (BODY_WORDS.test(around) || cells.some(([, value]) => isRange(value))) {
     return true;
   }
-  const fields = cells.map(([label]) => fieldOf(label)!);
+  const fields = cells.map(([label]) => getMeasureField(label)!);
   const girths = fields.filter(field => ['chest', 'waist', 'hip'].includes(field));
   const hasOnlyBodyFields = fields.every(field =>
     ['chest', 'waist', 'hip', 'inseam', 'sleeve'].includes(field),
@@ -156,8 +160,8 @@ const LEAST_CENTIMETRES: Partial<Record<Field, number>> = {
 };
 function guessUnit(cells: Cell[]): Unit {
   const tooSmall = cells.filter(([label, cell]) => {
-    const least = LEAST_CENTIMETRES[fieldOf(label)!];
-    const value = valueIn(cell);
+    const least = LEAST_CENTIMETRES[getMeasureField(label)!];
+    const value = parseCentimetres(cell);
     return least !== undefined && value > 0 && value < least;
   });
   return tooSmall.length > cells.length / 2 ? 'in' : 'cm';
@@ -169,15 +173,15 @@ function fitFrom(cells: Cell[], allowed: Set<Field>, chartUnit: Unit): GarmentFi
   // the shoulder first, because a sleeve measured from the neck needs it
   const isShoulder = (label: string) => +/shoulder/i.test(label);
   for (const [label, cell] of [...cells].sort((a, b) => isShoulder(b[0]) - isShoulder(a[0]))) {
-    const field = fieldOf(label)!;
+    const field = getMeasureField(label)!;
     const isBackLength = field === 'length' && /back|rücken|dos/i.test(label);
     const isKnown = fit[field] !== undefined && !isBackLength;
     const isBackRise = field === 'rise' && /back/i.test(label) && hasFrontRise;
     if (!allowed.has(field) || isKnown || isBackRise) {
       continue;
     }
-    const unit = /cm/i.test(cell) ? 'cm' : (unitOf(cell) ?? unitOf(label) ?? chartUnit);
-    const measure = toDresserMeasure(field, label, valueIn(cell), unit, fit);
+    const unit = /cm/i.test(cell) ? 'cm' : (getUnit(cell) ?? getUnit(label) ?? chartUnit);
+    const measure = toDresserMeasure(field, label, parseCentimetres(cell), unit, fit);
     if (measure !== null) {
       fit[field] = measure;
     }
@@ -192,8 +196,8 @@ export function readChart(source: string, type: GarmentType, size: string, isHtm
   if (!allowed.size) {
     return noChart('Measurements are only used for clothes, not for shoes and accessories.');
   }
-  const text = isHtml ? pageText(source) : source;
-  const tables = [...tablesIn(source, isHtml), ...(isHtml ? tablesIn(text, false) : [])];
+  const text = isHtml ? getPageText(source) : source;
+  const tables = [...parseTables(source, isHtml), ...(isHtml ? parseTables(text, false) : [])];
   const charts = tables
     .map(table => readTable(table, size, allowed))
     .filter((chart): chart is Chart => !!chart);
@@ -226,8 +230,8 @@ function readSentence(
     ),
   ]
     .map(([, label, inBrackets, value]): Cell => [label + (inBrackets ?? ''), value])
-    .filter(([label]) => fieldOf(label));
-  const fields = new Set(cells.map(([label]) => fieldOf(label)));
+    .filter(([label]) => getMeasureField(label));
+  const fields = new Set(cells.map(([label]) => getMeasureField(label)));
   const isAboutGarment = GARMENT_WORDS.test(text) || (!BODY_WORDS.test(text) && !isHtml);
   if (fields.size < 2 || !isAboutGarment) {
     return null;
@@ -235,7 +239,7 @@ function readSentence(
   const namedSize = /(?:size|größe|taille|talla)\s*:?\s*((?:XX?S|S|M|L|X{1,3}L|\d{2}))\b/i.exec(
     text,
   )?.[1];
-  if (namedSize && !sizeMatch(namedSize, size)) {
+  if (namedSize && !getSizeMatch(namedSize, size)) {
     return noChart(`These measurements are for size ${namedSize}, not ${size}.`);
   }
   const chart = judge(cells, text.slice(0, 3000), allowed, size);
@@ -276,8 +280,8 @@ const INSTRUCTIONS =
   'Read a clothing size chart. kind: garment when the numbers are the garment itself (often called product or garment measurements, or measured flat), body when they say which body a size is for. label: the row or column name as written. value: the number exactly as written for the size asked for, not converted. Leave out what is not listed for that size.';
 
 /** Rules first. A model only for text they cannot read, and only numbers that really stand in the text are kept. */
-export async function sizeChart(
-  dresser: Dresser,
+export async function readSizeChart(
+  context: AppContext,
   source: string,
   type: GarmentType,
   size: string,
@@ -288,16 +292,16 @@ export async function sizeChart(
   if (byRules.kind !== 'none' || !hasAI() || !allowed.size) {
     return byRules;
   }
-  const text = isHtml ? pageText(source) : source;
-  if (!/\d{2}/.test(text) || !namesAField(text)) {
+  const text = isHtml ? getPageText(source) : source;
+  if (!/\d{2}/.test(text) || !mentionsMeasure(text)) {
     return byRules;
   }
   try {
-    const answer = await ask(dresser, {
+    const answer = await askAI(context, {
       what: 'sizechart',
       schema: ChartAnswer,
       system: INSTRUCTIONS,
-      text: `Garment: ${TYPES[type].label}. Size: ${size}.\n${quoted('chart', text.slice(0, 20_000))}`,
+      text: `Garment: ${TYPES[type].label}. Size: ${size}.\n${quoteUntrustedText('chart', text.slice(0, 20_000))}`,
     });
     if (answer.kind === 'body') {
       return BODY_CHART;
@@ -314,7 +318,7 @@ export async function sizeChart(
         }
       : byRules;
   } catch (error) {
-    if (error instanceof Fail) {
+    if (error instanceof AppError) {
       return { ...byRules, note: `${byRules.note} ${error.message}` };
     }
     throw error;
@@ -322,7 +326,7 @@ export async function sizeChart(
 }
 
 function fitFromAnswer(answer: z.infer<typeof ChartAnswer>, text: string, allowed: Set<Field>) {
-  const inText = new Set(numbersIn(text));
+  const inText = new Set(parseNumbers(text));
   const fit: GarmentFit = {};
   for (const { field, label, value } of answer.values) {
     if (!allowed.has(field) || !inText.has(value)) {

@@ -1,6 +1,6 @@
 // Colours by name, and how far apart two of them look.
-import { hsl } from '../clothes/colour.ts';
-import { hexLab } from '../clothes/lab.ts';
+import { getHsl } from '../clothes/colour.ts';
+import { hexToLab } from '../clothes/lab.ts';
 import type { Tone } from '../types.ts';
 
 export const TONES = {
@@ -26,8 +26,8 @@ export const TONES = {
 } satisfies Record<string, { name: string; hex: string; warm: -1 | 0 | 1 }>;
 
 /** The family a colour belongs to, as people would call it. */
-export function toneOf(hex: string): Tone {
-  const { h, s, l } = hsl(hex);
+export function getTone(hex: string): Tone {
+  const { h, s, l } = getHsl(hex);
   if (l < 0.15 || (l < 0.2 && s < 0.15)) {
     return 'black';
   }
@@ -112,13 +112,13 @@ function pinkTone(h: number, l: number): Tone {
   return l > 0.62 || h < 345 ? 'pink' : 'red';
 }
 
-export const colourDistance = (one: string, other: string) => {
-  const [a, b] = [hexLab(one), hexLab(other)];
+export const getColourDistance = (one: string, other: string) => {
+  const [a, b] = [hexToLab(one), hexToLab(other)];
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 };
 /** The same colour to somebody looking into a wardrobe: navy is not burgundy, off-white is white. */
-export const sameColour = (one: string, other: string) => colourDistance(one, other) < 10;
-export const nearest = <T>(hex: string, all: T[], hexOf: (one: T) => string): T =>
+export const isSameColour = (one: string, other: string) => getColourDistance(one, other) < 10;
+export const getNearestTone = <T>(hex: string, all: T[], getHex: (one: T) => string): T =>
   [...all].sort(
-    (one, other) => colourDistance(hexOf(one), hex) - colourDistance(hexOf(other), hex),
+    (one, other) => getColourDistance(getHex(one), hex) - getColourDistance(getHex(other), hex),
   )[0];

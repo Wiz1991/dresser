@@ -9,7 +9,7 @@ import { findAdvice } from '../../../lib/photo/check.ts';
 import { checkFile, prepareUpload } from '../../../lib/photo/files.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { uploadMedia } from '../../../lib/upload-media.ts';
-import { able as canDo } from '../../../lib/words.ts';
+import { hasAbility as canDo } from '../../../lib/words.ts';
 import { isMaterialKnown } from '../drafts/known-facts.ts';
 import { describeUnreadable } from '../photo-queue/describe-problem.ts';
 import { MOST_OF_A_KIND } from '../photo-queue/queue-types.ts';
@@ -29,7 +29,7 @@ const uploadLabel = async (file: Blob) => uploadMedia('label', await prepareUplo
 
 /** Photos of the care label for a draft, one or several parts of it. What was not used is held, for the person to decide. */
 function useLabelPhoto(draft: Draft) {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [held, setHeld] = useState<HeldPhotos | null>(null);
   const [progress, setProgress] = useState('');
   useEffect(
@@ -50,9 +50,9 @@ function useLabelPhoto(draft: Draft) {
     try {
       const [label, ...labelMore] = await Promise.all(files.map(uploadLabel));
       const photos = { label, ...(labelMore.length && { labelMore }) };
-      return !!(await act('PATCH', `/api/drafts/${draft.id}`, { item: { photos } }));
+      return !!(await submitChange('PATCH', `/api/drafts/${draft.id}`, { item: { photos } }));
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
       return false;
     }
   };
@@ -69,7 +69,7 @@ function useLabelPhoto(draft: Draft) {
     const room = MOST_OF_A_KIND - countLabelPhotos(draft);
     const files = picked.slice(0, Math.max(0, room));
     if (files.length < picked.length) {
-      say(`${MOST_OF_A_KIND} at most, ${picked.length - files.length} left out`);
+      showToast(`${MOST_OF_A_KIND} at most, ${picked.length - files.length} left out`);
     }
     setProgress('Checking');
     setHeld(null);
@@ -85,7 +85,7 @@ function useLabelPhoto(draft: Draft) {
           good.push(file);
         }
       } catch (error) {
-        say(describeUnreadable(error), { bad: true });
+        showToast(describeUnreadable(error), { bad: true });
       }
     }
     const isSent = !good.length || (await upload(good));
@@ -105,7 +105,7 @@ interface ScanLabelProps {
 
 /** What it is made of is only believed from a label, a shop page or the person. So the one thing worth doing now is offered right there. A label can have more parts than were photographed. */
 export function ScanLabel({ draft, item }: ScanLabelProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const label = useLabelPhoto(draft);
   const { held } = label;
   const progress = label.progress || draft.step;

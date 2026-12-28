@@ -1,10 +1,10 @@
 // Opening shop pages over the network, with a search by a model where a shop keeps servers out.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { productFromText } from '../../../server/features/imports/product/product-in-text.ts';
+import { parseProductText } from '../../../server/features/imports/product/product-in-text.ts';
 import { readProduct } from '../../../server/features/imports/product/read-product.ts';
-import { shopPicture } from '../../../server/features/imports/product/shop-pictures.ts';
+import { downloadShopPicture } from '../../../server/features/imports/product/shop-pictures.ts';
 import { toItem } from '../../../server/features/imports/product/to-item.ts';
-import { codeOf } from '../../../server/features/imports/product-code.ts';
+import { getProductCode } from '../../../server/features/imports/product-code.ts';
 import { findProducts } from '../../../server/features/imports/product-finder/product-finder.agent.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
@@ -120,11 +120,11 @@ describe('with a model that can search', () => {
       ],
     };
 
-    const found = await findProducts(dresser.server, '1023456002', codeOf('1023456002'));
+    const found = await findProducts(dresser.server, '1023456002', getProductCode('1023456002'));
 
     expect(found.map(({ name }) => name)).toEqual(['Regular Fit Oxford shirt', 'Walled shirt']);
     for (const { image } of found) {
-      expect(dresser.server.media.row(image!)).toBeTruthy();
+      expect(dresser.server.media.getRow(image!)).toBeTruthy();
     }
     expect(dresser.ai.calls[0].web).toMatchObject({ user_location: { country: 'GB' } });
   });
@@ -132,7 +132,7 @@ describe('with a model that can search', () => {
 
 describe('downloading a picture', () => {
   it('never takes a tracking pixel or a blank for a garment', async () => {
-    const picture = await shopPicture(dresser.server, [at('/o.png'), at('/img/blank.png')]);
+    const picture = await downloadShopPicture(dresser.server, [at('/o.png'), at('/img/blank.png')]);
 
     expect(picture).toBeNull();
   });
@@ -140,9 +140,9 @@ describe('downloading a picture', () => {
   it('takes the real one, in a useful size', async () => {
     const pictures = [at('/o.png'), at('/img/blue.jpg?w=100')];
 
-    const picture = await shopPicture(dresser.server, pictures);
+    const picture = await downloadShopPicture(dresser.server, pictures);
 
-    expect(dresser.server.media.row(picture!)).toMatchObject({ kind: 'shop', w: 600 });
+    expect(dresser.server.media.getRow(picture!)).toMatchObject({ kind: 'shop', w: 600 });
     expect(dresser.shop.seen).toContain('/img/blue.jpg?w=1200');
   });
 });
@@ -156,7 +156,7 @@ describe('page text that somebody pasted', () => {
   ];
 
   it('is read without a key', async () => {
-    const { product } = await productFromText(dresser.server, TEXT);
+    const { product } = await parseProductText(dresser.server, TEXT);
 
     expect(product).toMatchObject({
       name: 'Waffle Jumper',
@@ -179,7 +179,7 @@ describe('page text that somebody pasted', () => {
       price: 5,
     };
 
-    const { product } = await productFromText(dresser.server, TEXT);
+    const { product } = await parseProductText(dresser.server, TEXT);
 
     expect(product!.comp).toEqual(COTTON_AND_ACRYLIC);
     expect(product!.price).toBeUndefined();

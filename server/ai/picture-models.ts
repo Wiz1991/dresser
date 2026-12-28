@@ -1,19 +1,19 @@
 // Pictures: which model draws what, and one order at a time. Every model runs on OpenRouter, behind generateImage() of the AI SDK.
 import { generateImage, NoImageGeneratedError } from 'ai';
-import { Fail } from '../../domain/fail.ts';
+import { AppError } from '../../domain/fail.ts';
 import type { PictureCall } from '../../domain/types.ts';
-import type { Dresser } from '../context.ts';
+import type { AppContext } from '../context.ts';
 import { Retry } from '../jobs/jobs.ts';
 import { openRouter } from './connect.ts';
 import {
+  getRefusal,
   isOutOfCredit,
   isUnknownModel,
   isWrongKey,
   NOT_HERE,
-  refusal,
   USED_UP,
 } from './failures.ts';
-import { env, keyOf } from './services.ts';
+import { getApiKey, readEnv } from './services.ts';
 
 export interface Shot {
   what: 'flatlay' | 'tryon';
@@ -43,27 +43,28 @@ const QUICK: Model = { id: 'meta/muse-image-2', refs: 10 };
 
 /** A server that names another service for its pictures gets none: no photo goes where nobody chose. */
 export const hasPictures = () =>
-  !!keyOf('openrouter') && (env('IMAGE_PROVIDER') ?? 'openrouter').toLowerCase() === 'openrouter';
+  !!getApiKey('openrouter') &&
+  (readEnv('IMAGE_PROVIDER') ?? 'openrouter').toLowerCase() === 'openrouter';
 /** IMAGE_MODEL draws everything when it is set. */
 const named = (): Model | undefined => {
-  const id = env('IMAGE_MODEL');
+  const id = readEnv('IMAGE_MODEL');
   return id ? { id, refs: 10 } : undefined;
 };
-export const productModel = (): Model => named() ?? PRODUCT;
+export const getProductModel = (): Model => named() ?? PRODUCT;
 /** `quick` puts the cheap one first, `avoid` is the one that did it wrong, before 0.9.0 with openrouter: in front. */
-export function tryOnModel({ quick, avoid }: { quick?: boolean; avoid?: string } = {}): Model {
+export function getTryOnModel({ quick, avoid }: { quick?: boolean; avoid?: string } = {}): Model {
   const models = [...(quick ? [QUICK] : []), ...TRY_ON];
   return named() ?? models.find(({ id }) => !avoid?.endsWith(id))!;
 }
 
 /* ---------- shape and size ---------- */
 const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9'] as const;
-const valueOf = (name: string) => {
+const getValue = (name: string) => {
   const [width, height] = name.split(':').map(Number);
   return width / height;
 };
-const distance = (name: string, ratio: number) => Math.abs(Math.log(valueOf(name) / ratio));
-export const nearest = (ratio: number) =>
+const distance = (name: string, ratio: number) => Math.abs(Math.log(getValue(name) / ratio));
+export const getNearestSize = (ratio: number) =>
   RATIOS.reduce((best, name) => (distance(name, ratio) < distance(best, ratio) ? name : best));
 
 /** The short side of a picture with a person in it: at 1024 the ribs of a jumper and the face got soft. */
@@ -87,7 +88,7 @@ function sizeFor(model: Model, shot: Shot): Size {
   // 1.5K shows more of the cloth than 1K; only these have it
   const flat = /seedream|muse/.test(model.id) ? '1.5K' : '1K';
   return {
-    aspectRatio: nearest(shot.ratio),
+    aspectRatio: getNearestSize(shot.ratio),
     providerOptions: { openrouter: { resolution: isPerson ? '2K' : flat } },
   };
 }
@@ -108,14 +109,14 @@ export class Gone extends Error {
   }
 }
 const final = (status: number, code: string, text: string) =>
-  Object.assign(new Fail(status, code, text), { final: true });
+  Object.assign(new AppError(status, code, text), { final: true });
 
 const LONGEST = 290_000;
 const LONGEST_SAVE = 10 * 60_000;
 
 /** Makes one picture and returns its media id. It is written down before it is sent: with the same book and key nothing is ordered, and paid for, twice. */
-export async function make(
-  r: Dresser,
+export async function createPicture(
+  context: AppContext,
   model: Model,
   shot: Shot,
   book: Book,
@@ -129,7 +130,7 @@ export async function make(
   }
   const call: PictureCall = before ?? { key, model: model.id, at: Date.now(), state: 'sending' };
   const save = (change: Partial<PictureCall>) =>
-    r.store.change(() => book.save({ ...call, ...change }));
+    context.store.change(() => book.save({ ...call, ...change }));
   if (before) {
     save({ state: 'failed' });
     throw lost('The server stopped just as this picture was ordered.');
@@ -146,10 +147,12 @@ export async function make(
     picture = await draw(model, shot);
   } catch (error) {
     save({ state: 'failed' });
-    throw explain(r, model, error);
+    throw explain(context, model, error);
   }
   const kind = shot.what === 'tryon' ? 'tryon' : 'raw';
-  const { id } = await r.media.save(picture, kind, { wait: LONGEST_SAVE /* it is paid for */ });
+  const { id } = await context.media.save(picture, kind, {
+    wait: LONGEST_SAVE /* it is paid for */,
+  });
   save({ state: 'done', media: [id] });
   return id;
 }
@@ -181,22 +184,22 @@ const wasNeverSent = (error: unknown) => {
 const GAVE_UP = [408, 502, 504, 524];
 
 /** For the person without a name, for the log with everything. */
-function explain(r: Dresser, model: Model, error: unknown): Error {
+function explain(context: AppContext, model: Model, error: unknown): Error {
   if (isEmpty(error)) {
     return final(422, 'images_empty', 'No picture came back. Try again, or keep the photo.');
   }
-  const refused = refusal(error);
+  const refused = getRefusal(error);
   const about = { model: model.id, status: refused?.status, code: refused?.code };
   if (!refused && wasNeverSent(error)) {
-    r.log.warn(about, 'pictures: OpenRouter could not be reached');
+    context.log.warn(about, 'pictures: OpenRouter could not be reached');
     return new Retry('Pictures are not available right now. Trying again soon.', 30_000);
   }
   if (!refused || refused.status < 300 || GAVE_UP.includes(refused.status)) {
-    r.log.warn(about, 'a picture was ordered and lost');
+    context.log.warn(about, 'a picture was ordered and lost');
     return lost('The line broke while the picture was being made.');
   }
   if (/moderation|safety|content.?policy/i.test(refused.text)) {
-    r.log.warn(about, 'picture turned down');
+    context.log.warn(about, 'picture turned down');
     return final(
       422,
       'images_refused',
@@ -204,14 +207,14 @@ function explain(r: Dresser, model: Model, error: unknown): Error {
     );
   }
   if (isOutOfCredit(refused)) {
-    r.log.error(about, 'no pictures: no credit left, or the key reached its limit');
+    context.log.error(about, 'no pictures: no credit left, or the key reached its limit');
     return final(402, 'ai_used_up', USED_UP);
   }
   if (isWrongKey(refused) || isUnknownModel(refused)) {
-    r.log.error(about, 'no pictures: the key or the model was not accepted');
+    context.log.error(about, 'no pictures: the key or the model was not accepted');
     return final(409, 'images_off', 'Not available right now.');
   }
-  r.log.warn(about, 'picture refused');
+  context.log.warn(about, 'picture refused');
   return refused.status === 429 || refused.status >= 500
     ? new Retry('Busy. Trying again soon.', 30_000)
     : final(422, 'images_input', 'These pictures could not be used. Try a different photo.');

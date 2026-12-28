@@ -2,10 +2,10 @@
 import { createHash } from 'node:crypto';
 import { Agent } from 'node:https';
 import * as webpush from 'web-push';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser } from '../../context.ts';
-import { publicLookup } from '../../http/network-address.ts';
-import { mark } from '../../integrations.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext } from '../../context.ts';
+import { lookupPublicAddress } from '../../http/network-address.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
 
 interface PhoneSubscription {
   endpoint: string;
@@ -13,22 +13,22 @@ interface PhoneSubscription {
   added: number;
 }
 const SUBSCRIPTIONS = 'push:subs';
-export const subscriptions = ({ store }: Dresser) =>
-  store.kv<PhoneSubscription[]>(SUBSCRIPTIONS) ?? [];
-const showInSettings = (dresser: Dresser) => {
-  const count = subscriptions(dresser).length;
+export const getSubscriptions = ({ store }: AppContext) =>
+  store.getValue<PhoneSubscription[]>(SUBSCRIPTIONS) ?? [];
+const showInSettings = (context: AppContext) => {
+  const count = getSubscriptions(context).length;
   if (count) {
-    mark(dresser, 'push', 'on', `${count} ${count === 1 ? 'device' : 'devices'}`);
+    setIntegrationStatus(context, 'push', 'on', `${count} ${count === 1 ? 'device' : 'devices'}`);
   } else {
-    mark(dresser, 'push', 'off');
+    setIntegrationStatus(context, 'push', 'off');
   }
 };
 
 /** Made once and kept: phones are tied to this key, a new one would silence them all. */
-export function pushKeys({ secrets }: Dresser) {
-  const kept = secrets.json<{ publicKey: string; privateKey: string }>('vapid');
-  if (kept?.publicKey) {
-    return kept;
+export function getPushKeys({ secrets }: AppContext) {
+  const stored = secrets.json<{ publicKey: string; privateKey: string }>('vapid');
+  if (stored?.publicKey) {
+    return stored;
   }
   const made = webpush.generateVAPIDKeys();
   secrets.set('vapid', JSON.stringify(made));
@@ -40,47 +40,50 @@ const isPublicPushAddress = ({ protocol, hostname }: URL) =>
   hostname.includes('.') &&
   !/^[\d.]+$|:/.test(hostname) &&
   !/\.(local|internal|lan|home|arpa)$/i.test(hostname);
-export function subscribe(
-  dresser: Dresser,
+export function addSubscription(
+  context: AppContext,
   { endpoint, keys }: Omit<PhoneSubscription, 'added'>,
   origin?: string,
 ) {
   if (!isPublicPushAddress(new URL(endpoint))) {
-    throw new Fail(
+    throw new AppError(
       400,
       'bad_push',
       'This browser gave an address that notifications cannot be sent to.',
     );
   }
-  const others = subscriptions(dresser).filter(phone => phone.endpoint !== endpoint);
-  dresser.store.setKv(SUBSCRIPTIONS, [...others, { endpoint, keys, added: Date.now() }].slice(-20));
-  if (origin && /^https:\/\//.test(origin)) {
-    dresser.store.setKv('push:origin', origin);
-  }
-  showInSettings(dresser);
-}
-const forgetPhones = (dresser: Dresser, endpoints: string[]) =>
-  dresser.store.setKv(
+  const others = getSubscriptions(context).filter(phone => phone.endpoint !== endpoint);
+  context.store.setValue(
     SUBSCRIPTIONS,
-    subscriptions(dresser).filter(phone => !endpoints.includes(phone.endpoint)),
+    [...others, { endpoint, keys, added: Date.now() }].slice(-20),
   );
-export function unsubscribe(dresser: Dresser, endpoint: string) {
-  forgetPhones(dresser, [endpoint]);
-  showInSettings(dresser);
+  if (origin && /^https:\/\//.test(origin)) {
+    context.store.setValue('push:origin', origin);
+  }
+  showInSettings(context);
+}
+const forgetPhones = (context: AppContext, endpoints: string[]) =>
+  context.store.setValue(
+    SUBSCRIPTIONS,
+    getSubscriptions(context).filter(phone => !endpoints.includes(phone.endpoint)),
+  );
+export function removeSubscription(context: AppContext, endpoint: string) {
+  forgetPhones(context, [endpoint]);
+  showInSettings(context);
 }
 
 /** Public address of this app: DRESSER_URL, or else where notifications were switched on. */
-export const appAddress = ({ store }: Dresser) =>
-  (process.env.DRESSER_URL || store.kv<string>('push:origin') || '').replace(/\/+$/, '');
+export const getAppUrl = ({ store }: AppContext) =>
+  (process.env.DRESSER_URL || store.getValue<string>('push:origin') || '').replace(/\/+$/, '');
 
 /** The address of a phone's push service comes from the browser, so it may only lead to the public internet. */
-const agent = new Agent({ lookup: publicLookup });
+const agent = new Agent({ lookup: lookupPublicAddress });
 /** Send to every phone. A phone that is no longer registered is forgotten. */
 export async function sendToPhones(
-  dresser: Dresser,
+  context: AppContext,
   message: { key: string; payload: string; ttl: number },
 ) {
-  const phones = subscriptions(dresser);
+  const phones = getSubscriptions(context);
   let sent = 0;
   let failed = 0;
   let problem = '';
@@ -88,11 +91,11 @@ export async function sendToPhones(
   if (!phones.length) {
     return { sent, failed, gone: 0 };
   }
-  const address = appAddress(dresser);
+  const address = getAppUrl(context);
   const options = {
     vapidDetails: {
       subject: /^https:\/\/(?!localhost)/.test(address) ? address : 'mailto:dresser@example.com',
-      ...pushKeys(dresser),
+      ...getPushKeys(context),
     },
     TTL: message.ttl,
     topic: createHash('sha256').update(message.key).digest('base64url').slice(0, 32),
@@ -119,12 +122,12 @@ export async function sendToPhones(
     }),
   );
   if (gone.length) {
-    forgetPhones(dresser, gone);
+    forgetPhones(context, gone);
   }
   if (problem && !sent) {
-    mark(dresser, 'push', 'error', problem);
+    setIntegrationStatus(context, 'push', 'error', problem);
   } else {
-    showInSettings(dresser);
+    showInSettings(context);
   }
   return { sent, failed, gone: gone.length };
 }

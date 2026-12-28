@@ -1,14 +1,14 @@
 // A tumble dryer of its own next to the washing machine, and the example machine that comes with the sample wardrobe.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { washes } from '../../../domain/laundry/washes.ts';
+import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import {
+  getProgramme,
   type MachineServices,
   machineNow,
   machineWhenRead,
-  programmeOf,
   startMachineServices,
   WX_840,
 } from '../../fixtures/machine.ts';
@@ -137,7 +137,7 @@ describe('The example machine', () => {
     const { items, machine, settings: withSample } = await dresser.state();
 
     const basket = items.filter(garment => garment.status === 'basket');
-    const loads = washes(basket, machine, withSample);
+    const loads = sortIntoWashes(basket, machine, withSample);
 
     expect(loads.map(load => load.name).sort()).toEqual([
       'Darks',
@@ -169,7 +169,7 @@ describe('The example machine', () => {
 
     await removeSample();
 
-    expect(programmeOf(await machineNow(dresser), 'Wool').minutes).toBe(50);
+    expect(getProgramme(await machineNow(dresser), 'Wool').minutes).toBe(50);
   });
 
   it('never takes the place of a real one', async () => {
@@ -196,10 +196,10 @@ describe('The example machine', () => {
     await addSample();
     const { store } = dresser.server;
     store.change(() => {
-      const { care: _, ...tee } = store.need('item', 's2');
-      store.put('item', { ...tee, name: 'My tee', status: 'ready' });
-      store.del('item', 's33');
-      store.setKv('machine', null);
+      const { care: _, ...tee } = store.getOrFail('item', 's2');
+      store.save('item', { ...tee, name: 'My tee', status: 'ready' });
+      store.delete('item', 's33');
+      store.setValue('machine', null);
     });
     await dresser.patch('/api/settings', { homeSet: [] });
     await dresser.patch('/api/items/s4', {

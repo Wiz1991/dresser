@@ -2,7 +2,7 @@
 import type { Rates } from './types.ts';
 
 /** How many decimals a currency has. */
-const decimalsOf = (currency: string) => {
+const getDecimals = (currency: string) => {
   try {
     return (
       new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
@@ -13,7 +13,7 @@ const decimalsOf = (currency: string) => {
   }
 };
 /** An amount in another currency, or null when there is no rate for one of the two. */
-export function convert(
+export function convertPrice(
   amount: number,
   from: string,
   to: string,
@@ -22,12 +22,12 @@ export function convert(
   if (from === to) {
     return amount;
   }
-  const rateOf = (currency: string) => (currency === 'EUR' ? 1 : rates?.of[currency]);
-  const fromRate = rateOf(from);
-  const toRate = rateOf(to);
+  const getRate = (currency: string) => (currency === 'EUR' ? 1 : rates?.of[currency]);
+  const fromRate = getRate(from);
+  const toRate = getRate(to);
   if (!rates || !fromRate || !toRate) {
     return null;
   }
-  const smallest = 10 ** decimalsOf(to);
+  const smallest = 10 ** getDecimals(to);
   return Math.round((amount / fromRate) * toRate * smallest) / smallest;
 }

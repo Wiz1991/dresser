@@ -5,16 +5,16 @@ import { type Readable, Transform } from 'node:stream';
 import { ZipArchive } from 'archiver';
 import { eq } from 'drizzle-orm';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import { dayKey } from '../../../../domain/time.ts';
+import { toDayKey } from '../../../../domain/time.ts';
 import type { Settings } from '../../../../domain/types.ts';
 import { type Item } from '../../../../domain/types.ts';
-import type { Dresser } from '../../../context.ts';
-import { me } from '../../../current-user.ts';
+import type { AppContext } from '../../../context.ts';
+import { getCurrentUserId } from '../../../current-user.ts';
 import { seen } from '../../../database/schema/index.ts';
-import { keptBoard } from '../../../database/store/board.ts';
+import { getStoredBoard } from '../../../database/store/board.ts';
 import type { Store } from '../../../database/store/store.ts';
 import { FILE_ENDINGS, type MediaRow } from '../../../storage/media.ts';
-import { home } from '../../../storage/storage.ts';
+import { getUserFolder } from '../../../storage/storage.ts';
 import { listMemories } from '../../assistant/memory.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
@@ -35,9 +35,9 @@ const COLUMNS: [title: string, value: (item: Item) => unknown][] = [
   ['Price', item => item.price],
   ['Currency', item => (item.price === undefined ? '' : item.currency)],
   ['Shop', item => item.store],
-  ['Bought', item => item.bought && dayKey(item.bought)],
+  ['Bought', item => item.bought && toDayKey(item.bought)],
   ['Times worn', item => item.total],
-  ['Last worn', item => item.last && dayKey(item.last)],
+  ['Last worn', item => item.last && toDayKey(item.last)],
   ['Status', item => item.status],
   ['Tags', item => item.tags.join(', ')],
   ['Product code', item => item.code],
@@ -71,57 +71,57 @@ Keys, passwords and private addresses are not included.
 const MOST_INSIDE = 8 * MB;
 const FETCHED_AHEAD = 3;
 
-type Files = Dresser['media']['files'];
+type Files = AppContext['media']['files'];
 interface PictureFile {
   key: string;
   bytes: number;
   name: string;
 }
 
-export async function exportZip(dresser: Dresser): Promise<{ zip: Readable; name: string }> {
-  const { store, media } = dresser;
-  const stored = await media.files.list(home(me()) + 'media/');
+export async function exportZip(context: AppContext): Promise<{ zip: Readable; name: string }> {
+  const { store, media } = context;
+  const stored = await media.files.list(getUserFolder(getCurrentUserId()) + 'media/');
   const bytesOf = new Map(stored.map(file => [file.key, file.bytes]));
-  const rows = media.rows().filter(row => bytesOf.get(media.key(row)) === row.bytes);
+  const rows = media.getRows().filter(row => bytesOf.get(media.getKey(row)) === row.bytes);
   const texts: TextFile[] = [
-    [DATA_FILE, JSON.stringify(factsOf(dresser, rows))],
-    [CSV_FILE, csv(store.all('item'))],
+    [DATA_FILE, JSON.stringify(getFacts(context, rows))],
+    [CSV_FILE, csv(store.getAll('item'))],
     [README_FILE, README],
   ];
   const pictures = rows.map(row => ({
-    key: media.key(row),
+    key: media.getKey(row),
     bytes: row.bytes,
     name: `${PICTURES_FOLDER}${row.id}.${FILE_ENDINGS[row.mime]}`,
   }));
-  return { zip: streamZip(texts, pictures, media.files), name: `dresser-${dayKey()}.zip` };
+  return { zip: streamZip(texts, pictures, media.files), name: `dresser-${toDayKey()}.zip` };
 }
 
 /* ---------- the facts ---------- */
-function factsOf(dresser: Dresser, media: MediaRow[]) {
-  const { store } = dresser;
+function getFacts(context: AppContext, media: MediaRow[]) {
+  const { store } = context;
   // private addresses (calendar, ntfy topic) work like passwords, so they never leave the server
   const {
     calendars: _calendars,
     ntfy: _ntfy,
     ...settings
-  } = store.kv<Partial<Settings>>('settings') ?? {};
+  } = store.getValue<Partial<Settings>>('settings') ?? {};
   return {
     format: 'dresser',
     version: 1,
     made: Date.now(),
     settings,
-    day: store.kv('day'),
-    again: store.kv('again'),
-    skips: store.kv('skips'),
-    homeAt: store.kv('homeAt'),
-    machine: store.kv('machine'),
-    dryer: store.kv('dryer'),
-    findsStyle: store.kv(STYLE),
-    forgotten: store.kv(FORGOTTEN),
-    board: keptBoard(store),
-    memories: listMemories(dresser),
+    day: store.getValue('day'),
+    again: store.getValue('again'),
+    skips: store.getValue('skips'),
+    homeAt: store.getValue('homeAt'),
+    machine: store.getValue('machine'),
+    dryer: store.getValue('dryer'),
+    findsStyle: store.getValue(STYLE),
+    forgotten: store.getValue(FORGOTTEN),
+    board: getStoredBoard(store),
+    memories: listMemories(context),
     docs: finishedRecords(store),
-    log: store.log(0),
+    log: store.getWearLog(0),
     media,
     seen: seenBy(store),
   };
@@ -132,13 +132,13 @@ function finishedRecords(store: Store) {
   const isUnfinished = (record: object) => 'state' in record && record.state === 'working';
   const unfinishedTryOns = new Set(
     store
-      .all('tryon')
+      .getAll('tryon')
       .filter(isUnfinished)
       .map(tryOn => tryOn.id),
   );
   const records: Record<string, object[]> = {};
   for (const kind of KINDS) {
-    records[kind] = (store.all(kind) as object[]).filter(record => !isUnfinished(record));
+    records[kind] = (store.getAll(kind) as object[]).filter(record => !isUnfinished(record));
   }
   // a find whose picture is not ready yet gets one after the restore
   records.deal = (records.deal as { tryon?: string }[]).map(find =>
@@ -151,7 +151,7 @@ const seenBy = ({ db }: Store) =>
   db
     .select({ key: seen.key, at: seen.at })
     .from(seen)
-    .where(eq(seen.userId, me()))
+    .where(eq(seen.userId, getCurrentUserId()))
     .all()
     .map(({ key, at }) => [key, at]);
 

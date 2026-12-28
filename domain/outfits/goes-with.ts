@@ -1,14 +1,14 @@
 // What one piece is worn with: outfits that were really worn first, then new ones. Pure functions, no I/O.
 
-import { slot } from '../clothes/kinds.ts';
-import { OCC } from '../clothes/occasions.ts';
-import { where } from '../laundry/availability.ts';
-import { ctxOf } from '../planning/weather.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import { OCCASION_INFO } from '../clothes/occasions.ts';
+import { getLocation } from '../laundry/availability.ts';
+import { getOutfitContext } from '../planning/weather.ts';
 import type { Item, Occasion, Slot, State } from '../types.ts';
-import { outfits } from './build-outfits.ts';
-import type { Ctx } from './context.ts';
-import { type Outfit, pieces, upper } from './outfit.ts';
-import { stylesOf } from './style-match.ts';
+import { buildOutfits } from './build-outfits.ts';
+import type { OutfitContext } from './context.ts';
+import { getPieces, getUpperPiece, type Outfit } from './outfit.ts';
+import { getStyles } from './style-match.ts';
 
 export interface Match {
   outfit: Outfit;
@@ -29,11 +29,11 @@ const WORST_GAP = 3;
 const CORE: Slot[] = ['mid', 'top', 'full', 'bottom', 'shoes'];
 
 const isInLaundry = (item: Item, state: State) => {
-  const place = where(item, state.now, state.settings).k;
+  const place = getLocation(item, state.now, state.settings).k;
   return place === 'basket' || place === 'washing' || place === 'drying';
 };
 const describe = (outfit: Outfit, style: Occasion, timesWorn: number, state: State): Match => {
-  const worn = pieces(outfit);
+  const worn = getPieces(outfit);
   return {
     outfit,
     ids: worn.map(item => item.id),
@@ -54,7 +54,7 @@ function outfitFrom(ids: string[], items: Map<string, Item>): Outfit | null {
     if (!item) {
       return null;
     }
-    outfit[slot(item)] ??= item;
+    outfit[getSlot(item)] ??= item;
   }
   return outfit.full || (outfit.top && outfit.bottom) || (outfit.mid && outfit.bottom)
     ? outfit
@@ -70,7 +70,7 @@ function wornWith(state: State, item: Item, items: Map<string, Item>): Match[] {
     }
     const outfit = outfitFrom(entry.ids, items);
     // two shirts in one entry: only one of them has a place in the outfit
-    if (!outfit || outfit[slot(item)] !== item) {
+    if (!outfit || outfit[getSlot(item)] !== item) {
       continue;
     }
     const key = lookKey(outfit);
@@ -92,7 +92,7 @@ function wornWith(state: State, item: Item, items: Map<string, Item>): Match[] {
 
 /** The weather it is made for. What is outside today does not matter here. */
 function weatherFor(item: Item): number {
-  if (slot(item) === 'outer' || ['beanie', 'scarf', 'gloves'].includes(item.type)) {
+  if (getSlot(item) === 'outer' || ['beanie', 'scarf', 'gloves'].includes(item.type)) {
     return 8;
   }
   return ['shorts', 'sandal', 'swimwear'].includes(item.type) ? 24 : 16;
@@ -105,10 +105,10 @@ interface Choice {
 }
 /** The best outfits for each style the piece belongs to. */
 function newChoices(state: State, item: Item, items: Item[]): Choice[] {
-  const place = slot(item);
-  return stylesOf(item).flatMap(style => {
-    const context: Ctx = {
-      ...ctxOf(state, style),
+  const place = getSlot(item);
+  return getStyles(item).flatMap(style => {
+    const context: OutfitContext = {
+      ...getOutfitContext(state, style),
       temp: weatherFor(item),
       rain: false,
       log: undefined,
@@ -119,7 +119,7 @@ function newChoices(state: State, item: Item, items: Item[]): Choice[] {
       ...(place !== 'extra' && { extra: null }),
       [place]: item,
     };
-    return outfits(items, context, { n: CHOICES_PER_STYLE, lock }).map(choice => ({
+    return buildOutfits(items, context, { n: CHOICES_PER_STYLE, lock }).map(choice => ({
       outfit: choice.o,
       style,
       score: choice.score,
@@ -138,7 +138,7 @@ function newWith(state: State, item: Item, items: Item[], had: Match[], limit: n
   const remember = (outfit: Outfit, style: Occasion) => {
     looks.add(lookKey(outfit));
     styles.set(style, (styles.get(style) ?? 0) + 1);
-    for (const piece of pieces(outfit)) {
+    for (const piece of getPieces(outfit)) {
       shown.set(piece.id, (shown.get(piece.id) ?? 0) + 1);
     }
   };
@@ -147,7 +147,7 @@ function newWith(state: State, item: Item, items: Item[], had: Match[], limit: n
   }
 
   const worth = ({ outfit, style, score }: Choice) => {
-    const others = pieces(outfit).filter(piece => piece !== item);
+    const others = getPieces(outfit).filter(piece => piece !== item);
     const repeats = others.reduce((sum, piece) => sum + (shown.get(piece.id) ?? 0), 0);
     return score - (repeats + (styles.get(style) ?? 0)) * SHOWN_BEFORE;
   };
@@ -166,8 +166,8 @@ function newWith(state: State, item: Item, items: Item[], had: Match[], limit: n
 }
 
 /** Up to `limit` outfits with this piece: what was worn with it first, then new ones. */
-export function goesWith(state: State, item: Item, limit = 4): Match[] {
-  if (item.home || slot(item) === 'base') {
+export function getMatches(state: State, item: Item, limit = 4): Match[] {
+  if (item.home || getSlot(item) === 'base') {
     return [];
   }
   const items = state.items.filter(other => other.status !== 'away' || other.id === item.id);
@@ -176,9 +176,9 @@ export function goesWith(state: State, item: Item, limit = 4): Match[] {
 }
 
 /** "White shirt with grey trousers, smart casual": how a screen reader names one. */
-export const matchLabel = (match: Match) => {
-  const names = [upper(match.outfit), match.outfit.bottom, match.outfit.shoes]
+export const getMatchLabel = (match: Match) => {
+  const names = [getUpperPiece(match.outfit), match.outfit.bottom, match.outfit.shoes]
     .filter((item): item is Item => !!item)
     .map(item => item.name);
-  return `${names.join(', ')}, ${OCC[match.style].label.toLowerCase()}`;
+  return `${names.join(', ')}, ${OCCASION_INFO[match.style].label.toLowerCase()}`;
 };

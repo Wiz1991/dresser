@@ -6,7 +6,7 @@ import { Field } from '../../components/ui/field.tsx';
 import { Input, Textarea } from '../../components/ui/input.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { ChoiceSelect } from '../../components/ui/select.tsx';
-import { dropFullStop } from '../../lib/drop-full-stop.ts';
+import { removeFullStop } from '../../lib/drop-full-stop.ts';
 import { type FlatKey, listFlatParts } from '../../lib/figure/flat-parts.ts';
 import { drawFlatPicture } from '../../lib/figure/flat-picture.ts';
 import { useUnit } from '../fit/use-unit.ts';
@@ -86,7 +86,7 @@ const PartHeading = ({ part, number }: { part: FlatPart; number: number }) => (
       <span>
         {part.label}
         <span className="block text-[13px] text-muted-foreground max-sm:hidden">
-          {dropFullStop(part.how)}
+          {removeFullStop(part.how)}
         </span>
       </span>
     </span>
@@ -285,7 +285,7 @@ function CheckErrorLine({ check }: CheckFormProps) {
   const isShopSilent = error.code && error.code !== 'offline' && draft.mode === 'link';
   return (
     <div className="flex flex-wrap items-center gap-3" role="alert">
-      <p className="text-sm text-destructive">{dropFullStop(error.text)}</p>
+      <p className="text-sm text-destructive">{removeFullStop(error.text)}</p>
       {isShopSilent && (
         <Button variant="outline" size="sm" onClick={() => change({ mode: 'chart' })}>
           Paste chart

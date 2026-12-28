@@ -1,14 +1,14 @@
 // Looks for the manual of a machine on the web. What it finds is only an address: fetch-manual.ts gets the PDF and checks that it names the model.
 
 import { z } from 'zod';
-import { ask } from '../../ai/ask.ts';
-import { quoted } from '../../ai/attachments.ts';
-import type { Dresser } from '../../context.ts';
-import { CALLED, type Which } from './machine.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
+import type { AppContext } from '../../context.ts';
+import { CALLED, type MachineKind } from './machine.ts';
 
 const findingRules = (
-  of: Which,
-) => `Find the instruction manual (user manual, operating instructions) of a ${CALLED[of]}.
+  machineKind: MachineKind,
+) => `Find the instruction manual (user manual, operating instructions) of a ${CALLED[machineKind]}.
 - Best is the PDF itself on the maker's own site, then the maker's support page for this model, then a library of manuals. No shops, forums, videos, spare parts, installation leaflets, energy labels or quick guides.
 - exact: true only when the result itself names this model number or a version of it that differs only in colour or country.
 - Prefer English. Another language is fine when there is no English one.
@@ -39,7 +39,7 @@ interface FoundManuals {
 }
 
 /** An address without what differs between two ways to write it. */
-function keyOf(url: string): string {
+function getKey(url: string): string {
   if (!URL.canParse(url)) {
     return url;
   }
@@ -49,29 +49,31 @@ function keyOf(url: string): string {
 
 /** Looks for the manual on the web. Only addresses the search really returned come back. Some services search without saying what they found: then an address counts as a guess, and the PDF behind it has to name the model (see machine-job.ts). */
 export async function findManuals(
-  r: Dresser,
+  context: AppContext,
   brand: string,
   model: string,
-  of: Which = 'machine',
+  machineKind: MachineKind = 'machine',
 ): Promise<FoundManuals> {
   const listed = new Set<string>();
-  const a = await ask(r, {
+  const a = await askAI(context, {
     what: 'find-manual',
     job: 'think',
-    system: findingRules(of),
-    text: quoted('machine', `${brand} ${model}`),
+    system: findingRules(machineKind),
+    text: quoteUntrustedText('machine', `${brand} ${model}`),
     schema: Manuals,
     web: {
       maxUses: 6,
-      country: r.store.settings().country,
+      country: context.store.getSettings().country,
       listed: url => {
-        listed.add(keyOf(url));
+        listed.add(getKey(url));
       },
     },
   });
   const isSilent = !listed.size;
   const manuals = a.manuals
-    .filter(m => /^https?:\/\//i.test(m.url) && (isSilent || listed.has(keyOf(m.url))))
+    .filter(
+      manual => /^https?:\/\//i.test(manual.url) && (isSilent || listed.has(getKey(manual.url))),
+    )
     .map(({ title, url, exact }) => ({ title, url, exact: exact && !isSilent }))
     .sort((a, b) => +b.exact - +a.exact);
   return { manuals, models: a.series ? [...new Set(a.models)].slice(0, MOST_MODELS) : [] };

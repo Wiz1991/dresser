@@ -25,8 +25,8 @@ const shell = (): Plugin => ({
       .map(n => '/' + n);
     const files = [...new Set([...built, ...own])].sort();
     const h = createHash('sha256').update(sw);
-    for (const n of files) {
-      h.update(n).update(readFileSync(join(dir!, n)));
+    for (const file of files) {
+      h.update(file).update(readFileSync(join(dir!, file)));
     }
     const out = sw.replace(
       "const VERSION = 'dev', FILES = [];",

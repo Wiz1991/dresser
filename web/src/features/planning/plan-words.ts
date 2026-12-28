@@ -1,10 +1,10 @@
 // Dates, deadlines and names of garments, in the words that Plan, Trip and Laundry use.
-import { type Avail, dryWhen } from '../../../../domain/laundry/availability.ts';
-import { dryClean } from '../../../../domain/laundry/care.ts';
-import { loadOf } from '../../../../domain/laundry/loads.ts';
-import { DAY, dayName } from '../../../../domain/time.ts';
+import { type Availability, formatDryTime } from '../../../../domain/laundry/availability.ts';
+import { needsDryCleaning } from '../../../../domain/laundry/care.ts';
+import { getLoad } from '../../../../domain/laundry/loads.ts';
+import { DAY, getDayName } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
-import { soon } from '../../lib/words.ts';
+import { formatSoon } from '../../lib/words.ts';
 
 const PROPER_NAME =
   /^(oxford|breton|chelsea|cuban|harris|aran|harrington|fair isle|bermuda|panama|derby|chesterfield)\b/i;
@@ -61,14 +61,14 @@ export const isDueSoon = (at: number, now: number) => at < now + DAY;
 
 const CLEANING: Partial<Record<string, string>> = { clean: 'Dry clean', wipe: 'Wipe clean' };
 /** "Wash by Thu 16:00", "Dry clean by Thu 16:00". */
-export const describeWashBy = (item: Item, by: number) =>
-  `${CLEANING[loadOf(item)] ?? 'Wash'} by ${soon(by)}`;
+export const describeWashBy = (item: Item, deadline: number) =>
+  `${CLEANING[getLoad(item)] ?? 'Wash'} by ${formatSoon(deadline)}`;
 
 /** Short words for whether a piece can be worn at a time. Empty when it simply can. */
-export function describeAvailability(availability: Avail, item: Item) {
-  const { k: answer, by, from } = availability;
+export function describeAvailability(availability: Availability, item: Item) {
+  const { k: answer, by: deadline, from } = availability;
   if (answer === 'wash') {
-    return describeWashBy(item, by!);
+    return describeWashBy(item, deadline!);
   }
   if (answer === 'no') {
     return from ? 'Not ready' : 'Away';
@@ -76,5 +76,5 @@ export function describeAvailability(availability: Avail, item: Item) {
   if (!from) {
     return '';
   }
-  return dryClean(item) ? `Back ${dayName(from)}` : `Dry ${dryWhen(from)}`;
+  return needsDryCleaning(item) ? `Back ${getDayName(from)}` : `Dry ${formatDryTime(from)}`;
 }

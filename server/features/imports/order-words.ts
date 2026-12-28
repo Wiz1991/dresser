@@ -13,7 +13,7 @@ const SALE_WORDS =
 export const isAdvert = (subject: string) => SALE_WORDS.test(subject);
 
 /** What a subject line promises. 'other' is not worth opening. */
-export function kindOf(subject: string): OrderKind {
+export function getMessageKind(subject: string): OrderKind {
   const bare = subject.replace(/^(?:(?:fwd?|wg|tr|re|aw)\s*:\s*)+/i, '');
   if (RETURN_WORDS.test(bare)) {
     return 'return';
@@ -44,7 +44,7 @@ const LABEL_KINDS = [
   ['brand', /^(?:brand|marke|marka|marque)/i],
 ] as const;
 /** What a word that LABEL found stands for. */
-export const labelKind = (label: string) =>
+export const getLabelKind = (label: string) =>
   LABEL_KINDS.find(([, words]) => words.test(label))?.[0] ?? 'code';
 /** The number of an article, as shops write it. */
 export const CODE =

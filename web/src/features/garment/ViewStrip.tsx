@@ -8,7 +8,7 @@ import type { GarmentView } from './garment-views.ts';
 
 /** All pictures small, a place to add one, and which one the wardrobe shows. */
 export function ViewStrip({ item, pictures }: GarmentViewsProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { views, index: openIndex, goTo, setIsAdding } = pictures;
   return (
     <>
@@ -71,7 +71,7 @@ const AddPictureButton = ({ onClick }: { onClick: () => void }) => (
 
 /** Only when there is more than one picture to choose from. */
 function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   if (!view?.shownAs || views.filter(({ shownAs }) => shownAs).length < 2) {
     return null;
   }
@@ -84,7 +84,7 @@ function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps)
       variant="link"
       size="sm"
       className="justify-self-start px-0"
-      onClick={() => act('PATCH', `/api/items/${item.id}`, change, 'Main picture changed')}
+      onClick={() => submitChange('PATCH', `/api/items/${item.id}`, change, 'Main picture changed')}
     >
       Use as main picture
     </Button>

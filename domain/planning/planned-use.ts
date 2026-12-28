@@ -1,14 +1,14 @@
 // What clothes are worn for before something else, and what that leaves in the laundry.
-import { after } from '../clothes/cloth.ts';
-import { type Outfit, type Scored, wearingOf } from '../outfits/outfit.ts';
-import type { Answer } from '../outfits/suggest-outfit.ts';
-import { DAY, dayEnd, daysBetween } from '../time.ts';
+import { getStatusAfterWearing } from '../clothes/cloth.ts';
+import { type Outfit, type Scored, toWearing } from '../outfits/outfit.ts';
+import type { OutfitSuggestion } from '../outfits/suggest-outfit.ts';
+import { DAY, daysBetween, getDayEnd } from '../time.ts';
 import type { Item, Outing, Plan, State, Trip } from '../types.ts';
-import { packOnce } from './packing.ts';
+import { getPacking } from './packing.ts';
 
 export interface Planned {
   plan: Plan;
-  answer: Answer;
+  answer: OutfitSuggestion;
   pick: Scored | null;
   reserve: string[];
   /** its first choice went to an earlier plan */
@@ -44,15 +44,15 @@ export interface Timeline {
 }
 
 export const toLaundry = (items: Item[]) =>
-  items.filter(item => after(item) === 'laundry').map(item => item.id);
+  items.filter(item => getStatusAfterWearing(item) === 'laundry').map(item => item.id);
 
 /** What was put on today and not put away yet. A piece marked to wear again stays usable. */
-export function usesToday(state: State): Use[] {
+export function getUsesToday(state: State): Use[] {
   const { wearing } = state;
   const outings: Pick<Outing, 'id' | 'planId' | 'at' | 'end' | 'ids' | 'did'>[] = [
     ...(state.day ?? []),
   ];
-  if (wearing && !wearingOf(state.day ?? [])) {
+  if (wearing && !toWearing(state.day ?? [])) {
     const { planId, since, ids } = wearing;
     outings.push({ id: 'now', planId, at: since, ids, did: {} });
   }
@@ -60,7 +60,7 @@ export function usesToday(state: State): Use[] {
     id: planId ?? id,
     title: state.plans.find(plan => plan.id === planId)?.title ?? '',
     at,
-    end: end ?? dayEnd(at),
+    end: end ?? getDayEnd(at),
     ids: toLaundry(
       state.items.filter(
         item => ids.includes(item.id) && !did[item.id] && !state.again?.includes(item.id),
@@ -70,7 +70,7 @@ export function usesToday(state: State): Use[] {
 }
 
 /** What is in the laundry by `at` because something wore it, and the last thing that did. `self` does not count. */
-export function soiledBy(uses: Use[], at: number, self?: string) {
+export function getSoiledItems(uses: Use[], at: number, self?: string) {
   const last = new Map<string, Use>();
   for (const use of uses) {
     if (use.id === self || use.end > at) {
@@ -86,10 +86,10 @@ export function soiledBy(uses: Use[], at: number, self?: string) {
 }
 
 /** Counts the trips that start before `at`. */
-export function passTrips({ state, uses, tripsAhead }: Timeline, at: number) {
+export function countTripsBefore({ state, uses, tripsAhead }: Timeline, at: number) {
   while (tripsAhead.length && tripsAhead[0].from < at) {
     const trip = tripsAhead.shift()!;
-    const packing = packOnce(state, trip, soiledBy(uses, trip.from, trip.id));
+    const packing = getPacking(state, trip, getSoiledItems(uses, trip.from, trip.id));
     const taken = new Set([...packing.list.map(item => item.id), ...trip.packed]);
     uses.push({
       id: trip.id,
@@ -102,7 +102,7 @@ export function passTrips({ state, uses, tripsAhead }: Timeline, at: number) {
 }
 
 /** The trip a moment falls in. On the last day you are home by the evening. */
-export function tripAt(state: State, at: number): { trip: Trip; day: number } | null {
+export function getTripAt(state: State, at: number): { trip: Trip; day: number } | null {
   for (const trip of state.trips) {
     const day = daysBetween(trip.from, at);
     const isAway = day < trip.days - 1 || new Date(at).getHours() < 17;

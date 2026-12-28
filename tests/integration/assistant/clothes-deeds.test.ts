@@ -1,7 +1,7 @@
 // What the assistant does with clothes when the model (a stand-in) gives only the words of the person: which garment is meant, asking with pictures, and doing it in one step with a way back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChatAsk, ChatDone, Outing } from '../../../domain/types.ts';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,
@@ -9,7 +9,7 @@ import {
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { DESCRIBED_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { aTrip, NOW } from '../../fixtures/wardrobe.ts';
@@ -29,8 +29,8 @@ beforeEach(async () => {
   withEnv({ ANTHROPIC_API_KEY: 'fake' });
   dresser = await startDresser({ modules: ['chat'] });
   const { store } = dresser.server;
-  as('owner', () =>
-    store.change(() => DESCRIBED_CLOTHES.forEach(garment => store.put('item', garment))),
+  runAsUser('owner', () =>
+    store.change(() => DESCRIBED_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
 afterEach(() => dresser.close());
@@ -97,7 +97,7 @@ describe('Saying what is worn', () => {
     await wear(HOME_CLOTHES);
     await wear(['navy hoodie'], { on_top: true });
     await wear(['Arket white t-shirt'], { at_home: true });
-    const done = doneIn((await messagesOf(dresser)).at(-1)!);
+    const done = doneIn((await getMessages(dresser)).at(-1)!);
 
     expect((await undo(done)).status).toBe(200);
     expect((await worn())!.ids).toEqual(['hoodie', 'rock', 'sweats']);
@@ -114,7 +114,7 @@ describe('Saying what is worn', () => {
     await wear(HOME_CLOTHES, { at_home: true });
     const { store } = dresser.server;
     const trip = aTrip({ place: 'Oslo', from: NOW - HOUR, acts: [], packed: ['white2'] });
-    store.change(() => store.put('trip', { ...trip, state: 'away' }));
+    store.change(() => store.save('trip', { ...trip, state: 'away' }));
 
     await wear(['Arket white t-shirt']);
     expect(await homeSet()).toEqual(['rock', 'sweats']);
@@ -169,9 +169,9 @@ describe('Home clothes that are dirty', () => {
     await wear(HOME_CLOTHES, { at_home: true });
     const { store } = dresser.server;
     store.change(() => {
-      store.put('item', { ...store.need('item', 'rock'), status: 'basket' });
-      const outings = store.kv<Outing[]>('day') ?? [];
-      store.setKv(
+      store.save('item', { ...store.getOrFail('item', 'rock'), status: 'basket' });
+      const outings = store.getValue<Outing[]>('day') ?? [];
+      store.setValue(
         'day',
         outings.map(outing => ({ ...outing, did: { ...outing.did, rock: 'basket' } })),
       );

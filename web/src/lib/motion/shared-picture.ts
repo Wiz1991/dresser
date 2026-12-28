@@ -1,7 +1,7 @@
 // A garment that was tapped grows into its own page and shrinks back into the list: the same picture, so nobody has to look for it.
 
 /** For the box around the picture of a garment. */
-export const pictureOf = (id: string) => ({ 'data-picture': id });
+export const getPictureName = (id: string) => ({ 'data-picture': id });
 
 let lastTapped: Element | null = null;
 /** Called once at the start: of several pictures of a garment, the one that was tapped is meant. */

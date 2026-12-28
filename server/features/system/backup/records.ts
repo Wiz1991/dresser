@@ -1,7 +1,7 @@
 // What a backup may hold about each kind of thing. Wide enough for backups of earlier versions, and never more than the app can bear.
 import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import { asStyle, OCCASIONS } from '../../../../domain/clothes/occasions.ts';
+import { OCCASIONS, toStyle } from '../../../../domain/clothes/occasions.ts';
 import type { Occasion } from '../../../../domain/types.ts';
 import type { Kind } from '../../../database/schema/index.ts';
 
@@ -32,7 +32,7 @@ export const webAddress = z
 const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
 /** Also understands the names that occasions had in earlier versions. */
 export const occasion = z.preprocess(
-  value => (typeof value === 'string' ? asStyle(value) : value),
+  value => (typeof value === 'string' ? toStyle(value) : value),
   z.enum(OCCASIONS as [Occasion, ...Occasion[]]),
 );
 

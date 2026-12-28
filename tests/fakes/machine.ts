@@ -128,7 +128,7 @@ export const PROGRAMMES: Programme[] = [
   }),
 ];
 /** What the server makes of the drying programmes for everybody's settings. */
-export const DRIES = PROGRAMMES.filter(p => p.use === 'dry');
+export const DRIES = PROGRAMMES.filter(programme => programme.use === 'dry');
 export const MACHINE: Machine = {
   brand: 'Norda',
   model: 'WX 840',
@@ -144,10 +144,10 @@ export const MACHINE: Machine = {
 };
 
 /* ---------- its manual, on the maker's site ---------- */
-const row = (q: Programme) =>
-  q.use === 'dry'
-    ? `${q.name}   ${q.fabrics.join(', ')}   ${q.action === 'normal' ? 'normal heat' : 'low heat'}   max. ${q.kg} kg   ${q.minutes} min`
-    : `${q.name}   ${{ cottons: 'Hard-wearing cotton and linen', wool: 'Wool and hand-washable wool' }[q.id] ?? q.fabrics.join(', ')}   ${q.temps.length ? `${q.temps[0] ? q.temps[0] + ' °C' : 'cold'} to ${q.temps.at(-1)} °C` : '-'}   ${q.spin} rpm   ${q.kg ? `max. ${q.kg} kg` : '-'}   ${q.minutes ?? '-'} min`;
+const row = (programme: Programme) =>
+  programme.use === 'dry'
+    ? `${programme.name}   ${programme.fabrics.join(', ')}   ${programme.action === 'normal' ? 'normal heat' : 'low heat'}   max. ${programme.kg} kg   ${programme.minutes} min`
+    : `${programme.name}   ${{ cottons: 'Hard-wearing cotton and linen', wool: 'Wool and hand-washable wool' }[programme.id] ?? programme.fabrics.join(', ')}   ${programme.temps.length ? `${programme.temps[0] ? programme.temps[0] + ' °C' : 'cold'} to ${programme.temps.at(-1)} °C` : '-'}   ${programme.spin} rpm   ${programme.kg ? `max. ${programme.kg} kg` : '-'}   ${programme.minutes ?? '-'} min`;
 /** Forty pages: English first, then the same in German, as makers do it. */
 export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
   const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
@@ -187,13 +187,13 @@ export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
     14: [
       'Programme overview',
       'Programme   For   Temperature   Spin   Load   Time',
-      ...PROGRAMMES.filter(p => p.page === 14).map(row),
+      ...PROGRAMMES.filter(programme => programme.page === 14).map(row),
     ],
-    15: ['Programme overview', ...PROGRAMMES.filter(p => p.page === 15).map(row)],
+    15: ['Programme overview', ...PROGRAMMES.filter(programme => programme.page === 15).map(row)],
     16: [
       'Drying programmes',
       'The machine dries at most 5 kg. Programme   For   Heat   Load   Time',
-      ...PROGRAMMES.filter(p => p.page === 16).map(row),
+      ...PROGRAMMES.filter(programme => programme.page === 16).map(row),
     ],
     18: [
       'Faults and what to do',
@@ -204,8 +204,8 @@ export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
     const p = d.addPage([595, 842]);
     const de = n > 20;
     if (!o.scan) {
-      [...(own[de ? n - 20 : n] ?? []), ...fill(de), `${n}`].forEach((t, i) =>
-        p.drawText(t, { x: 40, y: 790 - i * 20, size: 9, font }),
+      [...(own[de ? n - 20 : n] ?? []), ...fill(de), `${n}`].forEach((text, i) =>
+        p.drawText(text, { x: 40, y: 790 - i * 20, size: 9, font }),
       );
     }
   }
@@ -220,23 +220,23 @@ export const READING: Read = {
   drawerMain: 'II',
   drawerSoftener: 'III',
   notes: [{ text: 'Put bras in a laundry net', page: 11 }],
-  programmes: PROGRAMMES.map(q => ({
-    name: q.name,
+  programmes: PROGRAMMES.map(programme => ({
+    name: programme.name,
     about: null,
-    washes: q.use === 'wash' || q.use === 'washdry',
-    dries: q.use === 'dry' || q.use === 'washdry',
-    dryness: q.level ?? null,
-    fabrics: q.fabrics,
-    special: q.special ?? null,
-    action: q.action,
-    temps: q.temps,
+    washes: programme.use === 'wash' || programme.use === 'washdry',
+    dries: programme.use === 'dry' || programme.use === 'washdry',
+    dryness: programme.level ?? null,
+    fabrics: programme.fabrics,
+    special: programme.special ?? null,
+    action: programme.action,
+    temps: programme.temps,
     maxTemp: null,
-    maxSpin: q.spin ?? null,
-    maxKg: q.kg ?? null,
-    minutes: q.minutes ?? null,
-    quick: !!q.quick,
-    softener: q.softener ?? null,
-    page: q.page!,
+    maxSpin: programme.spin ?? null,
+    maxKg: programme.kg ?? null,
+    minutes: programme.minutes ?? null,
+    quick: !!programme.quick,
+    softener: programme.softener ?? null,
+    page: programme.page!,
   })),
 };
 /** The maker's site: a support page with several PDFs, and the manual itself. */

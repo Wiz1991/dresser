@@ -1,6 +1,6 @@
 // The washing machine and the dryer in words, and their addresses on the server.
 
-import { degrees } from '../../../../domain/laundry/wash-words.ts';
+import { formatTemperature } from '../../../../domain/laundry/wash-words.ts';
 import type { Dryness, Machine, Programme } from '../../../../domain/types.ts';
 import { joinNotes } from './wash-text.ts';
 
@@ -31,7 +31,7 @@ function describeTemperatures({ temps }: Programme) {
     return '';
   }
   const lowest = temps[0];
-  const highest = degrees(temps.at(-1)!);
+  const highest = formatTemperature(temps.at(-1)!);
   if (temps.length === 1) {
     return highest;
   }

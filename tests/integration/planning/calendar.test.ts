@@ -118,7 +118,7 @@ const connect = async () => {
 };
 const calendarPlans = (): Plan[] =>
   dresser.server.store
-    .all('plan')
+    .getAll('plan')
     .filter(plan => plan.source === 'calendar')
     .sort((one, other) => one.at - other.at);
 const planCalled = (title: string) => calendarPlans().find(plan => plan.title === title);

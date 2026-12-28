@@ -1,15 +1,15 @@
 // Keeping an eye on the price of one product. Reads the shop's own page once a day and needs no AI.
 
-import { Fail } from '../../../domain/fail.ts';
-import { DAY, dayKey, HOUR } from '../../../domain/time.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { DAY, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Watch } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { notify, unnotify } from '../notifications/notifications.ts';
+import type { AppContext } from '../../context.ts';
+import { addNotice, removeNotice } from '../notifications/notifications.ts';
 
 import {
   copyPicture,
-  dropPicture,
-  money,
+  deletePicture,
+  formatPrice,
   type ProductPage,
   readProductPage,
 } from './product-page.ts';
@@ -21,38 +21,38 @@ const tomorrow = (now: number) => now + (20 + Math.random() * 8) * HOUR;
 const noticeKey = (watchId: string, what: string) => `watch:${watchId}:${what}`;
 
 /** Takes back what was said about this price. */
-export function hushWatch(dresser: Dresser, watchId: string) {
-  for (const notice of dresser.store.all('notice')) {
+export function removePriceNotice(context: AppContext, watchId: string) {
+  for (const notice of context.store.getAll('notice')) {
     if (notice.key.startsWith(noticeKey(watchId, ''))) {
-      unnotify(dresser, notice.key);
+      removeNotice(context, notice.key);
     }
   }
 }
 
 /** The watch as it is now, unless somebody stopped it while the page was being read. */
-const stillOn = (dresser: Dresser, watchId: string) => {
-  const watch = dresser.store.get('watch', watchId);
+const stillOn = (context: AppContext, watchId: string) => {
+  const watch = context.store.get('watch', watchId);
   return watch && watch.state !== 'off' ? watch : undefined;
 };
 
-async function readPriced(dresser: Dresser, watch: Watch) {
-  const page = await readProductPage(dresser, watch.url, watch.size);
+async function readPriced(context: AppContext, watch: Watch) {
+  const page = await readProductPage(context, watch.url, watch.size);
   if (page.price === undefined) {
-    throw new Fail(422, 'no_price', 'There is no price on this page that Komoda can read.');
+    throw new AppError(422, 'no_price', 'There is no price on this page that Komoda can read.');
   }
   return { ...page, price: page.price };
 }
 
-async function noteFailure(dresser: Dresser, watchId: string, reason: string) {
-  const watch = stillOn(dresser, watchId);
+async function noteFailure(context: AppContext, watchId: string, reason: string) {
+  const watch = stillOn(context, watchId);
   if (!watch) {
     return;
   }
   const now = Date.now();
   const fails = (watch.fails ?? 0) + 1;
   const isBroken = fails >= TRIES;
-  dresser.store.change(() =>
-    dresser.store.put('watch', {
+  context.store.change(() =>
+    context.store.save('watch', {
       ...watch,
       fails,
       error: reason,
@@ -62,8 +62,8 @@ async function noteFailure(dresser: Dresser, watchId: string, reason: string) {
     }),
   );
   if (isBroken) {
-    hushWatch(dresser, watchId);
-    await notify(dresser, {
+    removePriceNotice(context, watchId);
+    await addNotice(context, {
       key: noticeKey(watchId, 'broken'),
       kind: 'deal',
       title: 'A price can no longer be followed',
@@ -114,9 +114,9 @@ function newsAbout(before: Watch, after: Watch, now: number) {
   const low = isSameCurrency ? before.low : undefined;
   if (before.inStock === false && after.inStock === true) {
     return {
-      key: `back:${dayKey(now)}`,
+      key: `back:${toDayKey(now)}`,
       title: before.size ? `Size ${before.size} is back` : 'Back in stock',
-      body: `${title}, ${money(price, currency)}.`,
+      body: `${title}, ${formatPrice(price, currency)}.`,
     };
   }
   if (after.inStock === false) {
@@ -125,11 +125,11 @@ function newsAbout(before: Watch, after: Watch, now: number) {
   const isFirstLook = before.last === undefined || was === undefined;
   if (before.target !== undefined) {
     const isNews = price <= before.target && (isFirstLook || was! > before.target);
-    const drop = was !== undefined && was > price ? `. It was ${money(was, currency)}` : '';
+    const drop = was !== undefined && was > price ? `. It was ${formatPrice(was, currency)}` : '';
     return isNews
       ? {
           key: `target:${price}`,
-          title: `Down to ${money(price, currency)}`,
+          title: `Down to ${formatPrice(price, currency)}`,
           body: `${title} is at the price you wanted${drop}.`,
         }
       : null;
@@ -141,48 +141,48 @@ function newsAbout(before: Watch, after: Watch, now: number) {
   if (price <= said * A_REAL_DROP) {
     return {
       key: `low:${price}`,
-      title: `Down to ${money(price, currency)}`,
-      body: `${title} was ${money(Math.max(was, said), currency)}. This is the lowest since you started watching.`,
+      title: `Down to ${formatPrice(price, currency)}`,
+      body: `${title} was ${formatPrice(Math.max(was, said), currency)}. This is the lowest since you started watching.`,
     };
   }
   return null;
 }
 
 /** Read the page once and say so when it got cheaper or the size is back. */
-export async function checkWatch(dresser: Dresser, watchId: string) {
-  const { store } = dresser;
-  const asked = stillOn(dresser, watchId);
+export async function checkWatch(context: AppContext, watchId: string) {
+  const { store } = context;
+  const asked = stillOn(context, watchId);
   if (!asked) {
     return;
   }
   const now = Date.now();
   let page: Awaited<ReturnType<typeof readPriced>>;
   try {
-    page = await readPriced(dresser, asked);
+    page = await readPriced(context, asked);
   } catch (error) {
-    return noteFailure(dresser, watchId, (error as Error).message);
+    return noteFailure(context, watchId, (error as Error).message);
   }
-  const image = asked.image ?? (await copyPicture(dresser, page.images));
-  const before = stillOn(dresser, watchId);
+  const image = asked.image ?? (await copyPicture(context, page.images));
+  const before = stillOn(context, watchId);
   if (!before) {
     if (!asked.image) {
-      dropPicture(dresser, { image });
+      deletePicture(context, { image });
     }
     return;
   }
   const after = { ...withNewPrice(before, page, now), image };
-  store.change(() => store.put('watch', after));
+  store.change(() => store.save('watch', after));
   const news = newsAbout(before, after, now);
   const isDearer =
     (before.currency ?? after.currency) === after.currency &&
     before.price !== undefined &&
     page.price > before.price;
   if (news || page.inStock === false || isDearer) {
-    hushWatch(dresser, watchId);
+    removePriceNotice(context, watchId);
   }
   if (news) {
-    await notify(
-      dresser,
+    await addNotice(
+      context,
       {
         key: noticeKey(watchId, news.key),
         kind: 'deal',

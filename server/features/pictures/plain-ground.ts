@@ -1,14 +1,14 @@
 // The subject of a picture on plain ground, by simple image maths.
 
 import sharp from 'sharp';
-import { boundsOf } from '../../../domain/photos/pose.ts';
-import { rgbaOf } from '../capture/pixels.ts';
-import { median, quantile } from './statistics.ts';
+import { getBounds } from '../../../domain/photos/pose.ts';
+import { readRgba } from '../capture/pixels.ts';
+import { getMedian, getQuantile } from './statistics.ts';
 
 const CLEAR = '#0000';
 
 /** Which pixels of an RGBA picture belong to the subject: the transparency when there is any, else everything that is not joined to the edge by an even background. */
-export function maskOf(rgba: Buffer, width: number, height: number): Uint8Array {
+export function createMask(rgba: Buffer, width: number, height: number): Uint8Array {
   const total = width * height;
   let clear = 0;
   for (let i = 0; i < total; i++) {
@@ -43,11 +43,11 @@ function measureGround(rgba: Buffer, width: number, height: number) {
     add(y * width);
     add(y * width + width - 1);
   }
-  const ground = edge.map(median);
+  const ground = edge.map(getMedian);
   const distances = edge[0].map((_, i) =>
     Math.max(...edge.map((values, channel) => Math.abs(values[i] - ground[channel]))),
   );
-  const tolerance = Math.max(14, Math.min(34, quantile(distances, 0.8) * 1.8 + 8));
+  const tolerance = Math.max(14, Math.min(34, getQuantile(distances, 0.8) * 1.8 + 8));
   return { ground, tolerance };
 }
 
@@ -105,13 +105,13 @@ function offTheGround(rgba: Buffer, width: number, height: number) {
 }
 
 /** Simple background removal for a picture on plain ground, on the same 1000 x 1200 canvas as every other tile. Used only when the proper cut-out is not available. */
-export async function plainCut(picture: Buffer): Promise<Buffer> {
-  const { data, width, height } = await rgbaOf(
+export async function cutFromPlainBackground(picture: Buffer): Promise<Buffer> {
+  const { data, width, height } = await readRgba(
     sharp(picture)
       .rotate()
       .resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true }),
   );
-  let mask = maskOf(data, width, height);
+  let mask = createMask(data, width, height);
   // the outermost pixels are half background
   for (let round = 0; round < (height > 800 ? 2 : 1); round++) {
     mask = withoutRim(mask, width, height);
@@ -121,7 +121,7 @@ export async function plainCut(picture: Buffer): Promise<Buffer> {
       data[i * 4 + 3] = 0;
     }
   }
-  const box = boundsOf(mask, width, height);
+  const box = getBounds(mask, width, height);
   if (!box) {
     return sharp(picture)
       .resize(1000, 1200, { fit: 'contain', background: CLEAR })

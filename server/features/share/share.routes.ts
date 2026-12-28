@@ -5,15 +5,15 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser, Module, Req } from '../../context.ts';
-import { me } from '../../current-user.ts';
-import { webUrl } from '../../http/safe-fetch.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext, FeatureModule, Req } from '../../context.ts';
+import { getCurrentUserId } from '../../current-user.ts';
+import { parseWebUrl } from '../../http/safe-fetch.ts';
 import { startDraft } from '../capture/drafts.routes.ts';
-import { linkIn } from '../imports/intake/shared-link.ts';
+import { findLink } from '../imports/intake/shared-link.ts';
 import { lookUp } from '../imports/lookup.routes.ts';
 import { LIMITED } from '../imports/request-limits.ts';
-import { followPrice } from '../shop/watches.routes.ts';
+import { watchPrice } from '../shop/watches.routes.ts';
 
 /** Signed by Apple for whoever runs this server, and put into the data folder by them. scripts/shortcut.ts says how. */
 const SHORTCUT = 'Komoda.shortcut';
@@ -24,21 +24,21 @@ const SharedText = z.object({
   to: z.enum(['own', 'want'], 'Choose Mine or Wanted.').default('own'),
 });
 
-export const share: Module = dresser => {
-  const { app, store, people, dir } = dresser;
+export const shareRoutes: FeatureModule = context => {
+  const { app, store, people, dir } = context;
   const shortcut = join(dir, SHORTCUT);
 
   app.get('/api/share-key', async () => ({
-    data: { hasShortcut: existsSync(shortcut), key: people.shareKeys.view(me()) },
+    data: { hasShortcut: existsSync(shortcut), key: people.shareKeys.getInfo(getCurrentUserId()) },
   }));
   app.post('/api/share-key', async () => {
-    const key = people.shareKeys.create(me());
-    store.nudge();
+    const key = people.shareKeys.create(getCurrentUserId());
+    store.notifyScreens();
     return { data: { key } };
   });
   app.delete('/api/share-key', async () => {
-    people.shareKeys.remove(me());
-    store.nudge();
+    people.shareKeys.remove(getCurrentUserId());
+    store.notifyScreens();
     return { ok: true };
   });
 
@@ -46,7 +46,7 @@ export const share: Module = dresser => {
   app.get(`/api/shortcut/${SHORTCUT}`, { config: { open: true } }, async (_request, reply) => {
     const file = await readFile(shortcut).catch(() => null);
     if (!file) {
-      throw new Fail(404, 'not_found', 'There is no Shortcut on this server.');
+      throw new AppError(404, 'not_found', 'There is no Shortcut on this server.');
     }
     return reply
       .type('application/octet-stream')
@@ -59,36 +59,36 @@ export const share: Module = dresser => {
     { config: { ...LIMITED.config, byKey: true }, errorHandler: answerInWords },
     async (request, reply) => {
       const answer = request.isMultipart()
-        ? await addPhoto(dresser, request)
-        : addLink(dresser, SharedText.parse(request.body ?? {}));
-      people.shareKeys.markUsed(me());
+        ? await addPhoto(context, request)
+        : addLink(context, SharedText.parse(request.body ?? {}));
+      people.shareKeys.markUsed(getCurrentUserId());
       return reply.type('text/plain; charset=utf-8').send(answer);
     },
   );
 };
 
-function addLink(dresser: Dresser, { text, to }: z.infer<typeof SharedText>) {
-  const link = linkIn(text);
+function addLink(context: AppContext, { text, to }: z.infer<typeof SharedText>) {
+  const link = findLink(text);
   if (!link) {
-    throw new Fail(422, 'no_link', 'There is no link to a product in this.');
+    throw new AppError(422, 'no_link', 'There is no link to a product in this.');
   }
   if (to === 'want') {
-    webUrl(link);
-    followPrice(dresser, { url: link });
+    parseWebUrl(link);
+    watchPrice(context, { url: link });
     return 'Added to Wanted';
   }
-  lookUp(dresser, text);
+  lookUp(context, text);
   return 'Added. Check it in Komoda under Add';
 }
 
-async function addPhoto(dresser: Dresser, request: Req) {
+async function addPhoto(context: AppContext, request: Req) {
   const file = await request.file({ limits: { files: 1 } });
   const picture = await file?.toBuffer();
   if (!picture?.length) {
-    throw new Fail(400, 'no_file', 'There is no photo in this.');
+    throw new AppError(400, 'no_file', 'There is no photo in this.');
   }
-  const { id } = await dresser.media.save(picture, 'front');
-  startDraft(dresser, { front: id });
+  const { id } = await context.media.save(picture, 'front');
+  startDraft(context, { front: id });
   return 'Photo added. Check it in Komoda under Add';
 }
 

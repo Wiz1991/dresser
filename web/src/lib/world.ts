@@ -20,7 +20,7 @@ const CURRENCY_OF = new Map(PAIRS);
 const REGION_NAMES = new Intl.DisplayNames('en-GB', { type: 'region' });
 const CURRENCY_NAMES = new Intl.DisplayNames('en-GB', { type: 'currency' });
 
-export const currencyOf = (country: string) => CURRENCY_OF.get(country);
+export const getCurrency = (country: string) => CURRENCY_OF.get(country);
 
 /** The code itself when nobody knows it, which `of` throws at. */
 function nameOf(names: Intl.DisplayNames, code: string) {
@@ -42,13 +42,13 @@ function listByName(codes: string[], findName: (code: string) => string, own?: s
     .sort(([, one], [, other]) => one.localeCompare(other));
 }
 
-export const countries = (own?: string) =>
+export const getCountries = (own?: string) =>
   listByName(
     PAIRS.map(([country]) => country),
     countryName,
     own,
   );
-export const currencies = (own?: string) =>
+export const getCurrencies = (own?: string) =>
   listByName(
     PAIRS.map(([, currency]) => currency),
     currencyName,

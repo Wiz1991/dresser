@@ -128,10 +128,10 @@ test('one browser, two people: nothing of the one before is left', async ({
     await openScreen(page, 'wardrobe');
     await expect(bensTeeOn(page)).toBeVisible();
 
-    const kept = await readStorageAndCaches(page);
-    expect(kept).not.toContain('annsecret');
-    expect(kept).not.toContain('Oxford shirt');
-    expect(kept, 'the theme belongs to the device').toContain('dark');
+    const stored = await readStorageAndCaches(page);
+    expect(stored).not.toContain('annsecret');
+    expect(stored).not.toContain('Oxford shirt');
+    expect(stored, 'the theme belongs to the device').toContain('dark');
   });
 });
 

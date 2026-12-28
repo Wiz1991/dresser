@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/button.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
-import { go } from '../../../lib/route.ts';
+import { navigate } from '../../../lib/route.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 import { findOpenGarment } from '../photo-queue/garment-list.ts';
 import { MOST_AT_ONCE, MOST_OF_A_KIND, SHOTS, type ShotKind } from '../photo-queue/queue-types.ts';
@@ -76,7 +76,7 @@ export function useArrivals(say: Say) {
     if (leftOut) {
       say(`${MOST_AT_ONCE} at once, ${leftOut} left out`);
     }
-    go('add');
+    navigate('add');
   };
   const take: TakeFiles = (files, kind) => {
     const pictures = files.filter(isPicture);
@@ -108,7 +108,7 @@ export function useArrivals(say: Say) {
         }
         setAsked(null);
         if (!location.hash.startsWith('#add-photos')) {
-          go('add-photos');
+          navigate('add-photos');
         }
       }}
       onOneEach={() => {

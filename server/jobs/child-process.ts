@@ -1,6 +1,6 @@
 // Emails, web pages, PDFs and calendars come from strangers. They are read in a process of their own with a limit on time and memory, so a crafted one is refused and Dresser itself keeps running. A thread is not enough: stopping one in the middle of a deeply nested page can end the whole server.
 import { type ChildProcess, fork } from 'node:child_process';
-import { Fail } from '../../domain/fail.ts';
+import { AppError } from '../../domain/fail.ts';
 
 type Orders = typeof import('../features/imports/orders.ts');
 type OrderModel = typeof import('../features/imports/order-model.ts');
@@ -12,8 +12,8 @@ type Calendar = typeof import('../features/planning/calendar-events.ts');
 const READERS = {
   order: async (...args: Parameters<Orders['readOrder']>) =>
     (await import('../features/imports/orders.ts')).readOrder(...args),
-  letter: async (...args: Parameters<OrderModel['forModel']>) =>
-    (await import('../features/imports/order-model.ts')).forModel(...args),
+  letter: async (...args: Parameters<OrderModel['toModelText']>) =>
+    (await import('../features/imports/order-model.ts')).toModelText(...args),
   page: async (...args: Parameters<Product['readPage']>) =>
     (await import('../features/imports/product/parse-product.ts')).readPage(...args),
   chart: async (...args: Parameters<SizeChart['readChart']>) =>
@@ -67,7 +67,7 @@ let idleTimer: NodeJS.Timeout | undefined;
 let line: Promise<unknown> = Promise.resolve();
 
 /** Runs one reader apart, one at a time. Whatever goes wrong in there becomes an ordinary refusal with the code 'unreadable'. */
-export function apart<K extends keyof Readers>(
+export function runInChildProcess<K extends keyof Readers>(
   what: K,
   ...args: Parameters<Readers[K]>
 ): Promise<Awaited<ReturnType<Readers[K]>>> {
@@ -81,7 +81,7 @@ function ask(question: Question): Promise<unknown> {
   reader ??= startReader();
   const asked = reader;
   return new Promise((resolve, reject) => {
-    const refuse = () => reject(new Fail(422, 'unreadable', 'That could not be read.'));
+    const refuse = () => reject(new AppError(422, 'unreadable', 'That could not be read.'));
     const stopListening = () => {
       clearTimeout(tooLate);
       asked.off('message', onReply).off('error', giveUp).off('exit', giveUp);

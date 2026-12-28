@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import { useId, useMemo } from 'react';
 import type { FitRow } from '../../../../domain/clothes/fit.ts';
-import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
-import { outfits } from '../../../../domain/outfits/build-outfits.ts';
+import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { buildOutfits } from '../../../../domain/outfits/build-outfits.ts';
 import type { Outfit } from '../../../../domain/outfits/outfit.ts';
-import { ctxOf } from '../../../../domain/planning/weather.ts';
+import { getOutfitContext } from '../../../../domain/planning/weather.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { type Body, type GarmentFit, type Slot, type State } from '../../../../domain/types.ts';
 import { Folded } from '../../components/ui/collapsible.tsx';
@@ -38,17 +38,18 @@ function lockAround(item: Item, kind: Slot) {
 
 /** What to draw around a piece: the best outfit with it, without anything that would cover it. */
 function dressAround(state: State, item: Item): Item[] {
-  const kind = slot(item);
+  const kind = getSlot(item);
   const occasion = (item.f ?? TYPES[item.type].f) >= SMART ? 'smart' : 'casual';
   const own = state.items.filter(other => !other.home && !other.sport && other.status !== 'away');
   const clothes = own.some(other => other.id === item.id) ? own : [...own, item];
   const temp = kind === 'outer' || kind === 'mid' ? COOL_DAY : MILD_DAY;
-  const context = { ...ctxOf(state, occasion), temp, rain: false };
-  const best = outfits(clothes, context, { lock: lockAround(item, kind), n: 1 })[0];
+  const context = { ...getOutfitContext(state, occasion), temp, rain: false };
+  const best = buildOutfits(clothes, context, { lock: lockAround(item, kind), n: 1 })[0];
   const outfit: Outfit = best?.o ?? { [kind]: item };
-  const coversWaist = (other: Item) => kind === 'bottom' && slot(other) === 'mid' && !!outfit.top;
+  const coversWaist = (other: Item) =>
+    kind === 'bottom' && getSlot(other) === 'mid' && !!outfit.top;
   return Object.values(outfit).filter(
-    (other): other is Item => !!other && slot(other) !== 'extra' && !coversWaist(other),
+    (other): other is Item => !!other && getSlot(other) !== 'extra' && !coversWaist(other),
   );
 }
 
@@ -59,14 +60,14 @@ interface DressedFigureProps {
 
 /** A piece on the body of the person, to scale. */
 function DressedFigure({ item, rows }: DressedFigureProps) {
-  const { s: state } = useApp();
-  const { body, dept } = state.settings;
+  const { state: state } = useApp();
+  const { body, dept: department } = state.settings;
   const uid = useId();
   const unit = useUnit();
   const items = useMemo(() => dressAround(state, item), [state.items, item]);
   const drawing = useMemo(
-    () => drawFigure(items, body, { uid, dept, rows, focus: item.id, unit }),
-    [items, body, dept, rows, item.id, unit, uid],
+    () => drawFigure(items, body, { uid, dept: department, rows, focus: item.id, unit }),
+    [items, body, department, rows, item.id, unit, uid],
   );
   return (
     <div className="max-w-md">
@@ -215,7 +216,7 @@ function ComparisonTable({ best, judged }: { best: Item; judged: Judged }) {
 
 /** The numbers, and the two closed details under them. */
 export function FitDetails({ item, judged }: { item: Item; judged: Judged }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const best = findReference(state, item);
   const comparison = best && judged.ref && <ComparisonTable best={best} judged={judged} />;
   const hasNumbers = judged.rows.length > 0;

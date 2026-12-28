@@ -3,9 +3,9 @@
 import type { Readable } from 'node:stream';
 import { CookieJar } from 'tough-cookie';
 import { Agent, interceptors, request } from 'undici';
-import { Fail } from '../../domain/fail.ts';
-import { decodeAddress } from './decode-url.ts';
-import { publicAddressesOf, publicLookup } from './network-address.ts';
+import { AppError } from '../../domain/fail.ts';
+import { decodeUrl } from './decode-url.ts';
+import { getPublicAddresses, lookupPublicAddress } from './network-address.ts';
 
 export interface Fetched {
   status: number;
@@ -38,15 +38,15 @@ const TIMEOUT = 15_000;
 const MAX_REQUESTS = 7;
 
 /** Checks the form of an address and returns it without fragment. */
-export function webUrl(raw: string): URL {
+export function parseWebUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new Fail(400, 'bad_url', 'That is not a web address.');
+    throw new AppError(400, 'bad_url', 'That is not a web address.');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Fail(400, 'bad_url', 'Only http and https addresses can be opened.');
+    throw new AppError(400, 'bad_url', 'Only http and https addresses can be opened.');
   }
   url.hash = '';
   return url;
@@ -56,9 +56,9 @@ export async function safeFetch(address: string, options: FetchOptions = {}): Pr
   const stop = AbortSignal.timeout(options.timeout ?? TIMEOUT);
   // some shops redirect in circles without them
   const cookies = new CookieJar();
-  let url = webUrl(address);
+  let url = parseWebUrl(address);
   const firstOrigin = url.origin;
-  const authorization = basicAuthOf(url);
+  const authorization = getBasicAuth(url);
   try {
     for (let turn = 0; turn < MAX_REQUESTS; turn++) {
       url.username = '';
@@ -82,32 +82,32 @@ export async function safeFetch(address: string, options: FetchOptions = {}): Pr
       if (!answer.location) {
         return { status: answer.status, type: answer.type, body: answer.body, url: url.href };
       }
-      url = webUrl(new URL(answer.location, url).href);
+      url = parseWebUrl(new URL(answer.location, url).href);
     }
   } catch (error) {
-    if (error instanceof Fail) {
+    if (error instanceof AppError) {
       throw error;
     }
     if (stop.aborted) {
-      throw new Fail(504, 'timeout', `${url.host} took too long to answer.`);
+      throw new AppError(504, 'timeout', `${url.host} took too long to answer.`);
     }
-    throw new Fail(502, 'unreachable', `${url.host} could not be reached.`);
+    throw new AppError(502, 'unreachable', `${url.host} could not be reached.`);
   }
-  throw new Fail(502, 'unreachable', `${url.host} kept sending us somewhere else.`);
+  throw new AppError(502, 'unreachable', `${url.host} kept sending us somewhere else.`);
 }
 
-function basicAuthOf(url: URL) {
+function getBasicAuth(url: URL) {
   if (!url.username) {
     return undefined;
   }
-  const signIn = `${decodeAddress(url.username)}:${decodeAddress(url.password)}`;
+  const signIn = `${decodeUrl(url.username)}:${decodeUrl(url.password)}`;
   return 'Basic ' + Buffer.from(signIn).toString('base64');
 }
 
 /** The socket goes to an address that is checked at that moment, so a name cannot change its answer in between. */
 const publicOnly = new Agent({
   allowH2: false,
-  connect: { lookup: publicLookup },
+  connect: { lookup: lookupPublicAddress },
   pipelining: 0,
 }).compose(interceptors.decompress({ skipErrorResponses: false, skipStatusCodes: [204, 304] }));
 
@@ -118,7 +118,7 @@ async function fetchOnce(
   headers: Record<string, string>,
 ): Promise<Answer> {
   // an address that is a number is never looked up
-  await publicAddressesOf(url.hostname);
+  await getPublicAddresses(url.hostname);
   const {
     statusCode: status,
     headers: got,
@@ -151,7 +151,7 @@ async function readBody(body: Readable, max: number, announced: number) {
   }
   if (bytes > max) {
     body.destroy();
-    throw new Fail(413, 'too_big', 'That page or picture is too big to read.');
+    throw new AppError(413, 'too_big', 'That page or picture is too big to read.');
   }
   return Buffer.concat(chunks);
 }

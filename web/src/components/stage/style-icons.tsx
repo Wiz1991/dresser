@@ -53,9 +53,9 @@ export const STYLE_ICONS: Record<Occasion, StyleIcon> = {
 const HomeIcon = fromLucide(House);
 const PlanIcon = fromLucide(CalendarDays);
 
-export function findTabIcon({ occ, planId }: StyleTab): StyleIcon {
-  if (occ) {
-    return STYLE_ICONS[occ];
+export function findTabIcon({ occ: occasion, planId }: StyleTab): StyleIcon {
+  if (occasion) {
+    return STYLE_ICONS[occasion];
   }
   return planId ? PlanIcon : HomeIcon;
 }

@@ -20,7 +20,7 @@ import {
 } from './body-measures.ts';
 
 function useBodyForm(onSaved?: () => void) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const unit = useUnit();
   const saved = state.settings.body;
   const [changes, setChanges] = useState<BodyChanges>({});
@@ -30,7 +30,7 @@ function useBodyForm(onSaved?: () => void) {
   const change = (next: BodyChanges) => setChanges(old => ({ ...old, ...next }));
   const save = async () => {
     // the whole body, because the server replaces it
-    if (await run(() => act('PATCH', '/api/settings', { body }, 'Saved'))) {
+    if (await run(() => submitChange('PATCH', '/api/settings', { body }, 'Saved'))) {
       setChanges({});
       onSaved?.();
     }
@@ -52,12 +52,15 @@ function useBodyForm(onSaved?: () => void) {
 type BodyFormState = ReturnType<typeof useBodyForm>;
 
 export function BodyForm({ onSaved, label = 'Save' }: { onSaved?: () => void; label?: string }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const form = useBodyForm(onSaved);
   const [activePart, setActivePart] = useState<BodyKey | null>(null);
   const { body, isInInches, hasChanges } = form;
-  const { dept } = state.settings;
-  const guide = useMemo(() => drawBodyGuide(body, activePart, dept), [body, activePart, dept]);
+  const { dept: department } = state.settings;
+  const guide = useMemo(
+    () => drawBodyGuide(body, activePart, department),
+    [body, activePart, department],
+  );
   return (
     <form
       onSubmit={event => {

@@ -1,11 +1,11 @@
 // What "Not this" teaches. One no only hides that product. Two for the same reason make Dresser look a little less for such things, and the person can take that back.
 
-import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
-import { cap } from '../../../../domain/clothes/names.ts';
-import { cutOf, ruleName } from '../../../../domain/stylist/rules.ts';
-import { toneOf } from '../../../../domain/stylist/tones.ts';
+import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
+import { getCut, getRuleName } from '../../../../domain/stylist/rules.ts';
+import { getTone } from '../../../../domain/stylist/tones.ts';
 import type { Cut, Deal, GarmentType, Item, Refusal, Tone } from '../../../../domain/types.ts';
-import { money } from '../product-page.ts';
+import { formatPrice } from '../product-page.ts';
 
 /** Where the lessons that were taken back are kept. */
 export const FORGOTTEN = 'finds:forgotten';
@@ -35,15 +35,17 @@ function lessonIn(deal: Deal): Lesson | null {
   const { type } = item;
   switch (deal.refused) {
     case 'style':
-      return { key: `style:${type}`, refusal: 'style', type, words: ruleName({ type }) };
+      return { key: `style:${type}`, refusal: 'style', type, words: getRuleName({ type }) };
     case 'colour': {
-      const tone = toneOf(item.hex);
-      return { key: `colour:${tone}`, refusal: 'colour', tone, words: cap(tone) };
+      const tone = getTone(item.hex);
+      return { key: `colour:${tone}`, refusal: 'colour', tone, words: capitalise(tone) };
     }
     case 'fit': {
-      const cut = cutOf(item);
-      const words = cut && ruleName({ slot: slot(item), cut });
-      return words ? { key: `fit:${slot(item)}:${cut}`, refusal: 'fit', type, cut, words } : null;
+      const cut = getCut(item);
+      const words = cut && getRuleName({ slot: getSlot(item), cut });
+      return words
+        ? { key: `fit:${getSlot(item)}:${cut}`, refusal: 'fit', type, cut, words }
+        : null;
     }
     case 'price':
       return {
@@ -51,7 +53,7 @@ function lessonIn(deal: Deal): Lesson | null {
         refusal: 'price',
         type,
         price: deal.price,
-        words: `${ruleName({ type })} from ${money(deal.price, deal.currency)}`,
+        words: `${getRuleName({ type })} from ${formatPrice(deal.price, deal.currency)}`,
       };
     default:
       return null;
@@ -77,9 +79,9 @@ export function goesAgainst(lesson: Lesson, item: Item, price: number): boolean 
     case 'style':
       return item.type === lesson.type;
     case 'colour':
-      return toneOf(item.hex) === lesson.tone;
+      return getTone(item.hex) === lesson.tone;
     case 'fit':
-      return TYPES[item.type].slot === TYPES[lesson.type!].slot && cutOf(item) === lesson.cut;
+      return TYPES[item.type].slot === TYPES[lesson.type!].slot && getCut(item) === lesson.cut;
     case 'price':
       return item.type === lesson.type && price >= lesson.price!;
   }

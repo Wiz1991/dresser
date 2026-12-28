@@ -1,26 +1,26 @@
 // Turns what a search claims into finds that can be shown: the address leads to one product, the shop's page says what it costs, and the rules say it suits this person.
 import pMap from 'p-map';
-import { itemFrom } from '../../../../domain/clothes/item-from.ts';
-import { dressy, slot, TYPES } from '../../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../../domain/fail.ts';
-import { gaps, similar } from '../../../../domain/outfits/gaps.ts';
-import { judge, whyNotes } from '../../../../domain/stylist/judge.ts';
+import { createItem } from '../../../../domain/clothes/item-from.ts';
+import { getDressiness, getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { findGaps, isSimilar } from '../../../../domain/outfits/gaps.ts';
+import { getMainReasons, judgePiece } from '../../../../domain/stylist/judge.ts';
 import type { Person } from '../../../../domain/stylist/person.ts';
-import { cutOf } from '../../../../domain/stylist/rules.ts';
-import { colourDistance, toneOf } from '../../../../domain/stylist/tones.ts';
+import { getCut } from '../../../../domain/stylist/rules.ts';
+import { getColourDistance, getTone } from '../../../../domain/stylist/tones.ts';
 import type { Deal, Item, Settings } from '../../../../domain/types.ts';
-import type { Dresser } from '../../../context.ts';
-import { id } from '../../../database/store/id.ts';
-import { cutShop, picturesOf } from '../../imports/product/garment-pictures.ts';
-import { codeIn, tidyUrl } from '../../imports/product/product-address.ts';
+import type { AppContext } from '../../../context.ts';
+import { createId } from '../../../database/store/id.ts';
+import { cutOutShopPicture, getPicturesOfColour } from '../../imports/product/garment-pictures.ts';
+import { getCodeFromUrl, removeTrackingParameters } from '../../imports/product/product-address.ts';
 import { type Product } from '../../imports/product/product-types.ts';
-import { shopOf } from '../../imports/product/shops.ts';
-import { hexOf } from '../../wardrobe/colour-words.ts';
-import { describe } from '../../wardrobe/garment-words.ts';
+import { getShopByUrl } from '../../imports/product/shops.ts';
+import { getColourHex } from '../../wardrobe/colour-words.ts';
+import { parseGarmentWords } from '../../wardrobe/garment-words.ts';
 import {
   copyPicture,
-  dropPicture,
-  leadsToOneProduct,
+  deletePicture,
+  isProductUrl,
   type ProductPage,
   readProductPage,
 } from '../product-page.ts';
@@ -33,34 +33,34 @@ import type { Want } from './search-ideas.ts';
 type Known = Partial<Pick<Product, 'brand' | 'colour' | 'comp'>> & { name: string };
 
 /** Only what the page leaves out comes from the piece that was looked for. */
-function asItem(wanted: Item, known: Known, size?: string, measuredHex?: string): Item {
-  const words = describe(known.name, known.colour);
-  const type = words.type ?? wanted.type;
-  const hex = words.hex ?? measuredHex ?? wanted.hex;
+function asItem(requested: Item, known: Known, size?: string, measuredHex?: string): Item {
+  const words = parseGarmentWords(known.name, known.colour);
+  const type = words.type ?? requested.type;
+  const hex = words.hex ?? measuredHex ?? requested.hex;
   const isColourKnown = !!(words.hex || measuredHex);
-  const item = itemFrom(
+  const item = createItem(
     {
       id: 'find',
       type,
       name: known.name.slice(0, 120),
       brand: known.brand ?? '',
-      colour: words.colour ?? (isColourKnown ? '' : wanted.colour),
+      colour: words.colour ?? (isColourKnown ? '' : requested.colour),
       hex,
       pattern: words.pattern ?? 'plain',
-      texture: words.texture ?? wanted.texture,
+      texture: words.texture ?? requested.texture,
       size: size ?? '',
       comp: known.comp ?? [],
-      f: type === wanted.type ? dressy(wanted) : TYPES[type].f,
+      f: type === requested.type ? getDressiness(requested) : TYPES[type].f,
       ...(words.rain && { rain: true }),
     },
     Date.now(),
   );
-  const cut = cutOf(item);
+  const cut = getCut(item);
   return { ...item, art: { type, color: hex, ...(cut && { cut }) } };
 }
 
 /** What stays with a find: enough to try it on now, and to learn from later. */
-function factsOf(item: Item): Partial<Item> {
+function getFacts(item: Item): Partial<Item> {
   const { type, name, brand, colour, hex, pattern, texture, size, comp, f, rain, art } = item;
   return {
     type,
@@ -82,8 +82,8 @@ function factsOf(item: Item): Partial<Item> {
 function closestColour(product: Product, wantedHex: string): string | undefined {
   return (product.colours ?? [])
     .flatMap(({ name }) => {
-      const hex = hexOf(name);
-      return hex ? [{ name, far: colourDistance(hex, wantedHex) }] : [];
+      const hex = getColourHex(name);
+      return hex ? [{ name, far: getColourDistance(hex, wantedHex) }] : [];
     })
     .sort((a, b) => a.far - b.far)[0]?.name;
 }
@@ -96,7 +96,7 @@ const OVER_USUAL = 1.5;
 const CLOSED_PAGE = ['blocked', 'other'];
 
 export interface Checking {
-  dresser: Dresser;
+  dresser: AppContext;
   settings: Settings;
   items: Item[];
   who: Person;
@@ -117,13 +117,13 @@ export interface Candidate {
   addresses: string[];
 }
 
-const isKnown = ({ dresser, known }: Checking, url: string) =>
-  known.has(url) || dresser.store.known(`deal:${url}`);
+const isKnown = ({ dresser: context, known }: Checking, url: string) =>
+  known.has(url) || context.store.isHandled(`deal:${url}`);
 
 /** The clean address, or null when it leads nowhere or was seen before. */
 function newAddress(checking: Checking, address: string): string | null {
   try {
-    const url = tidyUrl(address);
+    const url = removeTrackingParameters(address);
     const isFrontPage = new URL(url).pathname.length < 2;
     return isFrontPage || isKnown(checking, url) ? null : url;
   } catch {
@@ -146,23 +146,27 @@ function highestPrice(settings: Settings, items: Item[], type: Item['type']) {
 /** Why it suits this person, or null when it does not. The product itself is judged, not the idea it was found for: the reasons of the idea count only while it is the same kind of thing in the same colour. */
 function reasonsFor(checking: Checking, want: Want, thing: Item): string[] | null {
   const { items, settings, who } = checking;
-  if (slot(thing) !== slot(want.item)) {
+  if (getSlot(thing) !== getSlot(want.item)) {
     return null; // the search named one thing, the page sells another
   }
-  if (items.some(item => item.id !== want.replaces && similar(item, thing))) {
+  if (items.some(item => item.id !== want.replaces && isSimilar(item, thing))) {
     return null; // already owned
   }
-  const judged = judge(thing, who, { owned: !!want.replaces });
+  const judged = judgePiece(thing, who, { owned: !!want.replaces });
   if (judged.no) {
     return null;
   }
   const candidate = { ...thing, id: 'advice-find' }; // as it is, not fitted to the person first
-  const outfits = gaps({ items, settings }, [candidate]).ideas[0]?.total ?? 0;
+  const outfits = findGaps({ items, settings }, [candidate]).ideas[0]?.total ?? 0;
   if (!want.replaces && outfits < NEW_OUTFITS) {
     return null;
   }
-  const isSameThing = thing.type === want.item.type && toneOf(thing.hex) === toneOf(want.item.hex);
-  return [...new Set([...(isSameThing ? want.reasons : []), ...whyNotes(judged, 2)])].slice(0, 3);
+  const isSameThing =
+    thing.type === want.item.type && getTone(thing.hex) === getTone(want.item.hex);
+  return [...new Set([...(isSameThing ? want.reasons : []), ...getMainReasons(judged, 2)])].slice(
+    0,
+    3,
+  );
 }
 
 interface Facts {
@@ -175,7 +179,7 @@ interface Facts {
 /** The rules every find has to pass, whether its page was read or not. */
 function judgeFind(checking: Checking, { url, want, thing, title, price }: Facts) {
   const { settings, items, refused, lessons } = checking;
-  const shop = shopOf(new URL(url).hostname).name;
+  const shop = getShopByUrl(new URL(url).hostname).name;
   if (
     price > highestPrice(settings, items, thing.type) ||
     refused.has(productKey(shop, title, thing.colour))
@@ -188,7 +192,7 @@ function judgeFind(checking: Checking, { url, want, thing, title, price }: Facts
   }
   const now = Date.now();
   const deal = {
-    id: id('d'),
+    id: createId('d'),
     url,
     shop,
     title,
@@ -201,7 +205,7 @@ function judgeFind(checking: Checking, { url, want, thing, title, price }: Facts
     state: 'new' as const,
     found: now,
     checked: now,
-    item: factsOf(thing),
+    item: getFacts(thing),
     reasons,
   };
   return { deal, isUnwanted: lessons.some(lesson => goesAgainst(lesson, thing, price)) };
@@ -213,7 +217,7 @@ function fromSearchAlone(checking: Checking, want: Want, url: string, offer: Off
   const title = offer.title.replace(/\s+/g, ' ').trim().slice(0, 120);
   const isInCurrency = offer.currency?.toUpperCase() === settings.currency;
   if (
-    !leadsToOneProduct(url) ||
+    !isProductUrl(url) ||
     (listed.size && !listed.has(url)) ||
     !title ||
     !isInCurrency ||
@@ -234,12 +238,12 @@ function fromSearchAlone(checking: Checking, want: Want, url: string, offer: Off
 }
 
 const canBeTakenFromSearch = (error: unknown, url: string) =>
-  error instanceof Fail &&
+  error instanceof AppError &&
   CLOSED_PAGE.includes(error.code) &&
-  (error.code !== 'other' || !!codeIn(url));
+  (error.code !== 'other' || !!getCodeFromUrl(url));
 
 /** The price on the page, or else the one from the search, in the person's currency. */
-function priceOf(page: ProductPage, offer: Offer, currency: string): number | undefined {
+function getPrice(page: ProductPage, offer: Offer, currency: string): number | undefined {
   if (page.price !== undefined) {
     return page.currency === currency ? page.price : undefined;
   }
@@ -247,15 +251,15 @@ function priceOf(page: ProductPage, offer: Offer, currency: string): number | un
 }
 
 /** The product with its picture and colour. A colour called "Moon" is measured in the picture. */
-async function lookAtProduct(dresser: Dresser, page: ProductPage, want: Want) {
+async function lookAtProduct(context: AppContext, page: ProductPage, want: Want) {
   const colour = page.colour ?? closestColour(page.product, want.item.hex);
-  const ofColour = colour !== page.colour ? picturesOf(page.product, colour) : [];
-  const image = await copyPicture(dresser, ofColour.length ? ofColour : page.images);
+  const ofColour = colour !== page.colour ? getPicturesOfColour(page.product, colour) : [];
+  const image = await copyPicture(context, ofColour.length ? ofColour : page.images);
   let hex: string | undefined;
-  if (image && !describe(page.title, colour).hex) {
-    const cutout = await cutShop(dresser, image);
+  if (image && !parseGarmentWords(page.title, colour).hex) {
+    const cutout = await cutOutShopPicture(context, image);
     hex = cutout.colour?.hex;
-    dropPicture(dresser, { image: cutout.cut });
+    deletePicture(context, { image: cutout.cut });
   }
   const known = { ...page.product, name: page.title, colour };
   return { image, thing: asItem(want.item, known, want.size, hex) };
@@ -268,7 +272,7 @@ async function fromPage(
   offer: Offer,
   page: ProductPage,
 ): Promise<Candidate | null> {
-  const { dresser, settings, known } = checking;
+  const { dresser: context, settings, known } = checking;
   const realUrl = page.product.url;
   if (realUrl !== url) {
     if (isKnown(checking, realUrl)) {
@@ -276,15 +280,15 @@ async function fromPage(
     }
     known.add(realUrl);
   }
-  const price = priceOf(page, offer, settings.currency);
+  const price = getPrice(page, offer, settings.currency);
   if (!price || page.inStock === false) {
     return null;
   }
-  const { image, thing } = await lookAtProduct(dresser, page, want);
+  const { image, thing } = await lookAtProduct(context, page, want);
   const title = page.title.slice(0, 120);
   const judged = judgeFind(checking, { url, want, thing, title, price });
   if (!judged) {
-    dropPicture(dresser, { image });
+    deletePicture(context, { image });
     return null;
   }
   const priceConfirmed = page.price !== undefined;

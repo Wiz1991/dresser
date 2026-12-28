@@ -22,7 +22,7 @@ import { NextLinkName, NextRow } from './NextRow.tsx';
 
 /** What is in the machine, because nothing else can go in before it is empty. Then the load that something needs soonest, then what dries. Everything else is on Laundry. */
 export function NextWash({ coming }: { coming: Planned[] }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const deadlines = useMemo(() => findDeadlines(state, coming), [state, coming]);
   const urgent = useMemo(
     () => sortIntoLoads(state, deadlines).find(load => load.due),
@@ -75,7 +75,7 @@ interface WashRow {
 
 /** What the row says about the load to start, or about the wash that runs. */
 function useWashRow({ urgent, run }: { urgent?: Load; run?: Run }): WashRow | null {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const { emptyMachine, putAway } = useLaundryActions();
   if (urgent) {
     const { w: load, due } = urgent;
@@ -91,7 +91,7 @@ function useWashRow({ urgent, run }: { urgent?: Load; run?: Run }): WashRow | nu
       items: load.items,
       icon: getStartIcon(load.k),
       action: getStartWord(load.k),
-      onAction: () => startLoad(act, load),
+      onAction: () => startLoad(submitChange, load),
     };
   }
   if (!run) {

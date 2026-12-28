@@ -1,6 +1,6 @@
 // The keys of the server, which everybody shares and nobody sees.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 
@@ -26,7 +26,7 @@ describe('the AI keys of the server', () => {
     });
     await household.restart();
     const mailbox = { host: 'x', user: 'ann@example.com', pass: 'annsecret' };
-    as(ann.id, () => household.server.secrets.set('mail', JSON.stringify(mailbox)));
+    runAsUser(ann.id, () => household.server.secrets.set('mail', JSON.stringify(mailbox)));
   });
 
   it.each(['/api/state', '/api/secrets', '/api/system'])(
@@ -64,13 +64,13 @@ describe('the AI keys of the server', () => {
   });
 
   it('are shared, but what belongs to one person is never lent to another', async () => {
-    const pushKeyOf = async (person: Person) => (await person.get('/api/push/key')).body.key;
+    const getPushKey = async (person: Person) => (await person.get('/api/push/key')).body.key;
 
     for (const name of ['mail', 'calendar', 'ntfy', 'vapid'] as const) {
-      const secret = as(ben.id, () => household.server.secrets.get(name));
+      const secret = runAsUser(ben.id, () => household.server.secrets.get(name));
       expect(secret, name).toBeNull();
     }
-    expect(await pushKeyOf(ann)).not.toBe(await pushKeyOf(ben));
+    expect(await getPushKey(ann)).not.toBe(await getPushKey(ben));
   });
 });
 

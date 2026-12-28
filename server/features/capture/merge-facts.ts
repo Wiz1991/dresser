@@ -26,17 +26,17 @@ const WITH: Partial<Record<(typeof FACTS)[number], (keyof Item)[]>> = {
   price: ['currency', 'store'],
   type: ['texture'],
 };
-export const has = (v: unknown) =>
-  v !== undefined &&
-  v !== null &&
-  v !== '' &&
-  !(Array.isArray(v) && !v.length) &&
-  !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length);
+export const hasValue = (value: unknown) =>
+  value !== undefined &&
+  value !== null &&
+  value !== '' &&
+  !(Array.isArray(value) && !value.length) &&
+  !(typeof value === 'object' && !Array.isArray(value) && !Object.keys(value as object).length);
 
 /** Adds facts to what is known. A value nobody remembers the source of counts as the person's own. */
-export function join<T extends Partial<Item>>(had: T, add: Partial<Item>): T {
+export function mergeFacts<T extends Partial<Item>>(had: T, add: Partial<Item>): T {
   const out: any = { ...had, src: { ...had.src } };
-  const rank = (s: Source | undefined, or: Source) => RANK.indexOf(s ?? or);
+  const rank = (source: Source | undefined, or: Source) => RANK.indexOf(source ?? or);
   const taken = new Set<string>([
     'photos',
     'src',
@@ -57,13 +57,16 @@ export function join<T extends Partial<Item>>(had: T, add: Partial<Item>): T {
     for (const x of [k, ...(WITH[k] ?? [])]) {
       taken.add(x);
     }
-    if (!has(add[k]) || (has(had[k]) && rank(add.src?.[k], 'guess') >= rank(had.src?.[k], 'you'))) {
+    if (
+      !hasValue(add[k]) ||
+      (hasValue(had[k]) && rank(add.src?.[k], 'guess') >= rank(had.src?.[k], 'you'))
+    ) {
       continue;
     }
     out[k] = add[k];
     out.src[k] = add.src?.[k] ?? 'guess';
     for (const x of WITH[k] ?? []) {
-      if (has(add[x])) {
+      if (hasValue(add[x])) {
         out[x] = add[x];
       }
     }
@@ -71,41 +74,46 @@ export function join<T extends Partial<Item>>(had: T, add: Partial<Item>): T {
   for (const k of Object.keys(add) as (keyof Item)[]) {
     if (k === 'tags') {
       out.tags = [...new Set([...(had.tags ?? []), ...(add.tags ?? [])])].slice(0, 30);
-    } else if (!taken.has(k) && has(add[k]) && !has(had[k])) {
+    } else if (!taken.has(k) && hasValue(add[k]) && !hasValue(had[k])) {
       out[k] = add[k];
     }
   }
   // a second picture of the same side is kept next to the first
   const p: ItemPhotos = { ...had.photos };
-  const q = add.photos ?? {};
-  const more = [...(p.more ?? []), ...(q.more ?? [])];
+  const itemPhotos = add.photos ?? {};
+  const more = [...(p.more ?? []), ...(itemPhotos.more ?? [])];
   const own = !!p.front;
   for (const k of SHOTS) {
-    if (q[k]) {
+    if (itemPhotos[k]) {
       if (!p[k]) {
-        p[k] = q[k];
-      } else if (p[k] !== q[k] && k !== 'label') {
-        more.push(q[k]!);
+        p[k] = itemPhotos[k];
+      } else if (p[k] !== itemPhotos[k] && k !== 'label') {
+        more.push(itemPhotos[k]!);
       }
     }
   }
-  if (q.cut && !p.cut && (!own || !q.front || p.front === q.front)) {
-    p.cut = q.cut;
-    if (q.shown && !p.shown) {
-      p.shown = q.shown;
+  if (itemPhotos.cut && !p.cut && (!own || !itemPhotos.front || p.front === itemPhotos.front)) {
+    p.cut = itemPhotos.cut;
+    if (itemPhotos.shown && !p.shown) {
+      p.shown = itemPhotos.shown;
     }
   }
-  if (q.shop && !p.shop) {
-    p.shop = q.shop;
-    if (q.worn) {
-      p.worn = q.worn;
+  if (itemPhotos.shop && !p.shop) {
+    p.shop = itemPhotos.shop;
+    if (itemPhotos.worn) {
+      p.worn = itemPhotos.worn;
     }
-    if (q.flat && !p.flat && !own && !p.cut) {
-      p.flat = q.flat;
+    if (itemPhotos.flat && !p.flat && !own && !p.cut) {
+      p.flat = itemPhotos.flat;
     }
   }
   // the parts of a label stay together
-  const pages = new Set([p.label, ...(p.labelMore ?? []), q.label, ...(q.labelMore ?? [])]);
+  const pages = new Set([
+    p.label,
+    ...(p.labelMore ?? []),
+    itemPhotos.label,
+    ...(itemPhotos.labelMore ?? []),
+  ]);
   const others = [...pages].filter(page => !!page && page !== p.label) as string[];
   if (others.length) {
     p.labelMore = others.slice(0, 5);
@@ -117,10 +125,12 @@ export function join<T extends Partial<Item>>(had: T, add: Partial<Item>): T {
   return out;
 }
 /** What the person typed: an empty value takes the old one away, and a fact without a source is theirs. */
-export function edit<T extends Partial<Item>>(had: T, body: unknown): T {
+export function applyEdits<T extends Partial<Item>>(had: T, body: unknown): T {
   const b = z.record(z.string(), z.unknown()).parse(body ?? {});
-  const gone = Object.keys(b).filter(k => b[k] === null);
-  const p = itemPatch.parse(Object.fromEntries(Object.entries(b).filter(([, v]) => v !== null)));
+  const gone = Object.keys(b).filter(key => b[key] === null);
+  const p = itemPatch.parse(
+    Object.fromEntries(Object.entries(b).filter(([, value]) => value !== null)),
+  );
   const src: Item['src'] = { ...had.src, ...p.src };
   for (const k of FACTS) {
     if (p[k] !== undefined && !p.src?.[k]) {
@@ -128,9 +138,9 @@ export function edit<T extends Partial<Item>>(had: T, body: unknown): T {
     }
   }
   const out: any = { ...had, ...p, src, photos: { ...had.photos, ...p.photos } };
-  for (const k of gone) {
-    delete out[k];
-    delete out.src[k];
+  for (const key of gone) {
+    delete out[key];
+    delete out.src[key];
   }
   if (out.photos.flat === null) {
     delete out.photos.flat;

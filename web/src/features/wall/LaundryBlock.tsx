@@ -1,11 +1,11 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import { tumbleText } from '../../../../domain/laundry/wash-words.ts';
+import { formatTumbleDry } from '../../../../domain/laundry/wash-words.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { soon } from '../../lib/words.ts';
+import { formatSoon } from '../../lib/words.ts';
 import { type Load, type Run, startLoad } from '../laundry/loads.ts';
 import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { getStartIcon, getStartWord, keepTimesTogether } from '../planning/load-words.ts';
@@ -54,7 +54,7 @@ interface CurrentWashProps {
 
 /** A machine that waits to be emptied, then one that runs, then the load that is needed soonest. */
 function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { putInLaundry } = useLaundryActions();
   const run = runs.find(({ full }) => full) ?? runs.find(({ k: step }) => step === 'washing');
   if (run?.full) {
@@ -97,7 +97,7 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
         title={
           <>
             {wash.name}
-            {next.due && ` by ${soon(next.due.by)}`}
+            {next.due && ` by ${formatSoon(next.due.by)}`}
           </>
         }
         items={wash.items}
@@ -105,7 +105,7 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
           icon: getStartIcon(wash.k),
           word,
           label: `${word}, ${wash.name}`,
-          onClick: () => startLoad(act, wash),
+          onClick: () => startLoad(submitChange, wash),
         }}
       >
         <SettingLines wash={wash} firstClassName={LARGE_TEXT} />
@@ -155,7 +155,7 @@ function FinishedRun({ run, isBeside }: { run: Run; isBeside: boolean }) {
     <div className={clsx('rounded-md bg-foreground p-4 text-background', chooseRow(isBeside))}>
       <p className={clsx(LARGE_TEXT, !isBeside && 'flex-1')}>{run.name} finished</p>
       {tumble.map((turn, index) => (
-        <DryingGroup key={index} title={tumbleText(turn)} items={turn.items} />
+        <DryingGroup key={index} title={formatTumbleDry(turn)} items={turn.items} />
       ))}
       {hang.length > 0 && <DryingGroup title="Hang" items={hang} />}
       {flat.length > 0 && <DryingGroup title="Lay flat" items={flat} />}

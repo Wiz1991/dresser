@@ -1,16 +1,16 @@
 // Several looks at one photo, made into one answer. Where they differ, whole patches are judged: by their colour (does it occur in what all looks call garment, or in what all call background?) and by the majority.
-import { clothDist, palette, type Swatch } from '../colour-space.ts';
-import { blobs, boxBlur, hollow, isEnclosed } from './shapes.ts';
+import { getClothDistance, getPalette, type Swatch } from '../colour-space.ts';
+import { boxBlur, findBlobs, isEnclosed, toInverseMask } from './shapes.ts';
 
 /** A look says for each pixel how likely it is garment, 0 to 1. */
 export type Look = Float32Array;
 
 const FAR = 60;
 /** How far a pixel is from the closest of these colours. */
-export function nearestDistance(lab: Float32Array, pixel: number, colours: Swatch[]) {
+export function getNearestDistance(lab: Float32Array, pixel: number, colours: Swatch[]) {
   let nearest = FAR;
   for (const colour of colours) {
-    nearest = Math.min(nearest, clothDist(lab, colour.lab, pixel * 3));
+    nearest = Math.min(nearest, getClothDistance(lab, colour.lab, pixel * 3));
   }
   return nearest;
 }
@@ -23,12 +23,12 @@ interface Agreement {
   certain: number;
 }
 
-export function settle(looks: Look[], lab: Float32Array, width: number, height: number): Look {
+export function mergeMasks(looks: Look[], lab: Float32Array, width: number, height: number): Look {
   const agreement = compareLooks(looks, width * height);
   const { least, most, average, certain } = agreement;
   const answer = Float32Array.from(average);
-  const garment = palette(lab, i => least[i] > 0.6, 10, 8).filter(colour => colour.share > 0.03);
-  const ground = palette(lab, i => most[i] < 0.3, 10, 10).filter(colour => colour.share > 0.03);
+  const garment = getPalette(lab, i => least[i] > 0.6, 10, 8).filter(colour => colour.share > 0.03);
+  const ground = getPalette(lab, i => most[i] < 0.3, 10, 10).filter(colour => colour.share > 0.03);
   if (!garment.length || !ground.length) {
     return answer;
   }
@@ -80,7 +80,7 @@ function colourEvidence(
   const evidence = new Float32Array(width * height);
   for (let i = 0; i < evidence.length; i++) {
     if (most[i] > 0.5) {
-      const lead = nearestDistance(lab, i, ground) - nearestDistance(lab, i, garment);
+      const lead = getNearestDistance(lab, i, ground) - getNearestDistance(lab, i, garment);
       evidence[i] = Math.max(-1, Math.min(1, lead / 14));
     }
   }
@@ -104,7 +104,7 @@ function judgePatches(
         disputed[i] = 1;
       }
     }
-    const { id, list } = blobs(disputed, width, height);
+    const { id, list } = findBlobs(disputed, width, height);
     const votes = list.map(() => 0);
     const colours = list.map(() => 0);
     for (let i = 0; i < total; i++) {
@@ -144,20 +144,21 @@ function dropRestOfSheet(
   height: number,
 ) {
   const total = width * height;
-  const own = palette(lab, i => answer[i] > 0.5, 10, 6).filter(colour => colour.share > 0.12);
-  const sheet = palette(lab, i => !!thrownOut[i], 12, 3).filter(
-    colour => colour.share > 0.25 && own.every(other => clothDist(other.lab, colour.lab) > 22),
+  const own = getPalette(lab, i => answer[i] > 0.5, 10, 6).filter(colour => colour.share > 0.12);
+  const sheet = getPalette(lab, i => !!thrownOut[i], 12, 3).filter(
+    colour =>
+      colour.share > 0.25 && own.every(other => getClothDistance(other.lab, colour.lab) > 22),
   );
   if (!sheet.length) {
     return;
   }
   const alike = new Uint8Array(total);
   for (let i = 0; i < total; i++) {
-    if (answer[i] > 0.5 && nearestDistance(lab, i, sheet) < 15) {
+    if (answer[i] > 0.5 && getNearestDistance(lab, i, sheet) < 15) {
       alike[i] = 1;
     }
   }
-  const { id, list } = blobs(alike, width, height);
+  const { id, list } = findBlobs(alike, width, height);
   const atOutline = new Uint8Array(list.length);
   for (let i = width; i < total - width; i++) {
     if (
@@ -185,17 +186,17 @@ function fillWrongHoles(
   width: number,
   height: number,
 ) {
-  const off = hollow(answer);
-  const { id, list } = blobs(off, width, height);
+  const off = toInverseMask(answer);
+  const { id, list } = findBlobs(off, width, height);
   const reachesEdge = list.map(({ x0, y0, x1, y1 }) => {
     return x0 === 0 || y0 === 0 || x1 === width - 1 || y1 === height - 1;
   });
-  const ground = palette(lab, i => !!id[i] && reachesEdge[id[i]], 10, 8).filter(
+  const ground = getPalette(lab, i => !!id[i] && reachesEdge[id[i]], 10, 8).filter(
     colour => colour.share > 0.03,
   );
   const likeGarment = list.map(() => 0);
   for (let i = 0; i < off.length; i++) {
-    if (off[i] && nearestDistance(lab, i, garment) < nearestDistance(lab, i, ground) - 2) {
+    if (off[i] && getNearestDistance(lab, i, garment) < getNearestDistance(lab, i, ground) - 2) {
       likeGarment[id[i]]++;
     }
   }

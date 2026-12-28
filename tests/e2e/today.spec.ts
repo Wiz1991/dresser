@@ -1,7 +1,7 @@
 // Today: what is on, getting dressed, coming home, and the clothes for at home.
 import type { Page } from '@playwright/test';
-import { after as whereItGoes } from '../../domain/clothes/cloth.ts';
-import { slot } from '../../domain/clothes/kinds.ts';
+import { getStatusAfterWearing as whereItGoes } from '../../domain/clothes/cloth.ts';
+import { getSlot } from '../../domain/clothes/kinds.ts';
 import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
 import { openSignedInDevice } from './support/devices.ts';
@@ -45,7 +45,7 @@ async function putInLaundry(page: Page, name: string) {
   await expect(sheet).toBeHidden();
 }
 
-const totalOf = (state: State, id: string) => itemIn(state, id).total;
+const getTotal = (state: State, id: string) => itemIn(state, id).total;
 const washingIn = (state: State) => state.items.filter(item => item.status === 'washing');
 
 test('home comes first, and a tap on a style shows a whole outfit in the same place', async ({
@@ -53,8 +53,8 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
   dresser,
 }) => {
   const { items } = await dresser.state();
-  const slotsOf = (names: string[]) =>
-    new Set(names.flatMap(name => items.filter(item => item.name === name).map(slot)));
+  const getSlots = (names: string[]) =>
+    new Set(names.flatMap(name => items.filter(item => item.name === name).map(getSlot)));
 
   await test.step('home comes first', async () => {
     await openToday(page);
@@ -72,7 +72,7 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
       await expect(wearThis(page)).toBeVisible();
       await expect(button(page, WORDS.differentOutfit)).toBeVisible();
 
-      const slots = slotsOf(await namesOnStage(page));
+      const slots = getSlots(await namesOnStage(page));
       expect(slots, style).toContain('bottom');
       expect(slots, style).toContain('shoes');
       expect(slots.has('top') || slots.has('mid'), style).toBe(true);
@@ -113,7 +113,7 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
     for (const id of outfit.ids) {
       const item = itemIn(before, id);
       const status = whereItGoes(item) === 'laundry' ? 'basket' : 'ready';
-      expect(totalOf(after, id), item.name).toBe(item.total + 1);
+      expect(getTotal(after, id), item.name).toBe(item.total + 1);
       expect(itemIn(after, id).status, item.name).toBe(status);
     }
   });
@@ -123,7 +123,7 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
     const undone = await dresser.untilState(state => state.wearing);
     expect(undone.wearing!.ids).toEqual(outfit.ids);
     for (const id of outfit.ids) {
-      expect(totalOf(undone, id), itemIn(before, id).name).toBe(totalOf(before, id));
+      expect(getTotal(undone, id), itemIn(before, id).name).toBe(getTotal(before, id));
     }
   });
 });
@@ -354,7 +354,7 @@ test('a stain at Back home sends the piece to the laundry', async ({ page, dress
   await getDressed(page);
   const { ids } = await dresser.until(state => state.wearing);
   const state = await dresser.state();
-  const trousers = ids.map(id => itemIn(state, id)).find(item => slot(item) === 'bottom')!;
+  const trousers = ids.map(id => itemIn(state, id)).find(item => getSlot(item) === 'bottom')!;
   const home = page.getByRole('dialog', { name: WORDS.backHome });
   const stain = page.getByRole('dialog', { name: WORDS.laundry.stain });
 
@@ -422,7 +422,7 @@ test('two outfits in one day', async ({ page, dresser }) => {
     const after = await dresser.untilState(state => !state.wearing);
     expect(outingsIn(after)).toHaveLength(2);
     for (const id of [...second.ids, piece.id]) {
-      expect(totalOf(after, id), itemIn(after, id).name).toBe(totalOf(before, id) + 1);
+      expect(getTotal(after, id), itemIn(after, id).name).toBe(getTotal(before, id) + 1);
     }
     await expect(mainView(page)).not.toContainText(/NaN|undefined|Invalid/);
   });
@@ -574,7 +574,7 @@ test('what goes in the laundry at home makes room for a clean one of the same ki
     expect(itemIn(undone, oldTee).status).toBe('ready');
     expect(homeOutfitIn(undone)!.ids.toSorted()).toEqual([sweatpants, oldTee]);
     expect(undone.settings.homeSet).toEqual(before.settings.homeSet);
-    expect(totalOf(undone, nextId)).toBe(totalOf(before, nextId));
+    expect(getTotal(undone, nextId)).toBe(getTotal(before, nextId));
     await expectAtHome(page, [SWEATPANTS, OLD_TEE]);
   });
 });

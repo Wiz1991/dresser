@@ -146,8 +146,8 @@ export async function startFakeWeather(set: Partial<Sky> = {}, port = 0) {
           weather_code: days.map((_, i) => (sky.rain ? 63 : [2, 3, 80, 1, 71, 45, 95][i % 7])),
           precipitation_probability_max: days.map((_, i) => (sky.rain ? 90 : (i * 13) % 80)),
           wind_speed_10m_max: days.map(() => 22),
-          sunrise: days.map(t => t + 7 * 3600),
-          sunset: days.map(t => t + 18 * 3600),
+          sunrise: days.map(day => day + 7 * 3600),
+          sunset: days.map(day => day + 18 * 3600),
         },
       });
     }

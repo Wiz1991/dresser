@@ -1,11 +1,11 @@
 // People with a look and a build, for tests of the stylist. They own the sample wardrobe unless a test says otherwise.
-import { sample } from '../../domain/sample.ts';
-import { person } from '../../domain/stylist/person.ts';
+import { createSampleWardrobe } from '../../domain/sample.ts';
+import { getPerson } from '../../domain/stylist/person.ts';
 import type { Item, Settings } from '../../domain/types.ts';
 import { someSettings } from './state.ts';
 import { NOW } from './wardrobe.ts';
 
-export const SAMPLE_CLOTHES = sample(NOW).items;
+export const SAMPLE_CLOTHES = createSampleWardrobe(NOW).items;
 
 export const SLIM_BODY = { height: 183, chest: 92, waist: 76, hip: 94 };
 export const SHORT_BODY = { height: 165, chest: 96, waist: 80, hip: 96, inseam: 73 };
@@ -17,7 +17,7 @@ export interface Profile extends Pick<Partial<Settings>, 'look' | 'body'> {
 /** The settings and clothes of somebody, and what the stylist makes of them. */
 export const aProfile = ({ items = SAMPLE_CLOTHES, ...details }: Profile = {}) => {
   const settings = someSettings({ dept: 'men', ...details });
-  return { settings, items, person: person(items, settings, 2026) };
+  return { settings, items, person: getPerson(items, settings, 2026) };
 };
 /** Only what the stylist makes of them. */
 export const aPerson = (profile: Profile = {}) => aProfile(profile).person;

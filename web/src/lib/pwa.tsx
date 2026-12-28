@@ -27,7 +27,7 @@ function applyUpdate() {
 }
 
 /* ---------- the device ---------- */
-export const standalone = () =>
+export const isStandalone = () =>
   matchMedia('(display-mode: standalone)').matches ||
   (navigator as { standalone?: boolean }).standalone === true;
 
@@ -169,7 +169,7 @@ function updateWallByItself() {
 
 export function startPwa() {
   healOnMissingFiles();
-  if (isIos() && !standalone()) {
+  if (isIos() && !isStandalone()) {
     addStartImages();
   }
   const workers = navigator.serviceWorker;
@@ -187,7 +187,7 @@ export function startPwa() {
   }
   listenToWorker(workers);
   noteTouches();
-  if (standalone()) {
+  if (isStandalone()) {
     // or the browser may clear what is stored when the device runs out of space
     navigator.storage?.persist?.().catch(() => {});
   }
@@ -214,7 +214,7 @@ const askWorkerToForget = (worker: ServiceWorker) =>
   ]);
 
 /** Remove everything private this browser stored. */
-export async function forget() {
+export async function clearStoredData() {
   if (!('caches' in window)) {
     return;
   }

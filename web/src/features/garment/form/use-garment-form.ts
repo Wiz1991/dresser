@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { itemFrom } from '../../../../../domain/clothes/item-from.ts';
+import { createItem } from '../../../../../domain/clothes/item-from.ts';
 import type { Item, Source } from '../../../../../domain/types.ts';
 
 type SourcedField = keyof Item['src'];
@@ -49,7 +49,7 @@ export function useGarmentForm({ value, onChange, unsure = [], missing = [] }: G
     onChange({ ...patch, src: { ...value.src, ...fromPerson } });
   };
   return {
-    item: itemFrom(value),
+    item: createItem(value),
     /** Undefined until it is known. `item.type` is then only a stand-in. */
     type: value.type,
     change,

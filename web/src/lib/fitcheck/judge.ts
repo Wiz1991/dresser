@@ -1,10 +1,10 @@
-import { compare, type FitRow, fit } from '../../../../domain/clothes/fit.ts';
+import { checkFit, compareFit, type FitRow } from '../../../../domain/clothes/fit.ts';
 import type { Body, GarmentType, Item } from '../../../../domain/types.ts';
 
 type Piece = Pick<Item, 'type' | 'fit'> & { comp?: Item['comp'] };
 type Reference = Pick<Item, 'fit'> & { type?: GarmentType };
-type Comparison = NonNullable<ReturnType<typeof compare>>;
-type BodyFit = NonNullable<ReturnType<typeof fit>>;
+type Comparison = NonNullable<ReturnType<typeof compareFit>>;
+type BodyFit = NonNullable<ReturnType<typeof checkFit>>;
 
 export interface Judged {
   k: 'ok' | 'warn' | 'bad' | 'unknown';
@@ -24,8 +24,8 @@ const REFERENCE_TEXT = { ok: 'Fits', warn: 'Nearly the same', bad: 'Does not fit
 
 /** Body measurements decide when there are any; without them, the best-fitting piece does. Neither: unknown, and what is missing. */
 export function judgeFit(piece: Piece, body: Body, reference?: Reference): Judged {
-  const bodyFit = fit(piece, body);
-  const comparison = compare(piece, reference);
+  const bodyFit = checkFit(piece, body);
+  const comparison = compareFit(piece, reference);
   if (bodyFit) {
     return judgeByBody(bodyFit, comparison);
   }

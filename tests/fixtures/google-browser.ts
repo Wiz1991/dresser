@@ -1,7 +1,7 @@
 // Signing in with Google, from the button to the app. Google is a stand-in (tests/fakes/google.ts); everything on our side is the real thing.
 import { expect } from 'vitest';
 import type { State } from '../../domain/types.ts';
-import type { Dresser } from '../../server/context.ts';
+import type { AppContext } from '../../server/context.ts';
 import type { Part } from '../../server/features/session/google.ts';
 import type { startGoogle } from '../fakes/google.ts';
 import { cookieIn, send } from './requests.ts';
@@ -24,9 +24,9 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 /** A browser with cookies of its own, on a device of its own. */
 export class Browser {
   cookies = new Map<string, string>();
-  server: Dresser;
+  server: AppContext;
   google: Google;
-  constructor(server: Dresser, google: Google) {
+  constructor(server: AppContext, google: Google) {
     this.server = server;
     this.google = google;
   }

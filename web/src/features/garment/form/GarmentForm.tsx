@@ -1,9 +1,9 @@
 // One form for everything known about a garment. Used to edit an item and to review something that is about to be added.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { warmth } from '../../../../../domain/clothes/cloth.ts';
-import { OCC, OCCASIONS } from '../../../../../domain/clothes/occasions.ts';
-import { stylesOf } from '../../../../../domain/outfits/style-match.ts';
+import { getWarmth } from '../../../../../domain/clothes/cloth.ts';
+import { OCCASION_INFO, OCCASIONS } from '../../../../../domain/clothes/occasions.ts';
+import { getStyles } from '../../../../../domain/outfits/style-match.ts';
 import {
   type Item,
   type Occasion,
@@ -91,7 +91,7 @@ const StyleFields = ({ form }: { form: GarmentFormState }) => (
 
 /** Any number of them. Until the person chose, the ones that go with the garment are on. */
 function StylePicker({ form: { item, change } }: { form: GarmentFormState }) {
-  const styles = item.styles?.length ? item.styles : stylesOf(item);
+  const styles = item.styles?.length ? item.styles : getStyles(item);
   const toggle = (style: Occasion) => {
     const isOn = (other: Occasion) =>
       other === style ? !styles.includes(style) : styles.includes(other);
@@ -103,7 +103,7 @@ function StylePicker({ form: { item, change } }: { form: GarmentFormState }) {
       <div className="flex flex-wrap gap-2">
         {OCCASIONS.map(style => (
           <OptionButton key={style} isOn={styles.includes(style)} onClick={() => toggle(style)}>
-            {OCC[style].label}
+            {OCCASION_INFO[style].label}
           </OptionButton>
         ))}
       </div>
@@ -116,7 +116,7 @@ type WarmthChoice = 'light' | 'usual' | 'warm';
 /** Kept as a number, asked as lighter or warmer than such a garment usually is. */
 const WARMTH_FACTORS = { light: 0.7, warm: 1.35 };
 
-const getUsualWarmth = (item: Item) => warmth({ ...item, warm: undefined });
+const getUsualWarmth = (item: Item) => getWarmth({ ...item, warm: undefined });
 
 function compareWarmth(item: Item): WarmthChoice {
   const usual = getUsualWarmth(item);

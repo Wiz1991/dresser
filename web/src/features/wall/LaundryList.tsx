@@ -1,13 +1,13 @@
 import { clsx } from 'clsx';
 import { type ReactNode, useState } from 'react';
-import { dryText } from '../../../../domain/laundry/availability.ts';
-import { dryOf, settingText } from '../../../../domain/laundry/wash-words.ts';
+import { getDryingText } from '../../../../domain/laundry/availability.ts';
+import { formatSetting, getDryingSteps } from '../../../../domain/laundry/wash-words.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { soon } from '../../lib/words.ts';
+import { formatSoon } from '../../lib/words.ts';
 import { type Load, type Run, startLoad } from '../laundry/loads.ts';
 import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { getStartIcon, getStartWord } from '../planning/load-words.ts';
@@ -45,7 +45,7 @@ export function LaundryList({ wall }: { wall: Wall }) {
       {run && (
         <Sheet key={run.id} title={run.name} close={close} isWide>
           <p className="-mt-4 text-base text-muted-foreground">
-            {dryText(run.items, state.now, state.settings)}
+            {getDryingText(run.items, state.now, state.settings)}
           </p>
           <AfterWash wash={run.w} />
         </Sheet>
@@ -118,23 +118,23 @@ function RunRow({ run, state, onOpen }: { run: Run; state: State; onOpen: () => 
   return (
     <LaundryRow name={run.name} items={run.items} onOpen={onOpen} action={action}>
       <span className={clsx('block', LARGE_TEXT)}>{describeStep(run, state)}</span>
-      <span className={LINE}>{dryText(run.items, state.now, state.settings)}</span>
+      <span className={LINE}>{getDryingText(run.items, state.now, state.settings)}</span>
     </LaundryRow>
   );
 }
 
 function LoadRow({ load: { w: wash, due }, onOpen }: { load: Load; onOpen: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const word = getStartWord(wash.k);
   return (
     <LaundryRow
       name={
         <>
           {wash.name}
-          {due && ` by ${soon(due.by)}`}
+          {due && ` by ${formatSoon(due.by)}`}
         </>
       }
-      label={`${wash.name}, ${[settingText(wash), ...dryOf(wash)].join(', ')}`}
+      label={`${wash.name}, ${[formatSetting(wash), ...getDryingSteps(wash)].join(', ')}`}
       items={wash.items}
       onOpen={onOpen}
       action={
@@ -142,7 +142,7 @@ function LoadRow({ load: { w: wash, due }, onOpen }: { load: Load; onOpen: () =>
           variant="outline"
           className={ROW_BUTTON}
           aria-label={`${word}, ${wash.name}`}
-          onClick={() => startLoad(act, wash)}
+          onClick={() => startLoad(submitChange, wash)}
         >
           <Icon name={getStartIcon(wash.k)} />
           {word}

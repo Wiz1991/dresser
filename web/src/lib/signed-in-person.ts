@@ -2,7 +2,7 @@
 
 import { setWho } from './api.ts';
 import { findSubscription } from './push.ts';
-import { forget } from './pwa.tsx';
+import { clearStoredData } from './pwa.tsx';
 
 const WHO_KEY = 'dresser.who';
 const LEFT_KEY = 'dresser.left';
@@ -86,17 +86,17 @@ async function wipe() {
   await findSubscription()
     .then(subscription => subscription?.unsubscribe())
     .catch(() => {});
-  await forget();
+  await clearStoredData();
 }
 
 /** Noted before signing out, because the page may be reloaded before everything is cleared. Call the answer when they stay after all. */
-export function leaving() {
+export function startSignOut() {
   tryStorage(() => localStorage.setItem(LEFT_KEY, '1'));
   return () => tryStorage(() => localStorage.removeItem(LEFT_KEY));
 }
 
 /** Nobody is signed in: clear what the one who signed out left. A session that merely ended keeps unsent photos for its person, until somebody else comes. */
-export async function cleared() {
+export async function clearSignedOutPerson() {
   try {
     if (!localStorage.getItem(LEFT_KEY)) {
       return;
@@ -131,7 +131,7 @@ export function isStillHere(who: string) {
 }
 
 /** Called with the person who is signed in. False when somebody else was here before: their things are gone now, and the page has to start afresh. */
-export async function settle(who: string) {
+export async function setSignedInPerson(who: string) {
   const before = readLastPerson(who);
   const isSamePerson = before === who || before === NOBODY;
   if (!isSamePerson) {
@@ -147,8 +147,8 @@ export async function settle(who: string) {
 }
 
 /** A tablet that shows somebody else's wall now. It has nothing of its own to clear but the last known state and pictures. */
-export async function turn(who: string) {
+export async function switchTabletPerson(who: string) {
   tryStorage(() => localStorage.setItem(WHO_KEY, who));
   setWho(who);
-  await forget();
+  await clearStoredData();
 }

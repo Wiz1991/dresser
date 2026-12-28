@@ -1,8 +1,8 @@
 // What has to be washed for plans and trips, and by when.
 import { DAY } from '../time.ts';
 import type { Item, State } from '../types.ts';
-import { availFor, upcoming, usedBy } from './timeline.ts';
-import { pack } from './trips.ts';
+import { getAvailabilityAt, getUpcomingOutfits, getUsedItems } from './timeline.ts';
+import { planTripOutfits } from './trips.ts';
 
 export interface WashTask {
   items: Item[];
@@ -16,15 +16,19 @@ type Reason = Omit<WashTask, 'items' | 'by'>;
 
 /** What is still to be worn before that joins once it has been worn. */
 function taskFor(state: State, id: string, need: Item[], reason: Reason): WashTask | null {
-  const used = usedBy(state, reason.at, id);
-  const availOf = availFor(state, reason.at, id);
+  const used = getUsedItems(state, reason.at, id);
+  const getAvailability = getAvailabilityAt(state, reason.at, id);
   const items = need.filter(item => (used.get(item.id)?.end ?? 0) <= state.now);
-  const by = Math.min(...items.map(item => availOf(item).by ?? Infinity));
-  return by < Infinity ? { ...reason, items, by } : null;
+  const deadline = Math.min(...items.map(item => getAvailability(item).by ?? Infinity));
+  return deadline < Infinity ? { ...reason, items, by: deadline } : null;
 }
 
 /** Everything that has to be washed for something coming up, earliest deadline first. */
-export function washTasks(state: State, days = 10, planned = upcoming(state, days)): WashTask[] {
+export function getWashTasks(
+  state: State,
+  days = 10,
+  planned = getUpcomingOutfits(state, days),
+): WashTask[] {
   const forPlans = planned.map(({ plan, answer }) =>
     answer.wash
       ? taskFor(state, plan.id, answer.wash.need, {
@@ -41,8 +45,8 @@ export function washTasks(state: State, days = 10, planned = upcoming(state, day
       trip => (trip.state ?? 'planned') === 'planned' && trip.from > state.now && trip.from < until,
     )
     .map(trip => {
-      const { wash, by } = pack(state, trip);
-      return by
+      const { wash, by: deadline } = planTripOutfits(state, trip);
+      return deadline
         ? taskFor(
             state,
             trip.id,

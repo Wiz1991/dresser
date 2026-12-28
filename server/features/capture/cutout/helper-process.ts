@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { EMPTY, type FoundGarment, findGarment, type Photo } from './find-garment.ts';
 import { loadModel } from './model.ts';
 import type { Cutout } from './render.ts';
-import { render } from './render.ts';
+import { renderCutout } from './render.ts';
 
 // From the bytes of a photo to an answer. This runs in the helper process.
 
@@ -22,7 +22,7 @@ async function work(file: Uint8Array): Promise<Cutout> {
   if (share < 0.004) {
     throw new Error(EMPTY);
   }
-  return { ...(await render(photo, found)), share, confident, method, ...(why && { why }) };
+  return { ...(await renderCutout(photo, found)), share, confident, method, ...(why && { why }) };
 }
 
 async function readPhoto(file: Uint8Array): Promise<Photo> {
@@ -74,8 +74,8 @@ export interface Reply {
 async function answer({ id, photo }: Ask): Promise<Reply> {
   try {
     return { id, ok: await work(photo) };
-  } catch (e) {
-    return { id, error: String((e as Error)?.message ?? e) };
+  } catch (error) {
+    return { id, error: String((error as Error)?.message ?? error) };
   }
 }
 

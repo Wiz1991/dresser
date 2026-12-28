@@ -15,7 +15,7 @@ const MOST_TILT = 24;
 const LEAST_TILT = 3;
 
 /** In degrees. 0 when it is straight, or when it is not symmetric enough to say. */
-export function tilt(on: Uint8Array, width: number, height: number): number {
+export function getTilt(on: Uint8Array, width: number, height: number): number {
   const shape = coarseShape(on, width, height);
   if (!shape) {
     return 0;

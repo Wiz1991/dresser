@@ -1,10 +1,10 @@
 // Planning trips and events with a model (stand-ins only): every service, what the model is told, and changes to what is there.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { pieces } from '../../../domain/outfits/outfit.ts';
-import { upcoming } from '../../../domain/planning/timeline.ts';
-import { pack } from '../../../domain/planning/trips.ts';
-import { as } from '../../../server/current-user.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { getPieces } from '../../../domain/outfits/outfit.ts';
+import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../../domain/planning/trips.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,
@@ -35,8 +35,8 @@ beforeEach(async () => {
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   const { store } = dresser.server;
-  as('owner', () =>
-    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.put('item', garment))),
+  runAsUser('owner', () =>
+    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
 afterEach(() => dresser.close());
@@ -73,12 +73,12 @@ describe('A trip in one sentence', () => {
       how: { bag: 'hand', what: { 1: 'Hiking', 2: 'Hiking', 3: 'Dinner' }, sweat: { 1: 2 } },
     });
     expect(new Date(trip.from).toLocaleDateString('en-GB')).toBe('03/01/2027');
-    for (const { outfit } of pack(await dresser.state(), trip).days) {
-      expect(slotsOf(outfit!.o)).toEqual(expect.arrayContaining(['top', 'shoes']));
+    for (const { outfit } of planTripOutfits(await dresser.state(), trip).days) {
+      expect(getSlots(outfit!.o)).toEqual(expect.arrayContaining(['top', 'shoes']));
     }
     return { reply, trip };
   }
-  const slotsOf = (outfit: Parameters<typeof pieces>[0]) => pieces(outfit).map(slot);
+  const getSlots = (outfit: Parameters<typeof getPieces>[0]) => getPieces(outfit).map(getSlot);
 
   it.each(Object.keys(KEYS) as Service[])('is planned with %s', async service => {
     useService(service);
@@ -156,7 +156,7 @@ describe('What the model is told', () => {
     expect(told.days).toHaveLength(5);
     expect(told.days[1]).toMatchObject({ what: 'Hiking', sweat: 'a lot' });
     const [trip] = await trips();
-    const { stale } = pack(await dresser.state(), trip);
+    const { stale } = planTripOutfits(await dresser.state(), trip);
     expect(stale.map(one => one.item.id)).toEqual(['hikers']);
     expect(trip.swaps![2]).not.toContain('merino');
   });
@@ -207,7 +207,7 @@ describe('Changing what is planned', () => {
       acts: before.acts,
       how: { bag: 'hand', wash: [2], not: ['boot', 'chinos'], sweat: { 1: 2, 4: 1 } },
     });
-    const packed = pack(await dresser.state(), after[0]).list.map(garment => garment.id);
+    const packed = planTripOutfits(await dresser.state(), after[0]).list.map(garment => garment.id);
     expect(packed).not.toContain('boots');
     const last = services.ai.calls.at(-1)!;
     expect(last.text).toContain(before.id);
@@ -265,7 +265,7 @@ describe('Changing what is planned', () => {
     await save({ title: 'Dinner', date: '2026-12-26', time: '20:00', style: 'smartcasual' });
     const [{ id }] = await plans();
     const when = async () => new Date((await plans())[0].at).toString();
-    const outfit = async () => upcoming(await dresser.state())[0].pick!.ids;
+    const outfit = async () => getUpcomingOutfits(await dresser.state())[0].pick!.ids;
 
     await save({ id, time: '21:00' });
     expect(await when()).toMatch(/Dec 26 2026 21:00/);

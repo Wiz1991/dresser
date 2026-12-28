@@ -15,7 +15,7 @@ let idle: NodeJS.Timeout | undefined;
 let line: Promise<unknown> = Promise.resolve();
 
 /** Somebody is talking, so an answer will be read out soon. */
-export function wakeReadingVoice() {
+export function startReadingVoice() {
   if (hasReadingVoice()) {
     start();
   }
@@ -30,12 +30,12 @@ export function readOut(ask: Ask, isWanted: () => boolean): Promise<Uint8Array |
 
 function start() {
   clearTimeout(idle);
-  idle = setTimeout(stop, IDLE).unref();
+  idle = setTimeout(stopReadingVoice, IDLE).unref();
   helper ??= startHelper();
   return helper;
 }
 
-export function stop() {
+export function stopReadingVoice() {
   clearTimeout(idle);
   helper?.kill('SIGKILL');
   helper = undefined;
@@ -46,7 +46,7 @@ function send(ask: Ask): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const giveUp = () => {
       end();
-      stop();
+      stopReadingVoice();
       reject(new Error('The voice stopped'));
     };
     const take = ({ sound, error }: Reply) => {
@@ -55,7 +55,7 @@ function send(ask: Ask): Promise<Uint8Array> {
         resolve(sound);
       } else {
         // a model that could not be loaded is tried again
-        stop();
+        stopReadingVoice();
         reject(new Error(error));
       }
     };

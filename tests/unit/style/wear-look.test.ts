@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countReady, lookPieceName, wearLook } from '../../../domain/outfits/match-look.ts';
+import { countReady, getLookPieceName, matchLook } from '../../../domain/outfits/match-look.ts';
 import type { LookPiece, SavedLook } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
@@ -28,17 +28,17 @@ const names = (items: { name: string }[]) => items.map(({ name }) => name).sort(
 
 describe('a look from own clothes', () => {
   it('takes the piece that comes nearest', () => {
-    const worn = wearLook(aLook(NAVY), aState({ items: [redJumper, jumper] }));
+    const worn = matchLook(aLook(NAVY), aState({ items: [redJumper, jumper] }));
 
     expect(worn.matches).toEqual([{ wanted: NAVY, item: jumper }]);
   });
 
   it('says when another kind stands in for it', () => {
-    const wanted = aPiece({ type: 'trousers' });
+    const requested = aPiece({ type: 'trousers' });
 
-    const [match] = wearLook(aLook(wanted), aState({ items: [chinos] })).matches;
+    const [match] = matchLook(aLook(requested), aState({ items: [chinos] })).matches;
 
-    expect(match).toEqual({ wanted, item: chinos, isStandIn: true });
+    expect(match).toEqual({ wanted: requested, item: chinos, isStandIn: true });
   });
 
   it('leaves a place empty rather than take something far off', () => {
@@ -46,7 +46,7 @@ describe('a look from own clothes', () => {
 
     const state = aState({ items: [redJumper, shorts] });
 
-    expect(wearLook(aLook(NAVY, aPiece({})), state).matches).toEqual([
+    expect(matchLook(aLook(NAVY, aPiece({})), state).matches).toEqual([
       { wanted: NAVY },
       { wanted: aPiece({}) },
     ]);
@@ -55,7 +55,7 @@ describe('a look from own clothes', () => {
   it('uses no piece twice', () => {
     const [one, other] = [aPiece({ type: 'knit' }), aPiece({ type: 'cardigan' })];
 
-    const { matches } = wearLook(aLook(one, other), aState({ items: [jumper] }));
+    const { matches } = matchLook(aLook(one, other), aState({ items: [jumper] }));
 
     expect(matches.map(({ item }) => item)).toEqual([jumper, undefined]);
   });
@@ -64,7 +64,7 @@ describe('a look from own clothes', () => {
     const inBasket = anItem({ type: 'knit', name: 'Navy jumper', status: 'basket' });
     const green = anItem({ type: 'knit', name: 'Green jumper', hex: '#2f4f3c' });
 
-    const { matches, items } = wearLook(aLook(NAVY), aState({ items: [inBasket, green] }));
+    const { matches, items } = matchLook(aLook(NAVY), aState({ items: [inBasket, green] }));
 
     expect(matches).toEqual([{ wanted: NAVY, item: green, isStandIn: true, inLaundry: inBasket }]);
     expect(items).not.toContain(inBasket);
@@ -73,22 +73,22 @@ describe('a look from own clothes', () => {
   it('never takes home clothes or what is lent out', () => {
     const items = [anItem({ type: 'knit', home: true }), anItem({ type: 'knit', status: 'away' })];
 
-    expect(wearLook(aLook(NAVY), aState({ items })).matches).toEqual([{ wanted: NAVY }]);
+    expect(matchLook(aLook(NAVY), aState({ items })).matches).toEqual([{ wanted: NAVY }]);
   });
 
   it('adds what the picture does not show', () => {
     const state = aState({ items: [jumper, whiteTee, jeans, shoes] });
 
-    const worn = wearLook(aLook(NAVY), state);
+    const worn = matchLook(aLook(NAVY), state);
 
     expect(names(worn.items)).toEqual(names([jumper, whiteTee, jeans, shoes]));
     expect(names(worn.added)).toEqual(names([whiteTee, jeans, shoes]));
   });
 
   it('adds no layer that the picture goes without', () => {
-    const wanted = aPiece({ type: 'tee', hex: '#f4f4f2' });
+    const requested = aPiece({ type: 'tee', hex: '#f4f4f2' });
 
-    const worn = wearLook(aLook(wanted), aState({ items: [jumper, whiteTee, jeans, shoes] }));
+    const worn = matchLook(aLook(requested), aState({ items: [jumper, whiteTee, jeans, shoes] }));
 
     expect(names(worn.items)).toEqual(names([whiteTee, jeans, shoes]));
   });
@@ -97,7 +97,7 @@ describe('a look from own clothes', () => {
     const blazer = anItem({ type: 'blazer', hex: '#26304f' });
     const look = aLook(NAVY, aPiece({ type: 'blazer' }));
 
-    const worn = wearLook(look, aState({ items: [jumper, blazer, whiteTee, jeans, shoes] }));
+    const worn = matchLook(look, aState({ items: [jumper, blazer, whiteTee, jeans, shoes] }));
 
     expect(worn.items).toEqual(expect.arrayContaining([jumper, blazer]));
   });
@@ -105,11 +105,11 @@ describe('a look from own clothes', () => {
   it('says nothing about accessories that are not there', () => {
     const look = aLook(NAVY, aPiece({ type: 'belt' }));
 
-    expect(wearLook(look, aState({ items: [jumper] })).matches).toHaveLength(1);
+    expect(matchLook(look, aState({ items: [jumper] })).matches).toHaveLength(1);
   });
 
   it('works for an empty wardrobe', () => {
-    expect(wearLook(aLook(NAVY), aState())).toEqual({
+    expect(matchLook(aLook(NAVY), aState())).toEqual({
       items: [],
       matches: [{ wanted: NAVY }],
       added: [],
@@ -128,5 +128,5 @@ it.each([
   [{ colour: 'White', type: 'shirt', pattern: 'stripe' }, 'White striped shirt'],
   [{ colour: '', type: 'tee' }, 'T-shirt'],
 ] as const)('names a piece of a look: %o', (details, name) => {
-  expect(lookPieceName(aPiece(details))).toBe(name);
+  expect(getLookPieceName(aPiece(details))).toBe(name);
 });

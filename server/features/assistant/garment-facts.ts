@@ -1,10 +1,10 @@
 // Garments and the weather in the words the assistant works with. Only facts, nothing is changed here.
 
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { lookOf } from '../../../domain/clothes/names.ts';
-import { OCC } from '../../../domain/clothes/occasions.ts';
-import { where } from '../../../domain/laundry/availability.ts';
-import { stylesOf } from '../../../domain/outfits/style-match.ts';
+import { describeLook } from '../../../domain/clothes/names.ts';
+import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
+import { getLocation } from '../../../domain/laundry/availability.ts';
+import { getStyles } from '../../../domain/outfits/style-match.ts';
 import { HOUR } from '../../../domain/time.ts';
 import type { Item, State } from '../../../domain/types.ts';
 
@@ -15,13 +15,13 @@ export const describeItem = (item: Item) => ({
   kind: TYPES[item.type].label,
   colour: item.colour.slice(0, 30),
   ...(item.brand && { brand: item.brand.slice(0, 40) }),
-  look: lookOf(item).slice(0, 200),
+  look: describeLook(item).slice(0, 200),
   ...(item.calls?.length && { they_call_it: item.calls.slice(0, 5) }),
   ...(item.labels?.says?.length && {
     words_on_it: item.labels.says.slice(0, 5).map(({ text }) => text.slice(0, 60)),
   }),
   ...(item.labels?.logos?.length && { logos: item.labels.logos.slice(0, 5) }),
-  styles: stylesOf(item).map(style => OCC[style].label),
+  styles: getStyles(item).map(style => OCCASION_INFO[style].label),
   ...(item.pattern !== 'plain' && { pattern: item.pattern }),
   ...(item.tags.length && { tags: item.tags.slice(0, 8) }),
   ...(item.notes && { notes: item.notes.slice(0, 120) }),
@@ -33,8 +33,8 @@ const AWAY: Partial<Record<Item['status'], string>> = {
   repair: 'in repair',
 };
 /** Where it is now: "clean", "in the laundry", "washing". */
-export function placeOf(state: State, item: Item): string {
-  const place = where(item, state.now, state.settings).k;
+export function describeLocation(state: State, item: Item): string {
+  const place = getLocation(item, state.now, state.settings).k;
   if (place === 'ready') {
     return item.wears ? 'worn, not in the laundry' : 'clean';
   }
@@ -45,7 +45,7 @@ export function placeOf(state: State, item: Item): string {
 }
 
 /** What is on, at home or out. */
-export function wornNow(state: State) {
+export function getWornNow(state: State) {
   const outing = state.day.findLast(worn => !worn.end);
   if (!outing) {
     return null;
@@ -57,7 +57,7 @@ export function wornNow(state: State) {
 }
 
 /** The rest of today where the person lives. */
-export function weatherToday(state: State) {
+export function getWeatherToday(state: State) {
   const { forecast } = state;
   if (!forecast) {
     return null;

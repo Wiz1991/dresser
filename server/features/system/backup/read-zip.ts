@@ -3,8 +3,8 @@ import type { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import * as yauzl from 'yauzl';
-import { isKept } from '../../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../../domain/fail.ts';
+import { isTracked } from '../../../../domain/clothes/kinds.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import { FILE_ENDINGS } from '../../../storage/media.ts';
 import { CSV_FILE, DATA_FILE, LIMITS, MB, PICTURES_FOLDER, README_FILE } from './common.ts';
 import { type Backup, backupFormat } from './format.ts';
@@ -28,7 +28,7 @@ const CALLED: Record<string, string> = {
 };
 
 const refusal = (reason: string, code = 'bad_backup') =>
-  new Fail(400, code, reason + ' Nothing was changed.');
+  new AppError(400, code, reason + ' Nothing was changed.');
 
 export interface BackupFiles {
   data: yauzl.Entry;
@@ -75,7 +75,7 @@ async function orRefuse<T>(reason: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    throw error instanceof Fail ? error : refusal(reason);
+    throw error instanceof AppError ? error : refusal(reason);
   }
 }
 
@@ -119,7 +119,7 @@ export async function listFiles(zip: yauzl.ZipFile): Promise<BackupFiles> {
 }
 
 function checkEntry(entry: yauzl.Entry, isPicture: boolean) {
-  const most = isPicture ? LIMITS.picture : mostBytesOf(entry.fileName);
+  const most = isPicture ? LIMITS.picture : getMostBytes(entry.fileName);
   if (!most) {
     throw refusal('This zip holds files that Komoda did not put there.');
   }
@@ -135,7 +135,7 @@ function checkEntry(entry: yauzl.Entry, isPicture: boolean) {
 }
 
 /** 0 for a file that does not belong here. */
-function mostBytesOf(name: string): number {
+function getMostBytes(name: string): number {
   if (name === DATA_FILE) {
     return LIMITS.json;
   }
@@ -178,7 +178,7 @@ function leaveOutUnkept(records: RawBackup['docs']) {
   for (const kind of ['item', 'draft', 'deal']) {
     const list = records[kind];
     if (Array.isArray(list)) {
-      records[kind] = list.filter(record => isKept(kind === 'item' ? record : record?.item));
+      records[kind] = list.filter(record => isTracked(kind === 'item' ? record : record?.item));
     }
   }
 }
@@ -203,7 +203,7 @@ export async function checkPictures(
     }
     checked.add(row.id);
     const reason = 'A picture in this backup is damaged.';
-    const mime = await orRefuse(reason, async () => mimeOf(await readEntry(zip, entry)));
+    const mime = await orRefuse(reason, async () => getMime(await readEntry(zip, entry)));
     if (mime !== row.mime) {
       throw refusal(reason);
     }
@@ -213,7 +213,7 @@ export async function checkPictures(
   }
 }
 
-const mimeOf = async (picture: Buffer) => {
+const getMime = async (picture: Buffer) => {
   const { format } = await sharp(picture, { limitInputPixels: MOST_PIXELS }).metadata();
   return `image/${format}`;
 };

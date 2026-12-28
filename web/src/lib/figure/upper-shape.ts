@@ -1,5 +1,5 @@
 // The outline of everything worn on the upper body, worked out from its measurements.
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
 import type { Landmarks } from './body.ts';
 import { type GarmentInput, isShortLimb, makeShades, type Shades, stretchTo } from './garment.ts';
@@ -45,7 +45,7 @@ export interface UpperDetails {
 
 /** How far the cloth stands off the body, more for what is worn on top. */
 function findLayer(type: GarmentType): number {
-  const worn = slot({ type });
+  const worn = getSlot({ type });
   if (worn === 'outer') {
     return 1.3;
   }

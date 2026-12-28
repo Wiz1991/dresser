@@ -1,10 +1,10 @@
 // A week in Plan: its seven days, and everything that is worn on each of them. No drawing here.
 
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isOnTrip } from '../../../../domain/planning/trip-rules.ts';
-import { DAY, wday } from '../../../../domain/time.ts';
+import { DAY, getWardrobeDay } from '../../../../domain/time.ts';
 import type { Item, Occasion, State, Trip } from '../../../../domain/types.ts';
 
 /**
@@ -32,7 +32,7 @@ const getNoon = (at: number, plus = 0) => {
   return date.setHours(12, 0, 0, 0);
 };
 /** The day turns at four in the morning. */
-const getDayAt = (now: number) => getNoon(new Date(wday(now)).getTime());
+const getDayAt = (now: number) => getNoon(new Date(getWardrobeDay(now)).getTime());
 
 /** Noon of seven days, today first. `offset`: how many weeks from these. */
 export function getWeekDays(now: number, offset = 0): number[] {
@@ -90,7 +90,7 @@ function listWornOn(day: number, state: State): DayOutfit[] {
       (entry): DayOutfit => ({
         key: entry.id,
         kind: 'past',
-        title: OCC[entry.occ].label,
+        title: OCCASION_INFO[entry.occ].label,
         occ: entry.occ,
         items: findItems(state, entry.ids),
       }),
@@ -105,7 +105,9 @@ function listWornToday(state: State, home: Item[]): DayOutfit[] {
     (outing): DayOutfit => ({
       key: outing.id,
       kind: outing === on ? 'now' : 'earlier',
-      title: state.plans.find(plan => plan.id === outing.planId)?.title ?? OCC[outing.occ].label,
+      title:
+        state.plans.find(plan => plan.id === outing.planId)?.title ??
+        OCCASION_INFO[outing.occ].label,
       at: outing.at,
       occ: outing.occ,
       items: findItems(state, outing.ids),
@@ -160,7 +162,7 @@ function listPlansOn(day: number, { state, upcoming }: WeekSource): DayOutfit[] 
         title: planned.plan.title,
         at: planned.plan.at,
         occ: planned.plan.occ,
-        items: planned.pick ? pieces(planned.pick.o) : [],
+        items: planned.pick ? getPieces(planned.pick.o) : [],
         planned,
       }),
     );

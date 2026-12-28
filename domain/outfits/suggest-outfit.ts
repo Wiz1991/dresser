@@ -1,12 +1,12 @@
 // What to wear now, and whether a wash would make it better.
-import { slot } from '../clothes/kinds.ts';
-import { type Avail, availability } from '../laundry/availability.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import { type Availability, checkAvailability } from '../laundry/availability.ts';
 import type { Item, Slot } from '../types.ts';
-import { outfits } from './build-outfits.ts';
-import type { Opts } from './candidates.ts';
-import type { Ctx } from './context.ts';
-import { pieces, type Scored } from './outfit.ts';
-import { forOcc, isDressedFor } from './style-match.ts';
+import { buildOutfits } from './build-outfits.ts';
+import type { OutfitOptions } from './candidates.ts';
+import type { OutfitContext } from './context.ts';
+import { getPieces, type Scored } from './outfit.ts';
+import { isDressedFor, suitsStyle } from './style-match.ts';
 
 export interface WashNeed {
   need: Item[];
@@ -14,7 +14,7 @@ export interface WashNeed {
   outfit: Scored;
   gain: number;
 }
-export interface Answer {
+export interface OutfitSuggestion {
   ready: Scored[];
   wash: WashNeed | null;
   soonest: number | null;
@@ -25,31 +25,37 @@ export const GAIN_FROM_NOTHING = 9;
 const WORTH_A_WASH = 0.3;
 
 /** The answer for one occasion: what to wear from what is ready, and whether a wash would make it clearly better or possible at all. */
-export function answer(items: Item[], context: Ctx, options: Opts = {}): Answer {
+export function suggestOutfit(
+  items: Item[],
+  context: OutfitContext,
+  options: OutfitOptions = {},
+): OutfitSuggestion {
   const { now } = context;
   const at = context.at ?? now;
   const dryer = { dryer: !!context.dryer, dries: context.dries };
   const known = new Map(
-    items.map(item => [item.id, options.avail?.(item) ?? availability(item, at, now, dryer)]),
+    items.map(item => [item.id, options.avail?.(item) ?? checkAvailability(item, at, now, dryer)]),
   );
-  const availOf = (item: Item) => known.get(item.id)!;
-  const bestOf = (usable: (item: Item) => boolean): Scored | undefined =>
-    outfits(items, context, { ...options, n: 1, usable })[0];
+  const getAvailability = (item: Item) => known.get(item.id)!;
+  const getBest = (usable: (item: Item) => boolean): Scored | undefined =>
+    buildOutfits(items, context, { ...options, n: 1, usable })[0];
 
-  const ready = outfits(items, context, {
+  const ready = buildOutfits(items, context, {
     ...options,
-    usable: item => availOf(item).k === 'yes',
+    usable: item => getAvailability(item).k === 'yes',
   });
-  const canWash = items.some(item => availOf(item).k === 'wash');
-  const withWash = canWash ? bestOf(item => availOf(item).k !== 'no') : ready[0];
+  const canWash = items.some(item => getAvailability(item).k === 'wash');
+  const withWash = canWash ? getBest(item => getAvailability(item).k !== 'no') : ready[0];
   let soonest: number | null = null;
   if (!ready[0] && !withWash) {
-    const later = bestOf(item => availOf(item).k !== 'no' || !!availOf(item).from);
-    soonest = later ? Math.max(...pieces(later.o).map(item => availOf(item).from ?? now)) : null;
+    const later = getBest(item => getAvailability(item).k !== 'no' || !!getAvailability(item).from);
+    soonest = later
+      ? Math.max(...getPieces(later.o).map(item => getAvailability(item).from ?? now))
+      : null;
   }
   return {
     ready,
-    wash: withWash ? washNeed(withWash, ready[0], availOf) : null,
+    wash: withWash ? washNeed(withWash, ready[0], getAvailability) : null,
     soonest,
     missing: missingSlots(items, context),
   };
@@ -57,24 +63,26 @@ export function answer(items: Item[], context: Ctx, options: Opts = {}): Answer 
 function washNeed(
   outfit: Scored,
   ready: Scored | undefined,
-  availOf: (item: Item) => Avail,
+  getAvailability: (item: Item) => Availability,
 ): WashNeed | null {
-  const need = pieces(outfit.o).filter(item => availOf(item).k === 'wash');
+  const need = getPieces(outfit.o).filter(item => getAvailability(item).k === 'wash');
   const gain = ready ? outfit.score - ready.score : GAIN_FROM_NOTHING;
   if (!need.length || gain <= WORTH_A_WASH) {
     return null;
   }
-  return { need, by: Math.min(...need.map(item => availOf(item).by!)), outfit, gain };
+  return { need, by: Math.min(...need.map(item => getAvailability(item).by!)), outfit, gain };
 }
 /** Slots with nothing at all for this occasion, clean or not. */
-function missingSlots(items: Item[], context: Ctx): Slot[] {
+function missingSlots(items: Item[], context: OutfitContext): Slot[] {
   const own = new Set(
     items
       .filter(
         item =>
-          forOcc(item, context.occ) && slot(item) !== 'extra' && isDressedFor(item, context.occ, 2),
+          suitsStyle(item, context.occ) &&
+          getSlot(item) !== 'extra' &&
+          isDressedFor(item, context.occ, 2),
       )
-      .map(slot),
+      .map(getSlot),
   );
   return (['top', 'bottom', 'shoes'] as Slot[]).filter(
     place => !own.has(place) && !(own.has('full') && place !== 'shoes'),

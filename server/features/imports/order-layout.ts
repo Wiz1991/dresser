@@ -1,13 +1,13 @@
 // Products as an order email lays them out: a picture with its text, or one table row each.
 import { type Cheerio, type CheerioAPI, load } from 'cheerio';
-import { typeOf } from '../wardrobe/kind-words.ts';
-import { moneyIn } from '../wardrobe/price-words.ts';
+import { findType } from '../wardrobe/kind-words.ts';
+import { findPrices } from '../wardrobe/price-words.ts';
 import { readLines } from './order-line.ts';
 import { isEnough } from './order-text.ts';
 import type { Line } from './order-types.ts';
 import { ALSO, LABEL } from './order-words.ts';
-import { codeIn } from './product/product-address.ts';
-import { looksLikePicture } from './product/shop-pictures.ts';
+import { getCodeFromUrl } from './product/product-address.ts';
+import { isPictureUrl } from './product/shop-pictures.ts';
 
 const allPictures = ($: CheerioAPI) => $('img').toArray();
 type Element = ReturnType<typeof allPictures>[number];
@@ -44,7 +44,7 @@ function markAdverts($: CheerioAPI) {
       headingsTried++;
       // with no price after it, it is only a sentence
       const after = $(element).nextAll().text() + $(element).parentsUntil('body').nextAll().text();
-      isAdvert = moneyIn(after).length > 0;
+      isAdvert = findPrices(after).length > 0;
     }
   }
 }
@@ -65,10 +65,10 @@ function productsBesidePictures($: CheerioAPI): Line[] {
       continue;
     }
     usedBlocks.add(found.block);
-    const link = linkOf($, picture, found.block);
+    const link = getLink($, picture, found.block);
     products.push({
       ...found.line,
-      image: addressOf($, picture),
+      image: getAddress($, picture),
       ...(link && /^https?:/.test(link) && { url: link.replaceAll('&amp;', '&') }),
     });
   }
@@ -77,15 +77,15 @@ function productsBesidePictures($: CheerioAPI): Line[] {
 
 const productPictures = ($: CheerioAPI) =>
   allPictures($).filter(picture => {
-    const address = addressOf($, picture);
+    const address = getAddress($, picture);
     return (
       !$(picture).attr(ADVERT) &&
       shorterSide($, picture) >= LEAST_PICTURE_SIZE &&
-      (address.startsWith('cid:') || looksLikePicture(address))
+      (address.startsWith('cid:') || isPictureUrl(address))
     );
   });
 
-const addressOf = ($: CheerioAPI, picture: Element) =>
+const getAddress = ($: CheerioAPI, picture: Element) =>
   ($(picture).attr('src') ?? $(picture).attr('data-src') ?? '').replaceAll('&amp;', '&');
 
 /** In pixels as the email states them. A size that is not stated counts as large. */
@@ -97,14 +97,14 @@ function shorterSide($: CheerioAPI, picture: Element) {
 
 /** Goes up from a picture until the text around it describes a product, or belongs to another picture too. */
 function textBeside($: CheerioAPI, picture: Element, pictures: Element[]) {
-  const address = addressOf($, picture);
+  const address = getAddress($, picture);
   const description = $(picture).attr('alt')?.trim();
-  const isName = !!description && !!typeOf(description) && description.length < 90;
+  const isName = !!description && !!findType(description) && description.length < 90;
   const hasOtherPicture = (block: Cheerio<Element>) =>
     block
       .find('img')
       .toArray()
-      .some(other => pictures.includes(other) && addressOf($, other) !== address);
+      .some(other => pictures.includes(other) && getAddress($, other) !== address);
 
   let best: { line: Line; block: Element } | null = null;
   let block = $(picture).parent();
@@ -138,23 +138,23 @@ const saysMore = (line: Line, before: Line) =>
   (line.colour && !before.colour);
 
 /** The address of the product: around the picture, or else one in the text that has a product code. */
-const linkOf = ($: CheerioAPI, picture: Element, block: Element) =>
+const getLink = ($: CheerioAPI, picture: Element, block: Element) =>
   $(picture).closest('a').attr('href') ??
   $(block)
     .find('a')
     .toArray()
     .map(link => $(link).attr('href'))
-    .find(address => address && codeIn(address));
+    .find(address => address && getCodeFromUrl(address));
 
 /* ---------- a table, when there are no pictures ---------- */
 function productsInTables($: CheerioAPI): Line[] {
   return $('table')
     .toArray()
     .filter(table => !$(table).find('table').length && !$(table).attr(ADVERT))
-    .flatMap(table => productsInRows(rowsOf($, table)));
+    .flatMap(table => productsInRows(getRows($, table)));
 }
 
-const rowsOf = ($: CheerioAPI, table: Element) =>
+const getRows = ($: CheerioAPI, table: Element) =>
   $(table)
     .find('tr')
     .toArray()

@@ -1,15 +1,21 @@
 // Reading the manual of a machine as a background job: starting it, what follows when it is done, and what is said when it fails.
 import type { Machine } from '../../../domain/types.ts';
-import { needAI } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
-import { notify, unnotify } from '../notifications/notifications.ts';
-import { machine, manualNew, patchMachine, putMachine, type Which } from './machine.ts';
+import { requireAI } from '../../ai/language.ts';
+import type { AppContext } from '../../context.ts';
+import { addNotice, removeNotice } from '../notifications/notifications.ts';
+import {
+  getMachine,
+  getNewManualFile,
+  type MachineKind,
+  saveMachine,
+  updateMachine,
+} from './machine.ts';
 import { type ReadingJob, setUpMachine } from './machine-job.ts';
 
-const JOBS: Record<Which, string> = { machine: 'machine.read', dryer: 'dryer.read' };
-const NAMES: Record<Which, string> = { machine: 'Washing machine', dryer: 'Tumble dryer' };
+const JOBS: Record<MachineKind, string> = { machine: 'machine.read', dryer: 'dryer.read' };
+const NAMES: Record<MachineKind, string> = { machine: 'Washing machine', dryer: 'Tumble dryer' };
 
-export const emptyMachine = (): Machine => ({
+export const createEmptyMachine = (): Machine => ({
   brand: '',
   model: '',
   spins: [],
@@ -22,19 +28,19 @@ export const emptyMachine = (): Machine => ({
 
 /** One reading at a time. A new one replaces what waits. */
 export function startReading(
-  dresser: Dresser,
-  which: Which,
+  context: AppContext,
+  which: MachineKind,
   source: Omit<ReadingJob, 'at' | 'of'>,
   changes: Partial<Machine> = {},
 ) {
-  const { store, jobs } = dresser;
-  needAI();
+  const { store, jobs } = context;
+  requireAI();
   const at = Date.now();
-  unnotify(dresser, which);
+  removeNotice(context, which);
   return store.change(() => {
-    putMachine(dresser, which, {
-      ...emptyMachine(),
-      ...machine(dresser, which),
+    saveMachine(context, which, {
+      ...createEmptyMachine(),
+      ...getMachine(context, which),
       ...changes,
       at,
       state: 'working',
@@ -42,31 +48,31 @@ export function startReading(
       error: undefined,
       models: undefined,
     });
-    cancelReading(dresser, which);
+    cancelReading(context, which);
     jobs.add(JOBS[which], { ...source, of: which, at });
-    return machine(dresser, which);
+    return getMachine(context, which);
   });
 }
-export const cancelReading = ({ jobs }: Dresser, which: Which) => jobs.cancel(JOBS[which]);
+export const cancelReading = ({ jobs }: AppContext, which: MachineKind) => jobs.cancel(JOBS[which]);
 
-export function handleReadings(dresser: Dresser) {
+export function handleReadings(context: AppContext) {
   for (const which of ['machine', 'dryer'] as const) {
-    dresser.jobs.on(
+    context.jobs.on(
       JOBS[which],
-      async (job: ReadingJob) => finish(dresser, which, { ...job, of: which }),
+      async (job: ReadingJob) => finish(context, which, { ...job, of: which }),
       {
         tries: 3,
         retryOn: ['ai_down', 'timeout'],
         lane: 'machine',
         dead: (job: ReadingJob, reason) => {
-          if (machine(dresser, which)?.at === job.at) {
-            patchMachine(dresser, which, {
+          if (getMachine(context, which)?.at === job.at) {
+            updateMachine(context, which, {
               state: 'failed',
               step: undefined,
               error: isSentence(reason) ? reason : 'The manual could not be read',
             });
           }
-          void dropFiles(dresser, { ...job, of: which });
+          void dropFiles(context, { ...job, of: which });
         },
       },
     );
@@ -75,17 +81,17 @@ export function handleReadings(dresser: Dresser) {
 /** Not the message of a program, which nobody should have to read. */
 const isSentence = (text: string) => /^[A-Z][^{}<>]*$/.test(text) && text.length < 160;
 
-async function finish(dresser: Dresser, which: Which, job: ReadingJob) {
-  await setUpMachine(dresser, job);
-  const now = machine(dresser, which);
+async function finish(context: AppContext, which: MachineKind, job: ReadingJob) {
+  await setUpMachine(context, job);
+  const now = getMachine(context, which);
   if (now?.at === job.at && now.state === 'ready') {
-    await sayReady(dresser, which, now);
+    await sayReady(context, which, now);
   }
-  await dropFiles(dresser, job);
+  await dropFiles(context, job);
 }
-function sayReady(dresser: Dresser, which: Which, { programmes }: Machine) {
+function sayReady(context: AppContext, which: MachineKind, { programmes }: Machine) {
   const unsure = programmes.filter(programme => programme.unsure.length).length;
-  return notify(dresser, {
+  return addNotice(context, {
     key: which,
     kind: 'job',
     title: `${NAMES[which]} ready`,
@@ -94,10 +100,10 @@ function sayReady(dresser: Dresser, which: Which, { programmes }: Machine) {
   });
 }
 /** Takes away what was sent for the reading. Never throws: a reading that is done must not start again because of a file. */
-async function dropFiles(dresser: Dresser, job: ReadingJob) {
-  const { media, log } = dresser;
+async function dropFiles(context: AppContext, job: ReadingJob) {
+  const { media, log } = context;
   try {
-    await media.files.remove([manualNew(dresser, job.of)]);
+    await media.files.remove([getNewManualFile(context, job.of)]);
     for (const id of job.media ?? []) {
       await media.remove(id);
     }

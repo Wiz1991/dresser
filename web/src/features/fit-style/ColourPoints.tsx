@@ -6,7 +6,7 @@ import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { type FacePart, type Spot, type Spots, useColourPoints } from './use-colour-points.ts';
 
 const PARTS: { part: FacePart; name: string }[] = [
@@ -23,7 +23,7 @@ const INSTRUCTIONS: Record<FacePart, string> = {
 };
 
 export function ColourPoints({ photoId, close }: { photoId: string; close: () => void }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const points = useColourPoints(photoId, close);
   const { spots, part, setPart, measured, isBusy, measure, mark, save } = points;
   const instruction = INSTRUCTIONS[part];

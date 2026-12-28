@@ -1,8 +1,8 @@
 // How one planned outfit stands: what has to be washed for it, what cannot be worn, and what would suit better.
 
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import { availFor } from '../../../../domain/planning/timeline.ts';
+import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
 import type { Item, Slot, State } from '../../../../domain/types.ts';
 
 export interface PlanState {
@@ -23,8 +23,8 @@ export interface PlanState {
 export function getPlanState(planned: Planned, state: State): PlanState {
   const { plan, answer, pick, away, clash, same } = planned;
   const isChosen = !!plan.ids?.length;
-  const items = pick ? pieces(pick.o) : [];
-  const can = availFor(state, plan.at, plan.id);
+  const items = pick ? getPieces(pick.o) : [];
+  const can = getAvailabilityAt(state, plan.at, plan.id);
   const wash = answer.wash;
   const mustWash = !!wash && (isChosen || !answer.ready.length);
   const need = mustWash ? wash.need : [];

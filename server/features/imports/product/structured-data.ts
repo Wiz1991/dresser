@@ -7,7 +7,7 @@ const MOST_NODES = 2000;
 const FIELDS_WITH_NODES = ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemReviewed', 'about'];
 
 /** Every JSON-LD node on a page. */
-export function jsonLd($: CheerioAPI): PageNode[] {
+export function parseJsonLd($: CheerioAPI): PageNode[] {
   const nodes: PageNode[] = [];
   const collect = (value: any, depth = 0) => {
     if (depth > DEEPEST || !value || typeof value !== 'object' || nodes.length > MOST_NODES) {
@@ -50,8 +50,8 @@ const withoutTrailingCommas = (text: string) => text.replace(/,\s*([}\]])/g, '$1
 type Element = Parameters<CheerioAPI>[0];
 
 /** Microdata (itemscope, itemprop) turned into the same shape as JSON-LD. */
-export function microdata($: CheerioAPI): PageNode[] {
-  const valueOf = (property: Element) =>
+export function parseMicrodata($: CheerioAPI): PageNode[] {
+  const getValue = (property: Element) =>
     $(property).is('[itemscope]')
       ? readScope(property)
       : ($(property).attr('content') ??
@@ -70,7 +70,7 @@ export function microdata($: CheerioAPI): PageNode[] {
           return;
         }
         const names = $(property).attr('itemprop')!.split(/\s+/);
-        const value = valueOf(property);
+        const value = getValue(property);
         for (const name of names) {
           node[name] = node[name] === undefined ? value : [...listOf(node[name]), value];
         }

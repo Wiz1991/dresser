@@ -1,11 +1,11 @@
 // Does each garment still have its own colour in the try-on? Lightness counts little: the light of the room falls on it there.
 
-import { slot } from '../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { type Lab } from '../../../domain/clothes/lab.ts';
 import type { Item } from '../../../domain/types.ts';
-import { palette, toLab } from '../capture/colour-space.ts';
+import { getPalette, toLab } from '../capture/colour-space.ts';
 import type { Check } from './check.ts';
-import { maskOf } from './plain-ground.ts';
+import { createMask } from './plain-ground.ts';
 import { smallPicture } from './try-on/small-picture.ts';
 
 interface Pixels {
@@ -55,20 +55,20 @@ function distance(one: Lab, other: Lab) {
 const UPPER = ['base', 'full', 'top', 'mid', 'outer'];
 
 /** The garments that show enough of themselves to be measured: the outermost layer, and a bottom that no coat hangs over. */
-export function inPlainSight(items: Item[]): Item[] {
+export function getVisibleGarments(items: Item[]): Item[] {
   const upper = items
-    .filter(item => UPPER.includes(slot(item)))
-    .sort((a, b) => UPPER.indexOf(slot(b)) - UPPER.indexOf(slot(a)));
-  const bottoms = items.filter(item => slot(item) === 'bottom');
+    .filter(item => UPPER.includes(getSlot(item)))
+    .sort((a, b) => UPPER.indexOf(getSlot(b)) - UPPER.indexOf(getSlot(a)));
+  const bottoms = items.filter(item => getSlot(item) === 'bottom');
   const coat = items.some(item => item.type === 'coat');
   return [...upper.slice(0, 1), ...(coat ? [] : bottoms)];
 }
 
 /** The colour that covers most of the garment. */
-export async function clothColour(picture: Buffer): Promise<Lab | null> {
+export async function getMainClothColour(picture: Buffer): Promise<Lab | null> {
   const { data, width, height, lab } = await readPixels(picture);
-  const mask = maskOf(data, width, height);
-  return palette(lab, pixel => !!mask[pixel], SAME_CLOTH, 1)[0]?.lab ?? null;
+  const mask = createMask(data, width, height);
+  return getPalette(lab, pixel => !!mask[pixel], SAME_CLOTH, 1)[0]?.lab ?? null;
 }
 
 /** The colours of everything in the result that was not in the photo before. */
@@ -86,8 +86,8 @@ async function newClothing(before: Buffer, after: Buffer): Promise<Lab[]> {
 }
 
 /** How far a garment's colour is from the part of the new clothing that comes closest to it. */
-function distanceTo(clothing: Lab[], wanted: Lab) {
-  const distances = clothing.map(colour => distance(colour, wanted)).sort((a, b) => a - b);
+function distanceTo(clothing: Lab[], requested: Lab) {
+  const distances = clothing.map(colour => distance(colour, requested)).sort((a, b) => a - b);
   return distances[Math.floor(distances.length * LEAST_SHARE)];
 }
 
@@ -104,8 +104,8 @@ export async function checkWornColours(
 
   const wrong: string[] = [];
   for (const { name, picture } of garments) {
-    const wanted = await clothColour(picture);
-    if (wanted && distanceTo(clothing, wanted) > FARTHEST) {
+    const requested = await getMainClothColour(picture);
+    if (requested && distanceTo(clothing, requested) > FARTHEST) {
       wrong.push(name);
     }
   }

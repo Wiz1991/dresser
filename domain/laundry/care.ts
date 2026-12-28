@@ -1,7 +1,7 @@
 // How a piece has to be cleaned.
 
-import { isFine, isLeather, isMostly, isSynth, isWool, wipes } from '../clothes/cloth.ts';
-import { hsl } from '../clothes/colour.ts';
+import { isFine, isLeather, isMostly, isSynth, isWipedClean, isWool } from '../clothes/cloth.ts';
+import { getHsl } from '../clothes/colour.ts';
 import type { Care, Item } from '../types.ts';
 
 const COTTON = /cotton|baumwoll|coton|algod|katoen/i;
@@ -27,13 +27,13 @@ const goesToTheCleaner = (item: Item) =>
   (isMostly(item, /silk|viscose/i) && item.type === 'dress');
 
 /** What the label says. Without one, and for whatever was not read from it, the cloth decides, on the careful side. */
-export function care(item: Item): Care {
+export function getCareRules(item: Item): Care {
   if (item.care) {
     return item.care.tumble === undefined && item.care.wash === 'machine'
       ? { ...item.care, tumble: isSturdy(item) }
       : item.care;
   }
-  if (wipes(item)) {
+  if (isWipedClean(item)) {
     return { wash: 'wipe', iron: 0, bleach: false, tumble: false };
   }
   if (goesToTheCleaner(item)) {
@@ -47,10 +47,10 @@ export function care(item: Item): Care {
   }
   return {
     wash: 'machine',
-    temp: hsl(item.hex).l > 0.85 && !isSynth(item) ? 40 : 30,
+    temp: getHsl(item.hex).l > 0.85 && !isSynth(item) ? 40 : 30,
     iron: isSynth(item) ? 1 : 2,
     bleach: false,
     tumble: isSturdy(item),
   };
 }
-export const dryClean = (item: Item) => care(item).wash === 'dryclean';
+export const needsDryCleaning = (item: Item) => getCareRules(item).wash === 'dryclean';

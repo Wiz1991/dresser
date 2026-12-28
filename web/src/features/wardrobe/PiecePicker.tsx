@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import type { Avail } from '../../../../domain/laundry/availability.ts';
-import type { Ctx } from '../../../../domain/outfits/context.ts';
-import { type Outfit, pieces, upper } from '../../../../domain/outfits/outfit.ts';
-import { score } from '../../../../domain/outfits/score.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import type { Availability } from '../../../../domain/laundry/availability.ts';
+import type { OutfitContext } from '../../../../domain/outfits/context.ts';
+import { getPieces, getUpperPiece, type Outfit } from '../../../../domain/outfits/outfit.ts';
+import { scoreOutfit } from '../../../../domain/outfits/score.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -19,16 +19,16 @@ import { GarmentFinder, PickGrid } from './PickerParts.tsx';
 
 interface Choice {
   item: Item;
-  availability: Avail;
+  availability: Availability;
 }
-type CheckAvailability = (item: Item) => Avail;
+type CheckAvailability = (item: Item) => Availability;
 
 /** Ready ones first, then those that have to be washed. */
-const RANK: Record<Avail['k'], number> = { yes: 0, wash: 1, no: 2 };
+const RANK: Record<Availability['k'], number> = { yes: 0, wash: 1, no: 2 };
 
 /** Put one piece in, and take out what cannot be worn with it. */
 function putIn(outfit: Outfit, item: Item): Outfit {
-  const place = slot(item);
+  const place = getSlot(item);
   const next = { ...outfit, [place]: item };
   if (place === 'full') {
     delete next.top;
@@ -54,13 +54,13 @@ function chooseFirstKind(outfit: Outfit): Slot {
 }
 
 /** Sports clothes only for sport, home clothes and nightwear never, but always what is in the outfit already. */
-function listCandidates(items: Item[], start: Outfit, context: Ctx): Item[] {
-  const startIds = pieces(start).map(piece => piece.id);
+function listCandidates(items: Item[], start: Outfit, context: OutfitContext): Item[] {
+  const startIds = getPieces(start).map(piece => piece.id);
   return items.filter(item => {
-    if (slot(item) === 'base') {
+    if (getSlot(item) === 'base') {
       return false;
     }
-    const isForOccasion = !item.sport || context.occ === 'sporty' || slot(item) === 'shoes';
+    const isForOccasion = !item.sport || context.occ === 'sporty' || getSlot(item) === 'shoes';
     return (!item.home && isForOccasion) || startIds.includes(item.id);
   });
 }
@@ -69,14 +69,14 @@ function listCandidates(items: Item[], start: Outfit, context: Ctx): Item[] {
 function rankChoices(
   items: Item[],
   outfit: Outfit,
-  context: Ctx,
+  context: OutfitContext,
   checkAvailability: CheckAvailability,
 ): Choice[] {
   return items
     .map(item => ({
       item,
       availability: checkAvailability(item),
-      score: score(putIn(outfit, item), context),
+      score: scoreOutfit(putIn(outfit, item), context),
     }))
     .sort(
       (one, other) =>
@@ -94,17 +94,17 @@ function findObstacle(items: Item[], checkAvailability: CheckAvailability) {
 }
 
 /** Not there at all, or it has to be washed very soon. */
-const isUrgent = ({ k, by }: Avail, now: number) =>
-  k === 'no' || (k === 'wash' && isDueSoon(by!, now));
+const isUrgent = ({ k, by: deadline }: Availability, now: number) =>
+  k === 'no' || (k === 'wash' && isDueSoon(deadline!, now));
 
-const isWhole = (outfit: Outfit) => !!outfit.full || (!!upper(outfit) && !!outfit.bottom);
+const isWhole = (outfit: Outfit) => !!outfit.full || (!!getUpperPiece(outfit) && !!outfit.bottom);
 
 /** What is missing, or which piece cannot be worn just like that. Red when it cannot wait. */
 function OutfitNote({ outfit, obstacle }: { outfit: Outfit; obstacle?: Choice }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isReady = isWhole(outfit);
   const isCalm = isReady && !(obstacle && isUrgent(obstacle.availability, state.now));
-  const missing = upper(outfit) ? 'Add trousers' : 'Add a top';
+  const missing = getUpperPiece(outfit) ? 'Add trousers' : 'Add a top';
   return (
     <p
       className={cn(
@@ -131,8 +131,8 @@ interface PiecePickerProps {
   start: Outfit;
   /** The kind that is open first. */
   firstKind?: Slot;
-  context: Ctx;
-  checkAvailability: (item: Item) => Avail;
+  context: OutfitContext;
+  checkAvailability: (item: Item) => Availability;
   onSave: (ids: string[]) => Promise<unknown>;
   close: () => void;
 }
@@ -147,16 +147,16 @@ export function PiecePicker({
   onSave,
   close,
 }: PiecePickerProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [outfit, setOutfit] = useState(start);
   const [kind, setKind] = useState<Slot>(firstKind ?? chooseFirstKind(start));
   const [query, setQuery] = useState('');
-  const chosen = pieces(outfit);
+  const chosen = getPieces(outfit);
   const candidates = useMemo(() => listCandidates(state.items, start, context), [state.items]);
   const isFound = createSearch(query);
   // worked out when a kind is opened: the boxes must not move under a finger
   const choices = useMemo(() => {
-    const shown = candidates.filter(isFound ?? (item => slot(item) === kind));
+    const shown = candidates.filter(isFound ?? (item => getSlot(item) === kind));
     return rankChoices(shown, outfit, context, checkAvailability);
   }, [candidates, kind, query]);
   return (
@@ -177,13 +177,13 @@ export function PiecePicker({
       <GarmentFinder
         query={query}
         onQuery={setQuery}
-        kinds={KIND_ORDER.filter(other => candidates.some(item => slot(item) === other))}
+        kinds={KIND_ORDER.filter(other => candidates.some(item => getSlot(item) === other))}
         kind={isFound ? null : kind}
         onKind={setKind}
       />
       <PickGrid isEmpty={!choices.length}>
         {choices.map(({ item, availability }) => {
-          const place = slot(item);
+          const place = getSlot(item);
           const isOn = outfit[place]?.id === item.id;
           return (
             <GarmentBox

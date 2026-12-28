@@ -1,13 +1,13 @@
 // What a garment looks like, in a sentence somebody would use to point at it: "washed-out dark grey, with a band print". It is written once, after the garment was added,
 // so that the assistant finds a piece by talking about it. The same look at the picture says which styles it belongs to.
 import sharp from 'sharp';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Item } from '../../../domain/types.ts';
 import { hasAI } from '../../ai/language.ts';
-import type { Dresser, Module } from '../../context.ts';
+import type { AppContext, FeatureModule } from '../../context.ts';
 import type { Store } from '../../database/store/store.ts';
-import { afterChanges } from '../../jobs/after-changes.ts';
+import { runAfterChanges } from '../../jobs/after-changes.ts';
 import type { Media } from '../../storage/media.ts';
 import { type Description, describeGarments, NOTHING_SEEN } from './describer.agent.ts';
 
@@ -28,24 +28,24 @@ const sourcePicture = ({ photos }: Item) =>
 const needsLook = (item: Item) =>
   (item.look === undefined || item.labels === undefined) && !!pictureToRead(item);
 
-export const describe: Module = dresser => {
-  const { app, store, jobs } = dresser;
+export const describeRoutes: FeatureModule = context => {
+  const { app, store, jobs } = context;
   let isClosing = false;
   app.addHook('onClose', async () => {
     isClosing = true;
   });
 
-  jobs.on('item.look', () => describeAll(dresser, () => isClosing), {
+  jobs.on('item.look', () => describeAll(context, () => isClosing), {
     lane: 'look',
     tries: 3,
     // the service did not answer several times
     dead: () => work.pause(),
   });
 
-  const work = afterChanges(
-    dresser,
+  const work = runAfterChanges(
+    context,
     'item.look',
-    () => hasAI() && store.all('item').some(needsLook),
+    () => hasAI() && store.getAll('item').some(needsLook),
   );
 };
 
@@ -55,13 +55,13 @@ interface Photographed {
 }
 
 /** Goes on until nothing is left to describe. Every garment is tried once in a run. */
-async function describeAll(dresser: Dresser, isClosing: () => boolean) {
-  const { store, media } = dresser;
+async function describeAll(context: AppContext, isClosing: () => boolean) {
+  const { store, media } = context;
   const tried = new Set<string>();
   let leftToAskAlone = 0;
   while (!isClosing()) {
     const batch = store
-      .all('item')
+      .getAll('item')
       .filter(item => needsLook(item) && !tried.has(item.id))
       .slice(0, leftToAskAlone > 0 ? 1 : AT_ONCE);
     leftToAskAlone--;
@@ -77,9 +77,9 @@ async function describeAll(dresser: Dresser, isClosing: () => boolean) {
     }
     let descriptions: Description[];
     try {
-      descriptions = await describeGarments(dresser, garments);
+      descriptions = await describeGarments(context, garments);
     } catch (error) {
-      if (!(error instanceof Fail) || error.code === 'ai_down') {
+      if (!(error instanceof AppError) || error.code === 'ai_down') {
         throw error;
       }
       if (error.code !== 'unreadable') {
@@ -125,7 +125,7 @@ function saveDescriptions(store: Store, garments: Photographed[], descriptions: 
     for (const [index, { item }] of garments.entries()) {
       const current = store.get('item', item.id);
       if (current && needsLook(current) && sourcePicture(current) === sourcePicture(item)) {
-        store.put('item', described(current, descriptions[index]));
+        store.save('item', described(current, descriptions[index]));
       }
     }
   });
@@ -134,7 +134,7 @@ function saveDescriptions(store: Store, garments: Photographed[], descriptions: 
 /** A description that is there already stays, and so do styles that somebody chose or that follow from the kind of garment. */
 function described(item: Item, { look, styles, labels }: Description): Item {
   const next = { ...item, look: item.look ?? look, labels: item.labels ?? labels };
-  const canSetStyles = !item.styles && !item.home && !item.sport && slot(item) !== 'base';
+  const canSetStyles = !item.styles && !item.home && !item.sport && getSlot(item) !== 'base';
   if (!canSetStyles || !styles.length) {
     return next;
   }

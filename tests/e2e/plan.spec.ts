@@ -1,8 +1,8 @@
 // The week, events and trips. They are made and changed by talking to the assistant.
 import type { Locator, Page } from '@playwright/test';
-import { upcoming } from '../../domain/planning/timeline.ts';
-import { pack } from '../../domain/planning/trips.ts';
-import { washTasks } from '../../domain/planning/wash-tasks.ts';
+import { getUpcomingOutfits } from '../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../domain/planning/trips.ts';
+import { getWashTasks } from '../../domain/planning/wash-tasks.ts';
 import type { State } from '../../domain/types.ts';
 import {
   leaveAssistant,
@@ -28,7 +28,7 @@ const hasPlan = (state: State, title: string) => state.plans.some(plan => plan.t
 const tripIn = (state: State, id: string) => state.trips.find(trip => trip.id === id);
 const tripTo = (state: State, place: string) => state.trips.find(trip => trip.place === place);
 
-const timeOf = (at: number) =>
+const getTime = (at: number) =>
   new Date(at).toLocaleTimeString('en-GB', {
     timeZone: testZone(),
     hour: '2-digit',
@@ -44,7 +44,7 @@ test('change a plan: another outfit, another time, and remove it with undo', asy
   page,
   dresser,
 }) => {
-  const timeOfPlan = async () => timeOf(planIn(await dresser.state(), OFFICE_DAY).at);
+  const timeOfPlan = async () => getTime(planIn(await dresser.state(), OFFICE_DAY).at);
   await openPlan(page, OFFICE_DAY);
 
   await test.step('another outfit', async () => {
@@ -186,9 +186,9 @@ test.describe('with a model', () => {
 
     await test.step('it says when to wash for it', async () => {
       const state = await dresser.state();
-      const planned = upcoming(state).find(coming => coming.plan.id === plan.id)!;
+      const planned = getUpcomingOutfits(state).find(coming => coming.plan.id === plan.id)!;
       expect(planned.pick, 'an outfit is ready for it').toBeTruthy();
-      expect(washTasks(state).length).toBeGreaterThan(0);
+      expect(getWashTasks(state).length).toBeGreaterThan(0);
 
       // whether the best outfit needs a wash depends on the day, so choose one that does
       await dresser.call('PATCH', `/api/plans/${plan.id}`, {
@@ -219,7 +219,7 @@ test.describe('with a model', () => {
         trips.find(({ id, acts }) => id === LISBON_TRIP && acts[1] === 'sporty'),
       );
       expect(trip.how).toMatchObject({ what: { 1: 'Hiking' }, wash: [2], not: ['boot'] });
-      const { list } = pack(await dresser.state(), trip);
+      const { list } = planTripOutfits(await dresser.state(), trip);
       expect(list.some(item => item.type === 'boot')).toBe(false);
       await leaveAssistant(page);
     });
@@ -269,7 +269,7 @@ test.describe('with a model', () => {
     await test.step('it looks, packs and answers', async () => {
       expect(trip.acts[1]).toBe('sporty');
       await expect(answer).toContainText(PLAN.wornAgain);
-      const { days } = pack(await dresser.state(), trip);
+      const { days } = planTripOutfits(await dresser.state(), trip);
       expect(days.every(day => day.outfit)).toBe(true);
     });
 

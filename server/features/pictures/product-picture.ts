@@ -2,18 +2,18 @@
 
 import { z } from 'zod';
 import type { CheckedVersion, FlatLay, Item } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
+import { askAI } from '../../ai/ask.ts';
 import { hasAI } from '../../ai/language.ts';
-import { type Book, Gone, type Model, make } from '../../ai/picture-models.ts';
-import type { Dresser } from '../../context.ts';
+import { type Book, createPicture, Gone, type Model } from '../../ai/picture-models.ts';
+import type { AppContext } from '../../context.ts';
 import { Retry } from '../../jobs/jobs.ts';
-import { isAway } from '../../storage/storage.ts';
+import { isStorageUnavailable } from '../../storage/storage.ts';
 import { type Check, type Verdict } from './check.ts';
-import { matchColour } from './cloth-colour.ts';
-import { onGround } from './ground.ts';
-import { productPicturePrompt, type References } from './product-picture.prompt.ts';
-import { withSoftShadow } from './soft-shadow.ts';
-import { tile } from './tile.ts';
+import { matchClothColour } from './cloth-colour.ts';
+import { addBackground } from './ground.ts';
+import { buildProductPicturePrompt, type References } from './product-picture.prompt.ts';
+import { addSoftShadow } from './soft-shadow.ts';
+import { createTile } from './tile.ts';
 
 // Is the made picture still the same garment? A model that sees both decides. When none can look, the picture is only offered.
 
@@ -57,10 +57,14 @@ function judgementFrom({ differences, overall }: Comparison): Judgement {
   return { score, checks: [check], mistakes };
 }
 
-async function judgeSameGarment(dresser: Dresser, real: Buffer, made: Buffer): Promise<Judgement> {
+async function judgeSameGarment(
+  context: AppContext,
+  real: Buffer,
+  made: Buffer,
+): Promise<Judgement> {
   if (hasAI()) {
     try {
-      const comparison = await ask(dresser, {
+      const comparison = await askAI(context, {
         what: 'judge',
         images: [real, made],
         schema: Comparison,
@@ -68,7 +72,7 @@ async function judgeSameGarment(dresser: Dresser, real: Buffer, made: Buffer): P
       });
       return judgementFrom(comparison);
     } catch (error) {
-      dresser.log.warn({ err: String((error as Error)?.message) }, 'no second look at a picture');
+      context.log.warn({ err: String((error as Error)?.message) }, 'no second look at a picture');
     }
   }
   const note = 'Could not be compared with your photo. Look closely.';
@@ -98,15 +102,15 @@ interface ProductPictureOrder {
 }
 
 async function checkVersion(
-  dresser: Dresser,
+  context: AppContext,
   { real, model }: ProductPictureOrder,
   made: Buffer,
 ): Promise<CheckedVersion> {
-  const cut = await tile(made);
-  const matched = await matchColour(real, cut);
+  const cut = await createTile(made);
+  const matched = await matchClothColour(real, cut);
   const image = matched?.image ?? cut;
-  const { score, checks, mistakes } = await judgeSameGarment(dresser, real, image);
-  dresser.log.info(
+  const { score, checks, mistakes } = await judgeSameGarment(context, real, image);
+  context.log.info(
     {
       model: model.id,
       score,
@@ -116,7 +120,7 @@ async function checkVersion(
     'product picture checked',
   );
   const isSame = score >= SAME_ENOUGH;
-  const save = async () => dresser.media.save(await withSoftShadow(image), 'flat');
+  const save = async () => context.media.save(await addSoftShadow(image), 'flat');
   return {
     media: isSame ? (await save()).id : '',
     model: model.id,
@@ -134,12 +138,12 @@ interface Round {
 }
 
 async function orderRound(
-  dresser: Dresser,
+  context: AppContext,
   order: ProductPictureOrder,
   round: Round,
 ): Promise<void> {
   const { item, closeup, back, model, book } = order;
-  const images = [await onGround(order.real, item.hex)];
+  const images = [await addBackground(order.real, item.hex)];
   const references: References = { mistakes: round.mistakes };
   if (closeup) {
     references.closeup = images.push(closeup);
@@ -147,12 +151,12 @@ async function orderRound(
   if (back) {
     references.back = images.push(back);
   }
-  await make(
-    dresser,
+  await createPicture(
+    context,
     model,
     {
       what: 'flatlay',
-      prompt: productPicturePrompt(item, references),
+      prompt: buildProductPicturePrompt(item, references),
       images,
       ratio: 5 / 6,
     },
@@ -163,27 +167,27 @@ async function orderRound(
 
 /** Checks a picture, or takes what an earlier run of this job found: looking costs money too. */
 async function checkOnce(
-  dresser: Dresser,
+  context: AppContext,
   order: ProductPictureOrder,
   key: string,
   id: string,
 ): Promise<CheckedVersion | null> {
-  const callOf = () => order.book.calls().find(call => call.key === key && call.state === 'done');
-  const known = callOf()?.checked?.[id];
+  const getCall = () => order.book.calls().find(call => call.key === key && call.state === 'done');
+  const known = getCall()?.checked?.[id];
   if (known !== undefined) {
     return known;
   }
   let version: CheckedVersion | null = null;
   try {
-    version = await checkVersion(dresser, order, await dresser.media.read(id));
+    version = await checkVersion(context, order, await context.media.read(id));
   } catch (error) {
-    if (error instanceof Retry || isAway(error)) {
+    if (error instanceof Retry || isStorageUnavailable(error)) {
       throw error;
     }
-    dresser.log.warn({ err: String((error as Error)?.message) }, 'a picture was not checked');
+    context.log.warn({ err: String((error as Error)?.message) }, 'a picture was not checked');
   }
-  dresser.store.change(() => {
-    const call = callOf();
+  context.store.change(() => {
+    const call = getCall();
     if (call) {
       order.book.save({ ...call, checked: { ...call.checked, [id]: version } });
     }
@@ -192,7 +196,7 @@ async function checkOnce(
 }
 
 async function drawRound(
-  dresser: Dresser,
+  context: AppContext,
   order: ProductPictureOrder,
   round: Round,
 ): Promise<CheckedVersion[]> {
@@ -200,8 +204,8 @@ async function drawRound(
   const done = () =>
     book.calls().filter(call => call.state === 'done' && call.key.startsWith(round.key));
   if (!done().some(call => call.closed)) {
-    await orderRound(dresser, order, round);
-    dresser.store.change(() => {
+    await orderRound(context, order, round);
+    context.store.change(() => {
       for (const call of done()) {
         book.save({ ...call, closed: true });
       }
@@ -211,7 +215,7 @@ async function drawRound(
   const versions: CheckedVersion[] = [];
   for (const call of done()) {
     for (const id of call.media ?? []) {
-      const version = await checkOnce(dresser, order, call.key, id);
+      const version = await checkOnce(context, order, call.key, id);
       if (version) {
         versions.push(version);
       }
@@ -221,16 +225,16 @@ async function drawRound(
 }
 
 /** One more, told what was wrong. When it is refused or there is no money left, the first ones still count. */
-async function drawBetterOne(dresser: Dresser, order: ProductPictureOrder, mistakes: string[]) {
+async function drawBetterOne(context: AppContext, order: ProductPictureOrder, mistakes: string[]) {
   order.tell('Making a better one');
   try {
-    return await drawRound(dresser, order, { key: 'again', mistakes });
+    return await drawRound(context, order, { key: 'again', mistakes });
   } catch (error) {
     const isOver = (error as { final?: boolean })?.final && !(error instanceof Gone);
     if (!isOver) {
       throw error; // the queue tries again, or the person threw it away
     }
-    dresser.log.warn({ err: String((error as Error).message) }, 'no better picture');
+    context.log.warn({ err: String((error as Error).message) }, 'no better picture');
     return [];
   }
 }
@@ -239,15 +243,15 @@ const bestFirst = (versions: CheckedVersion[]) => [...versions].sort((a, b) => b
 
 /** The versions worth offering, best first. When there is none, `problem` says what was wrong with them. */
 export async function drawProductPicture(
-  dresser: Dresser,
+  context: AppContext,
   order: ProductPictureOrder,
 ): Promise<{ candidates: Candidate[]; problem?: string }> {
   order.tell('Making the product picture');
-  let versions = await drawRound(dresser, order, { key: 'flat' });
+  let versions = await drawRound(context, order, { key: 'flat' });
   const best = bestFirst(versions)[0];
   // without a named mistake the next one would be no better, and it costs as much
   if (best && best.score < GOOD && best.mistakes.length) {
-    versions = [...versions, ...(await drawBetterOne(dresser, order, best.mistakes.slice(0, 5)))];
+    versions = [...versions, ...(await drawBetterOne(context, order, best.mistakes.slice(0, 5)))];
   }
   const candidates = bestFirst(versions)
     .filter(version => version.media)

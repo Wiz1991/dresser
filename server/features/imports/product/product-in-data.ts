@@ -1,7 +1,15 @@
 // The product that the schema.org data of a page describes: in the colour of this address, with the sizes and the stock of that colour.
-import { fibresIn } from '../../wardrobe/fabric-words.ts';
-import { isSize, tidySize } from '../../wardrobe/size-words.ts';
-import { isA, listOf, type PageNode, picturesIn, priceOf, stockOf, textOf } from './page-values.ts';
+import { parseFibres } from '../../wardrobe/fabric-words.ts';
+import { cleanSize, isSize } from '../../wardrobe/size-words.ts';
+import {
+  getPictureUrls,
+  getStock,
+  isA,
+  listOf,
+  type PageNode,
+  toPrice,
+  toText,
+} from './page-values.ts';
 import type { Product, Size } from './product-types.ts';
 
 /** What one source on a page says about the product. */
@@ -9,50 +17,50 @@ export type PageFacts = Partial<Product> & { about?: string };
 
 const MOST_PICTURES = 12;
 
-export function productInData(nodes: PageNode[], url: string): PageFacts | null {
+export function parseProductData(nodes: PageNode[], url: string): PageFacts | null {
   const products = nodes.filter(
     node =>
-      isA(node, /^(?:Product|ProductGroup|ProductModel|IndividualProduct)$/i) && textOf(node.name),
+      isA(node, /^(?:Product|ProductGroup|ProductModel|IndividualProduct)$/i) && toText(node.name),
   );
   if (!products.length) {
     return null;
   }
   const closeness = closenessTo(url);
   const base = mainProduct(products, closeness);
-  const variants = variantsOf(base, products);
+  const variants = getVariants(base, products);
   const closest = [...variants].sort((a, b) => closeness(b) - closeness(a))[0];
   /** the variant this address is about, when it says so */
   const shown = closest && closeness(closest) ? closest : undefined;
-  const colour = (shown && textOf(shown.color)) ?? textOf(base.color) ?? onlyColourOf(variants);
+  const colour = (shown && toText(shown.color)) ?? toText(base.color) ?? getOnlyColour(variants);
   const inColour = colour
-    ? variants.filter(variant => !textOf(variant.color) || textOf(variant.color) === colour)
+    ? variants.filter(variant => !toText(variant.color) || toText(variant.color) === colour)
     : variants;
 
-  const sizes = sizesOf(base, inColour);
+  const sizes = getSizes(base, inColour);
   const offers = [
     ...listOf(shown?.offers),
     ...listOf(base.offers),
     ...inColour.flatMap(variant => listOf(variant.offers)),
   ];
-  const available = offers.filter(offer => stockOf(offer));
-  const about = textOf(base.description);
+  const available = offers.filter(offer => getStock(offer));
+  const about = toText(base.description);
   return {
-    name: textOf(base.name),
-    brand: textOf(base.brand) ?? textOf(base.manufacturer) ?? textOf(closest?.brand),
+    name: toText(base.name),
+    brand: toText(base.brand) ?? toText(base.manufacturer) ?? toText(closest?.brand),
     colour,
-    ...paymentOf(available.length ? available : offers),
+    ...getPayment(available.length ? available : offers),
     sizes,
     inStock: isInStock(sizes, offers),
-    comp: fibresIn(`${materialOf([base, ...inColour])} `),
+    comp: parseFibres(`${getMaterial([base, ...inColour])} `),
     images: [
       ...new Set([
-        ...picturesIn(shown?.image, url),
-        ...picturesIn(base.image, url),
-        ...(listOf(base.image).length ? [] : picturesIn(closest?.image, url)),
+        ...getPictureUrls(shown?.image, url),
+        ...getPictureUrls(base.image, url),
+        ...(listOf(base.image).length ? [] : getPictureUrls(closest?.image, url)),
       ]),
     ].slice(0, MOST_PICTURES),
     code:
-      textOf(base.mpn) ?? textOf(base.productGroupID) ?? textOf(base.sku) ?? textOf(closest?.sku),
+      toText(base.mpn) ?? toText(base.productGroupID) ?? toText(base.sku) ?? toText(closest?.sku),
     ...(about && { about }),
   };
 }
@@ -64,11 +72,11 @@ function closenessTo(url: string): Closeness {
   const page = new URL(url);
   const flatUrl = url.replace(/\W/g, '');
   const hasNumberInUrl = (value: unknown) => {
-    const number = textOf(value)?.replace(/\W/g, '');
+    const number = toText(value)?.replace(/\W/g, '');
     return !!number && number.length > 5 && flatUrl.includes(number);
   };
   return node => {
-    for (const address of [textOf(node.url), textOf(listOf(node.offers)[0]?.url)]) {
+    for (const address of [toText(node.url), toText(listOf(node.offers)[0]?.url)]) {
       if (!address || !URL.canParse(address, url)) {
         continue;
       }
@@ -88,29 +96,29 @@ const mainProduct = (products: PageNode[], closeness: Closeness) =>
   )[0];
 
 /** Colours and sizes come as hasVariant, or as several products with one name. */
-function variantsOf(base: PageNode, products: PageNode[]) {
+function getVariants(base: PageNode, products: PageNode[]) {
   const listed = listOf<PageNode>(base.hasVariant);
   return listed.length
     ? listed.filter(variant => variant && typeof variant === 'object')
-    : products.filter(node => textOf(node.name) === textOf(base.name));
+    : products.filter(node => toText(node.name) === toText(base.name));
 }
 
-function onlyColourOf(variants: PageNode[]) {
-  const colours = new Set(variants.map(variant => textOf(variant.color)).filter(Boolean));
+function getOnlyColour(variants: PageNode[]) {
+  const colours = new Set(variants.map(variant => toText(variant.color)).filter(Boolean));
   return colours.size === 1 ? [...colours][0] : undefined;
 }
 
-function sizesOf(base: PageNode, variants: PageNode[]): Size[] {
+function getSizes(base: PageNode, variants: PageNode[]): Size[] {
   const sizes: Size[] = [];
   const add = (value: unknown, offer: any) => {
-    const text = textOf(value);
-    if (!text || text.length > 24 || sizes.some(({ size }) => size === tidySize(text))) {
+    const text = toText(value);
+    if (!text || text.length > 24 || sizes.some(({ size }) => size === cleanSize(text))) {
       return;
     }
-    const { price } = paymentOf(offer);
-    const inStock = stockOf(offer);
+    const { price } = getPayment(offer);
+    const inStock = getStock(offer);
     sizes.push({
-      size: tidySize(text),
+      size: cleanSize(text),
       ...(inStock !== undefined && { inStock }),
       ...(price && { price }),
     });
@@ -121,7 +129,7 @@ function sizesOf(base: PageNode, variants: PageNode[]): Size[] {
   if (!sizes.length) {
     const offers = listOf<any>(base.offers);
     for (const offer of [...offers, ...offers.flatMap(one => listOf<any>(one?.offers))]) {
-      const sizeAsName = isSize(textOf(offer?.name) ?? '') ? offer.name : undefined;
+      const sizeAsName = isSize(toText(offer?.name) ?? '') ? offer.name : undefined;
       add(offer?.itemOffered?.size ?? offer?.size ?? sizeAsName, offer);
     }
   }
@@ -130,7 +138,7 @@ function sizesOf(base: PageNode, variants: PageNode[]): Size[] {
 
 function isInStock(sizes: Size[], offers: any[]) {
   if (!sizes.length) {
-    return stockOf(offers.flatMap(offer => [offer, ...listOf<any>(offer?.offers)]));
+    return getStock(offers.flatMap(offer => [offer, ...listOf<any>(offer?.offers)]));
   }
   if (sizes.some(size => size.inStock)) {
     return true;
@@ -142,38 +150,38 @@ const OLD_PRICE = /strike|list|srp|msrp/i;
 const isOldPrice = (details: any) => OLD_PRICE.test(String(details?.priceType ?? ''));
 
 /** What the first offer with a price asks, and what it asked before. */
-function paymentOf(offers: any): { price?: number; currency?: string; was?: number } {
+function getPayment(offers: any): { price?: number; currency?: string; was?: number } {
   for (const offer of listOf(offers)) {
     const details = listOf(offer?.priceSpecification);
     const current = details.find(one => !isOldPrice(one)) ?? details[0];
     const price =
-      priceOf(offer?.price) ??
-      priceOf(offer?.lowPrice) ??
-      priceOf(current?.price) ??
-      paymentOf(offer?.offers).price;
+      toPrice(offer?.price) ??
+      toPrice(offer?.lowPrice) ??
+      toPrice(current?.price) ??
+      getPayment(offer?.offers).price;
     if (price) {
       return {
         price,
         currency:
-          textOf(offer.priceCurrency) ??
-          textOf(current?.priceCurrency) ??
-          paymentOf(offer?.offers).currency,
-        was: priceOf(details.find(isOldPrice)?.price),
+          toText(offer.priceCurrency) ??
+          toText(current?.priceCurrency) ??
+          getPayment(offer?.offers).currency,
+        was: toPrice(details.find(isOldPrice)?.price),
       };
     }
   }
   return {};
 }
 
-const materialOf = (nodes: PageNode[]) =>
+const getMaterial = (nodes: PageNode[]) =>
   nodes
     .flatMap(node => [
-      textOf(node.material),
+      toText(node.material),
       ...listOf(node.additionalProperty).map(property =>
         /material|composition|fabric|fibre|fiber|sk[łl]ad|materia[łl]|tkanina/i.test(
-          textOf(property?.name) ?? '',
+          toText(property?.name) ?? '',
         )
-          ? textOf(property.value)
+          ? toText(property.value)
           : undefined,
       ),
     ])

@@ -1,16 +1,16 @@
 // Trips: packing, leaving and coming back.
 
 import { z } from 'zod';
-import { dayOf } from '../../../domain/day/day.ts';
-import { withoutEmpty } from '../../../domain/day/patch.ts';
+import { getDay } from '../../../domain/day/day.ts';
+import { removeEmptyFields } from '../../../domain/day/patch.ts';
 import { changeTrip, deleteTrip } from '../../../domain/day/trips.ts';
-import type { Dresser } from '../../context.ts';
-import { id } from '../../database/store/id.ts';
-import { type ById, itemIds, number, occasion, text } from './input.ts';
+import type { AppContext } from '../../context.ts';
+import { createId } from '../../database/store/id.ts';
+import { type ById, itemIds, number, occasion, textField } from './input.ts';
 
 const tripPatch = z
   .object({
-    place: text(80).min(1),
+    place: textField(80).min(1),
     lat: number.nullable(),
     lon: number.nullable(),
     from: number,
@@ -27,19 +27,19 @@ const tripPatch = z
 const newTrip = tripPatch.required({ place: true, from: true, days: true });
 const SAID = { planned: 'Changed', away: 'Have a good trip', done: 'Welcome back' };
 
-export function addTripRoutes({ app, store }: Dresser) {
-  const day = dayOf(store);
+export function addTripRoutes({ app, store }: AppContext) {
+  const day = getDay(store);
 
   app.post('/api/trips', async request => {
     const fields = newTrip.parse(request.body);
     return store.change(
       () =>
-        store.put('trip', {
-          id: id('t'),
+        store.save('trip', {
+          id: createId('t'),
           acts: [],
           packed: [],
           state: 'planned',
-          ...withoutEmpty(fields),
+          ...removeEmptyFields(fields),
         }),
       'Trip added',
     );

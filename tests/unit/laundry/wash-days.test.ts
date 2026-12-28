@@ -1,6 +1,6 @@
 // On which day to wash, so that something is clean in time.
 import { describe, expect, it } from 'vitest';
-import { washOn } from '../../../domain/laundry/wash-time.ts';
+import { getWashStart } from '../../../domain/laundry/wash-time.ts';
 import { DAY, HOUR } from '../../../domain/time.ts';
 
 const [SUNDAY, MONDAY, TUESDAY, , THURSDAY, , SATURDAY] = [0, 1, 2, 3, 4, 5, 6];
@@ -21,7 +21,7 @@ const dayAndHour = (time?: number) => {
 
 describe('the day to wash', () => {
   it('is not advised to somebody who washes on any day', () => {
-    expect(washOn(FRIDAY_EVENING, MONDAY_MORNING)).toBeUndefined();
+    expect(getWashStart(FRIDAY_EVENING, MONDAY_MORNING)).toBeUndefined();
   });
 
   it.each([
@@ -30,7 +30,7 @@ describe('the day to wash', () => {
     ['Thursday morning', THURSDAY_MORNING, [TUESDAY, THURSDAY], TUESDAY],
     ['Tuesday next week', at(9, 12), [SUNDAY], SUNDAY],
   ])('is the last one that is early enough for %s', (_, deadline, washDays, expected) => {
-    expect(dayAndHour(washOn(deadline, MONDAY_MORNING, washDays))).toEqual([expected, 9]);
+    expect(dayAndHour(getWashStart(deadline, MONDAY_MORNING, washDays))).toEqual([expected, 9]);
   });
 
   it.each([
@@ -38,7 +38,7 @@ describe('the day to wash', () => {
     ['today is the last one', FRIDAY_EVENING, [MONDAY, SATURDAY]],
     ['it is late already', at(0, 18), [TUESDAY]],
   ])('is now when %s', (_, deadline, washDays) => {
-    expect(washOn(deadline, MONDAY_MORNING, washDays)).toBe(MONDAY_MORNING);
+    expect(getWashStart(deadline, MONDAY_MORNING, washDays)).toBe(MONDAY_MORNING);
   });
 
   it('is never later than the deadline, whatever the days', () => {
@@ -48,7 +48,7 @@ describe('the day to wash', () => {
         const washDays = EVERY_DAY.filter(day => (chosen >> day) & 1);
         const deadline = MONDAY_MORNING + hours * HOUR;
 
-        const day = washOn(deadline, MONDAY_MORNING, washDays)!;
+        const day = getWashStart(deadline, MONDAY_MORNING, washDays)!;
 
         expect(day).toBeGreaterThanOrEqual(MONDAY_MORNING);
         if (day > MONDAY_MORNING) {

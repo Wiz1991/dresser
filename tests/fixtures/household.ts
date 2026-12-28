@@ -2,8 +2,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Dresser } from '../../server/context.ts';
-import { pretend } from '../../server/current-user.ts';
+import type { AppContext } from '../../server/context.ts';
+import { setTestUser } from '../../server/current-user.ts';
 import { withEnv } from './environment.ts';
 import { type Client, clientWith, cookieIn } from './requests.ts';
 import { OWNER_EMAIL, signIn } from './session.ts';
@@ -28,7 +28,7 @@ const NOTHING_SET = {
 
 /** Starts the app without signing anybody in, which startDresser() always does. Call close() in afterEach. */
 export async function startHousehold() {
-  pretend();
+  setTestUser();
   const dir = mkdtempSync(join(tmpdir(), 'dresser-'));
   withEnv({
     ...NOTHING_SET,
@@ -39,9 +39,9 @@ export async function startHousehold() {
     GEOCODE_BASE_URL: 'http://127.0.0.1:9',
   });
   // loaded late, so that mocks and the environment of the test are in place
-  const { build } = await import('../../server/app.ts');
-  const start = () => build({ db: join(dir, 'dresser.db'), dir, quiet: true });
-  let server: Dresser | undefined = await start();
+  const { buildApp } = await import('../../server/app.ts');
+  const start = () => buildApp({ db: join(dir, 'dresser.db'), dir, quiet: true });
+  let server: AppContext | undefined = await start();
 
   const running = () => {
     if (!server) {

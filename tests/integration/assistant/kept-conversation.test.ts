@@ -2,7 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../../../domain/types.ts';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   chunksIn,
@@ -10,7 +10,7 @@ import {
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { TRAVEL_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { plansLisbon, WORDS_ABOUT_LISBON } from '../../fixtures/lisbon.ts';
@@ -29,8 +29,8 @@ beforeEach(async () => {
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   const { store } = dresser.server;
-  as('owner', () =>
-    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.put('item', garment))),
+  runAsUser('owner', () =>
+    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
 afterEach(() => dresser.close());
@@ -44,7 +44,7 @@ describe('The conversation', () => {
     await say('Lisbon');
 
     expect(await isBusy()).toBe(false);
-    const messages = await messagesOf(dresser);
+    const messages = await getMessages(dresser);
     expect(messages).toMatchObject([
       { role: 'user', parts: [{ type: 'text', text: 'Lisbon' }] },
       {
@@ -64,7 +64,7 @@ describe('The conversation', () => {
 
     expect((await dresser.delete('/api/chat')).status).toBe(200);
 
-    expect(await messagesOf(dresser)).toEqual([]);
+    expect(await getMessages(dresser)).toEqual([]);
   });
 
   it('does not grow for ever', async () => {
@@ -76,11 +76,11 @@ describe('The conversation', () => {
         parts: [{ type: 'text', text: 'x'.repeat(900) }],
       }),
     );
-    dresser.server.store.setKv('chat', { messages: longPast });
+    dresser.server.store.setValue('chat', { messages: longPast });
 
     await say('Lisbon');
 
-    const messages = await messagesOf(dresser);
+    const messages = await getMessages(dresser);
     expect(messages.length).toBeLessThanOrEqual(80);
     expect(messages[0].role).toBe('user');
     expect(JSON.stringify(messages.at(-1))).toContain(WORDS_ABOUT_LISBON);
@@ -132,9 +132,9 @@ describe('An answer that is still being made', () => {
 
     expect(chunksIn(await answer).at(-1)!.type).toBe('abort');
     expect(await isBusy()).toBe(false);
-    const kept = (await messagesOf(dresser)).at(-1)!;
-    expect(kept.role).toBe('assistant');
-    expect(JSON.stringify(kept).length).toBeLessThan(2500);
+    const stored = (await getMessages(dresser)).at(-1)!;
+    expect(stored.role).toBe('assistant');
+    expect(JSON.stringify(stored).length).toBeLessThan(2500);
   });
 });
 

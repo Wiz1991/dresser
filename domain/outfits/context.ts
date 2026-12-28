@@ -1,10 +1,10 @@
 // The question an outfit answers: for which style, when, in what weather, and for whom.
 
-import { OCC } from '../clothes/occasions.ts';
+import { OCCASION_INFO } from '../clothes/occasions.ts';
 import { type Person } from '../stylist/person.ts';
 import type { Occasion, Settings, WearLog, Weather } from '../types.ts';
 
-export interface Ctx extends Weather {
+export interface OutfitContext extends Weather {
   occ: Occasion;
   now: number;
   at?: number;
@@ -22,7 +22,8 @@ export interface Ctx extends Weather {
 }
 
 /** Clothing insulation wanted for a mostly outdoor, walking-pace day. `warm` is the personal offset learned from "cold / warm" taps. */
-export const cloFor = (temp: number, warm = 0) =>
+export const getNeededInsulation = (temp: number, warm = 0) =>
   Math.max(0.3, Math.min(2.2, 1.62 - temp * 0.056 + warm));
 
-export const styleWanted = (context: Ctx) => OCC[context.occ] ?? OCC.casual;
+export const getWantedStyle = (context: OutfitContext) =>
+  OCCASION_INFO[context.occ] ?? OCCASION_INFO.casual;

@@ -28,7 +28,7 @@ function describeDraft({ state, step, error }: Draft) {
 
 /** Something new. It is looked up in the background and waits for a look at it. */
 export function DraftCard({ id }: { id: string }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const draft = state.drafts.find(other => other.id === id);
   if (!draft) {
     return null;

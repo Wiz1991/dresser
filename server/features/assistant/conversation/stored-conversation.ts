@@ -1,14 +1,14 @@
 // The conversation of a person as it is kept in the store.
 
-import { Fail } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import type { ChatAsk, ChatDone, ChatMessage } from '../../../../domain/types.ts';
 import type { Store } from '../../../database/store/store.ts';
-import type { Deed } from '../actions/action.ts';
+import type { AssistantAction } from '../actions/action.ts';
 
 export interface Conversation {
   messages: ChatMessage[];
   /** What waits for a tap on a picture, by the id of the question. */
-  asks?: Record<string, Deed>;
+  asks?: Record<string, AssistantAction>;
 }
 
 const KEY = 'chat';
@@ -17,8 +17,8 @@ const MOST_MESSAGES = 80;
 const MOST_CHARACTERS = 120_000;
 
 export const loadConversation = (store: Store): Conversation =>
-  store.kv<Conversation>(KEY) ?? { messages: [] };
-export const clearConversation = (store: Store) => store.setKv(KEY, null);
+  store.getValue<Conversation>(KEY) ?? { messages: [] };
+export const clearConversation = (store: Store) => store.setValue(KEY, null);
 
 export function saveConversation(store: Store, { messages: all, asks }: Conversation) {
   const messages = newestMessages(all);
@@ -28,7 +28,7 @@ export function saveConversation(store: Store, { messages: all, asks }: Conversa
   }
   const open = openQuestions(messages);
   const openAsks = Object.entries(asks ?? {}).filter(([id]) => open.has(id));
-  store.setKv(KEY, {
+  store.setValue(KEY, {
     messages,
     ...(openAsks.length && { asks: Object.fromEntries(openAsks) }),
   });
@@ -52,7 +52,7 @@ function openQuestions(messages: ChatMessage[]): Set<string> {
 }
 
 /** What the talk is about when nobody says so: the last trip, event or single garment it had to do with that is still there. */
-export function lastTopic(store: Store, messages: ChatMessage[]): string | undefined {
+export function getLastTopic(store: Store, messages: ChatMessage[]): string | undefined {
   const parts = messages.slice(-12).flatMap(message => message.parts);
   for (const part of parts.reverse()) {
     if (part.type === 'data-card') {
@@ -85,5 +85,5 @@ export function findCard<Type extends keyof CardData>(
       }
     }
   }
-  throw new Fail(404, 'not_found', 'That is not here any more.');
+  throw new AppError(404, 'not_found', 'That is not here any more.');
 }

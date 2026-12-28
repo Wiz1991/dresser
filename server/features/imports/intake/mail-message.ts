@@ -2,13 +2,13 @@
 
 import { type ParsedMail, simpleParser } from 'mailparser';
 import { DAY } from '../../../../domain/time.ts';
-import type { Dresser } from '../../../context.ts';
-import { apart } from '../../../jobs/child-process.ts';
-import { isAway } from '../../../storage/storage.ts';
-import { understand } from '../order-model.ts';
-import { orderId } from '../order-number.ts';
+import type { AppContext } from '../../../context.ts';
+import { runInChildProcess } from '../../../jobs/child-process.ts';
+import { isStorageUnavailable } from '../../../storage/storage.ts';
+import { parseOrder } from '../order-model.ts';
+import { findOrderNumber } from '../order-number.ts';
 import { type Line, type Message, type Order } from '../order-types.ts';
-import { receiptLines } from './receipt-lines.ts';
+import { parseReceiptLines } from './receipt-lines.ts';
 
 const LONGEST_HTML = 3e6;
 const LONGEST_TEXT = 200_000;
@@ -33,8 +33,8 @@ export function toMessage(mail: ParsedMail): Message {
 }
 
 /** Pictures that travelled inside the message, saved for the lines that show them. Gives their media ids by what the lines call them. */
-export async function picturesInside(
-  dresser: Dresser,
+export async function saveInlinePictures(
+  context: AppContext,
   mail: ParsedMail,
   lines: Line[],
 ): Promise<Map<string, string>> {
@@ -48,9 +48,9 @@ export async function picturesInside(
       continue;
     }
     try {
-      saved.set(image, (await dresser.media.save(attachment.content, 'shop', { max: 2000 })).id);
+      saved.set(image, (await context.media.save(attachment.content, 'shop', { max: 2000 })).id);
     } catch (error) {
-      if (isAway(error)) {
+      if (isStorageUnavailable(error)) {
         throw error;
       }
       // else it was not a picture after all
@@ -60,11 +60,12 @@ export async function picturesInside(
 }
 
 /** The words in a PDF. Empty for a scan. */
-export const pdfText = (pdf: Buffer): Promise<string> => apart('pdf', new Uint8Array(pdf));
+export const getPdfText = (pdf: Buffer): Promise<string> =>
+  runInChildProcess('pdf', new Uint8Array(pdf));
 
 /** An order from a message, looking into an attached PDF when the message itself lists nothing. */
-export async function orderIn(dresser: Dresser, mail: ParsedMail): Promise<Order> {
-  const order = await understand(dresser, toMessage(mail));
+export async function readOrderFromMessage(context: AppContext, mail: ParsedMail): Promise<Order> {
+  const order = await parseOrder(context, toMessage(mail));
   if (order.kind !== 'order' || order.lines.length) {
     return order;
   }
@@ -72,11 +73,11 @@ export async function orderIn(dresser: Dresser, mail: ParsedMail): Promise<Order
     .filter(({ contentType, size }) => contentType === 'application/pdf' && size < LARGEST_PDF)
     .slice(0, MOST_PDFS);
   for (const pdf of pdfs) {
-    const text = await pdfText(pdf.content).catch(() => '');
-    const { currency } = dresser.store.settings();
-    const lines = text ? receiptLines(text, currency, order.shop) : [];
+    const text = await getPdfText(pdf.content).catch(() => '');
+    const { currency } = context.store.getSettings();
+    const lines = text ? parseReceiptLines(text, currency, order.shop) : [];
     if (lines.length) {
-      return { ...order, lines, id: order.id ?? orderId(text) };
+      return { ...order, lines, id: order.id ?? findOrderNumber(text) };
     }
   }
   return order;

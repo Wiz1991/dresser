@@ -1,6 +1,6 @@
 // The colours and pictures that a product lists in the data of a shop's own app.
-import { tidyColour } from './names.ts';
-import { fieldLike, listOf, type PageNode, picturesIn, textOf } from './page-values.ts';
+import { cleanColourName } from './names.ts';
+import { findField, getPictureUrls, listOf, type PageNode, toText } from './page-values.ts';
 
 interface ListedColour {
   name: string;
@@ -9,17 +9,17 @@ interface ListedColour {
 }
 
 /** The colours it is sold in, each with its own picture when the page lists them by colour code. */
-export const coloursOf = (product: PageNode, url: string): ListedColour[] =>
-  listOf<any>(product[fieldLike(product, /^colou?rs$/i) ?? '']).flatMap(colour => {
-    const name = textOf(colour?.name ?? colour?.displayName ?? colour?.label);
+export const getColours = (product: PageNode, url: string): ListedColour[] =>
+  listOf<any>(product[findField(product, /^colou?rs$/i) ?? '']).flatMap(colour => {
+    const name = toText(colour?.name ?? colour?.displayName ?? colour?.label);
     if (!name) {
       return [];
     }
     const codes = [colour?.displayCode, colour?.code, colour?.id].filter(Boolean).map(String);
     const image =
       pictureOfColour(product.images, codes, url) ??
-      picturesIn(colour.image ?? colour.mainImage, url)[0];
-    return [{ name: tidyColour(name), codes, image }];
+      getPictureUrls(colour.image ?? colour.mainImage, url)[0];
+    return [{ name: cleanColourName(name), codes, image }];
   });
 
 function pictureOfColour(images: any, codes: string[], url: string, depth = 0): string | undefined {
@@ -31,7 +31,7 @@ function pictureOfColour(images: any, codes: string[], url: string, depth = 0): 
     if (picture) {
       const address =
         typeof picture === 'string' ? picture : (picture.image ?? picture.url ?? picture.src);
-      const [found] = picturesIn(address, url);
+      const [found] = getPictureUrls(address, url);
       if (found && !/chip|swatch/i.test(found)) {
         return found;
       }
@@ -46,7 +46,7 @@ function pictureOfColour(images: any, codes: string[], url: string, depth = 0): 
 }
 
 /** The colour that the address names, or the only one there is. */
-export function colourOfAddress(colours: ListedColour[], url: string) {
+export function getColourFromUrl(colours: ListedColour[], url: string) {
   const asked = [...new URL(url).searchParams]
     .filter(([field]) => /colou?r/i.test(field))
     .map(([, value]) => value);
@@ -58,8 +58,8 @@ export function colourOfAddress(colours: ListedColour[], url: string) {
   );
 }
 
-export function picturesOf(product: PageNode, url: string) {
-  const field = fieldLike(product, /^(?:images?|media|gallery|pictures)$/i);
+export function getColourPictures(product: PageNode, url: string) {
+  const field = findField(product, /^(?:images?|media|gallery|pictures)$/i);
   if (!field) {
     return [];
   }
@@ -68,5 +68,5 @@ export function picturesOf(product: PageNode, url: string) {
       ? image
       : (image?.url ?? image?.src ?? image?.baseUrl ?? image?.image),
   );
-  return picturesIn(addresses, url);
+  return getPictureUrls(addresses, url);
 }

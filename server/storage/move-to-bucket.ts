@@ -5,18 +5,18 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import pMap from 'p-map';
-import { checksumOf, Disk, md5, openFile } from './disk.ts';
+import { createMd5, Disk, getChecksum, openFile } from './disk.ts';
 import { findMisplaced, type Misplaced } from './find-misplaced.ts';
 import type { S3 } from './s3.ts';
-import { bucketFrom } from './s3-settings.ts';
+import { readBucketSettings } from './s3-settings.ts';
 import {
-  Away,
-  byKey,
   type Checksum,
   type Content,
+  compareKeys,
   type Files,
-  isAway,
+  isStorageUnavailable,
   type Span,
+  StorageUnavailable,
 } from './storage.ts';
 
 // Whether a storage does what it says: one file that was sent, or all of it with a file for a try.
@@ -43,7 +43,7 @@ async function arrivedWhole(files: Files, key: string, sent: Checksum) {
 
 const assertWorks = (works: boolean, problem: string) => {
   if (!works) {
-    throw new Away(`The bucket does not work as it should: ${problem}`, problem);
+    throw new StorageUnavailable(`The bucket does not work as it should: ${problem}`, problem);
   }
 };
 async function readPart(files: Files, key: string, span: Span) {
@@ -72,7 +72,7 @@ async function check(files: Files) {
       'files cannot be listed',
     );
     await files.copy(key, copyKey);
-    const sent = { bytes: content.length, sum: md5(content) };
+    const sent = { bytes: content.length, sum: createMd5(content) };
     assertWorks(await arrivedWhole(files, copyKey, sent), 'files cannot be copied');
   } finally {
     await files.remove([key, copyKey]);
@@ -94,7 +94,7 @@ const nullWhenGone = (error: unknown) => {
   throw error;
 };
 
-export class Moving implements Files {
+export class MovingStorage implements Files {
   to: S3 | Disk;
   root: string;
   /** how far it is, for Settings */
@@ -184,7 +184,7 @@ export class Moving implements Files {
         found.set(file.key, file);
       }
     }
-    return [...found.values()].sort(byKey);
+    return [...found.values()].sort(compareKeys);
   }
   async copy(from: string, to: string) {
     const file = this.#left.get(from);
@@ -205,7 +205,7 @@ export class Moving implements Files {
   }
 
   /* ---- moving ---- */
-  async look() {
+  async checkRemaining() {
     this.#lookedAt = Date.now();
     const { files, waste } = await findMisplaced(this.root, this.to.kind === 'bucket');
     for (const file of files) {
@@ -218,7 +218,7 @@ export class Moving implements Files {
   }
 
   /** Moves everything that is left. A file that does not arrive as it was stays where it is, and the others go on. */
-  run(log?: Log): Promise<void> {
+  moveRemaining(log?: Log): Promise<void> {
     this.#running ??= this.#moveAll(log)
       .catch(error => this.#standStill(error, log))
       .finally(() => {
@@ -228,7 +228,7 @@ export class Moving implements Files {
   }
   async #moveAll(log?: Log) {
     if (!this.#left.size) {
-      await this.look();
+      await this.checkRemaining();
     }
     if (!this.#left.size && !this.#waste.length) {
       this.error = undefined;
@@ -249,7 +249,7 @@ export class Moving implements Files {
   }
   /** Gives the reason when a file did not arrive whole. Any other error stops it. */
   async #moveFiles() {
-    let damaged: Away | undefined;
+    let damaged: StorageUnavailable | undefined;
     const move = async (key: string) => {
       if (this.#isStopped) {
         return;
@@ -257,7 +257,7 @@ export class Moving implements Files {
       try {
         await this.#inLine(key, () => this.#moveOne(key));
       } catch (error) {
-        const isOnlyThisFile = isAway(error) && error.why === key;
+        const isOnlyThisFile = isStorageUnavailable(error) && error.why === key;
         if (!isOnlyThisFile) {
           throw error;
         }
@@ -272,14 +272,17 @@ export class Moving implements Files {
     if (!file) {
       return;
     }
-    const checksum = await checksumOf(file.path).catch(nullWhenGone);
+    const checksum = await getChecksum(file.path).catch(nullWhenGone);
     if (!checksum) {
       this.#left.delete(key);
       return;
     }
     await this.to.put(key, { file: file.path });
     if (!(await arrivedWhole(this.to, key, checksum))) {
-      throw new Away('A file did not arrive whole. It stays on this server for now', key);
+      throw new StorageUnavailable(
+        'A file did not arrive whole. It stays on this server for now',
+        key,
+      );
     }
     await this.#dropFromDisk(key);
   }
@@ -296,13 +299,15 @@ export class Moving implements Files {
     }
   }
   #standStill(error: unknown, log?: Log) {
-    this.error = isAway(error) ? error.message : 'A file cannot be moved. The log says why';
+    this.error = isStorageUnavailable(error)
+      ? error.message
+      : 'A file cannot be moved. The log says why';
     if (this.#isStopped) {
       return;
     }
     const details = {
       err: String((error as Error)?.message ?? error),
-      why: (error as Away)?.why,
+      why: (error as StorageUnavailable)?.why,
       left: this.#left.size,
     };
     log?.error(details, 'moving files stopped');
@@ -310,10 +315,10 @@ export class Moving implements Files {
 
   /** Now, and every minute while something is left. */
   start(log?: Log) {
-    void this.run(log);
+    void this.moveRemaining(log);
     this.#timer ??= setInterval(() => {
       if (this.#left.size || Date.now() - this.#lookedAt > HOUR) {
-        void this.run(log);
+        void this.moveRemaining(log);
       }
     }, MINUTE).unref();
   }
@@ -335,4 +340,4 @@ async function removeEmptyFolders(dir: string) {
 
 /** The bucket when one is set, else the data folder. Starts even when the bucket is out of reach. */
 export const openFiles = (dir: string, env?: Record<string, string | undefined>) =>
-  new Moving(bucketFrom(env) ?? new Disk(dir), dir).look();
+  new MovingStorage(readBucketSettings(env) ?? new Disk(dir), dir).checkRemaining();

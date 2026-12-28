@@ -32,7 +32,7 @@ const ClothesPicture = ({ item, width }: PictureProps) => (
 );
 
 function FitLine({ item }: { item: Item }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   return (
     <span className="block text-[13px] text-muted-foreground">
       {hasPhoto(item) ? describeFit(item, state).text : 'No photo, left out'}

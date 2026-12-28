@@ -1,7 +1,7 @@
 // The wash basket, and loads in the machine. The machines themselves are in modules/laundry.
 
 import { z } from 'zod';
-import { dayOf } from '../../../domain/day/day.ts';
+import { getDay } from '../../../domain/day/day.ts';
 import {
   emptyMachine,
   markClean,
@@ -10,7 +10,7 @@ import {
   startWash,
 } from '../../../domain/day/laundry.ts';
 import { STAIN_NAMES } from '../../../domain/laundry/stains.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { itemIds, number } from './input.ts';
 
@@ -28,8 +28,8 @@ const washStart = z.object({
   minutes: number.min(5).max(600).optional(),
 });
 
-export function addLaundryRoutes({ app, store }: Dresser) {
-  const day = dayOf(store);
+export function addLaundryRoutes({ app, store }: AppContext) {
+  const day = getDay(store);
 
   app.post('/api/laundry/basket', ALSO_TABLETS, async request => {
     const change = basketChange.parse(request.body);

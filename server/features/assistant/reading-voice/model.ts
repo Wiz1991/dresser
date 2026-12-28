@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import type { InferenceSession, Tensor } from 'onnxruntime-node';
-import { modelsDir } from '../../../paths.ts';
+import { getModelsDir } from '../../../paths.ts';
 
 /** The folder of scripts/fetch-models.ts. */
-const file = (name: string) => join(modelsDir(), 'supertonic', name);
+const file = (name: string) => join(getModelsDir(), 'supertonic', name);
 export const hasReadingVoice = () => existsSync(file('vector_estimator.onnx'));
 
 const LANGUAGES =
@@ -43,7 +43,7 @@ const SIGNS: [RegExp, string][] = [
 ];
 
 /** Written the way the model learned it. */
-export function prepare(text: string, language: string) {
+export function prepareText(text: string, language: string) {
   const plain = SIGNS.reduce((words, [sign, instead]) => words.replace(sign, instead), text)
     .trim()
     .normalize('NFKD');
@@ -87,7 +87,7 @@ export async function loadReadingVoice(): Promise<Say> {
   const style_dp = styleTensor(style.style_dp);
 
   return async (text, language) => {
-    const ids = [...prepare(text, language)]
+    const ids = [...prepareText(text, language)]
       .map(sign => places[sign.charCodeAt(0)] ?? -1)
       // signs it never learned
       .filter(place => place >= 0);

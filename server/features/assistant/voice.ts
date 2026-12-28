@@ -3,18 +3,19 @@ import { createGoogle } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { NoTranscriptGeneratedError, transcribe } from 'ai';
 import { detect } from 'tinyld/light';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { fetchHere } from '../../ai/connect.ts';
-import { isOutOfCredit, NOT_HERE, refusal, USED_UP } from '../../ai/failures.ts';
-import { access, own, voice } from '../../ai/services.ts';
-import type { Dresser } from '../../context.ts';
+import { getRefusal, isOutOfCredit, NOT_HERE, USED_UP } from '../../ai/failures.ts';
+import { getOwnServer, getServiceAccess, getVoiceService } from '../../ai/services.ts';
+import type { AppContext } from '../../context.ts';
 
 /** What browsers record. Judged by how the file begins, not by what it calls itself. */
-export function soundKind(b: Buffer): string | null {
+export function getAudioType(b: Buffer): string | null {
   if (b.length < 12) {
     return null;
   }
-  const at = (i: number, s: string) => b.subarray(i, i + s.length).toString('latin1') === s;
+  const at = (i: number, text: string) =>
+    b.subarray(i, i + text.length).toString('latin1') === text;
   return b.readUInt32BE(0) === 0x1a45dfa3
     ? 'audio/webm'
     : at(4, 'ftyp')
@@ -28,7 +29,7 @@ export function soundKind(b: Buffer): string | null {
             : null;
 }
 /** Brands and names from the wardrobe, so that "Uniqlo" is not heard as "you need low". The shortest and most common first; services take only so many. */
-function hints(r: Dresser): string[] {
+function hints(context: AppContext): string[] {
   const n = new Map<string, number>();
   const add = (t?: string) => {
     const x = t?.replace(/\s+/g, ' ').trim();
@@ -36,15 +37,15 @@ function hints(r: Dresser): string[] {
       n.set(x, (n.get(x) ?? 0) + 1);
     }
   };
-  for (const item of r.store.all('item')) {
+  for (const item of context.store.getAll('item')) {
     add(item.brand);
     add(item.name);
     item.calls?.forEach(add);
     item.labels?.says?.forEach(print => add(print.text));
   }
-  for (const t of r.store.all('trip')) {
-    if (t.state !== 'done') {
-      add(t.place);
+  for (const trip of context.store.getAll('trip')) {
+    if (trip.state !== 'done') {
+      add(trip.place);
     }
   }
   return [...n]
@@ -54,11 +55,11 @@ function hints(r: Dresser): string[] {
 }
 /** The model that listens, and how it is told which names to listen for. */
 function ear(
-  { from, model }: ReturnType<typeof voice>,
+  { from, model }: ReturnType<typeof getVoiceService>,
   words: string[],
 ): Pick<Parameters<typeof transcribe>[0], 'model' | 'providerOptions'> {
   if (from === 'gemini') {
-    const google = createGoogle(access('gemini'));
+    const google = createGoogle(getServiceAccess('gemini'));
     return {
       model: google.transcription(model!),
       providerOptions: { google: { customVocabulary: words, mode: 'SMART' } },
@@ -67,9 +68,11 @@ function ear(
   if (from === 'openrouter') {
     return { model: routed(words).transcription(model!) };
   }
-  const home = from === 'other' && own();
+  const home = from === 'other' && getOwnServer();
   const openai = createOpenAI(
-    home ? { apiKey: home.key ?? 'none', baseURL: home.url, fetch: fetchHere } : access('openai'),
+    home
+      ? { apiKey: home.key ?? 'none', baseURL: home.url, fetch: fetchHere }
+      : getServiceAccess('openai'),
   );
   // the older models take their hints as a sentence
   const prompt = `Somebody talks about their clothes: ${words.slice(0, 40).join(', ')}.`;
@@ -81,7 +84,7 @@ function ear(
 /** OpenRouter takes recordings the way OpenAI does. Only the names go in a field of its own. Which place runs the model cannot be said with an upload, and one that takes no names answers 400: https://openrouter.ai/docs/guides/overview/multimodal/stt */
 const routed = (words: string[]) =>
   createOpenAI({
-    ...access('openrouter'),
+    ...getServiceAccess('openrouter'),
     fetch: (address, options) => {
       const form = options?.body;
       if (form instanceof FormData && words.length) {
@@ -94,7 +97,7 @@ const routed = (words: string[]) =>
   });
 
 /** Which of these languages it was, so that the answer is read out by the right voice. A few words are too little to tell among all there are. */
-function languageOf(text: string, spokenHere: string[]): string {
+function getLanguage(text: string, spokenHere: string[]): string {
   const only = [...new Set([...spokenHere.map(tag => tag.split('-')[0].toLowerCase()), 'en'])];
   return (only.length > 1 && detect(text, { only })) || only[0];
 }
@@ -106,13 +109,17 @@ export interface Heard {
 }
 
 /** The words that were spoken. `languages`: those the browser of the person asks for, first to last. */
-export async function hear(r: Dresser, sound: Buffer, languages: string[]): Promise<Heard> {
-  const chosen = voice();
+export async function transcribeSpeech(
+  context: AppContext,
+  sound: Buffer,
+  languages: string[],
+): Promise<Heard> {
+  const chosen = getVoiceService();
   if (!chosen.model) {
-    throw new Fail(409, 'no_ai', NOT_HERE);
+    throw new AppError(409, 'no_ai', NOT_HERE);
   }
-  if (!soundKind(sound)) {
-    throw new Fail(400, 'sound', 'That recording cannot be read.');
+  if (!getAudioType(sound)) {
+    throw new AppError(400, 'sound', 'That recording cannot be read.');
   }
   const abortSignal = AbortSignal.timeout(40_000);
   const listen = (words: string[]) =>
@@ -123,26 +130,26 @@ export async function hear(r: Dresser, sound: Buffer, languages: string[]): Prom
       abortSignal,
     });
   try {
-    const said = await listen(hints(r)).catch(error => {
+    const said = await listen(hints(context)).catch(error => {
       // not every model takes the names: rather without them than not at all
-      const isRefused = [400, 404, 422].includes(refusal(error)?.status ?? 0);
+      const isRefused = [400, 404, 422].includes(getRefusal(error)?.status ?? 0);
       if (chosen.from === 'openrouter' && isRefused) {
         return listen([]);
       }
       throw error;
     });
-    r.log.info({ what: 'voice', from: chosen.from, model: chosen.model }, 'ai');
+    context.log.info({ what: 'voice', from: chosen.from, model: chosen.model }, 'ai');
     const text = said.text.replace(/\s+/g, ' ').trim().slice(0, 2000);
     // not every service says it, and some write it out
     const language = /^[a-z]{2}$/.test(said.language ?? '') ? said.language : undefined;
-    return { text, language: language ?? languageOf(text, languages) };
+    return { text, language: language ?? getLanguage(text, languages) };
   } catch (error) {
     if (NoTranscriptGeneratedError.isInstance(error)) {
       return { text: '' };
     }
-    const refused = refusal(error);
+    const refused = getRefusal(error);
     const isUsedUp = !!refused && isOutOfCredit(refused);
-    r.log.error(
+    context.log.error(
       {
         from: chosen.from,
         model: chosen.model,
@@ -153,10 +160,10 @@ export async function hear(r: Dresser, sound: Buffer, languages: string[]): Prom
       'speech',
     );
     if (isUsedUp) {
-      throw new Fail(402, 'ai_used_up', USED_UP);
+      throw new AppError(402, 'ai_used_up', USED_UP);
     }
     throw refused && [400, 415, 422].includes(refused.status)
-      ? new Fail(422, 'unreadable', 'That could not be understood. Try again.')
-      : new Fail(502, 'ai_down', 'Speaking does not work right now. Type it instead.');
+      ? new AppError(422, 'unreadable', 'That could not be understood. Try again.')
+      : new AppError(502, 'ai_down', 'Speaking does not work right now. Type it instead.');
   }
 }

@@ -1,6 +1,6 @@
-import { dryWhen } from '../../../../domain/laundry/availability.ts';
-import { forYou, styling } from '../../../../domain/outfits/advice.ts';
-import { outfitName, pieces } from '../../../../domain/outfits/outfit.ts';
+import { formatDryTime } from '../../../../domain/laundry/availability.ts';
+import { getOutfitReason, getStylingTips } from '../../../../domain/outfits/advice.ts';
+import { getOutfitName, getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { AddTile, OutfitGrid, OutfitTile } from '../../components/stage/OutfitTiles.tsx';
 import { StageMessage } from '../../components/stage/StageMessage.tsx';
@@ -10,16 +10,16 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { describeGarment } from '../../lib/garment.ts';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { statusText, wornNote } from '../../lib/words.ts';
+import { getStatusText, getWornNote } from '../../lib/words.ts';
 import { explainNothing } from './no-outfit-message.ts';
 import { type Suggestion } from './suggestion.ts';
 import type { Today, View } from './use-today.ts';
 
 /** Why there is no outfit, and the way to where that can be changed. */
 function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { title, drawing, toWash, link } = explainNothing(state, suggestion, at =>
-    dryWhen(at, state.now),
+    formatDryTime(at, state.now),
   );
   if (toWash?.length) {
     return (
@@ -62,7 +62,7 @@ export function TodayClothes({ today }: ClothesProps) {
 }
 
 function WornClothes({ today }: ClothesProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { did } = today.outside!;
   return (
     <OutfitGrid>
@@ -75,7 +75,7 @@ function WornClothes({ today }: ClothesProps) {
             count={today.worn.length}
             index={index}
             isFaded={isDealtWith}
-            note={isDealtWith ? describeGarment(item, state) : wornNote(item, state)}
+            note={isDealtWith ? describeGarment(item, state) : getWornNote(item, state)}
             isOpen={today.isChanging(item)}
             onOpen={isDealtWith ? undefined : () => today.openSwap(item)}
           />
@@ -86,7 +86,7 @@ function WornClothes({ today }: ClothesProps) {
 }
 
 function HomeClothes({ today }: ClothesProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { items, on } = today.atHome;
   if (!items.length) {
     return (
@@ -108,7 +108,7 @@ function HomeClothes({ today }: ClothesProps) {
           count={items.length}
           index={index}
           isFaded={isOff(item)}
-          note={isOff(item) ? describeGarment(item, state) : wornNote(item, state)}
+          note={isOff(item) ? describeGarment(item, state) : getWornNote(item, state)}
           isOpen={today.isChanging(item)}
           onOpen={() => today.openHomePiece(item)}
         />
@@ -119,16 +119,18 @@ function HomeClothes({ today }: ClothesProps) {
 }
 
 function SuggestedClothes({ today }: ClothesProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { outfit, suggestion } = today;
   if (!outfit) {
     return <NothingToWear suggestion={suggestion} />;
   }
   const { needs, context } = suggestion;
-  const items = pieces(outfit);
-  const tips = [forYou(outfit, context), styling(outfit, context)[0]].filter(tip => !!tip);
+  const items = getPieces(outfit);
+  const tips = [getOutfitReason(outfit, context), getStylingTips(outfit, context)[0]].filter(
+    tip => !!tip,
+  );
   return (
-    <div role="region" aria-label={outfitName(outfit)}>
+    <div role="region" aria-label={getOutfitName(outfit)}>
       <OutfitGrid>
         {items.map((item, index) => (
           <OutfitTile
@@ -137,7 +139,9 @@ function SuggestedClothes({ today }: ClothesProps) {
             count={items.length}
             index={index}
             isFaded={needs.includes(item)}
-            note={needs.includes(item) ? statusText(item, state.settings) : wornNote(item, state)}
+            note={
+              needs.includes(item) ? getStatusText(item, state.settings) : getWornNote(item, state)
+            }
             isOpen={today.isChanging(item)}
             onOpen={() => today.openSwap(item)}
           />

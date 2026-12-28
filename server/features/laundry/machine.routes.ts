@@ -1,13 +1,24 @@
 // The washing machine: setting it up from a photo or a model number, and correcting what was read. With `?of=dryer` every route is about the dryer beside it.
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
-import { ask } from '../../ai/ask.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { askAI } from '../../ai/ask.ts';
 import { hasAI, hasSearch } from '../../ai/language.ts';
-import type { Dresser, Module } from '../../context.ts';
-import { unnotify } from '../notifications/notifications.ts';
-import { CALLED, machine as current, FABRICS, putMachine, type Which } from './machine.ts';
-import { noMachine, SLOW_ROUTE, whichOf } from './machine-query.ts';
-import { cancelReading, emptyMachine, handleReadings, startReading } from './machine-readings.ts';
+import type { AppContext, FeatureModule } from '../../context.ts';
+import { removeNotice } from '../notifications/notifications.ts';
+import {
+  CALLED,
+  getMachine as current,
+  FABRICS,
+  type MachineKind,
+  saveMachine,
+} from './machine.ts';
+import { createNoMachineError, getMachineKind, SLOW_ROUTE } from './machine-query.ts';
+import {
+  cancelReading,
+  createEmptyMachine,
+  handleReadings,
+  startReading,
+} from './machine-readings.ts';
 import { manualRoutes } from './manual.routes.ts';
 import { sharedMachineRoutes } from './shared-machines.routes.ts';
 
@@ -17,29 +28,33 @@ const Plate = z.object({
   kg: z.number().nullable(),
   washer: z.boolean(),
 });
-const rules = (of: Which) =>
-  `The photos show a ${CALLED[of]} or its type plate. Give the brand and the exact model number as printed.
+const rules = (machineKind: MachineKind) =>
+  `The photos show a ${CALLED[machineKind]} or its type plate. Give the brand and the exact model number as printed.
 - The plate is usually inside the door or on its frame. The model may be called Model, Mod., Type, E-Nr., PNC or Art. No. Take the one a shop would use, such as WX840-T2, not the serial number (S/N, FD).
 - kg: the largest load, when it is printed.
-- washer: false when this is not a ${of === 'dryer' ? 'tumble dryer' : 'washing machine or washer-dryer'}.
+- washer: false when this is not a ${machineKind === 'dryer' ? 'tumble dryer' : 'washing machine or washer-dryer'}.
 - null for whatever cannot be read. One wrong character finds the wrong manual, so do not guess.`;
 
 /** Brand and model from a photo of the type plate or the front. */
-async function identify(r: Dresser, photos: Buffer[], of: Which = 'machine') {
-  const a = await ask(r, {
+async function identify(
+  context: AppContext,
+  photos: Buffer[],
+  machineKind: MachineKind = 'machine',
+) {
+  const a = await askAI(context, {
     what: 'identify-machine',
     job: 'think',
     effort: 'low',
-    system: rules(of),
+    system: rules(machineKind),
     images: photos,
     text: 'Which machine is this?',
     schema: Plate,
   });
   if (!a.washer && !a.model) {
-    throw new Fail(422, 'no_machine', `No ${CALLED[of]} in this photo`);
+    throw new AppError(422, 'no_machine', `No ${CALLED[machineKind]} in this photo`);
   }
   if (!a.model) {
-    throw new Fail(422, 'no_model', 'No model number in this photo');
+    throw new AppError(422, 'no_model', 'No model number in this photo');
   }
   return {
     brand: a.brand ?? '',
@@ -82,16 +97,16 @@ const NewMachine = z.object({
   kg: Amount.min(1).max(30).optional(),
 });
 
-export const machine: Module = dresser => {
-  const { app, store } = dresser;
-  handleReadings(dresser);
-  sharedMachineRoutes(dresser);
-  manualRoutes(dresser);
+export const machineRoutes: FeatureModule = context => {
+  const { app, store } = context;
+  handleReadings(context);
+  sharedMachineRoutes(context);
+  manualRoutes(context);
 
   /** Brand and model from photos of the plate. Nothing is saved: the person sees it first. */
   app.post('/api/machine/photo', SLOW_ROUTE, async request => {
     if (!hasAI()) {
-      throw new Fail(409, 'no_ai', 'Photos cannot be read on this server. Type the model.');
+      throw new AppError(409, 'no_ai', 'Photos cannot be read on this server. Type the model.');
     }
     const photos: Buffer[] = [];
     for await (const part of request.parts()) {
@@ -100,16 +115,16 @@ export const machine: Module = dresser => {
       }
     }
     if (!photos.length) {
-      throw new Fail(400, 'no_file', 'Choose a photo first');
+      throw new AppError(400, 'no_file', 'Choose a photo first');
     }
-    return { data: await identify(dresser, photos.slice(0, 4), whichOf(request)) };
+    return { data: await identify(context, photos.slice(0, 4), getMachineKind(request)) };
   });
 
   /** Save brand and model. With a key the manual is looked for at once; without one the programmes are typed in. */
   app.post('/api/machine', SLOW_ROUTE, async request => {
     const chosen = NewMachine.parse(request.body);
-    const which = whichOf(request);
-    const before = current(dresser, which);
+    const which = getMachineKind(request);
+    const before = current(context, which);
     const isSameModel = before?.model.toLowerCase() === chosen.model.toLowerCase();
     const changes = {
       ...chosen,
@@ -127,11 +142,11 @@ export const machine: Module = dresser => {
       }),
     };
     if (hasSearch()) {
-      return startReading(dresser, which, { from: 'find' }, changes);
+      return startReading(context, which, { from: 'find' }, changes);
     }
     return store.change(() => {
-      putMachine(dresser, which, {
-        ...emptyMachine(),
+      saveMachine(context, which, {
+        ...createEmptyMachine(),
         ...before,
         ...changes,
         state: 'ready',
@@ -139,25 +154,25 @@ export const machine: Module = dresser => {
         step: undefined,
         at: Date.now(),
       });
-      return current(dresser, which);
+      return current(context, which);
     }, 'Machine saved');
   });
 
   app.patch('/api/machine', async request => {
     const edited = EditedMachine.parse(request.body);
-    const which = whichOf(request);
-    const before = current(dresser, which);
+    const which = getMachineKind(request);
+    const before = current(context, which);
     if (!before) {
-      throw noMachine();
+      throw createNoMachineError();
     }
     if (before.state === 'working') {
-      throw new Fail(409, 'busy', 'The manual is still being read');
+      throw new AppError(409, 'busy', 'The manual is still being read');
     }
     /** Null clears it, and left out it stays. */
     const amountAfter = (field: 'kg' | 'dryKg') =>
       edited[field] === null ? undefined : (edited[field] ?? before[field]);
     return store.change(() => {
-      putMachine(dresser, which, {
+      saveMachine(context, which, {
         ...before,
         ...edited,
         sample: undefined,
@@ -166,37 +181,37 @@ export const machine: Module = dresser => {
         state: 'ready',
         error: undefined,
       });
-      return current(dresser, which);
+      return current(context, which);
     }, 'Saved');
   });
 
   /** Stop reading and keep what was there. */
   app.post('/api/machine/stop', async request => {
-    const which = whichOf(request);
-    const before = current(dresser, which);
+    const which = getMachineKind(request);
+    const before = current(context, which);
     if (!before) {
-      throw noMachine();
+      throw createNoMachineError();
     }
     return store.change(() => {
-      cancelReading(dresser, which);
-      store.setKv(which, {
+      cancelReading(context, which);
+      store.setValue(which, {
         ...before,
         at: Date.now(),
         state: 'ready',
         step: undefined,
         error: undefined,
       });
-      return current(dresser, which);
+      return current(context, which);
     });
   });
 
   /** Take the machine away. */
   app.delete('/api/machine', async request => {
-    const which = whichOf(request);
-    unnotify(dresser, which);
+    const which = getMachineKind(request);
+    removeNotice(context, which);
     return store.change(() => {
-      cancelReading(dresser, which);
-      store.setKv(which, null);
+      cancelReading(context, which);
+      store.setValue(which, null);
     }, 'Machine removed');
   });
 };

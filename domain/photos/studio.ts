@@ -8,5 +8,5 @@ export type StudioPose = (typeof STUDIO_POSES)[number];
 /** It is made, paid for and picked up again like a try-on, only without clothes. */
 export const isStudioPhoto = (tryOn: TryOn) => !tryOn.deal && !tryOn.ids.length;
 
-export const chosenStudioPhoto = (photos: BodyPhoto[]): BodyPhoto | undefined =>
+export const getChosenStudioPhoto = (photos: BodyPhoto[]): BodyPhoto | undefined =>
   photos.find(photo => photo.kind === 'studio');

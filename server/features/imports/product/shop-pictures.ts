@@ -1,9 +1,9 @@
 // Pictures of shops: which addresses are worth a download, and which picture of several shows a garment best.
 
 import sharp from 'sharp';
-import type { Dresser } from '../../../context.ts';
+import type { AppContext } from '../../../context.ts';
 import { safeFetch } from '../../../http/safe-fetch.ts';
-import { isAway } from '../../../storage/storage.ts';
+import { isStorageUnavailable } from '../../../storage/storage.ts';
 import { isSkin } from '../analyse-picture.ts';
 
 const MOST_PIXELS = 80e6;
@@ -13,7 +13,7 @@ const MOST_DOWNLOADS = 6;
 const JUNK =
   /(?:^|[/_.-])(?:pixel|track(?:ing|er)?|beacon|open|spacer|blank|transparent|logo|logos|icon|icons|sprite|badge|social|facebook|instagram|twitter|tiktok|youtube|pinterest|app-?store|google-?play|banner|header|footer|visa|mastercard|paypal|klarna)(?:[/_.-]|$)|1x1|\.gif(?:\?|$)|\.svg(?:\?|$)/i;
 
-export function looksLikePicture(address: string) {
+export function isPictureUrl(address: string) {
   if (!URL.canParse(address)) {
     return false;
   }
@@ -22,7 +22,7 @@ export function looksLikePicture(address: string) {
 }
 
 /** The same picture asked for in a useful size, then as it was given. */
-export function largerAddresses(address: string): string[] {
+export function getLargerPictureUrls(address: string): string[] {
   const url = new URL(address);
   if (url.hostname === 'images.asos-media.com' && !url.search) {
     return [`${url.href}?$n_1280w$&wid=1125&fit=constrain`, address];
@@ -53,7 +53,7 @@ export function largerAddresses(address: string): string[] {
 
 /** Null when none of its addresses gives a real picture. `shortest`: what its shorter side must have, in pixels. */
 export async function downloadPicture(address: string, shortest: number): Promise<Buffer | null> {
-  for (const larger of largerAddresses(address)) {
+  for (const larger of getLargerPictureUrls(address)) {
     try {
       const { status, body } = await safeFetch(larger, {
         accept: 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.5',
@@ -87,8 +87,8 @@ async function isSpacer(picture: Buffer) {
 }
 
 /** Downloads the best garment picture from a list and stores it. Returns its media id, or null when none is a real picture. */
-export async function shopPicture(
-  dresser: Dresser,
+export async function downloadShopPicture(
+  context: AppContext,
   addresses: string[],
   options: {
     /** shortest side in pixels */
@@ -96,9 +96,9 @@ export async function shopPicture(
     max?: number;
   } = {},
 ): Promise<string | null> {
-  const wanted = [...new Set(addresses)].filter(looksLikePicture).slice(0, MOST_DOWNLOADS);
+  const requested = [...new Set(addresses)].filter(isPictureUrl).slice(0, MOST_DOWNLOADS);
   const downloads = await Promise.all(
-    wanted.map(address => downloadPicture(address, options.min ?? 120)),
+    requested.map(address => downloadPicture(address, options.min ?? 120)),
   );
   const pictures = downloads.filter(picture => !!picture);
   if (!pictures.length) {
@@ -106,16 +106,16 @@ export async function shopPicture(
   }
   const scored = await Promise.all(
     pictures.map(async (picture, i) => {
-      const plainness = await plainnessOf(picture).catch(() => -9);
+      const plainness = await getPlainness(picture).catch(() => -9);
       // the shop's own order breaks ties
       return { picture, score: plainness - i * 0.04 };
     }),
   );
   const [best] = scored.sort((a, b) => b.score - a.score);
   try {
-    return (await dresser.media.save(best.picture, 'shop', { max: options.max ?? 2000 })).id;
+    return (await context.media.save(best.picture, 'shop', { max: options.max ?? 2000 })).id;
   } catch (error) {
-    if (isAway(error)) {
+    if (isStorageUnavailable(error)) {
       throw error;
     }
     return null;
@@ -129,7 +129,7 @@ const HEIGHT = 60;
 const TOP = 26;
 
 /** How much of a picture is skin, and how even its edge is: a garment alone on a plain ground is worth more than a model shot. */
-async function plainnessOf(picture: Buffer) {
+async function getPlainness(picture: Buffer) {
   const pixels = await sharp(picture, { limitInputPixels: MOST_PIXELS })
     .flatten({ background: '#fff' })
     .resize(WIDTH, HEIGHT, { fit: 'fill' })
@@ -151,11 +151,11 @@ async function plainnessOf(picture: Buffer) {
       }
     }
   }
-  const unevenness = edge.reduce((sum, values) => sum + deviationOf(values), 0) / 3;
+  const unevenness = edge.reduce((sum, values) => sum + getDeviation(values), 0) / 3;
   return -(skin / (WIDTH * TOP)) * 4 - unevenness / 40;
 }
 
-function deviationOf(values: number[]) {
+function getDeviation(values: number[]) {
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const squares = values.reduce((sum, value) => sum + (value - mean) ** 2, 0);
   return Math.sqrt(squares / values.length);

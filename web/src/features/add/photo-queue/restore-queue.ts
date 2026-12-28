@@ -12,13 +12,13 @@ import {
 import { findGarment, listGarments, setGarments, wasRemoved } from './garment-list.ts';
 import {
   findFreeSlot,
-  kindOf,
+  getShotKind,
   listPhotos,
   listSlots,
   type QueuedGarment,
   type QueuedPhoto,
 } from './queue-types.ts';
-import { forgetFailures, sendWaiting } from './send-photos.ts';
+import { clearFailures, sendWaiting } from './send-photos.ts';
 import { checkLater } from './take-photos.ts';
 
 const QUEUE_LOCK = 'dresser-queue';
@@ -111,7 +111,7 @@ async function restoreGarment(garment: QueuedGarment) {
   for (const slot of listSlots(restored)) {
     const photo = shots[slot];
     if (photo?.state === 'checking') {
-      checkLater(garment.id, kindOf(slot), photo.id);
+      checkLater(garment.id, getShotKind(slot), photo.id);
     }
   }
 }
@@ -120,7 +120,7 @@ async function loadShots(garment: QueuedGarment) {
   const shots: QueuedGarment['shots'] = {};
   for (const slot of listSlots(garment)) {
     const restored = await loadPhoto(garment.shots[slot]!);
-    const free = restored && findFreeSlot({ shots }, kindOf(slot));
+    const free = restored && findFreeSlot({ shots }, getShotKind(slot));
     if (free) {
       shots[free] = restored;
     }
@@ -161,7 +161,7 @@ function keepRestoring() {
   // again shortly after: on a reload the old page may let go a moment late
   setTimeout(restore, SECOND_TRY);
   addEventListener('online', () => {
-    forgetFailures();
+    clearFailures();
     sendWaiting();
   });
   document.addEventListener('visibilitychange', () => {

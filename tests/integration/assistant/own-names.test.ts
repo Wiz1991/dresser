@@ -1,7 +1,7 @@
 // "I call it my concert shirt": the name goes on the garment, only when the person said it, and the garment is found by it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { find } from '../../../domain/clothes/find-items.ts';
-import { as } from '../../../server/current-user.ts';
+import { findItems } from '../../../domain/clothes/find-items.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -19,12 +19,12 @@ beforeEach(async () => {
   withEnv({ ...ai.env, ANTHROPIC_API_KEY: 'fake' });
   ai.calls.length = 0;
   dresser = await startDresser({ modules: ['chat'] });
-  as('owner', () => {
-    dresser.server.store.put(
+  runAsUser('owner', () => {
+    dresser.server.store.save(
       'item',
       anItem({ id: 'band', type: 'tee', name: 'Band tee', colour: 'Black', hex: '#222222' }),
     );
-    dresser.server.store.put('item', anItem({ id: 'plain', type: 'shirt', name: 'Oxford shirt' }));
+    dresser.server.store.save('item', anItem({ id: 'plain', type: 'shirt', name: 'Oxford shirt' }));
   });
 });
 afterEach(() => dresser.close());
@@ -37,13 +37,13 @@ const changeBandTee = (message: string, change: object, words = ['black band tee
           use: [
             {
               name: 'change_clothes',
-              input: { pieces: words.map(w => ({ words: w })), ...change },
+              input: { pieces: words.map(word => ({ words: word })), ...change },
             },
           ],
         };
   return say(dresser, message);
 };
-const callsOf = async (id: string) => (await dresser.item(id)).calls ?? [];
+const getCalls = async (id: string) => (await dresser.item(id)).calls ?? [];
 
 describe('A name of their own', () => {
   it('is saved on the garment, which is then found by it', async () => {
@@ -52,8 +52,8 @@ describe('A name of their own', () => {
     });
 
     const { items } = await dresser.state();
-    expect(await callsOf('band')).toEqual(['my concert shirt']);
-    expect(find('my concert shirt', items)).toMatchObject({
+    expect(await getCalls('band')).toEqual(['my concert shirt']);
+    expect(findItems('my concert shirt', items)).toMatchObject({
       sure: true,
       hits: [{ item: { id: 'band' } }],
     });
@@ -64,7 +64,7 @@ describe('A name of their own', () => {
 
     await changeBandTee('I call it My Concert Shirt', { they_call_it: 'My Concert Shirt' });
 
-    expect(await callsOf('band')).toEqual(['My Concert Shirt']);
+    expect(await getCalls('band')).toEqual(['My Concert Shirt']);
   });
 
   it('can be undone and taken away again', async () => {
@@ -72,20 +72,20 @@ describe('A name of their own', () => {
       they_call_it: 'my concert shirt',
     });
     await dresser.post('/api/chat/undo', { done: first.done!.id });
-    const afterUndo = await callsOf('band');
+    const afterUndo = await getCalls('band');
     await changeBandTee('I call it my rave shirt', { they_call_it: 'my rave shirt' });
 
     await changeBandTee('do not call it my rave shirt', { no_longer_called: 'my rave shirt' });
 
     expect(afterUndo).toEqual([]);
-    expect(await callsOf('band')).toEqual([]);
+    expect(await getCalls('band')).toEqual([]);
   });
 
   it('is refused when the person did not say it', async () => {
     await changeBandTee('what is the black band tee made of', { they_call_it: 'lucky charm' });
 
     expect(ai.calls.at(-1)!.results[0].output.error).toMatch(/did not call it that/);
-    expect(await callsOf('band')).toEqual([]);
+    expect(await getCalls('band')).toEqual([]);
   });
 
   it('belongs to one garment only', async () => {
@@ -94,7 +94,7 @@ describe('A name of their own', () => {
       'oxford shirt',
     ]);
 
-    expect(await callsOf('band')).toEqual([]);
-    expect(await callsOf('plain')).toEqual([]);
+    expect(await getCalls('band')).toEqual([]);
+    expect(await getCalls('plain')).toEqual([]);
   });
 });

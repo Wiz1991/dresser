@@ -1,9 +1,9 @@
 // Outfits somebody saved, and the ones they passed over.
 
 import { z } from 'zod';
-import { dayOf } from '../../../domain/day/day.ts';
+import { getDay } from '../../../domain/day/day.ts';
 import { changeOutfit, saveOutfit } from '../../../domain/day/outfits.ts';
-import type { Module } from '../../context.ts';
+import type { FeatureModule } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 
 const itemIds = z.array(z.string()).max(12);
@@ -13,8 +13,8 @@ const savedOutfit = z.object({
 });
 type ById = { Params: { id: string } };
 
-export const outfits: Module = ({ app, store }) => {
-  const day = dayOf(store);
+export const outfitRoutes: FeatureModule = ({ app, store }) => {
+  const day = getDay(store);
 
   app.post('/api/outfits', async request => {
     const outfit = savedOutfit.parse(request.body);
@@ -26,8 +26,8 @@ export const outfits: Module = ({ app, store }) => {
   });
   app.delete<ById>('/api/outfits/:id', async request =>
     store.change(() => {
-      const outfit = store.need('outfit', request.params.id);
-      store.del('outfit', outfit.id);
+      const outfit = store.getOrFail('outfit', request.params.id);
+      store.delete('outfit', outfit.id);
     }, 'Deleted'),
   );
 

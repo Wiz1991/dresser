@@ -1,6 +1,6 @@
 // Signing in with Google: who comes in, who does not, and what cannot be done with the way there and back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER, pretend } from '../../../server/current-user.ts';
+import { OWNER, setTestUser } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -11,7 +11,7 @@ let dresser: TestDresser;
 let google: ReturnType<typeof startGoogle>;
 
 beforeEach(async () => {
-  pretend();
+  setTestUser();
   withEnv(GOOGLE_ENV);
   google = startGoogle([
     { sub: '100', email: OWNER_EMAIL, name: 'Ann Example' },
@@ -88,7 +88,7 @@ describe('the list of addresses', () => {
     expect(back.sentTo).toContain('error=not_allowed');
     expect(eve.isSignedIn).toBe(false);
     expect((await eve.open('GET', '/api/state')).status).toBe(401);
-    expect(dresser.server.people.all()).toHaveLength(1);
+    expect(dresser.server.people.getAll()).toHaveLength(1);
   });
 
   it('lets in an address that is on it, with the name from Google', async () => {

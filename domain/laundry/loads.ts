@@ -1,8 +1,8 @@
 // Which load a piece belongs to.
 import { isFine, isWool } from '../clothes/cloth.ts';
-import { hsl } from '../clothes/colour.ts';
+import { getHsl } from '../clothes/colour.ts';
 import type { Item } from '../types.ts';
-import { care } from './care.ts';
+import { getCareRules } from './care.ts';
 
 export type LoadKey = 'dark' | 'light' | 'delicate' | 'wool' | 'hand' | 'clean' | 'wipe';
 export const LOADS: Record<LoadKey, { name: string; how: string }> = {
@@ -14,8 +14,8 @@ export const LOADS: Record<LoadKey, { name: string; how: string }> = {
   clean: { name: 'Dry cleaner', how: 'Drop off, allow 4 days' },
   wipe: { name: 'Wipe clean', how: 'Damp cloth, no machine' },
 };
-export function loadOf(item: Item): LoadKey {
-  switch (care(item).wash) {
+export function getLoad(item: Item): LoadKey {
+  switch (getCareRules(item).wash) {
     case 'dryclean':
       return 'clean';
     case 'wool':
@@ -31,5 +31,5 @@ export function loadOf(item: Item): LoadKey {
   if (isFine(item)) {
     return 'delicate';
   }
-  return hsl(item.hex).l > 0.72 ? 'light' : 'dark';
+  return getHsl(item.hex).l > 0.72 ? 'light' : 'dark';
 }

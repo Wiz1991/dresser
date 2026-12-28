@@ -1,18 +1,18 @@
 // Finds clothes in shops that look as if they belong to this wardrobe. It looks at pictures of what is worn most, decides what to look for, searches, reads the pages of the shops, and compares the pictures. It runs only when somebody asks for it.
 
-import { person } from '../../../../domain/stylist/person.ts';
-import { profileInWords } from '../../../../domain/stylist/profile.ts';
+import { getPerson } from '../../../../domain/stylist/person.ts';
+import { describeProfile } from '../../../../domain/stylist/profile.ts';
 import { listOf } from '../../../../domain/text.ts';
-import { DAY, dayKey } from '../../../../domain/time.ts';
+import { DAY, toDayKey } from '../../../../domain/time.ts';
 import type { Advice, Deal, Forecast, Item, Settings } from '../../../../domain/types.ts';
-import { ask } from '../../../ai/ask.ts';
-import { needSearch } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { boardOf } from '../../../database/store/board.ts';
-import { tidyUrl } from '../../imports/product/product-address.ts';
-import { notify, unnotify } from '../../notifications/notifications.ts';
+import { askAI } from '../../../ai/ask.ts';
+import { requireSearch } from '../../../ai/language.ts';
+import type { AppContext } from '../../../context.ts';
+import { getBoard } from '../../../database/store/board.ts';
+import { removeTrackingParameters } from '../../imports/product/product-address.ts';
+import { addNotice, removeNotice } from '../../notifications/notifications.ts';
 
-import { dropPicture, money } from '../product-page.ts';
+import { deletePicture, formatPrice } from '../product-page.ts';
 import { type Candidate, type Checking, checkOffers } from './check-offers.ts';
 import { type Comparison, comparePictures } from './compare-pictures.ts';
 import { SEARCH_SHOPS, searchText } from './finds.prompt.ts';
@@ -79,46 +79,51 @@ interface LastRun {
   /** Missing when it was stopped or failed. */
   found?: number;
 }
-export const lastRun = (dresser: Dresser) => dresser.store.kv<LastRun>(LAST_RUN);
+export const lastRun = (context: AppContext) => context.store.getValue<LastRun>(LAST_RUN);
 
 /* ---------- stopping ---------- */
 class Stopped extends Error {}
 /** Takes effect before the next step. What is already on its way to a service is paid for. */
-export function stopFinding(dresser: Dresser) {
-  dresser.store.setKv(STOPPED, Date.now());
-  dresser.jobs.cancel('deals.run');
-  unnotify(dresser, RUNNING);
+export function stopFinding(context: AppContext) {
+  context.store.setValue(STOPPED, Date.now());
+  context.jobs.cancel('deals.run');
+  removeNotice(context, RUNNING);
 }
-const isStopped = (dresser: Dresser, askedAt: number) =>
-  (dresser.store.kv<number>(STOPPED) ?? 0) >= askedAt;
-const goOn = (dresser: Dresser, askedAt: number) => {
-  if (isStopped(dresser, askedAt)) {
+const isStopped = (context: AppContext, askedAt: number) =>
+  (context.store.getValue<number>(STOPPED) ?? 0) >= askedAt;
+const goOn = (context: AppContext, askedAt: number) => {
+  if (isStopped(context, askedAt)) {
     throw new Stopped();
   }
 };
 
 /* ---------- the steps ---------- */
 /** How the coming two weeks feel on average, once there is a forecast for more than two days. */
-function comingWeather(dresser: Dresser): number | undefined {
-  const hours = (dresser.store.kv<Forecast>('forecast')?.hours ?? []).slice(0, 14 * 24);
+function comingWeather(context: AppContext): number | undefined {
+  const hours = (context.store.getValue<Forecast>('forecast')?.hours ?? []).slice(0, 14 * 24);
   return hours.length > 48
     ? hours.reduce((sum, hour) => sum + hour.feels, 0) / hours.length
     : undefined;
 }
 
-function decideWhatToLookFor(dresser: Dresser, items: Item[], settings: Settings, only?: string) {
+function decideWhatToLookFor(
+  context: AppContext,
+  items: Item[],
+  settings: Settings,
+  only?: string,
+) {
   return whatToLookFor(items, settings, {
-    turn: dresser.store.kv<number>(TURN) ?? 0,
-    feels: comingWeather(dresser),
+    turn: context.store.getValue<number>(TURN) ?? 0,
+    feels: comingWeather(context),
     only,
-    looks: boardOf(dresser.store)?.looks,
-    advice: dresser.store.kv<Advice>('advice') ?? undefined,
+    looks: getBoard(context.store)?.looks,
+    advice: context.store.getValue<Advice>('advice') ?? undefined,
   });
 }
 
-async function searchShops(dresser: Dresser, text: string, country: string) {
+async function searchShops(context: AppContext, text: string, country: string) {
   const listed = new Set<string>();
-  const { offers } = await ask(dresser, {
+  const { offers } = await askAI(context, {
     what: 'finds:search',
     job: 'search',
     effort: 'medium',
@@ -130,7 +135,7 @@ async function searchShops(dresser: Dresser, text: string, country: string) {
       country,
       listed: address => {
         if (URL.canParse(address)) {
-          listed.add(tidyUrl(address));
+          listed.add(removeTrackingParameters(address));
         }
       },
     },
@@ -139,18 +144,20 @@ async function searchShops(dresser: Dresser, text: string, country: string) {
   return { offers, listed };
 }
 
-function knownAddresses(dresser: Dresser, items: Item[]): Set<string> {
-  const { store } = dresser;
-  const owned = items.flatMap(({ url }) => (url && URL.canParse(url) ? [tidyUrl(url)] : []));
+function knownAddresses(context: AppContext, items: Item[]): Set<string> {
+  const { store } = context;
+  const owned = items.flatMap(({ url }) =>
+    url && URL.canParse(url) ? [removeTrackingParameters(url)] : [],
+  );
   return new Set([
-    ...store.all('deal').map(deal => deal.url),
-    ...store.all('watch').map(watch => watch.url),
+    ...store.getAll('deal').map(deal => deal.url),
+    ...store.getAll('watch').map(watch => watch.url),
     ...owned,
   ]);
 }
 
 async function compareWithWardrobe(
-  dresser: Dresser,
+  context: AppContext,
   sheet: Buffer | null,
   style: SeenStyle | null,
   candidates: Candidate[],
@@ -161,19 +168,19 @@ async function compareWithWardrobe(
   const pictures = new Map<Candidate, Buffer>();
   for (const candidate of candidates) {
     const { image } = candidate.deal;
-    const picture = image && (await dresser.media.read(image).catch(() => null));
+    const picture = image && (await context.media.read(image).catch(() => null));
     if (picture) {
       pictures.set(candidate, picture);
     }
   }
   const words = style?.corrected ?? style?.summary;
-  const { store } = dresser;
-  const profile = profileInWords({
-    items: store.all('item'),
-    settings: store.settings(),
-    advice: store.kv<Advice>('advice') ?? undefined,
+  const { store } = context;
+  const profile = describeProfile({
+    items: store.getAll('item'),
+    settings: store.getSettings(),
+    advice: store.getValue<Advice>('advice') ?? undefined,
   });
-  const answers = await comparePictures(dresser, sheet, [...pictures.values()], words, profile);
+  const answers = await comparePictures(context, sheet, [...pictures.values()], words, profile);
   const order = [...pictures.keys()];
   return candidates.map(candidate => ({
     ...candidate,
@@ -182,8 +189,8 @@ async function compareWithWardrobe(
 }
 
 /** Saves the chosen ones, the surest on top, and remembers every address so that nothing is shown twice. */
-function keepFinds(dresser: Dresser, chosen: Compared[]): Deal[] {
-  const { store } = dresser;
+function keepFinds(context: AppContext, chosen: Compared[]): Deal[] {
+  const { store } = context;
   const now = Date.now();
   const deals = chosen.map(({ deal, looks }, index) => ({
     ...deal,
@@ -193,31 +200,33 @@ function keepFinds(dresser: Dresser, chosen: Compared[]): Deal[] {
   }));
   chosen
     .flatMap(({ addresses }) => addresses)
-    .forEach(address => store.firstTime(`deal:${address}`));
+    .forEach(address => store.markHandled(`deal:${address}`));
   if (deals.length) {
-    store.change(() => deals.forEach(deal => store.put('deal', deal)));
+    store.change(() => deals.forEach(deal => store.save('deal', deal)));
   }
   return deals;
 }
 
 /* ---------- what the person is told ---------- */
-const tell = (dresser: Dresser, title: string, body: string) =>
-  notify(dresser, { key: 'deals', kind: 'deal', title, body, link: LINK });
+const tell = (context: AppContext, title: string, body: string) =>
+  addNotice(context, { key: 'deals', kind: 'deal', title, body, link: LINK });
 
-async function tellResult(dresser: Dresser, deals: Deal[]) {
+async function tellResult(context: AppContext, deals: Deal[]) {
   if (!deals.length) {
     return tell(
-      dresser,
+      context,
       'No finds this time',
       'Nothing new in your size that goes with your clothes.',
     );
   }
   const now = Date.now();
-  const names = deals.slice(0, 3).map(deal => `${deal.title}, ${money(deal.price, deal.currency)}`);
-  await notify(
-    dresser,
+  const names = deals
+    .slice(0, 3)
+    .map(deal => `${deal.title}, ${formatPrice(deal.price, deal.currency)}`);
+  await addNotice(
+    context,
     {
-      key: `deals:${dayKey(now)}`,
+      key: `deals:${toDayKey(now)}`,
       kind: 'deal',
       title: deals.length === 1 ? 'One new find' : `${deals.length} new finds`,
       body: `${listOf(names)}.`,
@@ -226,7 +235,7 @@ async function tellResult(dresser: Dresser, deals: Deal[]) {
     },
     { push: deals.some(deal => deal.verified) },
   );
-  unnotify(dresser, 'deals');
+  removeNotice(context, 'deals');
 }
 
 /* ---------- a run ---------- */
@@ -240,48 +249,48 @@ async function withoutPayingTwice<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function lookThroughShops(
-  dresser: Dresser,
+  context: AppContext,
   wants: Want[],
   items: Item[],
   askedAt: number,
 ): Promise<Deal[]> {
-  const { store } = dresser;
-  const settings = store.settings();
-  const earlier = store.all('deal');
-  const lessons = lessonsFrom(earlier, store.kv<Forgotten>(FORGOTTEN) ?? {});
+  const { store } = context;
+  const settings = store.getSettings();
+  const earlier = store.getAll('deal');
+  const lessons = lessonsFrom(earlier, store.getValue<Forgotten>(FORGOTTEN) ?? {});
   const worn = mostWorn(items);
-  const sheet = await wardrobeSheet(dresser, worn);
-  const style = await readStyle(dresser, worn, sheet);
-  goOn(dresser, askedAt);
+  const sheet = await wardrobeSheet(context, worn);
+  const style = await readStyle(context, worn, sheet);
+  goOn(context, askedAt);
   const text = searchText(wants, { settings, items, style, lessons });
-  const { offers, listed } = await searchShops(dresser, text, settings.country);
-  goOn(dresser, askedAt);
+  const { offers, listed } = await searchShops(context, text, settings.country);
+  goOn(context, askedAt);
   const checking: Checking = {
-    dresser,
+    dresser: context,
     settings,
     items,
-    who: person(items, settings),
+    who: getPerson(items, settings),
     wants,
     lessons,
     refused: refusedProducts(earlier),
     listed,
-    known: knownAddresses(dresser, items),
+    known: knownAddresses(context, items),
   };
   return withoutPayingTwice(async () => {
     const candidates = await checkOffers(checking, offers);
     let chosen: Compared[] = [];
     try {
-      goOn(dresser, askedAt);
-      const compared = await compareWithWardrobe(dresser, sheet, style, candidates);
-      goOn(dresser, askedAt);
+      goOn(context, askedAt);
+      const compared = await compareWithWardrobe(context, sheet, style, candidates);
+      goOn(context, askedAt);
       chosen = chooseFinds(compared);
     } finally {
-      const kept = new Set(chosen.map(({ deal }) => deal.id));
+      const stored = new Set(chosen.map(({ deal }) => deal.id));
       candidates
-        .filter(({ deal }) => !kept.has(deal.id))
-        .forEach(({ deal }) => dropPicture(dresser, deal));
+        .filter(({ deal }) => !stored.has(deal.id))
+        .forEach(({ deal }) => deletePicture(context, deal));
     }
-    return keepFinds(dresser, chosen);
+    return keepFinds(context, chosen);
   });
 }
 
@@ -293,25 +302,25 @@ interface FindOptions {
 }
 /** Answers with how many finds there are. */
 export async function findClothes(
-  dresser: Dresser,
+  context: AppContext,
   { only, askedAt = Date.now() }: FindOptions = {},
 ) {
-  const { store } = dresser;
-  needSearch();
-  if (isStopped(dresser, askedAt)) {
+  const { store } = context;
+  requireSearch();
+  if (isStopped(context, askedAt)) {
     return 0;
   }
-  const items = store.all('item').filter(item => item.status !== 'away');
-  const wants = decideWhatToLookFor(dresser, items, store.settings(), only);
+  const items = store.getAll('item').filter(item => item.status !== 'away');
+  const wants = decideWhatToLookFor(context, items, store.getSettings(), only);
   if (!wants.length) {
     await tell(
-      dresser,
+      context,
       'Nothing to look for yet',
       'Add a few tops, bottoms and shoes first, so Komoda can see what is missing.',
     );
     return 0;
   }
-  await notify(dresser, {
+  await addNotice(context, {
     key: RUNNING,
     kind: 'job',
     title: 'Looking through the shops',
@@ -320,17 +329,17 @@ export async function findClothes(
   });
   let found: number | undefined;
   try {
-    const deals = await lookThroughShops(dresser, wants, items, askedAt);
+    const deals = await lookThroughShops(context, wants, items, askedAt);
     found = deals.length;
-    store.setKv(TURN, (store.kv<number>(TURN) ?? 0) + 1);
-    await tellResult(dresser, deals);
+    store.setValue(TURN, (store.getValue<number>(TURN) ?? 0) + 1);
+    await tellResult(context, deals);
   } catch (error) {
-    if (!isStopped(dresser, askedAt)) {
+    if (!isStopped(context, askedAt)) {
       throw error;
     }
   } finally {
-    store.setKv(LAST_RUN, { at: askedAt, found } satisfies LastRun);
-    unnotify(dresser, RUNNING);
+    store.setValue(LAST_RUN, { at: askedAt, found } satisfies LastRun);
+    removeNotice(context, RUNNING);
   }
   return found ?? 0;
 }

@@ -2,11 +2,22 @@
 
 import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import { asStyle } from '../../../../domain/clothes/occasions.ts';
-import { Fail } from '../../../../domain/fail.ts';
-import { clock, dayKey, daysBetween } from '../../../../domain/time.ts';
+import { toStyle } from '../../../../domain/clothes/occasions.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { daysBetween, formatClock, toDayKey } from '../../../../domain/time.ts';
 import type { Occasion, Trip } from '../../../../domain/types.ts';
-import { at, day, hour, make, nil, state, style, type Turn, text, usable } from '../turn.ts';
+import {
+  createTool,
+  day,
+  getCurrentState,
+  getUsableItems,
+  hour,
+  optional,
+  optionalText,
+  parseTime,
+  style,
+  type Turn,
+} from '../turn.ts';
 import { describeTrip } from './describe-trip.ts';
 import { lookUpPlace } from './find-town.ts';
 import { saveTrip, type TripChange } from './save-trip.ts';
@@ -15,45 +26,47 @@ const Days = z
   .array(
     z.object({
       day: z.number().int().min(1).max(60).describe('1 is the first day'),
-      what: nil(text(40)).describe('What happens, in one or two words of the person: "Hiking"'),
-      style: nil(style),
-      sweat: nil(z.enum(['none', 'some', 'a lot'])),
-      pieces: nil(z.array(text(60)).max(12)).describe(
+      what: optional(optionalText(40)).describe(
+        'What happens, in one or two words of the person: "Hiking"',
+      ),
+      style: optional(style),
+      sweat: optional(z.enum(['none', 'some', 'a lot'])),
+      pieces: optional(z.array(optionalText(60)).max(12)).describe(
         'Ids from the wardrobe: top and bottom (or a dress), shoes, and layers for the weather. Leave out to let the app choose',
       ),
     }),
   )
   .max(60);
 const Request = z.object({
-  id: nil(text(60)).describe('Only for a trip that exists'),
-  place: nil(text(80)).describe('Name of a town, or an id from find_place'),
-  country: nil(text(60)),
-  from: nil(day),
-  to: nil(day).describe('Last day'),
-  leave: nil(hour).describe('When they leave on the first day, only if they said so'),
-  days: nil(Days).describe('Only the days there is something to say about'),
-  wash_days: nil(z.array(z.number().int().min(1).max(60)).max(30)).describe(
+  id: optional(optionalText(60)).describe('Only for a trip that exists'),
+  place: optional(optionalText(80)).describe('Name of a town, or an id from find_place'),
+  country: optional(optionalText(60)),
+  from: optional(day),
+  to: optional(day).describe('Last day'),
+  leave: optional(hour).describe('When they leave on the first day, only if they said so'),
+  days: optional(Days).describe('Only the days there is something to say about'),
+  wash_days: optional(z.array(z.number().int().min(1).max(60)).max(30)).describe(
     'Days on whose evening they can wash clothes there. Empty when they cannot',
   ),
-  hand_luggage: nil(z.boolean()),
-  leave_at_home: nil(z.array(text(60)).max(40)).describe(
+  hand_luggage: optional(z.boolean()),
+  leave_at_home: optional(z.array(optionalText(60)).max(40)).describe(
     'What must not be packed: ids of pieces, or kinds: ' + Object.keys(TYPES).join(', '),
   ),
-  temperature: nil(z.number().min(-40).max(50)).describe(
+  temperature: optional(z.number().min(-40).max(50)).describe(
     'Only when the person says what the weather will be',
   ),
-  rain: nil(z.boolean()).describe('Only when the person says so'),
+  rain: optional(z.boolean()).describe('Only when the person says so'),
 });
 type Request = z.output<typeof Request>;
 
 export const saveTripTool = (turn: Turn) =>
-  make(
+  createTool(
     turn,
     'Make a trip, or change one when id is given: then only what is given changes. The app adds the weather, checks every outfit against the rules (what needs a wash, what is clean and at home) and answers with the trip as it is now. For a new trip give place, from and to, and what happens on each day.',
     Request,
     async request => {
-      const { now } = state(turn);
-      const before = request.id ? turn.r.store.need('trip', request.id) : null;
+      const { now } = getCurrentState(turn);
+      const before = request.id ? turn.r.store.getOrFail('trip', request.id) : null;
       const hasNewPlace = request.place && request.place !== before?.place;
       const place = hasNewPlace ? await lookUpPlace(turn, request.place!, request.country) : null;
       turn.step(`Packing for ${place?.name ?? before?.place ?? 'the trip'}`);
@@ -88,25 +101,25 @@ export const saveTripTool = (turn: Turn) =>
   );
 
 function datesFor(request: Request, before: Trip | null, now: number, hasPlace: boolean) {
-  const from = startOf(request, before, now);
-  const to = request.to ? usable(at(request.to), now, 'to') : undefined;
+  const from = getStart(request, before, now);
+  const to = request.to ? getUsableItems(parseTime(request.to), now, 'to') : undefined;
   if (from !== undefined && to !== undefined && daysBetween(from, to) < 0) {
-    throw new Fail(400, 'invalid', 'The trip ends before it starts.');
+    throw new AppError(400, 'invalid', 'The trip ends before it starts.');
   }
   if (!before && (from === undefined || to === undefined || !hasPlace)) {
-    throw new Fail(400, 'invalid', 'A new trip needs place, from and to.');
+    throw new AppError(400, 'invalid', 'A new trip needs place, from and to.');
   }
   const days = from !== undefined && to !== undefined ? daysBetween(from, to) + 1 : before!.days;
   return { from, days };
 }
 /** The hour stays when only the date changes, and the other way round. */
-function startOf(request: Request, before: Trip | null, now: number): number | undefined {
+function getStart(request: Request, before: Trip | null, now: number): number | undefined {
   if (request.from) {
-    const leave = request.leave ?? (before ? clock(before.from) : '08:00');
-    return usable(at(request.from, leave), now, 'from');
+    const leave = request.leave ?? (before ? formatClock(before.from) : '08:00');
+    return getUsableItems(parseTime(request.from, leave), now, 'from');
   }
   if (before && request.leave) {
-    return usable(at(dayKey(before.from), request.leave), now, 'leave');
+    return getUsableItems(parseTime(toDayKey(before.from), request.leave), now, 'leave');
   }
   return before?.from;
 }
@@ -126,12 +139,12 @@ function planDays(turn: Turn, request: Request, before: Trip | null, days: numbe
       continue;
     }
     while (acts.length < index) {
-      acts.push(asStyle(null));
+      acts.push(toStyle(null));
     }
     if (said.style && acts[index] !== said.style) {
       picks[index] = null; // the outfit was chosen for another style
     }
-    acts[index] = said.style ?? acts[index] ?? asStyle(null);
+    acts[index] = said.style ?? acts[index] ?? toStyle(null);
     if (said.what) {
       what[index] = said.what.slice(0, 40);
     }

@@ -1,20 +1,25 @@
 // Which clothes to look for: what is to be replaced, what is missing, and more of what is worn most. Rules only, no AI.
 
-import { itemFrom } from '../../../../domain/clothes/item-from.ts';
-import { isShoe, slot } from '../../../../domain/clothes/kinds.ts';
-import { mostCommon } from '../../../../domain/most-common.ts';
-import { outfits } from '../../../../domain/outfits/build-outfits.ts';
-import { gaps, type Idea, offSeason, similar } from '../../../../domain/outfits/gaps.ts';
-import { lookPieceName } from '../../../../domain/outfits/match-look.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
-import { ideasFor } from '../../../../domain/sample.ts';
-import { judge } from '../../../../domain/stylist/judge.ts';
-import { person } from '../../../../domain/stylist/person.ts';
-import { toneOf } from '../../../../domain/stylist/tones.ts';
+import { createItem } from '../../../../domain/clothes/item-from.ts';
+import { getSlot, isShoe } from '../../../../domain/clothes/kinds.ts';
+import { getMostCommon } from '../../../../domain/most-common.ts';
+import { buildOutfits } from '../../../../domain/outfits/build-outfits.ts';
+import {
+  findGaps,
+  getOffSeasonPenalty,
+  type Idea,
+  isSimilar,
+} from '../../../../domain/outfits/gaps.ts';
+import { getLookPieceName } from '../../../../domain/outfits/match-look.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
+import { getIdeasForWardrobe } from '../../../../domain/sample.ts';
+import { judgePiece } from '../../../../domain/stylist/judge.ts';
+import { getPerson } from '../../../../domain/stylist/person.ts';
+import { getTone } from '../../../../domain/stylist/tones.ts';
 import { listOf } from '../../../../domain/text.ts';
 import type { Advice, Item, SavedLook, Settings } from '../../../../domain/types.ts';
-import { called } from '../../planning/reminder-words.ts';
-import { tidySize } from '../../wardrobe/size-words.ts';
+import { getItemName } from '../../planning/reminder-words.ts';
+import { cleanSize } from '../../wardrobe/size-words.ts';
 
 /** Each line of a search costs money, and more than four make the answers worse. */
 const LINES = 4;
@@ -40,28 +45,28 @@ export interface Want {
 
 /* ---------- sizes ---------- */
 const mostCommonSize = (items: Item[]) =>
-  mostCommon(
-    items.filter(item => item.size && item.src.size !== 'guess').map(item => tidySize(item.size)),
+  getMostCommon(
+    items.filter(item => item.size && item.src.size !== 'guess').map(item => cleanSize(item.size)),
   );
 
 /** The size to ask for: what the person set, or what they own most of. */
 export function sizeFor(
   items: Item[],
   sizes: Settings['sizes'],
-  wanted: Pick<Item, 'type'>,
+  requested: Pick<Item, 'type'>,
 ): string | undefined {
-  const place = slot(wanted);
+  const place = getSlot(requested);
   const setFor = (name: string) =>
     Object.entries(sizes).find(([key, size]) => size && key.toLowerCase() === name)?.[1];
   const known =
-    setFor(wanted.type) ??
+    setFor(requested.type) ??
     setFor(place) ??
-    mostCommonSize(items.filter(item => item.type === wanted.type));
+    mostCommonSize(items.filter(item => item.type === requested.type));
   if (known || place === 'extra') {
     return known;
   }
   return mostCommonSize(
-    items.filter(item => slot(item) === place && isShoe(item) === (place === 'shoes')),
+    items.filter(item => getSlot(item) === place && isShoe(item) === (place === 'shoes')),
   );
 }
 
@@ -72,8 +77,8 @@ function replacementFor(item: Item, items: Item[], settings: Settings): Want {
   const isWornOut = item.tags.some(tag => /^replace/i.test(tag));
   return {
     item: { ...item, id: `again-${item.id}` },
-    size: item.size ? tidySize(item.size) : sizeFor(items, settings.sizes, item),
-    why: `${isWornOut ? 'To replace' : 'Another one like'} your ${called(item)}.`,
+    size: item.size ? cleanSize(item.size) : sizeFor(items, settings.sizes, item),
+    why: `${isWornOut ? 'To replace' : 'Another one like'} your ${getItemName(item)}.`,
     replaces: item.id,
     isLikeOwn: true,
     reasons: [],
@@ -85,13 +90,13 @@ function replacementFor(item: Item, items: Item[], settings: Settings): Want {
 /** The piece worn most, in another colour that this person wears a lot. */
 function moreOfMostWorn(items: Item[], settings: Settings): Want | undefined {
   const own = items
-    .filter(item => !item.home && !item.sport && !['base', 'extra'].includes(slot(item)))
+    .filter(item => !item.home && !item.sport && !['base', 'extra'].includes(getSlot(item)))
     .sort((a, b) => (b.total || 0) - (a.total || 0));
   const favourite = own[0];
   if (!favourite || (favourite.total || 0) < WORN_OFTEN) {
     return undefined;
   }
-  const who = person(items, settings);
+  const who = getPerson(items, settings);
   const inColourOf = (donor: Item): Item => ({
     ...favourite,
     id: `more-${favourite.id}`,
@@ -102,14 +107,14 @@ function moreOfMostWorn(items: Item[], settings: Settings): Want | undefined {
     tags: [],
   });
   const item = own
-    .filter(donor => toneOf(donor.hex) !== toneOf(favourite.hex))
+    .filter(donor => getTone(donor.hex) !== getTone(favourite.hex))
     .map(inColourOf)
-    .find(idea => !own.some(piece => similar(piece, idea)) && !judge(idea, who).no);
+    .find(idea => !own.some(piece => isSimilar(piece, idea)) && !judgePiece(idea, who).no);
   return (
     item && {
       item,
       size: sizeFor(items, settings.sizes, item),
-      why: `Like your ${called(favourite)}, which you wear most.`,
+      why: `Like your ${getItemName(favourite)}, which you wear most.`,
       isLikeOwn: true,
       reasons: [],
       with: [],
@@ -123,13 +128,15 @@ function wornWith(idea: Idea, items: Item[], settings: Settings): Item[] {
   const own = items.filter(item => !item.home && !item.sport);
   const best =
     idea.with ??
-    outfits(
+    buildOutfits(
       [...own, idea.item],
-      { ...idea.best, now: Date.now(), person: person(items, settings) },
-      { n: 1, lock: { [slot(idea.item)]: idea.item } },
+      { ...idea.best, now: Date.now(), person: getPerson(items, settings) },
+      { n: 1, lock: { [getSlot(idea.item)]: idea.item } },
     )[0];
   const ownIds = new Set(own.map(item => item.id));
-  return best ? pieces(best.o).filter(item => ownIds.has(item.id) && slot(item) !== 'extra') : [];
+  return best
+    ? getPieces(best.o).filter(item => ownIds.has(item.id) && getSlot(item) !== 'extra')
+    : [];
 }
 
 function wantFromIdea(idea: Idea, items: Item[], settings: Settings, advice?: Advice): Want {
@@ -139,7 +146,7 @@ function wantFromIdea(idea: Idea, items: Item[], settings: Settings, advice?: Ad
     item: idea.item,
     size: sizeFor(items, settings.sizes, idea.item),
     why: companions.length
-      ? `Goes with your ${listOf(companions.slice(0, 3).map(called))}.`
+      ? `Goes with your ${listOf(companions.slice(0, 3).map(getItemName))}.`
       : `Makes ${idea.total} new outfits with what you own.`,
     gap: idea.key,
     reasons: [...(advised ? [advised] : []), ...idea.why],
@@ -156,10 +163,10 @@ function wantFromLook(key: string, looks: SavedLook[], items: Item[], settings: 
     return [];
   }
   const { cut, ...seen } = piece;
-  const item = itemFrom({
+  const item = createItem({
     ...seen,
     id: key,
-    name: lookPieceName({ ...piece, colour: cut ?? '' }),
+    name: getLookPieceName({ ...piece, colour: cut ?? '' }),
   });
   return [
     {
@@ -203,9 +210,10 @@ export function whatToLookFor(
     .filter(item => isMarked(item) && (!only || only === `again-${item.id}`))
     .slice(0, 3)
     .map(item => replacementFor(item, items, settings));
-  const ideas = gaps({ items, settings }, ideasFor({ items, settings, advice })).ideas.sort(
-    (a, b) => offSeason(a.item, feels) - offSeason(b.item, feels),
-  );
+  const ideas = findGaps(
+    { items, settings },
+    getIdeasForWardrobe({ items, settings, advice }),
+  ).ideas.sort((a, b) => getOffSeasonPenalty(a.item, feels) - getOffSeasonPenalty(b.item, feels));
   const toWant = (idea: Idea) => wantFromIdea(idea, items, settings, advice);
   if (only) {
     return [...toReplace, ...ideas.filter(idea => idea.key === only).map(toWant)].slice(0, 1);

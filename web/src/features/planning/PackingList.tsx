@@ -1,6 +1,6 @@
 // The packing list: what has to be washed first, the garments, and the basics. Once the person has left, what was packed.
 
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
-import { soon, wornNote } from '../../lib/words.ts';
+import { formatSoon, getWornNote } from '../../lib/words.ts';
 import { getNoteClass, TICK_BOX } from './control-classes.ts';
 import { type Note } from './outfit-note.ts';
 import { describeAvailability, isDueSoon } from './plan-words.ts';
@@ -73,17 +73,20 @@ function getPackingNote(item: Item, view: TripView): Note {
   const { suitcase, state, now, isPlanned, isPacked, getAvailability } = view;
   if (isPlanned && !isPacked(item)) {
     const availability = getAvailability(item);
-    const { k: answer, by } = availability;
+    const { k: answer, by: deadline } = availability;
     const text = describeAvailability(availability, item);
     if (text) {
-      return { text, isUrgent: answer === 'no' || (answer === 'wash' && isDueSoon(by!, now)) };
+      return {
+        text,
+        isUrgent: answer === 'no' || (answer === 'wash' && isDueSoon(deadline!, now)),
+      };
     }
   }
   const firstOutfit = suitcase.packing.days[0]?.outfit;
   if (isBulky(item) && firstOutfit?.ids.includes(item.id)) {
     return { text: 'Wear to travel' };
   }
-  return { text: suitcase.addedIds.has(item.id) ? 'Added' : wornNote(item, state) };
+  return { text: suitcase.addedIds.has(item.id) ? 'Added' : getWornNote(item, state) };
 }
 
 const ROW = 'flex min-h-14 items-center justify-between gap-3 py-2 text-sm';
@@ -94,12 +97,12 @@ interface WashFirstProps {
   isFirst: boolean;
   now: number;
 }
-const WashFirst = ({ load: { wash, by }, isFirst, now }: WashFirstProps) => (
+const WashFirst = ({ load: { wash, by: deadline }, isFirst, now }: WashFirstProps) => (
   <li className={ROW}>
     <span className="min-w-0">
       <span className="block">{isFirst ? 'Wash first' : wash.name}</span>
-      <span className={getNoteClass(isDueSoon(by, now))}>
-        {wash.items.map(item => item.name).join(', ')}, by {soon(by)}
+      <span className={getNoteClass(isDueSoon(deadline, now))}>
+        {wash.items.map(item => item.name).join(', ')}, by {formatSoon(deadline)}
       </span>
     </span>
     {isFirst && (
@@ -197,7 +200,7 @@ export function PackingList({ view, actions, className, onSwap, onAdd }: Packing
   const swapItem = (item: Item) => {
     const day = packing.days.find(({ outfit }) => outfit?.ids.includes(item.id));
     if (day) {
-      onSwap(day.d, slot(item));
+      onSwap(day.d, getSlot(item));
     }
   };
   return (

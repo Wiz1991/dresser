@@ -3,15 +3,15 @@
 import { convertLab65ToRgb, convertRgbToLrgb } from 'culori/fn';
 import sharp, { type Create } from 'sharp';
 import { type Lab, LIGHT } from '../../../../domain/clothes/lab.ts';
-import { named, palette, toByte, toLab } from '../colour-space.ts';
-import { evenOut, findLight, type Light } from '../lighting.ts';
+import { getPalette, toByte, toLab, toNamedColour } from '../colour-space.ts';
+import { evenOutLight, findLight, type Light } from '../lighting.ts';
 import { sharpenOutline } from './edges.ts';
 import type { Finding, FoundGarment, Photo } from './find-garment.ts';
 import { EMPTY } from './find-garment.ts';
 import { fillFaintPatches } from './garment-pieces.ts';
-import { paint } from './paint.ts';
-import { grow, resample, shrink, solid } from './shapes.ts';
-import { tilt } from './tilt.ts';
+import { paintCutout } from './paint.ts';
+import { growShape, resample, shrinkShape, toMask } from './shapes.ts';
+import { getTilt } from './tilt.ts';
 
 // Which part of the photo becomes the picture, and at what size.
 
@@ -141,7 +141,7 @@ function balance(paper: Lab | undefined, ground: Lab | undefined): number[] | nu
 }
 
 function linearLight(colour: Lab) {
-  const { r, g, b } = convertRgbToLrgb(convertLab65ToRgb(named(colour)));
+  const { r, g, b } = convertRgbToLrgb(convertLab65ToRgb(toNamedColour(colour)));
   const rgb = [r, g, b].map(value => Math.max(0.02, value));
   return { rgb, Y: ((colour[0] + 16) / 116) ** 3 };
 }
@@ -165,16 +165,16 @@ const CANVAS_WIDTH = 1000;
 const CANVAS_HEIGHT = 1200;
 const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 
-export async function render(photo: Photo, found: FoundGarment): Promise<Picture> {
-  const on = solid(found.garment);
-  const turned = tilt(on, found.width, found.height);
+export async function renderCutout(photo: Photo, found: FoundGarment): Promise<Picture> {
+  const on = toMask(found.garment);
+  const turned = getTilt(on, found.width, found.height);
   const crop = planCrop(photo, found, on, turned);
   const { outWidth, outHeight, perMaskPixel } = crop;
 
   const rgb = await cropPhoto(photo, crop);
   const { light, gain } = await studyLight(photo, found, on);
   if (light) {
-    evenOut(rgb, outWidth, outHeight, light, (x, y) => [
+    evenOutLight(rgb, outWidth, outHeight, light, (x, y) => [
       (crop.left + (x / outWidth) * crop.width) / photo.width,
       (crop.top + (y / outHeight) * crop.height) / photo.height,
     ]);
@@ -182,7 +182,7 @@ export async function render(photo: Photo, found: FoundGarment): Promise<Picture
   const alpha = sharpenOutline(cropMask(found, crop), rgb, outWidth, outHeight, perMaskPixel);
   fillFaintPatches(alpha, outWidth, outHeight);
   const gains = (gain ?? [1, 1, 1]).map(gainTable);
-  const pixels = paint(rgb, alpha, outWidth, outHeight, perMaskPixel, gains);
+  const pixels = paintCutout(rgb, alpha, outWidth, outHeight, perMaskPixel, gains);
   return {
     image: await placeOnCanvas(pixels, outWidth, outHeight, turned),
     ...(turned && { turned }),
@@ -224,9 +224,9 @@ async function studyLight(
   }
   const small = await rawPhoto(photo).resize(width, height, { fit: 'fill' }).raw().toBuffer();
   const margin = Math.round(Math.min(width, height) * 0.02);
-  const around = grow(on, width, height, margin).map(isNear => 1 - isNear);
-  const light = findLight(small, width, height, shrink(on, width, height, margin), around);
-  const ground = palette(toLab(small, width * height), i => !!around[i], 9, 3)[0];
+  const around = growShape(on, width, height, margin).map(isNear => 1 - isNear);
+  const light = findLight(small, width, height, shrinkShape(on, width, height, margin), around);
+  const ground = getPalette(toLab(small, width * height), i => !!around[i], 9, 3)[0];
   const isOneColour = ground?.share > 0.6;
   return { light, gain: balance(found.paper, isOneColour ? ground.lab : undefined) };
 }

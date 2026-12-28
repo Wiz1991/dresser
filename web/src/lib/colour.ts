@@ -1,5 +1,5 @@
 // Colours as people say them: a family for filtering, and a swatch for a typed colour name.
-import { hsl } from '../../../domain/clothes/colour.ts';
+import { getHsl } from '../../../domain/clothes/colour.ts';
 export const FAMILIES = [
   ['Black', '#1b1c20'],
   ['Grey', '#8d9096'],
@@ -16,8 +16,8 @@ export const FAMILIES = [
   ['Purple', '#75558f'],
 ] as const;
 export type Family = (typeof FAMILIES)[number][0];
-export function family(hex: string): Family {
-  const { h, s, l } = hsl(hex);
+export function getColourFamily(hex: string): Family {
+  const { h, s, l } = getHsl(hex);
   if (l < 0.1 || (l < 0.17 && s < 0.3)) {
     return 'Black';
   }
@@ -113,15 +113,15 @@ const NAMES: Record<string, string> = {
 };
 const BY_LENGTH = Object.keys(NAMES).sort((a, b) => b.length - a.length);
 /** The swatch for a typed colour: "Ecru and navy" gives ecru, because the main colour is said first. */
-export function hexOf(name: string): string | null {
-  const t = name.toLowerCase();
+export function getColourHex(name: string): string | null {
+  const text = name.toLowerCase();
   let at = Infinity;
   let hit: string | null = null;
-  for (const k of BY_LENGTH) {
-    const x = t.search(new RegExp(`(^|[^a-z])${k}([^a-z]|$)`));
+  for (const key of BY_LENGTH) {
+    const x = text.search(new RegExp(`(^|[^a-z])${key}([^a-z]|$)`));
     if (x >= 0 && x < at) {
       at = x;
-      hit = NAMES[k];
+      hit = NAMES[key];
     }
   }
   return hit;

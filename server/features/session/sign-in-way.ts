@@ -4,7 +4,7 @@ const WAYS = ['password', 'google', 'none'] as const;
 export type SignInWay = (typeof WAYS)[number];
 
 /** SIGN_IN. Without it a server that has a list of addresses stays with Google, and any other asks for a password. Leaving the door open is only ever done by name. */
-export function signInWay(): SignInWay {
+export function getSignInWay(): SignInWay {
   const setting = (process.env.SIGN_IN ?? '').trim().toLowerCase();
   if (!setting) {
     const hasList = [process.env.OWNER_EMAIL, process.env.ALLOWED_EMAILS].some(list =>

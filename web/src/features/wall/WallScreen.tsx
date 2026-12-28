@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type State } from '../../../../domain/types.ts';
 import { useScreenAwake } from '../../lib/use-screen-awake.ts';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { summariseWeather } from '../weather/forecast.ts';
 import { LaundryBlock } from './LaundryBlock.tsx';
@@ -151,12 +151,14 @@ function NightScreen({ state, onWake }: { state: State; onWake: () => void }) {
   return (
     <button
       type="button"
-      aria-label={`${time(state.now)}. Wake the screen`}
+      aria-label={`${formatTimeOfDay(state.now)}. Wake the screen`}
       onClick={onWake}
       className="fixed inset-0 z-[70] grid size-full animate-fade [animation-duration:1s]! cursor-default place-items-center bg-black text-neutral-500"
     >
       <span className="grid justify-items-center gap-6" style={getPixelShift(state.now)}>
-        <span className="text-[min(26vw,38vh)] leading-none tabular-nums">{time(state.now)}</span>
+        <span className="text-[min(26vw,38vh)] leading-none tabular-nums">
+          {formatTimeOfDay(state.now)}
+        </span>
         {weather && (
           <span className="text-2xl sm:text-[32px]">
             {weather.temperature}, {weather.word.toLowerCase()}

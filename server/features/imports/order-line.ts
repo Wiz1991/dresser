@@ -1,12 +1,12 @@
 // One product of an order, from the few lines of text around it.
-import { colourIn, hexOf } from '../wardrobe/colour-words.ts';
-import { typeOf } from '../wardrobe/kind-words.ts';
-import { moneyIn } from '../wardrobe/price-words.ts';
-import { isSize, sizeIn, tidySize } from '../wardrobe/size-words.ts';
-import { chooseName, takeDetailsOutOfName } from './order-name.ts';
+import { findColour, getColourHex } from '../wardrobe/colour-words.ts';
+import { findType } from '../wardrobe/kind-words.ts';
+import { findPrices } from '../wardrobe/price-words.ts';
+import { cleanSize, findSize, isSize } from '../wardrobe/size-words.ts';
+import { chooseName, splitProductName } from './order-name.ts';
 import type { Line } from './order-types.ts';
-import { CODE, LABEL, labelKind, TOTAL } from './order-words.ts';
-import { tidyColour } from './product/names.ts';
+import { CODE, getLabelKind, LABEL, TOTAL } from './order-words.ts';
+import { cleanColourName } from './product/names.ts';
 
 const MOST_OF_ONE = 20;
 
@@ -62,8 +62,8 @@ export function readLines(raw: string[], strict = true): Line | null {
     return null;
   }
   reading.line.name = name;
-  takeDetailsOutOfName(reading.line);
-  const colour = reading.line.colour ?? colourIn(reading.line.name);
+  splitProductName(reading.line);
+  const colour = reading.line.colour ?? findColour(reading.line.name);
   if (colour) {
     reading.line.colour = colour;
   }
@@ -74,7 +74,7 @@ export function readLines(raw: string[], strict = true): Line | null {
 /** A label counts when something follows it: "Size: M", or "Size" with "M" on the next line. */
 function isUsedAsLabel(text: string, label: string, value: string) {
   const hasMark = /[:.#]/.test(text.slice(label.length, label.length + 2));
-  return hasMark || !value || labelKind(label) !== 'size' || isSize(value);
+  return hasMark || !value || getLabelKind(label) !== 'size' || isSize(value);
 }
 
 function readLabelled(reading: Reading, text: string, label: string, value: string) {
@@ -83,7 +83,7 @@ function readLabelled(reading: Reading, text: string, label: string, value: stri
     readColourAndSize(line, text);
     return;
   }
-  switch (labelKind(label)) {
+  switch (getLabelKind(label)) {
     case 'colour':
       readColour(line, value);
       break;
@@ -99,11 +99,11 @@ function readLabelled(reading: Reading, text: string, label: string, value: stri
       if (count > 0 && count <= MOST_OF_ONE) {
         line.qty = count;
       }
-      prices.push(...moneyIn(value));
+      prices.push(...findPrices(value));
       break;
     }
     case 'price':
-      prices.push(...moneyIn(value));
+      prices.push(...findPrices(value));
       break;
     case 'brand':
       line.brand ??= value.slice(0, 60);
@@ -119,19 +119,19 @@ function readLabelled(reading: Reading, text: string, label: string, value: stri
 function readColourAndSize(line: Line, text: string) {
   const [colour, size] = text.replace(/^[^:]*:\s*/, '').split(/\s*[/,]\s*/);
   if (colour) {
-    line.colour ??= tidyColour(colour);
+    line.colour ??= cleanColourName(colour);
   }
   if (size && isSize(size)) {
-    line.size ??= tidySize(size);
+    line.size ??= cleanSize(size);
   }
 }
 
 /** "Navy", or "Navy, size M" */
 function readColour(line: Line, value: string) {
   const [colour, ...rest] = value.split(/\s*,\s*|\s+(?=(?:size|größe|taille|rozmiar)\b)/i);
-  line.colour ??= tidyColour(colour);
+  line.colour ??= cleanColourName(colour);
   const size = rest
-    .map(part => sizeIn(part) ?? (isSize(part) ? tidySize(part) : null))
+    .map(part => findSize(part) ?? (isSize(part) ? cleanSize(part) : null))
     .find(Boolean);
   if (size) {
     line.size ??= size;
@@ -139,12 +139,12 @@ function readColour(line: Line, value: string) {
 }
 
 function labelledSize(value: string) {
-  const size = sizeIn('size ' + value);
+  const size = findSize('size ' + value);
   if (size !== null) {
     return size;
   }
   if (isSize(value)) {
-    return tidySize(value);
+    return cleanSize(value);
   }
   return value.length < 14 ? value : undefined;
 }
@@ -158,7 +158,7 @@ function readTillCode({ line }: Reading, text: string) {
   const [, article, colour, size] = till;
   line.code ??= [article, colour].filter(Boolean).join('/');
   if (size && isSize(size)) {
-    line.size ??= tidySize(size);
+    line.size ??= cleanSize(size);
   }
   return true;
 }
@@ -183,7 +183,7 @@ function readCountBehindName(reading: Reading, text: string) {
   if (each) {
     reading.prices.push({
       price: +each.replace(',', '.'),
-      currency: moneyIn(text)[0]?.currency,
+      currency: findPrices(text)[0]?.currency,
     });
   }
   return before;
@@ -214,18 +214,18 @@ function readUnlabelled(reading: Reading, text: string) {
     return;
   }
   if (isSize(rest)) {
-    line.size ??= tidySize(rest);
+    line.size ??= cleanSize(rest);
     return;
   }
   if (readList(line, rest)) {
     return;
   }
-  if (hexOf(rest) && !typeOf(rest) && rest.length < 32) {
-    line.colour ??= tidyColour(rest.replace(/\s+\d{3}$/, ''));
+  if (getColourHex(rest) && !findType(rest) && rest.length < 32) {
+    line.colour ??= cleanColourName(rest.replace(/\s+\d{3}$/, ''));
     return;
   }
-  const size = sizeIn(rest);
-  if (size && !typeOf(rest)) {
+  const size = findSize(rest);
+  if (size && !findType(rest)) {
     line.size ??= size;
     return;
   }
@@ -246,7 +246,7 @@ function readPrices(reading: Reading, text: string) {
   const withClearMinus = text.replace(/[-–−]\s?(?=[£€$]?\s?\d)/g, dash =>
     /\d$/.test(text.slice(0, text.indexOf(dash)).trim()) ? dash : '− ',
   );
-  const money = moneyIn(withClearMinus);
+  const money = findPrices(withClearMinus);
   if (money.length && !/[-–−]\s?[£€$]?\s?\d/.test(text)) {
     reading.prices.push(...money);
   }
@@ -266,7 +266,7 @@ function readList(line: Line, text: string) {
     }
     return !quantity;
   });
-  const isColour = (part: string) => !!hexOf(part) && !typeOf(part);
+  const isColour = (part: string) => !!getColourHex(part) && !findType(part);
   const isList =
     parts.length > 1 &&
     parts.length < 4 &&
@@ -277,11 +277,11 @@ function readList(line: Line, text: string) {
   }
   for (const part of parts) {
     if (isSize(part)) {
-      line.size ??= tidySize(part);
+      line.size ??= cleanSize(part);
     } else if (CODE.test(part)) {
       line.code ??= part;
     } else {
-      line.colour ??= tidyColour(part);
+      line.colour ??= cleanColourName(part);
     }
   }
   return true;

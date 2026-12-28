@@ -8,17 +8,17 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Textarea } from '../../components/ui/input.tsx';
 import { useFindsInfo } from '../../lib/finds.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able, n as countWord } from '../../lib/words.ts';
+import { formatCount as countWord, hasAbility } from '../../lib/words.ts';
 
 type Style = FindsInfo['style'];
 
 const LONGEST_STYLE = 600;
 
 export function YourStyle() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const info = useFindsInfo();
   const [isEditing, setIsEditing] = useState(false);
-  if (!info || (!info.style && !info.lessons.length && !able(state, 'search'))) {
+  if (!info || (!info.style && !info.lessons.length && !hasAbility(state, 'search'))) {
     return null;
   }
   const { style, lessons } = info;
@@ -58,11 +58,11 @@ function describeSource(style: Style) {
 }
 
 function EditStyle({ style, close }: { style: Style; close: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [words, setWords] = useState(style?.words ?? '');
   /** Without words it is read from the photos again. */
   const save = async (text: string | null) => {
-    if (await act('PATCH', '/api/finds/style', { words: text }, 'Saved')) {
+    if (await submitChange('PATCH', '/api/finds/style', { words: text }, 'Saved')) {
       close();
     }
   };
@@ -101,9 +101,9 @@ function EditStyle({ style, close }: { style: Style; close: () => void }) {
 
 /** What was turned down twice for the same reason. */
 function LearnedDislikes({ lessons }: { lessons: FindsInfo['lessons'] }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const forget = (key: string) =>
-    act('DELETE', `/api/finds/lessons/${encodeURIComponent(key)}`, undefined, 'Removed');
+    submitChange('DELETE', `/api/finds/lessons/${encodeURIComponent(key)}`, undefined, 'Removed');
   return (
     <div className="mt-5">
       <h3 className="mb-2 text-sm font-medium">Fewer finds with</h3>

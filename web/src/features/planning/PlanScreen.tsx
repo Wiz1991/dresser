@@ -14,7 +14,7 @@ import { openAssistant } from '../assistant/assistant-store.ts';
 import { describeTripEnd } from './current-trip.ts';
 import { DayPanel } from './DayPanel.tsx';
 import { describeWashBy, formatDateSpan, isDueSoon } from './plan-words.ts';
-import { fillSuitcase } from './suitcase.ts';
+import { getSuitcase } from './suitcase.ts';
 import { useWeek, type Week } from './use-week.ts';
 import { formatWeekDate, WeekDays } from './WeekDays.tsx';
 import { findChosenOutfit, formatWeek, isToday } from './week.ts';
@@ -65,7 +65,7 @@ function describeProgress(trip: Trip, state: State) {
   if (trip.state === 'away') {
     return describeTripEnd(trip, state.now);
   }
-  const { tickedCount, totalCount, loads } = fillSuitcase(state, trip);
+  const { tickedCount, totalCount, loads } = getSuitcase(state, trip);
   const [next] = loads;
   if (next && isDueSoon(next.by, state.now)) {
     return describeWashBy(next.wash.items[0], next.by);
@@ -124,7 +124,7 @@ function findShownDay(
 }
 
 export function PlanScreen({ id }: { id: string }) {
-  const { s: saved } = useApp();
+  const { state: saved } = useApp();
   const isWide = useWide();
   const week = useWeek(id);
   const { state, days, open, setOpen } = week;

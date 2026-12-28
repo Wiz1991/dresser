@@ -2,15 +2,15 @@
 import type { Item, ItemPhotos, PictureCall } from '../../../../domain/types.ts';
 import { hasSearch } from '../../../ai/language.ts';
 import { hasPictures } from '../../../ai/picture-models.ts';
-import type { Dresser } from '../../../context.ts';
-import { isAway } from '../../../storage/storage.ts';
-import { labHex } from '../../capture/colour-space.ts';
-import { shade } from '../../capture/shade.ts';
-import { lift } from '../../pictures/lift.ts';
-import { aloneElsewhere, findElsewhere } from '../other-shops.ts';
+import type { AppContext } from '../../../context.ts';
+import { isStorageUnavailable } from '../../../storage/storage.ts';
+import { labToHex } from '../../capture/colour-space.ts';
+import { chooseShade } from '../../capture/shade.ts';
+import { liftGarment } from '../../pictures/lift.ts';
+import { findElsewhere, findGarmentPictureElsewhere } from '../other-shops.ts';
 import type { GarmentPictures } from '../product/garment-pictures.ts';
 import type { Product } from '../product/product-types.ts';
-import { changeDraft, READY } from './drafts.ts';
+import { READY, updateDraft } from './drafts.ts';
 
 interface LiftJob {
   shop: string;
@@ -29,7 +29,7 @@ const foundKey = (shop: string) => 'elsewhere:' + shop;
 
 /** The shop only shows it on somebody. The draft is ready with that picture; the garment by itself follows when it is made, now ('busy') or once it is kept ('later'). */
 export function showWorn(
-  dresser: Dresser,
+  context: AppContext,
   draftId: string,
   pictures: GarmentPictures,
   worn: 'busy' | 'later' | 'done',
@@ -38,17 +38,17 @@ export function showWorn(
   const canMake = hasPictures();
   const { shop } = pictures.photos;
   const { views, tint } = pictures.lift!;
-  const hex = tint && labHex(tint);
-  changeDraft(dresser, draftId, ({ item }) => ({
+  const hex = tint && labToHex(tint);
+  updateDraft(context, draftId, ({ item }) => ({
     ...READY,
     item: {
       ...item,
       photos: { ...item.photos, worn: canMake ? worn : 'done' },
-      ...(hex && { hex: shade(item.colour, { hex, name: '' }).hex }),
+      ...(hex && { hex: chooseShade(item.colour, { hex, name: '' }).hex }),
     },
   }));
   if (canMake && worn === 'busy') {
-    dresser.jobs.add('draft.lift', { shop, views, tint, searched }, { key: 'lift:' + shop });
+    context.jobs.add('draft.lift', { shop, views, tint, searched }, { key: 'lift:' + shop });
   }
 }
 
@@ -59,22 +59,22 @@ interface Holder {
   /** `notes` are for drafts; a garment has none */
   setPhotos: (photos: Partial<ItemPhotos>, notes?: string[]) => void;
 }
-function holderOf(dresser: Dresser, shop: string): Holder | null {
-  const { store } = dresser;
-  const draft = store.all('draft').find(one => one.item.photos?.shop === shop);
+function getHolder(context: AppContext, shop: string): Holder | null {
+  const { store } = context;
+  const draft = store.getAll('draft').find(one => one.item.photos?.shop === shop);
   if (draft) {
     return {
       id: draft.id,
       item: draft.item,
       setPhotos: (photos, notes) => {
-        changeDraft(dresser, draft.id, current => ({
+        updateDraft(context, draft.id, current => ({
           item: { ...current.item, photos: { ...current.item.photos, ...photos } },
           ...(notes && { notes: [...(current.notes ?? []), ...notes] }),
         }));
       },
     };
   }
-  const item = store.all('item').find(one => one.photos.shop === shop);
+  const item = store.getAll('item').find(one => one.photos.shop === shop);
   if (!item) {
     return null;
   }
@@ -85,7 +85,7 @@ function holderOf(dresser: Dresser, shop: string): Holder | null {
       store.change(() => {
         const current = store.get('item', item.id);
         if (current) {
-          store.put('item', {
+          store.save('item', {
             ...current,
             photos: { ...current.photos, ...photos },
             updated: Date.now(),
@@ -97,15 +97,15 @@ function holderOf(dresser: Dresser, shop: string): Holder | null {
 }
 
 export async function runLift(
-  dresser: Dresser,
+  context: AppContext,
   { shop, views, tint, searched }: LiftJob,
 ): Promise<void> {
-  const { store } = dresser;
-  const holder = holderOf(dresser, shop);
+  const { store } = context;
+  const holder = getHolder(context, shop);
   if (!holder) {
     store.change(() => {
-      store.setKv(ordersKey(shop), null);
-      store.setKv(foundKey(shop), null);
+      store.setValue(ordersKey(shop), null);
+      store.setValue(foundKey(shop), null);
     });
     return;
   }
@@ -114,19 +114,19 @@ export async function runLift(
     holder.setPhotos({ worn: 'done' });
     return;
   }
-  const mayLookElsewhere = !searched && !store.kv(ordersKey(shop));
-  if (mayLookElsewhere && (await useOtherShop(dresser, shop, holder.item))) {
+  const mayLookElsewhere = !searched && !store.getValue(ordersKey(shop));
+  if (mayLookElsewhere && (await useOtherShop(context, shop, holder.item))) {
     return;
   }
-  const pictures = await readViews(dresser, [shop, ...(views ?? holder.item.photos?.more ?? [])]);
-  const made = await lift(dresser, { ...holder.item, type }, pictures, {
+  const pictures = await readViews(context, [shop, ...(views ?? holder.item.photos?.more ?? [])]);
+  const made = await liftGarment(context, { ...holder.item, type }, pictures, {
     key: 'lift',
     tint,
-    book: orderBook(dresser, shop),
+    book: orderBook(context, shop),
   });
-  const current = holderOf(dresser, shop);
+  const current = getHolder(context, shop);
   store.change(() => {
-    store.setKv(ordersKey(shop), null);
+    store.setValue(ordersKey(shop), null);
     current?.setPhotos(
       { worn: 'done', ...(made && { flat: made.media }) },
       made ? undefined : [NOT_ALONE],
@@ -135,10 +135,10 @@ export async function runLift(
 }
 
 /** The first few pictures, without those that are gone. */
-async function readViews({ media }: Dresser, ids: string[]) {
+async function readViews({ media }: AppContext, ids: string[]) {
   const pictures: Buffer[] = [];
   for (const id of ids.slice(0, MOST_VIEWS)) {
-    if (media.row(id)) {
+    if (media.getRow(id)) {
       pictures.push(await media.read(id));
     }
   }
@@ -146,8 +146,8 @@ async function readViews({ media }: Dresser, ids: string[]) {
 }
 
 /** Writes down what was ordered from the picture service. */
-function orderBook(dresser: Dresser, shop: string) {
-  const calls = () => dresser.store.kv<PictureCall[]>(ordersKey(shop)) ?? [];
+function orderBook(context: AppContext, shop: string) {
+  const calls = () => context.store.getValue<PictureCall[]>(ordersKey(shop)) ?? [];
   return {
     calls,
     save: (call: PictureCall) => {
@@ -155,47 +155,51 @@ function orderBook(dresser: Dresser, shop: string) {
       const others = calls().filter(
         one => one.key !== call.key || (one.state === 'failed' && one.at !== call.at),
       );
-      dresser.store.setKv(ordersKey(shop), [...others, call]);
+      context.store.setValue(ordersKey(shop), [...others, call]);
     },
-    alive: () => !!holderOf(dresser, shop),
+    alive: () => !!getHolder(context, shop),
   };
 }
 
 /** Puts the picture of another shop in the place of the one with somebody in it. */
-async function useOtherShop(dresser: Dresser, shop: string, item: Partial<Item>): Promise<boolean> {
+async function useOtherShop(
+  context: AppContext,
+  shop: string,
+  item: Partial<Item>,
+): Promise<boolean> {
   if (!hasSearch()) {
     return false;
   }
-  const alone = await pictureElsewhere(dresser, shop, item).catch(error => {
-    if (isAway(error)) {
+  const alone = await pictureElsewhere(context, shop, item).catch(error => {
+    if (isStorageUnavailable(error)) {
       throw error;
     }
-    dresser.log.info({ code: error?.code }, 'other shops not looked at');
+    context.log.info({ code: error?.code }, 'other shops not looked at');
     return null;
   });
-  dresser.store.setKv(foundKey(shop), null);
-  const holder = alone && holderOf(dresser, shop);
+  context.store.setValue(foundKey(shop), null);
+  const holder = alone && getHolder(context, shop);
   if (!holder) {
     return false;
   }
   const more = [...(holder.item.photos?.more ?? []), shop];
   holder.setPhotos({ shop: alone, more, worn: undefined });
-  dresser.jobs.add('draft.cut', { draft: holder.id, shop: alone });
+  context.jobs.add('draft.cut', { draft: holder.id, shop: alone });
   return true;
 }
 
-async function pictureElsewhere(dresser: Dresser, shop: string, item: Partial<Item>) {
-  let products = dresser.store.kv<Product[]>(foundKey(shop));
+async function pictureElsewhere(context: AppContext, shop: string, item: Partial<Item>) {
+  let products = context.store.getValue<Product[]>(foundKey(shop));
   if (!products) {
-    products = await findElsewhere(dresser, item);
-    dresser.store.setKv(foundKey(shop), products);
+    products = await findElsewhere(context, item);
+    context.store.setValue(foundKey(shop), products);
   }
-  return aloneElsewhere(dresser, products, item);
+  return findGarmentPictureElsewhere(context, products, item);
 }
 
 /** The job was given up. */
-export const liftDead = (dresser: Dresser, { shop }: LiftJob) => {
-  dresser.store.setKv(ordersKey(shop), null);
-  dresser.store.setKv(foundKey(shop), null);
-  holderOf(dresser, shop)?.setPhotos({ worn: 'done' }, [NOT_ALONE]);
+export const handleLiftFailure = (context: AppContext, { shop }: LiftJob) => {
+  context.store.setValue(ordersKey(shop), null);
+  context.store.setValue(foundKey(shop), null);
+  getHolder(context, shop)?.setPhotos({ worn: 'done' }, [NOT_ALONE]);
 };

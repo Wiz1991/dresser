@@ -4,7 +4,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { date as formatDate } from '../../lib/words.ts';
+import { formatFullDate as formatDate } from '../../lib/words.ts';
 import { findItems, nameClothes } from './try-ons.ts';
 
 interface TriedOnProps {
@@ -17,7 +17,7 @@ interface TriedOnProps {
 
 /** A try-on made before, as a small picture. Used by Try on and by the photos under You. */
 export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const name = useMemo(() => {
     const items = findItems(state, tried.ids);
     return items.length ? nameClothes(items) : 'Outfit';

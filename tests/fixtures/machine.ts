@@ -47,5 +47,5 @@ export async function machineWhenRead(dresser: TestDresser): Promise<Machine> {
   return machineNow(dresser);
 }
 
-export const programmeOf = (machine: Machine, name: string) =>
+export const getProgramme = (machine: Machine, name: string) =>
   machine.programmes.find(one => one.name === name)!;

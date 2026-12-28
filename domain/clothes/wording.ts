@@ -6,14 +6,14 @@ export const WORDED = ['name', 'colour'] as const;
 type WordedFact = (typeof WORDED)[number];
 
 /** Undefined once the fact has been changed by something else, such as the person. */
-const wordingOf = (item: Partial<Item>, fact: WordedFact): Worded | undefined => {
+const getWording = (item: Partial<Item>, fact: WordedFact): Worded | undefined => {
   const wording = item.words?.[fact];
   return wording && wording.to === item[fact] ? wording : undefined;
 };
 
 /** As the shop, the label or the order has it. */
-export const asWritten = (item: Partial<Item>, fact: WordedFact) =>
-  wordingOf(item, fact)?.from ?? item[fact];
+export const getOriginalWording = (item: Partial<Item>, fact: WordedFact) =>
+  getWording(item, fact)?.from ?? item[fact];
 
 /** Whether it still has to be put into this language. What the person typed never is. */
 export function needsWording(item: Partial<Item>, fact: WordedFact, language: Language): boolean {
@@ -21,7 +21,7 @@ export function needsWording(item: Partial<Item>, fact: WordedFact, language: La
   if (!item[fact] || item.sample) {
     return false;
   }
-  const wording = wordingOf(item, fact);
+  const wording = getWording(item, fact);
   if (wording) {
     return wording.lang !== language;
   }
@@ -29,7 +29,7 @@ export function needsWording(item: Partial<Item>, fact: WordedFact, language: La
   return !!source && source !== 'you' && !(source === 'photo' && language === 'en');
 }
 
-export const withWording = <Some extends Partial<Item>>(
+export const applyWording = <Some extends Partial<Item>>(
   item: Some,
   fact: WordedFact,
   to: string,
@@ -37,5 +37,5 @@ export const withWording = <Some extends Partial<Item>>(
 ): Some => ({
   ...item,
   [fact]: to,
-  words: { ...item.words, [fact]: { from: asWritten(item, fact)!, to, lang } },
+  words: { ...item.words, [fact]: { from: getOriginalWording(item, fact)!, to, lang } },
 });

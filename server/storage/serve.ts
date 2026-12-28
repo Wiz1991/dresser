@@ -12,7 +12,7 @@ export interface Served {
 }
 
 /** The part that is asked for. undefined: all of it. null: there is no such part. Several parts at once are answered with all of it, which is allowed. */
-export function spanOf(range: string | undefined, bytes: number): Span | undefined | null {
+export function parseRange(range: string | undefined, bytes: number): Span | undefined | null {
   const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range?.trim() ?? '') ?? [];
   if (!first && !last) {
     return undefined;
@@ -32,7 +32,7 @@ export function spanOf(range: string | undefined, bytes: number): Span | undefin
 const isKnown = (ifNoneMatch: string | undefined, tag: string) =>
   (ifNoneMatch ?? '').split(',').some(known => known.trim().replace(/^W\//, '') === tag);
 
-export async function serve(
+export async function sendFile(
   request: FastifyRequest,
   reply: FastifyReply,
   served: Served,
@@ -49,7 +49,7 @@ export async function serve(
 
   const { bytes, open } = await served.load();
   const hasOtherVersion = !!asked['if-range'] && asked['if-range'] !== tag;
-  const span = spanOf(hasOtherVersion ? undefined : asked.range, bytes);
+  const span = parseRange(hasOtherVersion ? undefined : asked.range, bytes);
   if (span === null) {
     return reply.header('content-range', `bytes */${bytes}`).code(416).send();
   }

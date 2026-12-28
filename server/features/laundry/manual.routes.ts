@@ -2,41 +2,41 @@
 
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
-import { needAI } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
-import { webUrl } from '../../http/safe-fetch.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { requireAI } from '../../ai/language.ts';
+import type { AppContext } from '../../context.ts';
+import { parseWebUrl } from '../../http/safe-fetch.ts';
 import type { Media } from '../../storage/media.ts';
-import { serve } from '../../storage/serve.ts';
-import { machine, manualFile, manualNew } from './machine.ts';
-import { noMachine, SLOW_ROUTE, whichOf } from './machine-query.ts';
+import { sendFile } from '../../storage/serve.ts';
+import { getMachine, getManualFile, getNewManualFile } from './machine.ts';
+import { createNoMachineError, getMachineKind, SLOW_ROUTE } from './machine-query.ts';
 import { startReading } from './machine-readings.ts';
 
 const Address = z.object({ url: z.string().max(2000), title: z.string().max(200).optional() });
 const UPLOAD_LIMITS = { fileSize: 60 * 1024 * 1024, files: 12 };
-const noManual = () => new Fail(404, 'not_found', 'There is no manual');
+const noManual = () => new AppError(404, 'not_found', 'There is no manual');
 
-export function manualRoutes(dresser: Dresser) {
-  const { app, media } = dresser;
+export function manualRoutes(context: AppContext) {
+  const { app, media } = context;
 
   app.post('/api/machine/manual', SLOW_ROUTE, async request => {
-    needAI();
-    const which = whichOf(request);
-    if (!machine(dresser, which)) {
-      throw noMachine();
+    requireAI();
+    const which = getMachineKind(request);
+    if (!getMachine(context, which)) {
+      throw createNoMachineError();
     }
     if (!request.isMultipart()) {
       const { url, title } = Address.parse(request.body);
-      webUrl(url);
-      return startReading(dresser, which, { from: 'url', url, title });
+      parseWebUrl(url);
+      return startReading(context, which, { from: 'url', url, title });
     }
     const { pdf, title, photos } = await receiveManual(media, request);
     if (pdf) {
       await removeAll(media, photos);
-      await media.files.put(manualNew(dresser, which), pdf);
-      return startReading(dresser, which, { from: 'file', title: title || 'Manual' });
+      await media.files.put(getNewManualFile(context, which), pdf);
+      return startReading(context, which, { from: 'file', title: title || 'Manual' });
     }
-    return startReading(dresser, which, {
+    return startReading(context, which, {
       from: 'photos',
       media: photos,
       title: 'Photos of the manual',
@@ -44,7 +44,7 @@ export function manualRoutes(dresser: Dresser) {
   });
 
   app.get('/api/machine/manual', async (request, reply) => {
-    const key = manualFile(dresser, whichOf(request));
+    const key = getManualFile(context, getMachineKind(request));
     const file = await media.files.head(key);
     if (!file) {
       throw noManual();
@@ -56,7 +56,7 @@ export function manualRoutes(dresser: Dresser) {
       }
       return opened.stream;
     };
-    return serve(
+    return sendFile(
       request,
       reply,
       {
@@ -89,7 +89,7 @@ async function receiveManual(media: Media, request: FastifyRequest) {
       }
     }
     if (!pdf && !photos.length) {
-      throw new Fail(400, 'no_file', 'Choose a PDF or photos');
+      throw new AppError(400, 'no_file', 'Choose a PDF or photos');
     }
   } catch (error) {
     await removeAll(media, photos);

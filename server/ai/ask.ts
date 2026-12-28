@@ -1,15 +1,28 @@
 // One question to a language model. The answer is JSON, checked against a schema.
 import { generateText, type JSONSchema7, type ModelMessage, Output } from 'ai';
 import type { ZodType } from 'zod';
-import { Fail } from '../../domain/fail.ts';
-import type { Dresser } from '../context.ts';
-import { filesFor, wordsOf } from './attachments.ts';
-import { connect, type Effort, tagForTests, type Web } from './connect.ts';
-import { cannot, failure, isSchemaRefused, mayAskNext, NOT_HERE } from './failures.ts';
-import { type Chosen, canDo, choices, idOf, type Job, learnRouterModels } from './models.ts';
-import { followLinks, withoutMark } from './search-results.ts';
+import { AppError } from '../../domain/fail.ts';
+import type { AppContext } from '../context.ts';
+import { getPdfText, prepareFiles } from './attachments.ts';
+import { connectModel, createTestTag, type Effort, type Web } from './connect.ts';
+import {
+  canTryNextService,
+  createUnsupportedError,
+  isSchemaRefused,
+  NOT_HERE,
+  toAppError,
+} from './failures.ts';
+import {
+  type Chosen,
+  canDo,
+  getModelChoices,
+  getModelKey,
+  type Job,
+  loadRouterModels,
+} from './models.ts';
+import { removeTracking, resolveLinks } from './search-results.ts';
 
-export interface Ask<T> {
+export interface ModelRequest<T> {
   /** Tag for the log, e.g. 'label', 'mail'. A part after ':' is only for telling questions apart. */
   what: string;
   /** Which kind of work it is. Without one the usual model answers. */
@@ -36,41 +49,45 @@ const MOST_PAUSES = 6;
 const refusesSchemas = new Set<string>();
 
 /** Throws Fail(409,'no_ai') when this deployment has no model, Fail(409,'ai_cannot') when its model lacks what is needed, Fail(502,'ai_down') when the service is away, Fail(402,'ai_used_up') when the credit or the limit of the key is used up there, Fail(409,'ai_off') when it turns this deployment down for another reason, Fail(422,'unreadable') when the answer never fits the schema. None of them names a service: that is in the log. */
-export async function ask<T>(r: Dresser, question: Ask<T>): Promise<T> {
-  await learnRouterModels();
+export async function askAI<T>(context: AppContext, question: ModelRequest<T>): Promise<T> {
+  await loadRouterModels();
   const need = { images: !!question.images?.length, web: !!question.web };
-  const all = choices({ ...need, pdf: !!question.pdfs?.length }, question.job);
+  const all = getModelChoices({ ...need, pdf: !!question.pdfs?.length }, question.job);
   const missing = all[0] && (['images', 'web'] as const).find(it => need[it] && !all[0].can[it]);
   if (missing) {
-    throw cannot(r, all[0], missing);
+    throw createUnsupportedError(context, all[0], missing);
   }
   // without `pdf`: a model that cannot open one may still get its words
   const models = all.filter(model => canDo(model, need));
   for (const model of models) {
     try {
-      return await askModel(r, question, model);
+      return await askModel(context, question, model);
     } catch (error) {
-      const fail = failure(r, error, model, need.images);
-      if (!mayAskNext(r, question.what, fail, model, models)) {
+      const fail = toAppError(context, error, model, need.images);
+      if (!canTryNextService(context, question.what, fail, model, models)) {
         throw fail;
       }
     }
   }
-  throw new Fail(409, 'no_ai', NOT_HERE);
+  throw new AppError(409, 'no_ai', NOT_HERE);
 }
 
-async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise<T> {
+async function askModel<T>(
+  context: AppContext,
+  question: ModelRequest<T>,
+  model: Chosen,
+): Promise<T> {
   const { what, schema, system, web, images = [] } = question;
-  const { words, tools, ...service } = connect(model, question);
+  const { words, tools, ...service } = connectModel(model, question);
   const canOpen = model.can.pdf || !question.pdfs?.length;
-  const pages = canOpen ? '' : await wordsOf(question.pdfs!);
+  const pages = canOpen ? '' : await getPdfText(question.pdfs!);
   if (pages === null) {
-    throw cannot(r, model, 'pdf');
+    throw createUnsupportedError(context, model, 'pdf');
   }
-  const files = await filesFor(images, canOpen ? question.pdfs : []);
-  const format = await formatOf(schema);
+  const files = await prepareFiles(images, canOpen ? question.pdfs : []);
+  const format = await getFormat(schema);
   const inWords = `Answer with one JSON value and nothing else. It must fit this JSON Schema: ${JSON.stringify(format.schema)}`;
-  let isHeld = model.can.schema && !refusesSchemas.has(idOf(model));
+  let isHeld = model.can.schema && !refusesSchemas.has(getModelKey(model));
   const first = (): ModelMessage => {
     // a server of one's own may ignore the schema without saying so, so it is always told in words too
     const isTold = !isHeld || model.from === 'other';
@@ -93,7 +110,7 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
       tools: maySearch ? tools : undefined,
       maxOutputTokens,
       timeout: web ? 290_000 : 170_000,
-      headers: tagForTests(model, what),
+      headers: createTestTag(model, what),
       // the text as it is: it is checked below, where a wrong answer can be sent back
       output: isHeld ? { ...Output.text(), responseFormat: Promise.resolve(format) } : undefined,
     }).catch(error => {
@@ -106,12 +123,12 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
       isHeld = false;
       // with a search it may only be the two together that are refused
       if (!web) {
-        refusesSchemas.add(idOf(model));
+        refusesSchemas.add(getModelKey(model));
       }
       messages = [first()];
       continue;
     }
-    await followLinks(reply.sources, targets, web);
+    await resolveLinks(reply.sources, targets, web);
     // Claude stops in the middle of a long search and wants to be sent on
     if (reply.rawFinishReason === 'pause_turn' && pauses++ < MOST_PAUSES) {
       messages = [...messages, ...reply.responseMessages];
@@ -119,7 +136,7 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
     }
     tries++;
     if (reply.finishReason === 'content-filter') {
-      throw new Fail(422, 'unreadable', 'This could not be read. Fill it in by hand.');
+      throw new AppError(422, 'unreadable', 'This could not be read. Fill it in by hand.');
     }
     if (reply.finishReason !== 'stop') {
       problem = String(reply.rawFinishReason ?? reply.finishReason);
@@ -132,7 +149,7 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
     const json = jsonIn(blocks, targets);
     const answer = schema.safeParse(json);
     if (answer.success) {
-      r.log.info({ what, from: model.from, model: model.model }, 'ai');
+      context.log.info({ what, from: model.from, model: model.model }, 'ai');
       return answer.data;
     }
     const problems = answer.error.issues
@@ -150,8 +167,11 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
       },
     ];
   }
-  r.log.warn({ what, model: model.model, bad: problem.slice(0, 300) }, 'the answer did not fit');
-  throw new Fail(
+  context.log.warn(
+    { what, model: model.model, bad: problem.slice(0, 300) },
+    'the answer did not fit',
+  );
+  throw new AppError(
     422,
     'unreadable',
     'This could not be made out. Try a clearer picture, or fill it in by hand.',
@@ -159,7 +179,7 @@ async function askModel<T>(r: Dresser, question: Ask<T>, model: Chosen): Promise
 }
 
 /** The schema as the services take it. Strict ones want every field in the answer, so one that may be missing is nullable() and not optional(). */
-async function formatOf(schema: ZodType) {
+async function getFormat(schema: ZodType) {
   const format = await Output.object({ schema }).responseFormat;
   // strict services turn this word down
   const { $schema: _, ...rest } = (format as { schema: JSONSchema7 }).schema;
@@ -173,7 +193,7 @@ function jsonIn(blocks: string[], targets: Map<string, string>): unknown {
     for (const [address, target] of targets) {
       text = text.replaceAll(address, target);
     }
-    text = withoutMark(text);
+    text = removeTracking(text);
     const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']')) + 1;
     try {
       return JSON.parse(text.slice(text.search(/[[{]/), end));

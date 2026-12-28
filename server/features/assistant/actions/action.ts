@@ -1,7 +1,7 @@
 import type { Stain } from '../../../../domain/laundry/stains.ts';
 
 /** What can be done to garments. A tap on a picture carries out one that waited. */
-export type Deed =
+export type AssistantAction =
   | {
       do: 'wear';
       /** at home, or going out. Not set: nobody said */
@@ -35,4 +35,7 @@ export type Deed =
       style?: string;
     };
 export type Fits = 'good' | 'snug' | 'small' | 'loose' | 'big';
-export type DeedOf<Kind extends Deed['do']> = Extract<Deed, { do: Kind }>;
+export type ActionOfKind<Kind extends AssistantAction['do']> = Extract<
+  AssistantAction,
+  { do: Kind }
+>;

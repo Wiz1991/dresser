@@ -33,7 +33,7 @@ export function moveLateLines(changelog: string, released: string, version: stri
   const known = new Set(released.slice(then.start, then.end).split('\n'));
   const late = new Map<string, string[]>();
   let heading = '';
-  const kept = changelog
+  const stored = changelog
     .slice(start, end)
     .split('\n')
     .filter(line => {
@@ -61,7 +61,7 @@ export function moveLateLines(changelog: string, released: string, version: stri
         ? `${unreleased}\n\n${under}\n\n${text}`
         : unreleased.replace(`\n${under}\n\n`, () => `\n${under}\n\n${text}\n`);
   }
-  const settled = kept.join('\n').replace(/\n{3,}/g, '\n\n');
+  const settled = stored.join('\n').replace(/\n{3,}/g, '\n\n');
   return `${changelog.slice(0, open.start)}${unreleased}\n\n${settled}${changelog.slice(end)}`;
 }
 
@@ -91,12 +91,12 @@ export function closeChangelog(changelog: string, from: string, day: string) {
 
 /** The other files that name the version, and how often. */
 const NAMED_IN: [file: string, find: (version: string) => string, times: number][] = [
-  ['package.json', v => `"version": "${v}"`, 1],
-  ['package-lock.json', v => `"name": "dresser",\n  "version": "${v}"`, 1],
-  ['package-lock.json', v => `"name": "dresser",\n      "version": "${v}"`, 1],
-  ['compose.yaml', v => `DRESSER_VERSION:-${v}}`, 1],
-  ['.env.example', v => `ghcr.io/wiz1991/dresser:${v}`, 1],
-  ['docs/DEPLOY.md', v => `ghcr.io/wiz1991/dresser:${v}`, 2],
+  ['package.json', value => `"version": "${value}"`, 1],
+  ['package-lock.json', value => `"name": "dresser",\n  "version": "${value}"`, 1],
+  ['package-lock.json', value => `"name": "dresser",\n      "version": "${value}"`, 1],
+  ['compose.yaml', value => `DRESSER_VERSION:-${value}}`, 1],
+  ['.env.example', value => `ghcr.io/wiz1991/dresser:${value}`, 1],
+  ['docs/DEPLOY.md', value => `ghcr.io/wiz1991/dresser:${value}`, 2],
 ];
 
 /** released is the changelog as it was in the last version, if it is at hand. */

@@ -14,7 +14,7 @@ export interface SentChange {
 }
 
 /** The way back for a change, from its key: whoever did not get the answer can still take it back. */
-export const undoTokenOf = (key: string) => `u${key}`;
+export const getUndoToken = (key: string) => `u${key}`;
 export const isChangeKey = (key: string) => /^[\w-]{12,40}$/.test(key);
 
 const current = new AsyncLocalStorage<SentChange | undefined>();
@@ -30,7 +30,7 @@ export function readSentChange(headers: Record<string, unknown>): SentChange | u
 }
 
 /** Undefined: what runs now is not part of any change that was sent, as with a job. */
-export const withSentChange = <T>(change: SentChange | undefined, work: () => T): T =>
+export const runWithSentChange = <T>(change: SentChange | undefined, work: () => T): T =>
   current.run(change, work);
 
-export const sentChange = () => current.getStore();
+export const getSentChange = () => current.getStore();

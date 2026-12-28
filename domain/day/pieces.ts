@@ -1,10 +1,10 @@
 // One garment at a time: how often it was worn, and where it goes afterwards.
 
-import { after } from '../clothes/cloth.ts';
-import { slot } from '../clothes/kinds.ts';
-import { where } from '../laundry/availability.ts';
-import { stainOf, withStain } from '../laundry/stains.ts';
-import { wday } from '../time.ts';
+import { getStatusAfterWearing } from '../clothes/cloth.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import { getLocation } from '../laundry/availability.ts';
+import { getStain, setStainTag } from '../laundry/stains.ts';
+import { getWardrobeDay } from '../time.ts';
 import type { Did, Item, Outing } from '../types.ts';
 import type { DayStore } from './day-store.ts';
 
@@ -15,10 +15,10 @@ const MOST_AGAIN = 20;
 const ON_ITS_WAY = 5000;
 export const isLater = (time: number, now: number) => time > now + ON_ITS_WAY;
 
-export type Pieces = ReturnType<typeof piecesOf>;
+export type Pieces = ReturnType<typeof getPieceIds>;
 
-export function piecesOf(store: DayStore) {
-  const isFresh = (item: Item) => where(item, store.now(), store.settings()).fresh;
+export function getPieceIds(store: DayStore) {
+  const isFresh = (item: Item) => getLocation(item, store.now(), store.getSettings()).fresh;
   /** A washed item becomes clean for good: counters reset, no stain, nothing left to compute from the clock. */
   const settle = (item: Item): Item =>
     isFresh(item)
@@ -28,11 +28,11 @@ export function piecesOf(store: DayStore) {
           wears: 0,
           washAt: undefined,
           load: undefined,
-          tags: withStain(item.tags),
+          tags: setStainTag(item.tags),
         }
       : item;
   const save = (item: Item) =>
-    store.put('item', { ...item, updated: Math.max(item.updated ?? 0, store.now()) });
+    store.save('item', { ...item, updated: Math.max(item.updated ?? 0, store.now()) });
   // both happen when a change waited for a connection
   /** Somebody has put it in a wash after this was done, so it is not dirty any more. */
   const isWashedSince = (item: Item) =>
@@ -40,13 +40,13 @@ export function piecesOf(store: DayStore) {
   const isWornSince = (item: Item) => isLater(item.last ?? 0, store.now());
   const isClean = (itemId: string) => {
     const item = store.get('item', itemId);
-    return !!item && where(item, store.now(), store.settings()).k === 'ready';
+    return !!item && getLocation(item, store.now(), store.getSettings()).k === 'ready';
   };
 
   const setAgain = (itemId: string, isAgain: boolean) => {
-    const again = store.kv<string[]>('again') ?? [];
+    const again = store.getValue<string[]>('again') ?? [];
     if (isAgain !== again.includes(itemId)) {
-      store.setKv(
+      store.setValue(
         'again',
         isAgain ? [...again, itemId].slice(-MOST_AGAIN) : again.filter(other => other !== itemId),
       );
@@ -56,9 +56,11 @@ export function piecesOf(store: DayStore) {
   /** Worn today counts once, however many outfits it was part of. */
   const countWearing = (item: Item, at: number): Item => {
     const settled = settle(item);
-    const neverWashed = after(settled) === 'wardrobe';
+    const neverWashed = getStatusAfterWearing(settled) === 'wardrobe';
     const isCounted =
-      settled.last && wday(settled.last) === wday(at) && (settled.wears || neverWashed);
+      settled.last &&
+      getWardrobeDay(settled.last) === getWardrobeDay(at) &&
+      (settled.wears || neverWashed);
     if (isCounted) {
       return settled;
     }
@@ -84,10 +86,10 @@ export function piecesOf(store: DayStore) {
     }
     const isFirstAnswer = !!outing && !outing.did[itemId];
     const item = outing ? countWearing(found, outing.at) : settle(found);
-    const did = chosen ?? (after(item) === 'laundry' ? 'basket' : 'worn');
+    const did = chosen ?? (getStatusAfterWearing(item) === 'laundry' ? 'basket' : 'worn');
     const next: Item = { ...item, ...whereItLies(did, store) };
     // a stain says nothing about what usually happens to it
-    if (isTold && isFirstAnswer && !stainOf(item)) {
+    if (isTold && isFirstAnswer && !getStain(item)) {
       learnHabit(next, item, did);
     }
     save(next);
@@ -105,7 +107,8 @@ export function piecesOf(store: DayStore) {
     }
     const { status } = settle(item);
     if (status === 'ready') {
-      const staysOutOfTheWash = outing.home && slot(item) !== 'base' && after(item) === 'laundry';
+      const staysOutOfTheWash =
+        outing.home && getSlot(item) !== 'base' && getStatusAfterWearing(item) === 'laundry';
       putAway(outing, itemId, staysOutOfTheWash ? 'worn' : undefined);
       return;
     }
@@ -153,7 +156,7 @@ function learnHabit(next: Item, item: Item, did: Did) {
 
 /** 1: kept out of the laundry it usually goes to. -1: washed after one wearing, although it usually is not. */
 function againstTheUsual(item: Item, did: Did): 1 | -1 | 0 {
-  const usual = after(item);
+  const usual = getStatusAfterWearing(item);
   const isWashed = did === 'basket' || did === 'washing';
   if (usual === 'laundry' && !isWashed) {
     return 1;

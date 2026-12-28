@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { look } from '../../../../domain/outfits/outfit.ts';
+import { getLookKey } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import { upcoming } from '../../../../domain/planning/timeline.ts';
-import { wday } from '../../../../domain/time.ts';
+import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
+import { getWardrobeDay } from '../../../../domain/time.ts';
 import type { Slot, State } from '../../../../domain/types.ts';
-import { listSlotIds, type Suggestion, suggest } from './suggestion.ts';
+import { getSuggestion, listSlotIds, type Suggestion } from './suggestion.ts';
 import { pinOutfit, type Session, updateSession, useSession } from './suggestion-session.ts';
 
 export interface CurrentSuggestion extends Suggestion {
@@ -14,9 +14,9 @@ export interface CurrentSuggestion extends Suggestion {
 }
 
 export function useSuggestion(state: State): CurrentSuggestion {
-  const session = useSession(wday(state.now));
-  const coming = useMemo(() => upcoming(state), [state]);
-  const suggestion = useMemo(() => suggest(state, coming, session), [state, coming, session]);
+  const session = useSession(getWardrobeDay(state.now));
+  const coming = useMemo(() => getUpcomingOutfits(state), [state]);
+  const suggestion = useMemo(() => getSuggestion(state, coming, session), [state, coming, session]);
   useEffect(() => {
     const { outfit, needs, context } = suggestion;
     if (!session.pin && outfit && !needs.length) {
@@ -36,12 +36,12 @@ export function showAnotherOutfit({
   ready,
   session,
 }: Pick<CurrentSuggestion, 'outfit' | 'ready' | 'session'>): string | null {
-  const current = outfit ? look(outfit) : '';
-  const others = ready.filter(scored => look(scored.o) !== current);
+  const current = outfit ? getLookKey(outfit) : '';
+  const others = ready.filter(scored => getLookKey(scored.o) !== current);
   if (!others.length) {
     return 'No other outfit';
   }
-  const hasUnseen = others.some(scored => !session.seen.includes(look(scored.o)));
+  const hasUnseen = others.some(scored => !session.seen.includes(getLookKey(scored.o)));
   updateSession({ pin: null, seen: hasUnseen ? [...session.seen, current] : [current] });
   return hasUnseen ? null : 'Back to the first';
 }

@@ -1,6 +1,6 @@
 // What is read from invented shop pages in the shapes that real shops use.
 import { describe, expect, it } from 'vitest';
-import { picturesOf } from '../../../server/features/imports/product/garment-pictures.ts';
+import { getPicturesOfColour } from '../../../server/features/imports/product/garment-pictures.ts';
 import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
 import { toItem } from '../../../server/features/imports/product/to-item.ts';
 import { GROUP, LISTING, MICRO, STATE } from '../../fakes/shop.ts';
@@ -148,9 +148,9 @@ describe('a page that sells several colours, as at Uniqlo', () => {
 
     expect(product.colour).toBeUndefined();
     expect(product.colours).toHaveLength(2);
-    expect(picturesOf(product, 'Navy')).toEqual([NAVY_PICTURE]);
-    expect(picturesOf(product, 'Orange')).toEqual([]);
-    expect(picturesOf(product)).toEqual([GREY_PICTURE]);
+    expect(getPicturesOfColour(product, 'Navy')).toEqual([NAVY_PICTURE]);
+    expect(getPicturesOfColour(product, 'Orange')).toEqual([]);
+    expect(getPicturesOfColour(product)).toEqual([GREY_PICTURE]);
   });
 
   it('gives the colour that the address names, with its picture', () => {

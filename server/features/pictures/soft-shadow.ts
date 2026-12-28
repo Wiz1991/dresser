@@ -1,7 +1,7 @@
 // A garment without its ground looks cut out with scissors. The shadow it would throw on the table of a photo studio puts it back on one.
 
 import sharp from 'sharp';
-import { rgbaOf } from '../capture/pixels.ts';
+import { readRgba } from '../capture/pixels.ts';
 
 interface Layer {
   blur: number;
@@ -15,7 +15,7 @@ const LAYERS: Layer[] = [
 ];
 
 /** How much light the garment takes from the table at each place, from 0 to 255. */
-async function shadowOf(cover: Uint8Array, width: number, height: number, layer: Layer) {
+async function getShadow(cover: Uint8Array, width: number, height: number, layer: Layer) {
   const scale = height / 1200;
   const lowered = Buffer.alloc(width * height);
   lowered.set(
@@ -30,10 +30,10 @@ async function shadowOf(cover: Uint8Array, width: number, height: number, layer:
 }
 
 /** The garment keeps every pixel, the shadow lies under it. */
-export async function withSoftShadow(garment: Buffer): Promise<Buffer> {
-  const { data, width, height } = await rgbaOf(sharp(garment));
+export async function addSoftShadow(garment: Buffer): Promise<Buffer> {
+  const { data, width, height } = await readRgba(sharp(garment));
   const cover = Uint8Array.from({ length: width * height }, (_, i) => data[i * 4 + 3]);
-  const shadows = await Promise.all(LAYERS.map(layer => shadowOf(cover, width, height, layer)));
+  const shadows = await Promise.all(LAYERS.map(layer => getShadow(cover, width, height, layer)));
   const ground = Buffer.alloc(width * height * 4); // black, and clear where no shadow falls
   for (let i = 0; i < width * height; i++) {
     const light = LAYERS.reduce(

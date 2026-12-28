@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { readKeptAnswer } from '../lib/offline/kept-answer.ts';
-import { cleared, isStillHere, settle, turn } from '../lib/signed-in-person.ts';
+import {
+  clearSignedOutPerson,
+  isStillHere,
+  setSignedInPerson,
+  switchTabletPerson,
+} from '../lib/signed-in-person.ts';
 
 export interface Session {
   /** Null: nobody is signed in. */
@@ -36,9 +41,9 @@ export function useSession() {
 
   /** Whoever was signed in here last still is, until the server says something else. */
   const showKept = async () => {
-    const kept = await readKeptAnswer<Session>('/api/session');
-    if (kept?.role && kept.who && isStillHere(kept.who)) {
-      setSession(current => current ?? kept);
+    const stored = await readKeptAnswer<Session>('/api/session');
+    if (stored?.role && stored.who && isStillHere(stored.who)) {
+      setSession(current => current ?? stored);
     }
   };
   const check = async () => {
@@ -50,8 +55,8 @@ export function useSession() {
       return;
     }
     if (!answer.role) {
-      await cleared();
-    } else if (answer.who && !(await settle(answer.who))) {
+      await clearSignedOutPerson();
+    } else if (answer.who && !(await setSignedInPerson(answer.who))) {
       location.reload();
       return;
     }
@@ -70,7 +75,7 @@ export function useSession() {
         startAfresh();
         return;
       }
-      await turn(who);
+      await switchTabletPerson(who);
       setVisit(count => count + 1);
     };
     addEventListener('dresser:signed-out', startAfresh);

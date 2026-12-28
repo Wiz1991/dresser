@@ -15,20 +15,20 @@ import {
 import { dirname, join } from 'node:path';
 import pMap from 'p-map';
 import {
-  Away,
-  byKey,
   type Checksum,
   type Content,
+  checkKey,
+  compareKeys,
   type Files,
   isSafeKey,
   type Span,
+  StorageUnavailable,
   type StoredFile,
-  safeKey,
 } from './storage.ts';
 
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code ?? '';
-const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(codeOf(error));
-const isDiskFull = (error: unknown) => ['ENOSPC', 'EDQUOT'].includes(codeOf(error));
+const getCode = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code ?? '';
+const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(getCode(error));
+const isDiskFull = (error: unknown) => ['ENOSPC', 'EDQUOT'].includes(getCode(error));
 /** For a `catch`: a file that is not there gives this instead, any other error goes on. */
 const whenMissing =
   <T>(instead: T) =>
@@ -39,9 +39,9 @@ const whenMissing =
     throw error;
   };
 
-export const md5 = (data: Buffer) => createHash('md5').update(data).digest('hex');
+export const createMd5 = (data: Buffer) => createHash('md5').update(data).digest('hex');
 /** Reads a file through once, without holding it in memory. */
-export async function checksumOf(path: string): Promise<Checksum> {
+export async function getChecksum(path: string): Promise<Checksum> {
   const hash = createHash('md5');
   let bytes = 0;
   for await (const chunk of createReadStream(path)) {
@@ -80,7 +80,7 @@ export class Disk implements Files {
   }
 
   path(key: string) {
-    return join(this.root, ...safeKey(key).split('/'));
+    return join(this.root, ...checkKey(key).split('/'));
   }
 
   async #write(key: string, fill: (path: string) => Promise<unknown>) {
@@ -93,7 +93,7 @@ export class Disk implements Files {
     } catch (error) {
       await rm(partial, { force: true });
       if (isDiskFull(error)) {
-        throw new Away('The disk of the server is full', codeOf(error));
+        throw new StorageUnavailable('The disk of the server is full', getCode(error));
       }
       throw error;
     }
@@ -102,10 +102,10 @@ export class Disk implements Files {
   async put(key: string, content: Content) {
     if (Buffer.isBuffer(content)) {
       await this.#write(key, path => writeFile(path, content, { mode: 0o600 }));
-      return { bytes: content.length, sum: md5(content) };
+      return { bytes: content.length, sum: createMd5(content) };
     }
     await this.#write(key, path => copyFile(content.file, path));
-    return checksumOf(content.file);
+    return getChecksum(content.file);
   }
 
   async get(key: string) {
@@ -144,7 +144,7 @@ export class Disk implements Files {
       }
     };
     await pMap(entries, readEntry, { concurrency: 16 });
-    return found.sort(byKey);
+    return found.sort(compareKeys);
   }
 
   async copy(from: string, to: string) {
@@ -152,7 +152,7 @@ export class Disk implements Files {
       try {
         await copyFile(this.path(from), path);
       } catch (error) {
-        throw isMissing(error) ? new Away('That file is gone', from) : error;
+        throw isMissing(error) ? new StorageUnavailable('That file is gone', from) : error;
       }
     });
   }

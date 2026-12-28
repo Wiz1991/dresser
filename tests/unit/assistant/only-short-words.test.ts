@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   LONGEST_ANSWER,
+  limitAnswerText,
   OFF_TOPIC,
-  onlyShortWords,
 } from '../../../server/features/assistant/assistant.ts';
 
 /** What gets through, and how many pieces were taken from the model for it. */
@@ -20,7 +20,7 @@ async function pass(...pieces: string[]) {
     }
   }
   const said: string[] = [];
-  for await (const { text } of onlyShortWords(answer())) {
+  for await (const { text } of limitAnswerText(answer())) {
     said.push(text);
   }
   return { text: said.join(''), taken, isEnded };

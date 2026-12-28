@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import type { Setting } from '../../../../domain/laundry/programmes.ts';
 import {
-  degrees,
-  minutesText,
-  settingOf,
-  settingText,
+  formatMinutes,
+  formatSetting,
+  formatTemperature,
+  getSetting,
 } from '../../../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
@@ -45,9 +45,9 @@ export function MachineFacts({ wash }: { wash: Wash }) {
 const SettingFacts = ({ setting: { programme, temp, spin } }: { setting: Setting }) => (
   <>
     <Fact name="Programme">{programme.name}</Fact>
-    <Fact name="Temperature">{degrees(temp)}</Fact>
+    <Fact name="Temperature">{formatTemperature(temp)}</Fact>
     {spin !== undefined && <Fact name="Spin">{spin ? `${spin} rpm` : 'Off'}</Fact>}
-    {programme.minutes && <Fact name="Time">{minutesText(programme.minutes)}</Fact>}
+    {programme.minutes && <Fact name="Time">{formatMinutes(programme.minutes)}</Fact>}
   </>
 );
 
@@ -56,10 +56,10 @@ function LabelFacts({ wash }: { wash: Wash }) {
   const isByHand = !!wash.none || wash.k === 'hand';
   return (
     <>
-      <Fact name="Wash">{isByHand ? 'By hand' : settingText(wash).split(' · ')[0]}</Fact>
+      <Fact name="Wash">{isByHand ? 'By hand' : formatSetting(wash).split(' · ')[0]}</Fact>
       <Fact name="Temperature">
         {isByHand && 'Up to '}
-        {degrees(wash.temp ?? 30)}
+        {formatTemperature(wash.temp ?? 30)}
       </Fact>
       {!isByHand && wash.spin && <Fact name="Spin">Up to {wash.spin} rpm</Fact>}
     </>
@@ -79,7 +79,7 @@ export const DryerFacts = ({ wash }: { wash: Wash }) => (
 const roundKilos = (kilos: number) => String(Math.round(kilos * 10) / 10);
 
 export function OtherFacts({ wash }: { wash: Wash }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const extras = wash.tips.filter(tip => !tip.ids).map(tip => tip.text.toLowerCase());
   const drawer = wash.set && state.machine?.drawer.main;
   const detergent = wash.detergent && [
@@ -104,7 +104,7 @@ export function OtherFacts({ wash }: { wash: Wash }) {
       )}
       {alternative && (
         <Fact name="Or" isSmall>
-          {keepTimesTogether(settingOf(alternative).join(', '))}
+          {keepTimesTogether(getSetting(alternative).join(', '))}
         </Fact>
       )}
     </>

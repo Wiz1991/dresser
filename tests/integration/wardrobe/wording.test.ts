@@ -16,7 +16,7 @@ const answer = (...garments: { name?: string; colour?: string }[]) => {
 const asked = () => dresser.ai.calls.filter(call => call.what === 'words');
 const keep = (details: Parameters<typeof anItem>[0]) => {
   const item = anItem(details);
-  dresser.server.store.change(() => dresser.server.store.put('item', item));
+  dresser.server.store.change(() => dresser.server.store.save('item', item));
   return item.id;
 };
 const wordAll = async () => {

@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import ical, { type VEvent } from 'node-ical';
-import { dayKey } from '../../../domain/time.ts';
+import { toDayKey } from '../../../domain/time.ts';
 import type { GoogleEvent } from '../session/google.ts';
 
 export interface CalendarEvent {
@@ -15,14 +15,14 @@ export interface CalendarEvent {
 }
 
 /** One line of text. A value with parameters comes from node-ical as an object with the text in `val`. */
-const textOf = (value: unknown): string =>
+const getText = (value: unknown): string =>
   String(typeof value === 'object' && value && 'val' in value ? value.val : (value ?? ''))
     .replace(/\s+/g, ' ')
     .trim();
 const ONLINE = /^https?:|zoom|teams|meet\.google|webex/i;
 /** The first part of an address, unless the event is online. */
-const placeOf = (location: unknown): { where?: string } => {
-  const where = textOf(location)
+const getPlace = (location: unknown): { where?: string } => {
+  const where = getText(location)
     .split(/[,;\n]/)[0]
     .trim();
   return where && !ONLINE.test(where) ? { where: where.slice(0, 80) } : {};
@@ -43,8 +43,8 @@ export function readCalendar(ics: string, from: number, to: number): CalendarEve
       continue;
     }
     const event = component as VEvent;
-    for (const occurrence of occurrencesOf(event, from, to)) {
-      const title = textOf(occurrence.summary);
+    for (const occurrence of getOccurrences(event, from, to)) {
+      const title = getText(occurrence.summary);
       const start = +occurrence.start;
       if (occurrence.event.status === 'CANCELLED' || !title || !Number.isFinite(start)) {
         continue;
@@ -58,13 +58,13 @@ export function readCalendar(ics: string, from: number, to: number): CalendarEve
         at: start,
         end: Math.max(+occurrence.end || 0, start),
         allDay: occurrence.isFullDay,
-        ...placeOf(occurrence.event.location),
+        ...getPlace(occurrence.event.location),
       });
     }
   }
   return events.sort(byStart);
 }
-function occurrencesOf(event: VEvent, from: number, to: number): Occurrence[] {
+function getOccurrences(event: VEvent, from: number, to: number): Occurrence[] {
   if (!event.start || event.status === 'CANCELLED' || TOO_OFTEN.test(String(event.rrule ?? ''))) {
     return [];
   }
@@ -85,7 +85,7 @@ function occurrenceKey(event: VEvent, occurrence: Occurrence, title: string) {
     return uid;
   }
   const { recurrenceid } = occurrence.event;
-  return `${uid}|${dayKey(occurrence.isOverride && recurrenceid ? recurrenceid : occurrence.start)}`;
+  return `${uid}|${toDayKey(occurrence.isOverride && recurrenceid ? recurrenceid : occurrence.start)}`;
 }
 
 /* ---------- Google ---------- */
@@ -97,7 +97,7 @@ export function readGoogle(events: GoogleEvent[]): CalendarEvent[] {
   return events.flatMap(event => readGoogleEvent(event) ?? []).sort(byStart);
 }
 function readGoogleEvent(event: GoogleEvent): CalendarEvent | null {
-  const title = textOf(event.summary);
+  const title = getText(event.summary);
   const firstDate = event.start?.date;
   const at = firstDate ? startOfDay(firstDate) : Date.parse(event.start?.dateTime ?? '');
   const end = firstDate
@@ -121,7 +121,7 @@ function readGoogleEvent(event: GoogleEvent): CalendarEvent | null {
     at,
     end: Math.max(Number.isFinite(end) ? end : at, at),
     allDay: !!firstDate,
-    ...placeOf(event.location),
+    ...getPlace(event.location),
   };
 }
 /** An occurrence is known by the day it was meant for. */
@@ -129,7 +129,7 @@ function googleKey({ id, recurringEventId, originalStartTime }: GoogleEvent, at:
   if (!recurringEventId) {
     return id;
   }
-  return `${recurringEventId}|${dayKey(meantFor(originalStartTime) ?? at)}`;
+  return `${recurringEventId}|${toDayKey(meantFor(originalStartTime) ?? at)}`;
 }
 function meantFor(original: GoogleEvent['originalStartTime']): number | Date | undefined {
   if (original?.date) {

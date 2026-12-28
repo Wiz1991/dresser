@@ -1,7 +1,11 @@
 // What a wash asks for, in a few words: the setting, the dryer, and how each piece is prepared, dried and ironed.
 
-import { ironing } from '../../../../domain/laundry/ironing.ts';
-import { degrees, selectOf, tumbleText } from '../../../../domain/laundry/wash-words.ts';
+import { getIronHeat } from '../../../../domain/laundry/ironing.ts';
+import {
+  formatTemperature,
+  formatTumbleDry,
+  getMachineSteps,
+} from '../../../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { keepTimesTogether } from '../planning/load-words.ts';
@@ -16,7 +20,7 @@ export const joinNotes = (notes: (string | 0 | false | undefined)[]) =>
 /** "Dark Care, 30°, 1 h 45": enough to tell the loads apart. The spin speed is beside it. */
 export const describeSetting = (wash: Wash) =>
   keepTimesTogether(
-    selectOf(wash)
+    getMachineSteps(wash)
       .filter(part => !/rpm|spin/i.test(part))
       .join(', '),
   );
@@ -25,7 +29,7 @@ export const describeSetting = (wash: Wash) =>
 export function listDryerLines(wash: Wash) {
   const byProgramme = Map.groupBy(wash.tumble, turn => turn.programme?.id ?? '');
   return [...byProgramme.values()].map(turns =>
-    keepTimesTogether(tumbleText(turns[0], turns.length).replaceAll(' ·', ',')),
+    keepTimesTogether(formatTumbleDry(turns[0], turns.length).replaceAll(' ·', ',')),
   );
 }
 
@@ -33,12 +37,12 @@ const IRON_NOTES = ['Do not iron', 'Iron cool', 'Iron medium'];
 
 /** How one piece is prepared and ironed: "Inside out, mesh bag, iron cool". */
 export function describeCare(item: Item, wash: Wash) {
-  const heat = ironing([item])[0]?.heat;
+  const heat = getIronHeat([item])[0]?.heat;
   const tips = wash.tips.filter(tip => tip.ids?.includes(item.id)).map(tip => tip.text);
   const setsTemperature = wash.because?.id === item.id && wash.temp !== undefined;
   return joinNotes([
     ...tips,
-    setsTemperature && `Max ${degrees(wash.temp!)}`,
+    setsTemperature && `Max ${formatTemperature(wash.temp!)}`,
     heat !== undefined && IRON_NOTES[heat],
   ]);
 }

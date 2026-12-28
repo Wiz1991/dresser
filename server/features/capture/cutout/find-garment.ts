@@ -1,22 +1,22 @@
 // Where the garment is in a photo: one look with the model, two more when something is odd, then one garment kept. Without the model a plain flood fill does it.
 import sharp from 'sharp';
 import { type Lab } from '../../../../domain/clothes/lab.ts';
-import { palette, toLab } from '../colour-space.ts';
-import { type Flooded, flood } from './flood.ts';
+import { getPalette, toLab } from '../colour-space.ts';
+import { type Flooded, floodBackground } from './flood.ts';
 import { fillPinholes, keepOneGarment } from './garment-pieces.ts';
-import { type Look, nearestDistance, settle } from './merge-masks.ts';
+import { getNearestDistance, type Look, mergeMasks } from './merge-masks.ts';
 import { type Infer, MODEL_SIDE } from './model.ts';
-import { strayPaper } from './paper.ts';
+import { findStrayPaper } from './paper.ts';
 import {
   type Blobs,
-  blobs,
   countAtEdge,
   countOn,
-  grow,
-  overlap,
+  countTouchedSides,
+  findBlobs,
+  getOverlap,
+  growShape,
   resample,
-  sidesTouched,
-  solid,
+  toMask,
 } from './shapes.ts';
 
 // Is there cloth in the mask that looks like the background, where the outline runs through plain cloth instead of along an edge? Such as a red sheet between two trouser legs.
@@ -35,10 +35,10 @@ function hasSheetInside(
   width: number,
   height: number,
 ): boolean {
-  const on = solid(garment);
+  const on = toMask(garment);
   const size = Math.min(width, height);
-  const near = grow(on, width, height, Math.round(size * 0.012));
-  const ground = palette(lab, i => !near[i], 12, 8).filter(colour => colour.share > 0.07);
+  const near = growShape(on, width, height, Math.round(size * 0.012));
+  const ground = getPalette(lab, i => !near[i], 12, 8).filter(colour => colour.share > 0.07);
   if (!ground.length) {
     return false;
   }
@@ -48,7 +48,7 @@ function hasSheetInside(
   for (let i = 0; i < on.length; i++) {
     if (on[i]) {
       area++;
-      if (nearestDistance(lab, i, ground) < 13) {
+      if (getNearestDistance(lab, i, ground) < 13) {
         likeGround[i] = 1;
         alike++;
       }
@@ -57,7 +57,7 @@ function hasSheetInside(
   if (alike < area * 0.004) {
     return false;
   }
-  const patches = blobs(likeGround, width, height);
+  const patches = findBlobs(likeGround, width, height);
   const gap = Math.max(4, Math.round(size * 0.008));
   const { tries, hits } = countSoftOutline(patches, on, lab, width, height, gap);
   return patches.list.some(
@@ -177,7 +177,7 @@ const SLOW = 6000;
 export async function findGarment(photo: Photo, infer: Infer | null): Promise<FoundGarment> {
   const small = await smallCopy(photo);
   const { lab, width, height } = small;
-  const plain = flood(lab, width, height);
+  const plain = floodBackground(lab, width, height);
   let shape: Shape = {
     garment: plain.garment,
     confident: plain.ok,
@@ -194,9 +194,9 @@ export async function findGarment(photo: Photo, infer: Infer | null): Promise<Fo
   const { confident, why } = judge(
     { ...shape, ...(hasOthers && { confident: false, why: 'Photograph one garment only' }) },
     share,
-    main ? sidesTouched(main, width, height) : 4,
+    main ? countTouchedSides(main, width, height) : 4,
   );
-  const paper = marked ?? (confident ? strayPaper(lab, garment, width, height) : undefined);
+  const paper = marked ?? (confident ? findStrayPaper(lab, garment, width, height) : undefined);
   return {
     garment,
     width,
@@ -249,7 +249,7 @@ async function lookWithModel(
 
 /** Too small, at the edge, blurred, in pieces, with a sheet inside it, or unlike what the plain way found. */
 function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded): boolean {
-  const shape = solid(look);
+  const shape = toMask(look);
   const area = countOn(shape);
   if (area < width * height * 0.02) {
     return true;
@@ -264,22 +264,22 @@ function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded)
   if (atEdge > (width + height) * 0.03 || doubtful > area * 0.035) {
     return true;
   }
-  const [, ...pieces] = blobs(shape, width, height).list;
+  const [, ...pieces] = findBlobs(shape, width, height).list;
   return (
     pieces.filter(piece => piece.n > area * 0.04).length > 1 ||
     hasSheetInside(look, lab, width, height) ||
-    (plain.ok && overlap(shape, solid(plain.garment)) < 0.93)
+    (plain.ok && getOverlap(shape, toMask(plain.garment)) < 0.93)
   );
 }
 
 function combineLooks(looks: Look[], { lab, width, height }: SmallCopy, plain: Flooded): Shape {
-  const shapes = looks.map(solid);
+  const shapes = looks.map(toMask);
   const pairs = [
     [0, 1],
     [0, 2],
     [1, 2],
   ]
-    .map(([a, b]) => ({ a, b, alike: overlap(shapes[a], shapes[b]) }))
+    .map(([a, b]) => ({ a, b, alike: getOverlap(shapes[a], shapes[b]) }))
     .sort((one, other) => other.alike - one.alike);
   const [closest, second, third] = pairs;
   const isOneLost = Math.max(second.alike, third.alike) < 0.5;
@@ -293,7 +293,7 @@ function combineLooks(looks: Look[], { lab, width, height }: SmallCopy, plain: F
   }
   const agreeing = isOneLost ? [looks[closest.a], looks[closest.b]] : looks;
   return {
-    garment: settle(agreeing, lab, width, height),
+    garment: mergeMasks(agreeing, lab, width, height),
     method: 'model',
     ...(closest.alike < 0.9
       ? { confident: false, why: 'Use a plain background' }

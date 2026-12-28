@@ -1,6 +1,6 @@
 // What the web address of a product says, and how it is kept.
-import { webUrl } from '../../../http/safe-fetch.ts';
-import { shopOf } from './shops.ts';
+import { parseWebUrl } from '../../../http/safe-fetch.ts';
+import { getShopByUrl } from './shops.ts';
 
 const INDITEX = ['Zara', 'Massimo Dutti', 'Pull&Bear', 'Bershka', 'Stradivarius'];
 /** Shapes of codes that are the same in every shop. */
@@ -12,12 +12,12 @@ const CODES = [
 ];
 
 /** The product code a shop puts in its web addresses, written the way its labels write it. */
-export function codeIn(address: string): string | undefined {
+export function getCodeFromUrl(address: string): string | undefined {
   if (!URL.canParse(address)) {
     return;
   }
   const { pathname, hostname } = new URL(address);
-  const shop = shopOf(hostname).name;
+  const shop = getShopByUrl(hostname).name;
   // the digit in front is not on the label: 0 for clothes, 1 for shoes and bags
   const inditex = /-p\d?(\d{4})(\d{3})\.html/.exec(pathname);
   if (inditex && INDITEX.includes(shop)) {
@@ -41,8 +41,8 @@ const TRACKING =
   /^(?:utm_.*|gclid|gbraid|wbraid|fbclid|msclkid|dclid|ttclid|igshid|mc_[ce]id|_ga|_gl|cmpid|cm_mmc|ref|ref_|referrer|affid|aff_.*|awc|irclickid|clickref|ranmid|raneaid|ransiteid|srsltid|yclid|_kx|_hs.*|trk.*)$/i;
 
 /** Drops what only serves tracking, keeps what picks the colour or size. */
-export function tidyUrl(address: string): string {
-  const url = webUrl(address);
+export function removeTrackingParameters(address: string): string {
+  const url = parseWebUrl(address);
   for (const field of [...url.searchParams.keys()]) {
     if (TRACKING.test(field)) {
       url.searchParams.delete(field);

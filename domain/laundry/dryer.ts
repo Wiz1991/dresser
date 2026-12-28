@@ -1,12 +1,12 @@
 // What may go in the dryer, on which programme, and what dries another way.
 
 import type { Fabric, Item, Programme } from '../types.ts';
-import { care } from './care.ts';
+import { getCareRules } from './care.ts';
 import { hasRule } from './care-rules.ts';
-import { type Cloth, clothOf, gentleness, isMadeFor } from './cloths.ts';
-import { stainOf } from './stains.ts';
+import { type Cloth, getCloth, getGentleness, isMadeFor } from './cloths.ts';
+import { getStain } from './stains.ts';
 import type { Dry } from './wash-time.ts';
-import { weigh } from './weight.ts';
+import { weighItem } from './weight.ts';
 
 /** Drying programmes that may take a cloth, best first. Wool and silk only when they are named. */
 const DRIES: Record<Cloth, Fabric[]> = {
@@ -24,23 +24,23 @@ const ROUNDING = 0.01;
 
 /** Heat would set a stain that is still there. */
 const mustHang = (item: Item) =>
-  hasRule(item, 'line-dry') || hasRule(item, 'dry-flat') || !!stainOf(item);
+  hasRule(item, 'line-dry') || hasRule(item, 'dry-flat') || !!getStain(item);
 /** The heat a label allows in a dryer: 0 none, 1 low, 2 normal. Without dots it is low, and so it is for whatever is delicate. */
-export function heatOf(item: Item): 0 | 1 | 2 {
-  const { wash, tumble, heat } = care(item);
+export function getMaxDryerHeat(item: Item): 0 | 1 | 2 {
+  const { wash, tumble, heat } = getCareRules(item);
   const isWashed = wash === 'machine' || wash === 'wool';
   if (!isWashed || !tumble || mustHang(item)) {
     return 0;
   }
-  return heat === 2 && HOT_ENOUGH.includes(clothOf(item)) ? 2 : 1;
+  return heat === 2 && HOT_ENOUGH.includes(getCloth(item)) ? 2 : 1;
 }
 
 /** How far down the list of the item's cloth the programme stands. 0 is best, -1 is not at all. */
-function placeOf(item: Item, programme: Programme) {
+function getPlace(item: Item, programme: Programme) {
   if (programme.special) {
     return isMadeFor(programme.special, item) ? 0 : -1;
   }
-  return DRIES[clothOf(item)].findIndex(fabric => programme.fabrics.includes(fabric));
+  return DRIES[getCloth(item)].findIndex(fabric => programme.fabrics.includes(fabric));
 }
 /** Ready for the cupboard, unless it is all shirts that get ironed. Setting a time by hand comes last. */
 function levelPenalty({ level }: Programme, isForIroning: boolean) {
@@ -56,20 +56,25 @@ function levelPenalty({ level }: Programme, isForIroning: boolean) {
   }
 }
 /** Every drying programme that is safe for all of these, best first. Low heat suits a piece that may have normal heat, never the other way round. */
-export function dryersFor(items: Item[], dryer?: Dry): Programme[] {
-  if (!dryer?.dryer || !dryer.dries || !items.length || items.some(item => !heatOf(item))) {
+export function getDryerProgrammes(items: Item[], dryer?: Dry): Programme[] {
+  if (
+    !dryer?.dryer ||
+    !dryer.dries ||
+    !items.length ||
+    items.some(item => !getMaxDryerHeat(item))
+  ) {
     return [];
   }
-  const gentlest = items.some(item => heatOf(item) === 1) ? 1 : 0;
-  const kg = weigh(items);
-  const isForIroning = items.every(item => item.type === 'shirt' && care(item).iron > 0);
+  const gentlest = items.some(item => getMaxDryerHeat(item) === 1) ? 1 : 0;
+  const kg = weighItem(items);
+  const isForIroning = items.every(item => item.type === 'shirt' && getCareRules(item).iron > 0);
   const safe: { programme: Programme; score: number }[] = [];
   for (const programme of dryer.dries) {
-    const extraGentle = gentleness(programme.action) - gentlest;
+    const extraGentle = getGentleness(programme.action) - gentlest;
     if (programme.use !== 'dry' || extraGentle < 0) {
       continue;
     }
-    const places = items.map(item => placeOf(item, programme));
+    const places = items.map(item => getPlace(item, programme));
     if (places.includes(-1)) {
       continue;
     }
@@ -86,18 +91,18 @@ export function dryersFor(items: Item[], dryer?: Dry): Programme[] {
   return safe.sort((one, other) => other.score - one.score).map(({ programme }) => programme);
 }
 /** Whether a piece goes in the dryer: on which programme, or just true while its programmes are not on file. Wool and silk need a programme that names them. */
-export function tumbles(item: Item, dryer?: Dry): Programme | true | null {
-  if (!dryer?.dryer || !heatOf(item)) {
+export function getTumbleProgramme(item: Item, dryer?: Dry): Programme | true | null {
+  if (!dryer?.dryer || !getMaxDryerHeat(item)) {
     return null;
   }
   if (dryer.dries?.length) {
-    return dryersFor([item], dryer)[0] ?? null;
+    return getDryerProgrammes([item], dryer)[0] ?? null;
   }
-  return ['wool', 'silk'].includes(clothOf(item)) ? null : true;
+  return ['wool', 'silk'].includes(getCloth(item)) ? null : true;
 }
 
 const isWoolly = (item: Item) =>
-  clothOf(item) === 'wool' || item.type === 'knit' || item.type === 'cardigan';
+  getCloth(item) === 'wool' || item.type === 'knit' || item.type === 'cardigan';
 /** The words on the label decide, then the kind of garment: a wet jumper stretches on a hanger. */
 const driesFlat = (item: Item) =>
   hasRule(item, 'dry-flat') || (isWoolly(item) && !hasRule(item, 'line-dry'));
@@ -110,11 +115,11 @@ export interface Tumble {
   items: Item[];
 }
 /** What happens to things after the wash: which turns of the dryer, what hangs, what lies flat. A dryer holds less than the drum, so one wash can need several turns. */
-export function drying(
+export function planDrying(
   items: Item[],
   dryer?: Dry,
 ): { tumble: Tumble[]; hang: Item[]; flat: Item[] } {
-  const inDryer = items.filter(item => tumbles(item, dryer));
+  const inDryer = items.filter(item => getTumbleProgramme(item, dryer));
   const others = items.filter(item => !inDryer.includes(item));
   return {
     tumble: turnsFor(inDryer, dryer),
@@ -122,7 +127,7 @@ export function drying(
     flat: others.filter(driesFlat),
   };
 }
-interface Turn {
+interface DryerRun {
   programme: Programme;
   items: Item[];
 }
@@ -131,11 +136,11 @@ function turnsFor(items: Item[], dryer?: Dry): Tumble[] {
     return [];
   }
   if (!dryer?.dries?.length) {
-    return [{ heat: Math.min(...items.map(heatOf)) as 1 | 2, items }];
+    return [{ heat: Math.min(...items.map(getMaxDryerHeat)) as 1 | 2, items }];
   }
-  const turns: Turn[] = [];
+  const turns: DryerRun[] = [];
   for (const item of items) {
-    const programme = tumbles(item, dryer) as Programme;
+    const programme = getTumbleProgramme(item, dryer) as Programme;
     const same = turns.find(turn => turn.programme.id === programme.id);
     if (same) {
       same.items.push(item);
@@ -148,19 +153,21 @@ function turnsFor(items: Item[], dryer?: Dry): Tumble[] {
   }
   return turns.flatMap(({ programme, items: all }) =>
     splitByWeight(all, programme.kg).map(
-      (part): Tumble => ({ programme, heat: gentleness(programme.action) ? 1 : 2, items: part }),
+      (part): Tumble => ({ programme, heat: getGentleness(programme.action) ? 1 : 2, items: part }),
     ),
   );
 }
 /** One turn for two when one programme is safe for all of it and it fits. */
-function joinTwo(turns: Turn[], items: Item[], dryer: Dry) {
+function joinTwo(turns: DryerRun[], items: Item[], dryer: Dry) {
   for (const one of turns) {
     for (const other of turns) {
       if (one === other) {
         continue;
       }
       const all = items.filter(item => one.items.includes(item) || other.items.includes(item));
-      const programme = dryersFor(all, dryer).find(({ kg }) => !kg || weigh(all) <= kg + ROUNDING);
+      const programme = getDryerProgrammes(all, dryer).find(
+        ({ kg }) => !kg || weighItem(all) <= kg + ROUNDING,
+      );
       if (programme) {
         one.programme = programme;
         one.items = all;
@@ -175,7 +182,7 @@ function joinTwo(turns: Turn[], items: Item[], dryer: Dry) {
 export function splitByWeight(items: Item[], most = Infinity): Item[][] {
   const parts: Item[][] = [];
   for (const item of items) {
-    const roomy = parts.find(part => weigh([...part, item]) <= most + ROUNDING);
+    const roomy = parts.find(part => weighItem([...part, item]) <= most + ROUNDING);
     if (roomy) {
       roomy.push(item);
     } else {

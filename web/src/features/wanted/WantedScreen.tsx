@@ -1,7 +1,7 @@
 // #wardrobe-wanted. Things that are not owned yet: does this one from a shop fit and go with the rest, prices being watched, and what is to be replaced.
 
 import { useMemo, useState } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import { type Deal, type Item, type State, type Watch } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { PickGarmentSheet } from '../../components/PickGarmentSheet.tsx';
@@ -13,12 +13,12 @@ import { DropdownMenu, DropdownMenuItem } from '../../components/ui/dropdown-men
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { FindsSection } from './FindsSection.tsx';
 import { isBroken, PriceAlertSheet, WatchCard } from './PriceAlerts.tsx';
 import { ShopCheck } from './ShopCheck.tsx';
@@ -32,14 +32,14 @@ const listOtherTags = (item: Item) => item.tags.filter(tag => !REPLACE_TAG.test(
 
 /** Something owned that is worn out, or so good that it should be bought again. Marked here or on its page. */
 function ReplacementCard({ item }: { item: Item }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const reason = /^replace/i.test(findReplaceTag(item) ?? '') ? 'Replace' : 'Buy again';
   const remove = () =>
-    act('PATCH', `/api/items/${item.id}`, { tags: listOtherTags(item) }, 'Removed');
+    submitChange('PATCH', `/api/items/${item.id}`, { tags: listOtherTags(item) }, 'Removed');
   return (
     <WantedCard
       title={item.name}
-      url={linkToGarment(item)}
+      url={getGarmentLink(item)}
       isOwn
       picture={<GarmentPicture item={item} alt="" isTile />}
       menu={<DropdownMenuItem onClick={remove}>Remove</DropdownMenuItem>}
@@ -50,17 +50,19 @@ function ReplacementCard({ item }: { item: Item }) {
 }
 
 function AddReplacementSheet({ close }: { close: () => void }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [tag, setTag] = useState<'replace' | 'buy again'>('replace');
   const mostWorn = useMemo(
     () =>
       state.items
-        .filter(item => !findReplaceTag(item) && slot(item) !== 'base')
+        .filter(item => !findReplaceTag(item) && getSlot(item) !== 'base')
         .sort((a, b) => b.total - a.total),
     [state.items],
   );
   const mark = async (item: Item) => {
-    if (await act('PATCH', `/api/items/${item.id}`, { tags: [...item.tags, tag] }, 'Added')) {
+    if (
+      await submitChange('PATCH', `/api/items/${item.id}`, { tags: [...item.tags, tag] }, 'Added')
+    ) {
       close();
     }
   };
@@ -83,7 +85,7 @@ function AddReplacementSheet({ close }: { close: () => void }) {
 
 /** A find that was kept. */
 function SavedFind({ deal }: { deal: Deal }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const triedOn = state.tryons.find(tryon => tryon.id === deal.tryon && tryon.state === 'ready');
   return (
     <WantedCard
@@ -111,25 +113,30 @@ function SavedFind({ deal }: { deal: Deal }) {
 }
 
 function FindMenu({ deal }: { deal: Deal }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const address = `/api/deals/${deal.id}`;
-  const canTryOn = able(state, 'tryon') && deal.image && state.bodyPhotos.length > 0;
+  const canTryOn = hasAbility(state, 'tryon') && deal.image && state.bodyPhotos.length > 0;
   const setState = (next: Deal['state'], said: string) =>
-    act('PATCH', address, { state: next }, said);
+    submitChange('PATCH', address, { state: next }, said);
   const addBought = async () => {
-    if (await act('POST', '/api/lookup', { text: deal.url })) {
+    if (await submitChange('POST', '/api/lookup', { text: deal.url })) {
       await setState('bought', 'Bought');
-      go('add');
+      navigate('add');
     }
   };
   const watchPrice = () =>
-    act('POST', '/api/watches', { url: deal.url, ...(deal.size && { size: deal.size }) }, 'Added');
+    submitChange(
+      'POST',
+      '/api/watches',
+      { url: deal.url, ...(deal.size && { size: deal.size }) },
+      'Added',
+    );
   return (
     <>
       <DropdownMenuItem onClick={addBought}>Bought it</DropdownMenuItem>
       {canTryOn && (
         <DropdownMenuItem
-          onClick={() => act('POST', `${address}/tryon`, undefined, 'Making picture')}
+          onClick={() => submitChange('POST', `${address}/tryon`, undefined, 'Making picture')}
         >
           Try on
         </DropdownMenuItem>
@@ -161,7 +168,7 @@ export function countWanted(state: State) {
 }
 
 function WantedList() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [opened, setOpened] = useState<Watch | null>(null);
   const { fromShops, toReplace } = listWanted(state);
   const isEmpty = !fromShops.length && !toReplace.length;
@@ -226,7 +233,7 @@ export function AddToWanted({ isWide }: { isWide: boolean }) {
           <Icon name="refresh" />
           Replacement
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => go('add')}>
+        <DropdownMenuItem onClick={() => navigate('add')}>
           <Icon name="wardrobe" />
           New clothes
         </DropdownMenuItem>

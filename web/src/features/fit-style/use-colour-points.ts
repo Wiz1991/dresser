@@ -25,7 +25,7 @@ function toChanges({ skin, hair, eyes, bald }: MeasuredLook) {
 }
 
 export function useColourPoints(photoId: string, onSaved: () => void) {
-  const { say } = useApp();
+  const { showToast } = useApp();
   const { look, save: saveLook } = useLook();
   const [spots, setSpots] = useState<Spots>({});
   const [part, setPart] = useState<FacePart>('skin');
@@ -51,7 +51,7 @@ export function useColourPoints(photoId: string, onSaved: () => void) {
       }
     } catch (error) {
       if (isNewest()) {
-        say((error as Error).message, { bad: true });
+        showToast((error as Error).message, { bad: true });
       }
     } finally {
       if (isNewest()) {

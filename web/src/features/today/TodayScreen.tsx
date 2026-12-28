@@ -1,9 +1,9 @@
 // Today: what is on, which is the clothes for at home unless somebody went out, and in the same place what to put on for going out. One load and one plan beside it: the rest is on Laundry and Plan.
 // On a laptop the clothes stand on the left, and on the right what can be done with them. On a phone the buttons stay above the tabs.
 import { type ReactNode, useEffect } from 'react';
-import { cap } from '../../../../domain/clothes/names.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isTripOver } from '../../../../domain/planning/trip-rules.ts';
 import { type Item, type Outing, type Trip } from '../../../../domain/types.ts';
@@ -16,7 +16,7 @@ import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { n as count, date, time } from '../../lib/words.ts';
+import { formatCount as count, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { HomePieceSheet } from '../wardrobe/HomePieceSheet.tsx';
@@ -39,7 +39,7 @@ interface NextPlanProps {
 
 /** The next plan or trip, whichever comes first. Not the one that is shown above, nor one that somebody is dressed for. */
 function NextPlan({ coming, shownId }: NextPlanProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isSeen = (id: string) => id === shownId || state.day.some(({ planId }) => planId === id);
   const [plan, planAfter] = coming
     .filter(({ plan: { id, at } }) => at > state.now && !isSeen(id))
@@ -51,9 +51,9 @@ function NextPlan({ coming, shownId }: NextPlanProps) {
     return (
       <NextEvent
         href={`#plan-${encodeURIComponent(plan.plan.id)}`}
-        name={cap(plan.plan.title)}
+        name={capitalise(plan.plan.title)}
         when={describePlanTime(plan, planAfter)}
-        items={plan.pick ? pieces(plan.pick.o) : []}
+        items={plan.pick ? getPieces(plan.pick.o) : []}
       />
     );
   }
@@ -69,7 +69,7 @@ function NextPlan({ coming, shownId }: NextPlanProps) {
 
 /** The trip somebody left for, until they say that they are back. */
 function LeftTrip() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const trip = state.trips.find(({ state: stage }) => stage === 'away');
   if (!trip) {
     return null;
@@ -87,7 +87,7 @@ function LeftTrip() {
     <li className="py-4">
       <NextRow words={words} items={packed}>
         {isTripOver(trip, state.now) && (
-          <Button variant="outline" onClick={() => finishTrip(act, trip, packed)}>
+          <Button variant="outline" onClick={() => finishTrip(submitChange, trip, packed)}>
             <Icon name="house" />
             Finish trip
           </Button>
@@ -99,12 +99,14 @@ function LeftTrip() {
 
 /** "Today 19:00, then Drinks 21:00". */
 function describePlanTime({ plan }: Planned, planAfter?: Planned) {
-  const when = `${date(plan.at)} ${time(plan.at)}`;
-  const isSameDay = planAfter && date(planAfter.plan.at) === date(plan.at);
-  return isSameDay ? `${when}, then ${cap(planAfter.plan.title)} ${time(planAfter.plan.at)}` : when;
+  const when = `${formatFullDate(plan.at)} ${formatTimeOfDay(plan.at)}`;
+  const isSameDay = planAfter && formatFullDate(planAfter.plan.at) === formatFullDate(plan.at);
+  return isSameDay
+    ? `${when}, then ${capitalise(planAfter.plan.title)} ${formatTimeOfDay(planAfter.plan.at)}`
+    : when;
 }
 
-const describeTripTime = (trip: Trip) => `${date(trip.from)}, ${count(trip.days, 'day')}`;
+const describeTripTime = (trip: Trip) => `${formatFullDate(trip.from)}, ${count(trip.days, 'day')}`;
 
 interface NextEventProps {
   href: string;
@@ -146,15 +148,15 @@ const NextList = ({ today, isWide }: { today: Today; isWide?: boolean }) => (
 
 /** An outfit that was changed for another one outside: it waits for one tap, or for the night. */
 function OutfitToPutAway({ outing, onOpen }: { outing: Outing; onOpen: () => void }) {
-  const { s: state, byId } = useApp();
+  const { state: state, getItem } = useApp();
   const items = listToPutAway(outing, state.day)
-    .map(byId)
+    .map(getItem)
     .filter(item => !!item);
   const words = (
     <>
-      <span className={NEXT_NAME}>{OCC[outing.occ].label}</span>
+      <span className={NEXT_NAME}>{OCCASION_INFO[outing.occ].label}</span>
       <span className="text-muted-foreground">
-        {time(outing.at)} – {time(outing.end!)}
+        {formatTimeOfDay(outing.at)} – {formatTimeOfDay(outing.end!)}
       </span>
     </>
   );
@@ -171,9 +173,9 @@ function OutfitToPutAway({ outing, onOpen }: { outing: Outing; onOpen: () => voi
 }
 
 function NoClothes() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const isWide = useWide();
-  const addSample = () => act('POST', '/api/sample', undefined, 'Sample added');
+  const addSample = () => submitChange('POST', '/api/sample', undefined, 'Sample added');
   return (
     <Page>
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -233,7 +235,7 @@ function TodayPanel({ panel, today }: { panel: OpenPanel; today: Today }) {
 
 /** On a phone the weather is in the bar at the top. */
 function TodayWeather({ isWide }: { isWide?: boolean }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   if (state.forecast) {
     return isWide ? <WeatherNow forecast={state.forecast} now={state.now} /> : null;
   }
@@ -244,10 +246,10 @@ function TodayWeather({ isWide }: { isWide?: boolean }) {
 const HOME_SHORTCUT = 'home';
 
 export function TodayScreen({ id }: { id: string }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   useEffect(() => {
     if (id === HOME_SHORTCUT) {
-      act('POST', state.wearing ? '/api/return' : '/api/home', {}, 'At home');
+      submitChange('POST', state.wearing ? '/api/return' : '/api/home', {}, 'At home');
       location.replace('#today');
     }
   }, [id]);

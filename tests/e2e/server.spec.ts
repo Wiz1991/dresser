@@ -1,7 +1,7 @@
 // What does not depend on any screen: the container itself, its data, and the rules of its API. Runs once, not per screen size.
 import { randomBytes } from 'node:crypto';
-import { where } from '../../domain/laundry/availability.ts';
-import { dryHours } from '../../domain/laundry/wash-time.ts';
+import { getLocation } from '../../domain/laundry/availability.ts';
+import { getDryHours } from '../../domain/laundry/wash-time.ts';
 import type { State } from '../../domain/types.ts';
 import { docker, IMAGE } from './support/docker.ts';
 import { Dresser, itemIn, outingsIn } from './support/dresser.ts';
@@ -24,11 +24,11 @@ const EVERYTHING: Part[] = [...HISTORY, 'wearing', 'settings'];
 /** What follows from the forecast is worked out in the background, so it is left out. */
 const withoutSky = ({ trips }: State) =>
   trips.map(({ temp: _temp, rain: _rain, how: _how, ...trip }) => trip);
-const partOf = (state: State, part: Part) => (part === 'trips' ? withoutSky(state) : state[part]);
+const getPart = (state: State, part: Part) => (part === 'trips' ? withoutSky(state) : state[part]);
 
 function expectSame(before: State, after: State, parts = EVERYTHING) {
   for (const part of parts) {
-    expect(partOf(after, part), part).toEqual(partOf(before, part));
+    expect(getPart(after, part), part).toEqual(getPart(before, part));
   }
 }
 
@@ -425,7 +425,7 @@ test('a whole day: two outfits, one tap per piece, and a wash that finishes by t
   });
 
   await test.step('a wash that finishes by the clock', async () => {
-    const minutesUntilDry = ((dryHours(await dresser.item(blackTee)) + 3) * HOUR) / MINUTE;
+    const minutesUntilDry = ((getDryHours(await dresser.item(blackTee)) + 3) * HOUR) / MINUTE;
     await dresser.call('POST', '/api/laundry/basket', { ids: [blackTee], on: true });
     await dresser.call('POST', '/api/laundry/start', {
       ids: [blackTee],
@@ -433,7 +433,7 @@ test('a whole day: two outfits, one tap per piece, and a wash that finishes by t
       minutesAgo: Math.min(DAY / MINUTE, minutesUntilDry),
     });
     const state = await dresser.state();
-    const { k: place } = where(itemIn(state, blackTee), state.now, state.settings);
+    const { k: place } = getLocation(itemIn(state, blackTee), state.now, state.settings);
     expect(place).toBe('ready');
   });
 

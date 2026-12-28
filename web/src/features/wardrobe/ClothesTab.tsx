@@ -1,6 +1,6 @@
 // Everything owned: the list on the left, and beside it the piece that was tapped. On a phone that piece is a sheet. Several can be changed at once.
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
@@ -8,12 +8,12 @@ import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { family } from '../../lib/colour.ts';
+import { getColourFamily } from '../../lib/colour.ts';
 import { MovingGrid, Reveal } from '../../lib/motion/moving.tsx';
-import { pictureOf } from '../../lib/motion/shared-picture.ts';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { n as count } from '../../lib/words.ts';
+import { formatCount as count } from '../../lib/words.ts';
 import { ClothesFilters } from './ClothesFilters.tsx';
 import { ClothesToolbar } from './ClothesToolbar.tsx';
 import {
@@ -131,7 +131,7 @@ const ClothesCard = memo(function ClothesCard({
       className="group press-picture -m-1 block self-start p-1 text-left [content-visibility:auto] [contain-intrinsic-size:auto_220px]"
     >
       <span
-        {...pictureOf(item.id)}
+        {...getPictureName(item.id)}
         className={cn(
           'relative mb-2 grid aspect-[8/9] place-items-center bg-tile',
           isOn && !isPicking && 'outline-2 outline-offset-1 outline-foreground',
@@ -155,7 +155,7 @@ const ClothesCard = memo(function ClothesCard({
 
 /** The pieces to show, in order, and the kinds and colours there are to choose from. */
 function useClothesList(view: ClothesView) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { items } = state;
   const { kind, statuses, colours, sort } = view;
   const query = useDeferredValue(view.query.trim().toLowerCase());
@@ -169,14 +169,17 @@ function useClothesList(view: ClothesView) {
     [items, searchWords, query, statuses, colours, state.now, state.settings],
   );
   const shown = useMemo(() => {
-    const ofKind = kind ? found.filter(item => slot(item) === kind) : found;
+    const ofKind = kind ? found.filter(item => getSlot(item) === kind) : found;
     return sortClothes(ofKind, sort, state);
   }, [found, kind, sort]);
   const kindsOwned = useMemo(
-    () => KIND_ORDER.filter(other => items.some(item => slot(item) === other)),
+    () => KIND_ORDER.filter(other => items.some(item => getSlot(item) === other)),
     [items],
   );
-  const coloursOwned = useMemo(() => new Set(items.map(item => family(item.hex))), [items]);
+  const coloursOwned = useMemo(
+    () => new Set(items.map(item => getColourFamily(item.hex))),
+    [items],
+  );
   return { shown, kindsOwned, coloursOwned };
 }
 
@@ -192,7 +195,7 @@ interface ClothesGridProps {
   onTap: (item: Item, isRange: boolean) => void;
 }
 function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGridProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const notReady = new Set(findNotReady(items, state));
   return (
     <MovingGrid
@@ -235,7 +238,7 @@ interface ClothesTabProps {
 }
 
 export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
-  const { items } = useApp().s;
+  const { items } = useApp().state;
   const isWide = useWide();
   const [openId, setOpenId] = useState(() => (isWide && getKeptPlace()?.id) || '');
   const [isFiltering, setIsFiltering] = useState(false);

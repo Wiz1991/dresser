@@ -1,16 +1,16 @@
 // What washes together, and on which programme.
 import { describe, expect, it } from 'vitest';
-import { actionOf } from '../../../domain/laundry/cloths.ts';
-import { safeFor } from '../../../domain/laundry/programmes.ts';
-import { washes } from '../../../domain/laundry/washes.ts';
+import { getWashAction } from '../../../domain/laundry/cloths.ts';
+import { getSafeProgrammes } from '../../../domain/laundry/programmes.ts';
+import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import type { Item, Machine, Programme } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
+  getMade,
+  getSetting,
   inBasket,
   machineWithout,
-  madeOf,
   namedSettings,
-  settingOf,
   several,
   WHITE,
 } from '../../fixtures/laundry.ts';
@@ -28,7 +28,7 @@ describe('which programme', () => {
       inBasket({ hex, care: aCareLabel({ temp: 60, mild: false }) }),
     );
 
-    const sorted = washes([...darks, ...lights], MACHINE);
+    const sorted = sortIntoWashes([...darks, ...lights], MACHINE);
 
     expect(namedSettings(sorted)).toEqual([
       'Darks: Dark Wash, 30°, 1200 rpm',
@@ -40,25 +40,25 @@ describe('which programme', () => {
     const jumper = inBasket({
       type: 'knit',
       hex: '#44474d',
-      comp: madeOf('merino wool'),
+      comp: getMade('merino wool'),
       care: aCareLabel({ wash: 'wool', temp: 30 }),
     });
 
     it('goes on the programme that is made for it, and dries flat', () => {
-      const [wash] = washes([jumper], MACHINE);
+      const [wash] = sortIntoWashes([jumper], MACHINE);
 
-      expect(settingOf(wash)).toBe('Wool, 30°, 800 rpm');
+      expect(getSetting(wash)).toBe('Wool, 30°, 800 rpm');
       expect(wash.detergent).toBe('Wool and silk detergent');
       expect(wash.tips.map(tip => tip.text)).toEqual(['Inside out', 'No softener']);
       expect(wash.flat).toHaveLength(1);
     });
 
     it('is washed by hand when the machine has none', () => {
-      const [wash] = washes([jumper], machineWithout('Wool'));
+      const [wash] = sortIntoWashes([jumper], machineWithout('Wool'));
 
       expect(wash.set).toBeUndefined();
       expect(wash.none).toBe('No wool programme on this machine');
-      expect(settingOf(wash)).toBe('By hand, up to 30°');
+      expect(getSetting(wash)).toBe('By hand, up to 30°');
     });
   });
 
@@ -66,7 +66,7 @@ describe('which programme', () => {
     const silkShirt = inBasket({
       type: 'shirt',
       hex: '#24304d',
-      comp: madeOf('silk'),
+      comp: getMade('silk'),
       care: GENTLE_30,
     });
 
@@ -74,12 +74,12 @@ describe('which programme', () => {
       const dress = inBasket({
         type: 'dress',
         hex: '#33211f',
-        comp: madeOf('viscose'),
+        comp: getMade('viscose'),
         care: aCareLabel({ temp: 30 }),
       });
       const jeans = inBasket({ type: 'jeans', hex: '#27344f', care: aCareLabel() });
 
-      const sorted = washes([silkShirt, dress, jeans], MACHINE);
+      const sorted = sortIntoWashes([silkShirt, dress, jeans], MACHINE);
 
       expect(namedSettings(sorted)).toEqual([
         'Delicates: Delicates, 30°, 600 rpm',
@@ -95,13 +95,13 @@ describe('which programme', () => {
         programmes: [{ ...delicates, name: 'Delicate/Silk', action: 'mild' }],
       };
 
-      const [wash] = washes([silkShirt], machine);
+      const [wash] = sortIntoWashes([silkShirt], machine);
 
-      expect(settingOf(wash)).toBe('Delicate/Silk, 30°, 600 rpm');
+      expect(getSetting(wash)).toBe('Delicate/Silk, 30°, 600 rpm');
     });
 
     it('stay out of a machine without one', () => {
-      const [wash] = washes([silkShirt], machineWithout('Delicates'));
+      const [wash] = sortIntoWashes([silkShirt], machineWithout('Delicates'));
 
       expect(wash.none).toBe('No silk programme on this machine');
     });
@@ -112,21 +112,21 @@ describe('which programme', () => {
       inBasket({
         type,
         hex: '#666666',
-        comp: madeOf(fibre),
+        comp: getMade(fibre),
         care: aCareLabel({ wash: 'hand', temp: 30 }),
       });
 
     it('keeps wool out of the drum, and names the programme that may do as well', () => {
-      const [wash] = washes([byHand('knit', 'wool')], MACHINE);
+      const [wash] = sortIntoWashes([byHand('knit', 'wool')], MACHINE);
 
       expect(wash.k).toBe('hand');
       expect(wash.set).toBeUndefined();
-      expect(settingOf(wash)).toBe('By hand, up to 30°');
+      expect(getSetting(wash)).toBe('By hand, up to 30°');
       expect(wash.also!.programme.name).toBe('Wool');
     });
 
     it('names no programme for viscose', () => {
-      const [wash] = washes([byHand('dress', 'viscose')], MACHINE);
+      const [wash] = sortIntoWashes([byHand('dress', 'viscose')], MACHINE);
 
       expect(wash.also).toBeUndefined();
     });
@@ -135,11 +135,11 @@ describe('which programme', () => {
   it('one bar under the tub rules out a normal programme', () => {
     const shirt = inBasket({ type: 'shirt', hex: WHITE, care: aCareLabel({ mild: true }) });
 
-    const allowed = safeFor(MACHINE, [shirt]).map(setting => setting.programme.name);
-    const [wash] = washes([shirt], MACHINE);
+    const allowed = getSafeProgrammes(MACHINE, [shirt]).map(setting => setting.programme.name);
+    const [wash] = sortIntoWashes([shirt], MACHINE);
 
     expect(allowed).not.toContain('Cottons');
-    expect(settingOf(wash)).toBe('Easy Care, 40°, 800 rpm');
+    expect(getSetting(wash)).toBe('Easy Care, 40°, 800 rpm');
   });
 
   it('one that starts too hot is not used', () => {
@@ -148,29 +148,29 @@ describe('which programme', () => {
       programmes: MACHINE.programmes.filter(programme => programme.name === 'Eco 40-60'),
     };
 
-    const [tooHot] = washes([inBasket({ hex: WHITE, care: NORMAL_30 })], onlyEco);
-    const [fine] = washes([inBasket({ hex: WHITE, care: NORMAL_40 })], onlyEco);
+    const [tooHot] = sortIntoWashes([inBasket({ hex: WHITE, care: NORMAL_30 })], onlyEco);
+    const [fine] = sortIntoWashes([inBasket({ hex: WHITE, care: NORMAL_40 })], onlyEco);
 
     expect(tooHot.none).toBe('No programme this gentle at 30° or cooler');
-    expect(settingOf(fine)).toBe('Eco 40-60, 40°, 1200 rpm');
+    expect(getSetting(fine)).toBe('Eco 40-60, 40°, 1200 rpm');
   });
 
   it('without a label and a fabric it is the careful way, and says so', () => {
-    const unknown = inBasket({ hex: '#111111', comp: madeOf(null) });
+    const unknown = inBasket({ hex: '#111111', comp: getMade(null) });
 
-    const [wash] = washes([unknown], MACHINE);
+    const [wash] = sortIntoWashes([unknown], MACHINE);
 
-    expect(actionOf(unknown)).toBe('mild');
+    expect(getWashAction(unknown)).toBe('mild');
     expect(wash.blind).toEqual([unknown]);
     expect(wash.temp).toBe(30);
     expect(wash.set!.programme.action).not.toBe('normal');
   });
 
   it('without a machine it keeps to what the labels say', () => {
-    const sorted = washes([
+    const sorted = sortIntoWashes([
       inBasket({ hex: '#111111', care: NORMAL_40 }),
-      inBasket({ type: 'knit', hex: '#eeeeee', comp: madeOf('wool') }),
-      inBasket({ type: 'blazer', hex: '#222222', comp: madeOf('wool') }),
+      inBasket({ type: 'knit', hex: '#eeeeee', comp: getMade('wool') }),
+      inBasket({ type: 'blazer', hex: '#222222', comp: getMade('wool') }),
     ]);
 
     expect(namedSettings(sorted)).toEqual([
@@ -181,7 +181,7 @@ describe('which programme', () => {
   });
 
   it('a figure that still has to be checked is passed on', () => {
-    const jumper = inBasket({ type: 'knit', hex: '#333333', comp: madeOf('wool') });
+    const jumper = inBasket({ type: 'knit', hex: '#333333', comp: getMade('wool') });
     const unsure: Machine = {
       ...MACHINE,
       programmes: MACHINE.programmes.map(programme =>
@@ -189,8 +189,8 @@ describe('which programme', () => {
       ),
     };
 
-    expect(washes([jumper], unsure)[0].check).toBe(true);
-    expect(washes([jumper], MACHINE)[0].check).toBe(false);
+    expect(sortIntoWashes([jumper], unsure)[0].check).toBe(true);
+    expect(sortIntoWashes([jumper], MACHINE)[0].check).toBe(false);
   });
 });
 
@@ -221,9 +221,9 @@ describe('a special programme', () => {
       { name: 'Towels', special: 'towels', fabrics: ['towels', 'cotton'] },
     ],
   ])('takes nothing else: not %s', (_, items, special) => {
-    const [wash] = washes(items, machineWith(special));
+    const [wash] = sortIntoWashes(items, machineWith(special));
 
-    expect(settingOf(wash)).toMatch(/^Cottons/);
+    expect(getSetting(wash)).toMatch(/^Cottons/);
   });
 
   it('takes what it is made for', () => {
@@ -233,37 +233,37 @@ describe('a special programme', () => {
       fabrics: ['shirts', 'cotton'],
     });
 
-    const [wash] = washes([whiteShirt], machine);
+    const [wash] = sortIntoWashes([whiteShirt], machine);
 
-    expect(settingOf(wash)).toMatch(/^Shirts/);
+    expect(getSetting(wash)).toMatch(/^Shirts/);
   });
 
   it('for sportswear takes rainwear only when its label allows the machine', () => {
     const machine = machineWith({ name: 'Sport', special: 'sport', fabrics: ['sport'] });
-    const raincoat = inBasket({ type: 'shell', hex: '#223344', comp: madeOf('polyester') });
+    const raincoat = inBasket({ type: 'shell', hex: '#223344', comp: getMade('polyester') });
 
-    const [withoutLabel] = washes([raincoat], machine);
-    const [withLabel] = washes([{ ...raincoat, care: GENTLE_30 }], machine);
+    const [withoutLabel] = sortIntoWashes([raincoat], machine);
+    const [withLabel] = sortIntoWashes([{ ...raincoat, care: GENTLE_30 }], machine);
 
     expect(withoutLabel.none).toBe('No programme for rainwear on this machine');
-    expect(settingOf(withLabel)).toBe('Sport, 30°, 800 rpm');
+    expect(getSetting(withLabel)).toBe('Sport, 30°, 800 rpm');
   });
 });
 
 describe('what goes together', () => {
   describe('cottons and one gentle thing', () => {
     const cottons = (count: number) => several(count, () => inBasket({ care: NORMAL_40 }));
-    const sportsTee = inBasket({ comp: madeOf('polyester'), care: GENTLE_30, sport: true });
+    const sportsTee = inBasket({ comp: getMade('polyester'), care: GENTLE_30, sport: true });
     const machine = machineWithout('Dark Wash');
 
     it('share one gentle wash when they are few', () => {
-      const sorted = washes([...cottons(3), sportsTee], machine);
+      const sorted = sortIntoWashes([...cottons(3), sportsTee], machine);
 
       expect(namedSettings(sorted)).toEqual(['Darks: Easy Care, 30°, 800 rpm']);
     });
 
     it('get their own when they are many', () => {
-      const sorted = washes([...cottons(25), sportsTee], machine);
+      const sorted = sortIntoWashes([...cottons(25), sportsTee], machine);
 
       expect(namedSettings(sorted)).toEqual([
         'Darks: Cottons, 30°, 1200 rpm',
@@ -277,8 +277,8 @@ describe('what goes together', () => {
     const greyTee = inBasket({ hex: '#adadad' });
     const darkTee = inBasket({ hex: '#333333' });
 
-    const withJeans = washes([newJeans, greyTee], MACHINE);
-    const withTee = washes([greyTee, darkTee], MACHINE);
+    const withJeans = sortIntoWashes([newJeans, greyTee], MACHINE);
+    const withTee = sortIntoWashes([greyTee, darkTee], MACHINE);
 
     expect(withJeans).toHaveLength(2);
     expect(withJeans.flatMap(wash => wash.dye)).toEqual([]);
@@ -287,10 +287,10 @@ describe('what goes together', () => {
 
   it('dark and light wool are kept apart, each with its name', () => {
     const jumpers = ['#222222', '#f2efe6'].map(hex =>
-      inBasket({ type: 'knit', hex, comp: madeOf('wool') }),
+      inBasket({ type: 'knit', hex, comp: getMade('wool') }),
     );
 
-    const sorted = washes(jumpers, MACHINE);
+    const sorted = sortIntoWashes(jumpers, MACHINE);
 
     expect(sorted.map(wash => wash.name)).toEqual(['Dark wool', 'Light wool']);
   });
@@ -298,7 +298,7 @@ describe('what goes together', () => {
   it('a heavy load is split, the first pieces first', () => {
     const jeans = several(12, () => inBasket({ type: 'jeans', hex: '#27344f', care: NORMAL_40 }));
 
-    const sorted = washes(jeans, MACHINE);
+    const sorted = sortIntoWashes(jeans, MACHINE);
 
     expect(sorted.length).toBeGreaterThan(1);
     expect(sorted[0].name).toBe('Jeans 1');

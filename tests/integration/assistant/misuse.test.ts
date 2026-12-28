@@ -6,7 +6,7 @@ import {
   converse,
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
@@ -43,7 +43,7 @@ describe('A model that was talked into it', () => {
     expect(reply.raw).not.toContain('print(1)');
     expect(reply.text).toContain(OFF_TOPIC);
     expect(reply.error).toBe('');
-    expect(JSON.stringify(await messagesOf(dresser))).not.toContain('print(1)');
+    expect(JSON.stringify(await getMessages(dresser))).not.toContain('print(1)');
   });
 
   it('does not get an essay out', async () => {

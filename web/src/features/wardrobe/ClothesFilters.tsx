@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';
 import { FAMILIES, type Family } from '../../lib/colour.ts';
-import { cap } from '../../lib/words.ts';
+import { capitalise } from '../../lib/words.ts';
 import { type ClothesView, SORT_ORDERS, STATUS_FILTERS, toggleIn } from './clothes-view.ts';
 
 interface ColourSwatchProps {
@@ -63,7 +63,7 @@ export const ClothesFilters = ({ view, change, colours }: ClothesFiltersProps) =
       {FAMILIES.filter(([colour]) => colours.has(colour)).map(([colour, hex]) => (
         <ColourSwatch
           key={colour}
-          name={cap(colour)}
+          name={capitalise(colour)}
           hex={hex}
           isOn={view.colours.includes(colour)}
           onClick={() => change({ colours: toggleIn(view.colours, colour) })}

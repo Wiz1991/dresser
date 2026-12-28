@@ -39,7 +39,7 @@ describe('a search for clothes', () => {
       priceConfirmed: true,
     });
     expect(find.why).toMatch(/^Goes with your /);
-    expect(search.dresser.server.media.row(find.image!)).toBeTruthy();
+    expect(search.dresser.server.media.getRow(find.image!)).toBeTruthy();
     expect(await search.notices()).toEqual(['One new find']);
   });
   it('marks a find as not confirmed when the shop does not let its page be read', async () => {
@@ -157,7 +157,7 @@ describe('a search for clothes', () => {
 
     await search.find();
 
-    expect(dresser.server.jobs.open('deals.run')).toEqual([]);
+    expect(dresser.server.jobs.getOpenJobs('deals.run')).toEqual([]);
     expect(await search.notices()).toEqual([]);
   });
   it('does not start again after a restart when Stop was pressed before it', async () => {
@@ -247,7 +247,7 @@ describe('the pictures of the clothes', () => {
 
     expect(await oneFind()).toBeUndefined();
     const { media } = search.dresser.server;
-    await vi.waitFor(() => expect(media.rows().filter(row => row.kind === 'shop')).toEqual([]));
+    await vi.waitFor(() => expect(media.getRows().filter(row => row.kind === 'shop')).toEqual([]));
   });
   it('are not needed once somebody described their style in their own words', async () => {
     looks('belongs');
@@ -276,7 +276,7 @@ describe('Not this', () => {
   it('is a lesson after two answers, and the lesson can be taken back', async () => {
     const find = await oneFind();
     const { store } = search.dresser.server;
-    store.put('deal', { ...find, id: 'other', url: `${find.url}-2` });
+    store.save('deal', { ...find, id: 'other', url: `${find.url}-2` });
     await answer(find.id, { state: 'hidden', refused: 'style' });
     await answer('other', { state: 'hidden', refused: 'style' });
     const lessons = async () => (await search.dresser.get('/api/finds')).body.data.lessons;

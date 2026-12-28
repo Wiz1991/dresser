@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readProduct } from '../../../server/features/imports/product/read-product.ts';
 import { toItem } from '../../../server/features/imports/product/to-item.ts';
-import { zaraPictures } from '../../../server/features/imports/product/zara-pictures.ts';
+import { getZaraPictures } from '../../../server/features/imports/product/zara-pictures.ts';
 import { readProductPage } from '../../../server/features/shop/product-page.ts';
 import { type FakeChannel3, lookedUp, startFakeChannel3 } from '../../fakes/channel3.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -183,7 +183,7 @@ describe('the picture lists of Zara', () => {
   afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
   it('show the garment alone first, then the other colours, in any language of the country', async () => {
-    const found = await zaraPictures(PRODUCT);
+    const found = await getZaraPictures(PRODUCT);
 
     expect(found.map(address => /\d{11}-\w+/.exec(address)![0])).toEqual([
       '05755403717-e1',
@@ -194,24 +194,24 @@ describe('the picture lists of Zara', () => {
   });
 
   it('are downloaded once', async () => {
-    await Promise.all([zaraPictures(PRODUCT), zaraPictures(PRODUCT)]);
-    await zaraPictures(PRODUCT);
+    await Promise.all([getZaraPictures(PRODUCT), getZaraPictures(PRODUCT)]);
+    await getZaraPictures(PRODUCT);
 
     expect(asked('sitemap-images-pl-pl-1.xml.gz')).toBe(1);
     expect(asked('sitemap-images-de-de.xml.gz')).toBe(0);
   });
 
   it('are left alone when the server does not ask for them, and for other shops', async () => {
-    expect(await zaraPictures(PRODUCT.replace('zara.com', 'mango.com'))).toEqual([]);
+    expect(await getZaraPictures(PRODUCT.replace('zara.com', 'mango.com'))).toEqual([]);
     withEnv({ ZARA_PICTURES: undefined });
 
-    expect(await zaraPictures(PRODUCT)).toEqual([]);
+    expect(await getZaraPictures(PRODUCT)).toEqual([]);
     expect(dresser.shop.seen).toEqual([]);
   });
 
   it('never stand in the way when they cannot be read', async () => {
     dresser.shop.pages['/lists/sitemap-index.xml.gz'] = [200, 'text/html', 'no list'];
 
-    expect(await zaraPictures(PRODUCT)).toEqual([]);
+    expect(await getZaraPictures(PRODUCT)).toEqual([]);
   });
 });

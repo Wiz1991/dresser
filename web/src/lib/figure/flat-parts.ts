@@ -1,4 +1,4 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentFit, GarmentType } from '../../../../domain/types.ts';
 
 export type FlatKey = keyof GarmentFit;
@@ -68,7 +68,7 @@ export function listFlatParts(type: GarmentType): FlatPart[] {
   if (special) {
     return special;
   }
-  switch (slot({ type })) {
+  switch (getSlot({ type })) {
     case 'bottom':
       return [WAIST, HIPS, RISE, INSEAM, LEG_HEM];
     case 'top':

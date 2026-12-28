@@ -1,6 +1,6 @@
 // What a product says about an item, with where each fact came from.
 import type { Item } from '../../../../domain/types.ts';
-import { describe } from '../../wardrobe/garment-words.ts';
+import { parseGarmentWords } from '../../wardrobe/garment-words.ts';
 import type { Product } from './product-types.ts';
 
 type Fact = 'name' | 'brand' | 'colour' | 'comp' | 'care' | 'price' | 'code';
@@ -12,7 +12,7 @@ export function toItem(
   known: Partial<Item> = {},
 ): { item: Partial<Item>; unsure: string[] } {
   const src: NonNullable<Partial<Item>['src']> = { ...known.src };
-  const item: Partial<Item> = { ...describe(product.name, product.colour), ...known };
+  const item: Partial<Item> = { ...parseGarmentWords(product.name, product.colour), ...known };
   const unsure = new Set<string>();
   const put = <Key extends Fact>(key: Key, value: Item[Key] | undefined, isDoubtful = false) => {
     const isNothing = value === undefined || (Array.isArray(value) && !value.length);

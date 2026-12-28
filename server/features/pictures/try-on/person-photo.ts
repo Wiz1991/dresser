@@ -1,6 +1,6 @@
 // The person's own photo, trimmed for the picture model.
 import sharp from 'sharp';
-import { nearest } from '../../../ai/picture-models.ts';
+import { getNearestSize } from '../../../ai/picture-models.ts';
 
 const RATIOS: [name: string, value: number][] = [
   ['9:16', 9 / 16],
@@ -37,6 +37,6 @@ export async function framePhoto(photo: Buffer): Promise<{ image: Buffer; ratio:
 /** The widest shape that only trims a little, else the closest one. */
 function shapeFor(own: number): number {
   const trims = RATIOS.findLast(([, value]) => value <= own * 1.01 && value > own * 0.86);
-  const closest = RATIOS.find(([name]) => name === nearest(own));
+  const closest = RATIOS.find(([name]) => name === getNearestSize(own));
   return (trims ?? closest)?.[1] ?? 3 / 4;
 }

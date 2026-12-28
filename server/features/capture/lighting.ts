@@ -2,7 +2,7 @@
 // only what the garment and the ground around it show alike is light, a colour that fades by design is not.
 
 import { LIGHT } from '../../../domain/clothes/lab.ts';
-import { clothDist, palette, toByte, toLab } from './colour-space.ts';
+import { getClothDistance, getPalette, toByte, toLab } from './colour-space.ts';
 
 /** Brightness as a smooth surface over the photo: 1, x, y and the squares, with x and y from -1 to 1. */
 type Surface = number[];
@@ -88,7 +88,7 @@ function robustFit(samples: number[][], values: number[]): Surface | null {
 }
 
 /** The surface through the most common cloth of an area, or null when no cloth covers enough of it. */
-function surfaceOf(
+function getSurface(
   rgb: Uint8Array,
   lab: Float32Array,
   width: number,
@@ -96,7 +96,7 @@ function surfaceOf(
   area: Uint8Array,
   leastShare: number,
 ): Surface | null {
-  const main = palette(lab, i => !!area[i], 13, 5)[0];
+  const main = getPalette(lab, i => !!area[i], 13, 5)[0];
   if (!main || main.share < leastShare) {
     return null;
   }
@@ -106,7 +106,7 @@ function surfaceOf(
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
       const i = y * width + x;
-      if (area[i] && clothDist(lab, main.lab, i * 3) < SAME_CLOTH) {
+      if (area[i] && getClothDistance(lab, main.lab, i * 3) < SAME_CLOTH) {
         const [red, green, blue] = [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]].map(
           byte => LIGHT[byte],
         );
@@ -135,8 +135,8 @@ export function findLight(
   outside: Uint8Array,
 ): Light | null {
   const lab = toLab(rgb, width * height);
-  const garment = surfaceOf(rgb, lab, width, height, inside, 0.5);
-  const ground = garment && surfaceOf(rgb, lab, width, height, outside, 0.55);
+  const garment = getSurface(rgb, lab, width, height, inside, 0.5);
+  const ground = garment && getSurface(rgb, lab, width, height, outside, 0.55);
   if (!garment || !ground) {
     return null;
   }
@@ -169,7 +169,7 @@ function gainAt({ surface, strength, mean }: Light, x: number, y: number): numbe
 /** Light to bytes in fine steps, looked up for every pixel. */
 const TO_BYTE = Uint8Array.from({ length: 4097 }, (_, i) => toByte(i / 4096));
 /** Evens out a crop of the photo in place. `at` turns a pixel of the crop into a place in the photo. */
-export function evenOut(
+export function evenOutLight(
   rgb: Uint8Array,
   width: number,
   height: number,

@@ -1,16 +1,16 @@
 import { and, eq, gt, inArray, lt, notLike, sql } from 'drizzle-orm';
-import { changeId } from '../../../domain/day/change-id.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { createChangeId } from '../../../domain/day/change-id.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Changed, Machine, Settings, State } from '../../../domain/types.ts';
 import { type Programme } from '../../../domain/types.ts';
-import { Each, me } from '../../current-user.ts';
+import { getCurrentUserId, PerUser } from '../../current-user.ts';
 import { type Db } from '../db.ts';
 import { type AnyTable, jobs, seen, TABLES, undo, values, wearLog } from '../schema/index.ts';
-import { isChangeKey, sentChange, undoTokenOf } from '../sent-change.ts';
+import { getSentChange, getUndoToken, isChangeKey } from '../sent-change.ts';
 import { DEFAULT_SETTINGS } from './default-settings.ts';
-import { id } from './id.ts';
+import { createId } from './id.ts';
 import { type Before, Records } from './records.ts';
-import { stateOf } from './state.ts';
+import { buildState } from './state.ts';
 import { WALL_PHOTOS } from './tablet-view.ts';
 
 /** A minute longer than something can be undone. */
@@ -18,7 +18,7 @@ const UNDO_COUNTS_FOR = 11 * 60_000;
 
 /** Everything of this person that can mention a picture, as one text: things, days worn, settings, work that waits (except these kinds of job), and what undo can still bring back. */
 function mentionsIn(db: Db, exceptJobs: string[], now: number) {
-  const user = me();
+  const user = getCurrentUserId();
   const things = Object.values(TABLES).map(each => {
     const table = each as AnyTable;
     return db.select().from(table).where(eq(table.userId, user)).all();
@@ -56,11 +56,11 @@ const dryingProgrammes = (machines: {
   washer: Machine | null;
 }): Programme[] => [
   // the prefix is the name under which the machine is stored
-  ...programmesOf(machines.dryer, 'dryer', 1),
-  ...programmesOf(machines.washer, 'machine', WASHER_DRYER_SHARE),
+  ...getProgrammes(machines.dryer, 'dryer', 1),
+  ...getProgrammes(machines.washer, 'machine', WASHER_DRYER_SHARE),
 ];
 
-function programmesOf(machine: Machine | null, prefix: string, driesShare: number): Programme[] {
+function getProgrammes(machine: Machine | null, prefix: string, driesShare: number): Programme[] {
   const most = machine?.dryKg ?? (machine?.kg && machine.kg * driesShare);
   const drying = (machine?.programmes ?? []).filter(programme => programme.use === 'dry');
   return drying.map(programme => {
@@ -83,18 +83,18 @@ type StoredSettings = Partial<Settings> & { washDay?: number };
 
 const hasAnything = (before: Before) =>
   before.docs.length > 0 || before.kv.length > 0 || before.log.length > 0;
-const isHandled = (key: string) => and(eq(seen.userId, me()), eq(seen.key, key));
+const isHandled = (key: string) => and(eq(seen.userId, getCurrentUserId()), eq(seen.key, key));
 
 /** All reads and writes go through here, and all of them only see the rows of me(). Tells screens about a change with 'change' ({ user, rev }), inside the context of that user. */
 export class Store extends Records {
-  #wall = new Each(() => ({ rev: -1, pictures: new Set<string>() }));
+  #wall = new PerUser(() => ({ rev: -1, pictures: new Set<string>() }));
 
   /* ---- settings ---- */
-  settings(): Settings {
-    const { washDay, dries: _stored, ...stored } = this.kv<StoredSettings>('settings') ?? {};
+  getSettings(): Settings {
+    const { washDay, dries: _stored, ...stored } = this.getValue<StoredSettings>('settings') ?? {};
     const programmes = dryingProgrammes({
-      dryer: this.kv<Machine>('dryer'),
-      washer: this.kv<Machine>('machine'),
+      dryer: this.getValue<Machine>('dryer'),
+      washer: this.getValue<Machine>('machine'),
     });
     // a washer-dryer counts as a dryer until somebody says no
     const dryer = stored.dryer ?? programmes.length > 0;
@@ -110,41 +110,41 @@ export class Store extends Records {
   setSettings(changes: Partial<Settings>) {
     // the drying programmes are worked out from the machines each time
     const { dries: _workedOut, ...settings } = {
-      ...this.kv<StoredSettings>('settings'),
+      ...this.getValue<StoredSettings>('settings'),
       ...changes,
     };
     if (changes.washDays) {
       delete settings.washDay;
     }
-    this.setKv('settings', settings);
+    this.setValue('settings', settings);
   }
 
   /* ---- what was handled once ---- */
   /** Remember that something was handled (an email, a notice key). True the first time only. */
-  firstTime(key: string) {
+  markHandled(key: string) {
     const added = this.db
       .insert(seen)
-      .values({ userId: me(), key, at: Date.now() })
+      .values({ userId: getCurrentUserId(), key, at: Date.now() })
       .onConflictDoNothing()
       .run();
     return added.changes > 0;
   }
   /** Whether firstTime() was asked about it before. */
-  known(key: string) {
+  isHandled(key: string) {
     return !!this.db.select({ at: seen.at }).from(seen).where(isHandled(key)).get();
   }
-  forget(key: string) {
+  clearHandled(key: string) {
     this.db.delete(seen).where(isHandled(key)).run();
   }
 
   /* ---- changes ---- */
-  rev() {
-    return this.kv<number>('rev') ?? 0;
+  getRevision() {
+    return this.getValue<number>('rev') ?? 0;
   }
   #raiseRev() {
     this.db
       .insert(values)
-      .values({ userId: me(), key: 'rev', value: '1' })
+      .values({ userId: getCurrentUserId(), key: 'rev', value: '1' })
       .onConflictDoUpdate({
         target: [values.userId, values.key],
         set: { value: sql`cast(cast(${values.value} as integer) + 1 as text)` },
@@ -153,27 +153,27 @@ export class Store extends Records {
   }
   /** When what is being done now was done: earlier than the clock says for a change that waited for a connection. */
   now() {
-    return Date.now() - (sentChange()?.ago ?? 0);
+    return Date.now() - (getSentChange()?.ago ?? 0);
   }
   /** A new id, the same one again when the web app sends the same change again. */
   newId(prefix: string) {
-    const change = sentChange();
-    return change ? changeId(prefix, change.key, change.ids++) : id(prefix);
+    const change = getSentChange();
+    return change ? createChangeId(prefix, change.key, change.ids++) : createId(prefix);
   }
   /** Whether the web app has sent this very change before, and it was made. */
   #isRepeated() {
-    const change = sentChange();
+    const change = getSentChange();
     if (!change || change.isKnown) {
       return false;
     }
     change.isKnown = true;
-    return !this.firstTime(`change:${change.key}`);
+    return !this.markHandled(`change:${change.key}`);
   }
   /** Run a change in one transaction. Pass a label to make it undoable. */
   change<T>(work: () => T, label?: string): Changed<T> {
     const client = this.db.$client;
     if (client.inTransaction) {
-      return { ok: true, rev: this.rev(), data: work() };
+      return { ok: true, rev: this.getRevision(), data: work() };
     }
     let undoToken: string | undefined;
     this.before = label ? { docs: [], kv: [], log: [] } : null;
@@ -181,7 +181,7 @@ export class Store extends Records {
     try {
       const data = client.transaction(() => {
         if (this.#isRepeated()) {
-          undoToken = this.#findUndoOf(sentChange()!.key);
+          undoToken = this.#findUndoOf(getSentChange()!.key);
           return undefined;
         }
         const result = work();
@@ -196,16 +196,16 @@ export class Store extends Records {
         return result;
       })();
       if (this.touched) {
-        this.emit('change', { user: me(), rev: this.rev() });
+        this.emit('change', { user: getCurrentUserId(), rev: this.getRevision() });
       }
-      return { ok: true, rev: this.rev(), undo: undoToken, data };
+      return { ok: true, rev: this.getRevision(), undo: undoToken, data };
     } finally {
       this.before = null;
     }
   }
   #keepForUndo(before: Before, label: string) {
-    const sent = sentChange();
-    const token = sent && !sent.hasUndo ? undoTokenOf(sent.key) : id('u');
+    const sent = getSentChange();
+    const token = sent && !sent.hasUndo ? getUndoToken(sent.key) : createId('u');
     if (sent) {
       sent.hasUndo = true;
     }
@@ -215,43 +215,49 @@ export class Store extends Records {
       .run();
     this.db
       .insert(undo)
-      .values({ token, userId: me(), at: Date.now(), label, data: JSON.stringify(before) })
+      .values({
+        token,
+        userId: getCurrentUserId(),
+        at: Date.now(),
+        label,
+        data: JSON.stringify(before),
+      })
       .run();
     return token;
   }
   /** Tell every screen of this person to look again, although nothing of theirs has changed. */
-  nudge() {
+  notifyScreens() {
     this.change(() => {
       this.touched = true;
     });
   }
   #findUndoOf(key: string) {
-    const token = undoTokenOf(key);
-    const isThisOne = and(eq(undo.token, token), eq(undo.userId, me()));
+    const token = getUndoToken(key);
+    const isThisOne = and(eq(undo.token, token), eq(undo.userId, getCurrentUserId()));
     return this.db.select({ token: undo.token }).from(undo).where(isThisOne).get()?.token;
   }
   /** Takes back a change of which the web app does not know whether it got here. If it did not, it never will. */
-  undoSent(key: string) {
+  undoSentChange(key: string) {
     if (!isChangeKey(key)) {
-      throw new Fail(404, 'missing', 'There is no such change.');
+      throw new AppError(404, 'missing', 'There is no such change.');
     }
     return this.change(() => {
-      if (!this.firstTime(`change:${key}`)) {
-        this.undo(undoTokenOf(key));
+      if (!this.markHandled(`change:${key}`)) {
+        this.undo(getUndoToken(key));
       }
     });
   }
   undo(token: string) {
-    const isThisOne = and(eq(undo.token, token), eq(undo.userId, me()));
-    const kept = this.db
+    const isThisOne = and(eq(undo.token, token), eq(undo.userId, getCurrentUserId()));
+    const stored = this.db
       .select({ data: undo.data })
       .from(undo)
       .where(and(isThisOne, gt(undo.at, Date.now() - UNDO_FOR)))
       .get();
-    if (!kept) {
-      throw new Fail(410, 'too_late', 'That can no longer be undone.');
+    if (!stored) {
+      throw new AppError(410, 'too_late', 'That can no longer be undone.');
     }
-    const before: Before = JSON.parse(kept.data);
+    const before: Before = JSON.parse(stored.data);
     return this.change(() => {
       this.#bringBack(before);
       this.db.delete(undo).where(isThisOne).run();
@@ -260,13 +266,13 @@ export class Store extends Records {
   #bringBack(before: Before) {
     for (const [kind, id, was] of before.docs) {
       if (was === null) {
-        this.del(kind, id);
+        this.delete(kind, id);
       } else {
-        this.put(kind, JSON.parse(was));
+        this.save(kind, JSON.parse(was));
       }
     }
     for (const [key, was] of before.kv) {
-      this.setKv(key, was === null ? null : JSON.parse(was));
+      this.setValue(key, was === null ? null : JSON.parse(was));
     }
     for (const [id, was] of before.log) {
       if (was === null) {
@@ -278,23 +284,23 @@ export class Store extends Records {
   }
 
   /* ---- everything at once ---- */
-  state(role: State['role'] = 'owner'): State {
-    return stateOf(this, role);
+  getState(role: State['role'] = 'owner'): State {
+    return buildState(this, role);
   }
   /** Everything of this person that can mention a picture, as one text. `except`: kinds of jobs to leave out. */
-  mentions(except: string[] = [], now = Date.now()) {
+  getPictureReferences(except: string[] = [], now = Date.now()) {
     return mentionsIn(this.db, except, now);
   }
   /** A tablet may load the pictures that its own screen shows and nothing else: no labels, receipts, body photos or try-ons. */
-  onWall(picture: string) {
-    const rev = this.rev();
-    if (this.#wall.v.rev !== rev) {
-      this.#wall.v = { rev, pictures: this.#wallPictures() };
+  isVisibleOnTablet(picture: string) {
+    const rev = this.getRevision();
+    if (this.#wall.value.rev !== rev) {
+      this.#wall.value = { rev, pictures: this.#wallPictures() };
     }
-    return this.#wall.v.pictures.has(picture);
+    return this.#wall.value.pictures.has(picture);
   }
   #wallPictures() {
-    const pictures = this.all('item').flatMap(item => {
+    const pictures = this.getAll('item').flatMap(item => {
       const photos = (item.photos ?? {}) as Record<string, unknown>;
       return WALL_PHOTOS.map(name => photos[name]);
     });

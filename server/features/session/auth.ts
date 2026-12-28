@@ -7,12 +7,12 @@ import { magicLink } from 'better-auth/plugins/magic-link';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../database/db.ts';
 import { accounts, sessions, users, verifications } from '../../database/schema/index.ts';
-import { mayEnter } from './access.ts';
-import { asListed, isAllowed, plainMail } from './addresses.ts';
-import { hasGoogle, type Part, partsIn } from './google.ts';
+import { hasAccess } from './access.ts';
+import { getListedEmail, isAllowed, normaliseEmail } from './addresses.ts';
+import { getGoogleParts, hasGoogle, type Part } from './google.ts';
 import { sha256 } from './hash.ts';
 import type { People } from './people.ts';
-import { signInWay } from './sign-in-way.ts';
+import { getSignInWay } from './sign-in-way.ts';
 
 const DAY_SECONDS = 86400;
 const LINK_SECONDS = 600;
@@ -38,12 +38,12 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
     if (!account?.userId || !account.accessToken) {
       return;
     }
-    for (const part of partsIn(account.scope)) {
+    for (const part of getGoogleParts(account.scope)) {
       onGranted?.(account.userId, part);
     }
   };
 
-  const way = signInWay();
+  const way = getSignInWay();
   return betterAuth({
     appName: 'Komoda',
     secret,
@@ -82,7 +82,7 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
     account: ACCOUNT_OPTIONS,
     databaseHooks: {
       account: { create: { after: reportGranted }, update: { after: reportGranted } },
-      user: { create: { after: async user => people.welcome(user.id) } },
+      user: { create: { after: async user => people.prepareWardrobe(user.id) } },
       session: { create: { before: async session => refuseUnlisted(db, session.userId) } },
     },
     plugins: [linkFromTheServer()],
@@ -126,7 +126,7 @@ const googleProvider = () => ({
   clientId: process.env.GOOGLE_CLIENT_ID!,
   clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
   prompt: 'select_account' as const,
-  mapProfileToUser: (profile: { email: string }) => ({ email: asListed(profile.email) }),
+  mapProfileToUser: (profile: { email: string }) => ({ email: getListedEmail(profile.email) }),
 });
 
 /** A link for one sign-in, made on the server itself (sign-in.ts): for the first look, or when Google is not set up. Nobody can ask for one from outside. */
@@ -145,7 +145,7 @@ function refuseUnlisted(db: Db, userId: string) {
     .from(users)
     .where(eq(users.id, userId))
     .get();
-  if (!user || !mayEnter(db, user)) {
+  if (!user || !hasAccess(db, user)) {
     throw new APIError('FORBIDDEN', {
       message: 'This address is not on the list.',
       code: 'not_allowed',
@@ -154,12 +154,12 @@ function refuseUnlisted(db: Db, userId: string) {
 }
 
 /** For sign-in.ts and the tests: the token of a link that signs this address in once. */
-export async function oneTime(auth: Auth, email: string) {
+export async function createOneTimeToken(auth: Auth, email: string) {
   const token = randomBytes(32).toString('base64url');
   const { internalAdapter } = await auth.$context;
   await internalAdapter.createVerificationValue({
     identifier: 'magic-link:' + sha256(token),
-    value: JSON.stringify({ type: 'magic-link', email: plainMail(email) }),
+    value: JSON.stringify({ type: 'magic-link', email: normaliseEmail(email) }),
     expiresAt: new Date(Date.now() + LINK_SECONDS * 1000),
   });
   return token;

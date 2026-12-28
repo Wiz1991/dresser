@@ -1,4 +1,4 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Body, GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
 import { completeBody } from './body.ts';
 import { FONT } from './figure-notes.ts';
@@ -20,7 +20,7 @@ function shapeFlatGarment(type: GarmentType, fit: FullFit): FlatShape {
   if (type === 'skirt') {
     return shapeSkirt(fit);
   }
-  if (slot({ type }) === 'bottom') {
+  if (getSlot({ type }) === 'bottom') {
     return shapeTrousers(fit);
   }
   const upper = shapeUpperPart(fit);

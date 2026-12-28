@@ -1,9 +1,9 @@
 // Everything about one piece: pictures, what it is made of, how to wash it, what it cost. On a laptop it takes the place of the list, and the panel beside it stays.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { where } from '../../../../domain/laundry/availability.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { getLocation } from '../../../../domain/laundry/availability.ts';
 import { canTreatStain } from '../../../../domain/laundry/stains.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
@@ -19,7 +19,7 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { StainSheet } from '../laundry/StainSheet.tsx';
@@ -35,13 +35,13 @@ import { REPLACE_TAG } from './replace-tag.ts';
 import { useGarmentViews } from './use-garment-views.ts';
 
 function useGarmentActions(item: Item) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const address = `/api/items/${item.id}`;
   const isToReplace = item.tags.includes(REPLACE_TAG);
   return {
     isToReplace,
     duplicate: async () => {
-      const copy = await act<Item>('POST', `${address}/copy`, {}, 'Duplicated');
+      const copy = await submitChange<Item>('POST', `${address}/copy`, {}, 'Duplicated');
       if (copy?.data) {
         location.hash = `item-${encodeURIComponent(copy.data.id)}`;
       }
@@ -50,26 +50,27 @@ function useGarmentActions(item: Item) {
       const tags = isToReplace
         ? item.tags.filter(tag => tag !== REPLACE_TAG)
         : [...item.tags, REPLACE_TAG];
-      act('PATCH', address, { tags }, isToReplace ? 'Removed' : 'In Wanted');
+      submitChange('PATCH', address, { tags }, isToReplace ? 'Removed' : 'In Wanted');
     },
-    sendToLaundry: () => act('POST', '/api/piece', { id: item.id, to: 'basket' }, 'In laundry'),
-    putAway: () => act('PATCH', address, { status: 'away' }, 'Away'),
-    sendToRepair: () => act('PATCH', address, { status: 'repair' }, 'Repair'),
+    sendToLaundry: () =>
+      submitChange('POST', '/api/piece', { id: item.id, to: 'basket' }, 'In laundry'),
+    putAway: () => submitChange('PATCH', address, { status: 'away' }, 'Away'),
+    sendToRepair: () => submitChange('PATCH', address, { status: 'repair' }, 'Repair'),
     remove: () => {
       location.replace('#wardrobe');
-      act('DELETE', address, undefined, 'Deleted');
+      submitChange('DELETE', address, undefined, 'Deleted');
     },
   };
 }
 
 function GarmentMenu({ item, onMeasure }: { item: Item; onMeasure: () => void }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const actions = useGarmentActions(item);
   const [hasStain, setHasStain] = useState(false);
-  const place = where(item, state.now, state.settings).k;
+  const place = getLocation(item, state.now, state.settings).k;
   const isMeasured = listMeasurements(item).length > 0;
   // what goes back in the wardrobe after wearing has no other way to the laundry
-  const canGoToLaundry = place === 'ready' && after(item) === 'wardrobe';
+  const canGoToLaundry = place === 'ready' && getStatusAfterWearing(item) === 'wardrobe';
   return (
     <>
       <MoreMenu>
@@ -126,7 +127,7 @@ const WideHeader = ({ item, isEditing, onMeasure }: HeaderProps) => (
       Clothes
     </Button>
     {!isEditing && (
-      <Button variant="outline" href={`${linkToGarment(item)}/edit`}>
+      <Button variant="outline" href={`${getGarmentLink(item)}/edit`}>
         <Icon name="edit" size={18} />
         Edit
       </Button>
@@ -140,7 +141,7 @@ const PhoneHeader = ({ item, isEditing, onMeasure }: HeaderProps) => (
     <IconButton
       icon="back"
       label="Back"
-      href={isEditing ? linkToGarment(item) : '#wardrobe'}
+      href={isEditing ? getGarmentLink(item) : '#wardrobe'}
       className="-ml-3 shrink-0"
     />
     <h1 className="mr-auto truncate text-base font-medium">{item.name}</h1>
@@ -148,7 +149,7 @@ const PhoneHeader = ({ item, isEditing, onMeasure }: HeaderProps) => (
       <IconButton
         icon="edit"
         label="Edit"
-        href={`${linkToGarment(item)}/edit`}
+        href={`${getGarmentLink(item)}/edit`}
         className="shrink-0"
       />
     )}
@@ -163,7 +164,7 @@ const listGuesses = (item: Item) =>
 
 /** The whole form as a page of its own, where the details were. */
 function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [changes, setChanges] = useState<Partial<Item>>({});
   const edited = { ...item, ...changes };
   const save = async (event: FormEvent) => {
@@ -171,7 +172,7 @@ function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
     const hasChanges = Object.keys(changes).length > 0;
     if (
       !hasChanges ||
-      (await act('PATCH', `/api/items/${item.id}`, clearEmptyFields(changes), 'Saved'))
+      (await submitChange('PATCH', `/api/items/${item.id}`, clearEmptyFields(changes), 'Saved'))
     ) {
       onDone();
     }
@@ -204,8 +205,8 @@ export interface GarmentScreenProps {
 }
 
 export function GarmentScreen({ id, part }: GarmentScreenProps) {
-  const { byId } = useApp();
-  const item = byId(id);
+  const { getItem } = useApp();
+  const item = getItem(id);
   useLeaveWhenUndone(id, item);
   if (item) {
     return <GarmentPage item={item} part={part} />;
@@ -223,7 +224,7 @@ export function GarmentScreen({ id, part }: GarmentScreenProps) {
 
 /** Taken back with Undo while it was open: what it was made from is waiting again, so go there. */
 function useLeaveWhenUndone(id: string, item: Item | undefined) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const lastSeen = useRef({ id: '', drafts: [] as string[] });
   useEffect(() => {
     if (item) {
@@ -268,7 +269,7 @@ function GarmentPage({ item, part }: { item: Item; part: string }) {
       <div className={cn(isWide && TWO_COLUMNS)}>
         <GarmentHeader item={item} isWide={isWide} isEditing={isEditing} onMeasure={measure} />
         {isEditing && (
-          <EditGarment item={item} onDone={() => location.replace(linkToGarment(item))} />
+          <EditGarment item={item} onDone={() => location.replace(getGarmentLink(item))} />
         )}
         {!isEditing && isWide && <WideDetails {...details} />}
         {!isEditing && !isWide && <PhoneDetails {...details} onOpenLook={setLook} />}
@@ -279,7 +280,7 @@ function GarmentPage({ item, part }: { item: Item; part: string }) {
         )}
       </div>
       {look && !isWide && (
-        <LookPanel look={look} title={OCC[look.occ].label} close={() => setLook(null)} />
+        <LookPanel look={look} title={OCCASION_INFO[look.occ].label} close={() => setLook(null)} />
       )}
       {isMeasuring && <MeasureSheet item={item} close={() => setIsMeasuring(false)} />}
     </Page>

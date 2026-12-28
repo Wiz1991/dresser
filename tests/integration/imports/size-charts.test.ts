@@ -55,7 +55,7 @@ describe('a link to the product', () => {
         },
       },
     });
-    expect(dresser.server.media.row(answer.about.image)).toBeTruthy();
+    expect(dresser.server.media.getRow(answer.about.image)).toBeTruthy();
     expect(answer.sizes).toEqual(expect.arrayContaining(['S', 'M']));
     expect(answer.note).toBeUndefined();
   });

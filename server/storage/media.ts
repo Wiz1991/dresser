@@ -3,15 +3,15 @@ import { and, eq, inArray, lt } from 'drizzle-orm';
 import { LRUCache } from 'lru-cache';
 import pLimit from 'p-limit';
 import sharp from 'sharp';
-import { Fail } from '../../domain/fail.ts';
-import { me } from '../current-user.ts';
+import { AppError } from '../../domain/fail.ts';
+import { getCurrentUserId } from '../current-user.ts';
 import { media } from '../database/schema/index.ts';
-import { id } from '../database/store/id.ts';
+import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
-import { type Moving } from './move-to-bucket.ts';
+import { type MovingStorage } from './move-to-bucket.ts';
 import { type PreparedPicture, preparePicture } from './prepare-picture.ts';
 import type { Served } from './serve.ts';
-import { home, isAway } from './storage.ts';
+import { getUserFolder, isStorageUnavailable } from './storage.ts';
 
 sharp.cache({ memory: 64 });
 sharp.concurrency(2);
@@ -50,7 +50,7 @@ const COLUMNS = {
   bytes: media.bytes,
   created: media.created,
 };
-const gone = () => new Fail(404, 'not_found', 'That picture is gone.');
+const gone = () => new AppError(404, 'not_found', 'That picture is gone.');
 const ignore = () => {};
 /** The pictures shown last, by their whole key. 0 megabytes, or anything that is not a number, keeps nothing in memory. */
 function pictureCache() {
@@ -65,36 +65,40 @@ function pictureCache() {
 
 export class Media {
   store: Store;
-  files: Moving;
+  files: MovingStorage;
   #cache = pictureCache();
   /** Sizes that are being made now, and those that are being stored now, by their key. */
   #making = new Map<string, Promise<Buffer>>();
   #storing = new Map<string, Promise<void>>();
   #aFewAtOnce = pLimit(8);
-  constructor(store: Store, files: Moving) {
+  constructor(store: Store, files: MovingStorage) {
     this.store = store;
     this.files = files;
   }
 
   /* ---- the table ---- */
-  row(id: string): MediaRow | undefined {
+  getRow(id: string): MediaRow | undefined {
     return this.store.db
       .select(COLUMNS)
       .from(media)
-      .where(and(eq(media.userId, me()), eq(media.id, id)))
+      .where(and(eq(media.userId, getCurrentUserId()), eq(media.id, id)))
       .get();
   }
-  rows(): MediaRow[] {
-    return this.store.db.select(COLUMNS).from(media).where(eq(media.userId, me())).all();
+  getRows(): MediaRow[] {
+    return this.store.db
+      .select(COLUMNS)
+      .from(media)
+      .where(eq(media.userId, getCurrentUserId()))
+      .all();
   }
   /** Pictures from before a moment, of some kinds or all. */
-  old(before: number, kinds?: string[]) {
+  getOldRows(before: number, kinds?: string[]) {
     return this.store.db
       .select({ id: media.id })
       .from(media)
       .where(
         and(
-          eq(media.userId, me()),
+          eq(media.userId, getCurrentUserId()),
           lt(media.created, before),
           kinds ? inArray(media.kind, kinds) : undefined,
         ),
@@ -102,30 +106,30 @@ export class Media {
       .all()
       .map(row => row.id);
   }
-  add(row: MediaRow) {
+  addRow(row: MediaRow) {
     this.store.db
       .insert(media)
-      .values({ ...row, userId: me() })
+      .values({ ...row, userId: getCurrentUserId() })
       .run();
   }
-  forget(id: string) {
+  deleteRow(id: string) {
     this.store.db
       .delete(media)
-      .where(and(eq(media.userId, me()), eq(media.id, id)))
+      .where(and(eq(media.userId, getCurrentUserId()), eq(media.id, id)))
       .run();
   }
 
   /* ---- where a file is ---- */
-  key(row: Pick<MediaRow, 'id' | 'mime'>) {
-    return `${home(me())}media/${row.id}.${FILE_ENDINGS[row.mime]}`;
+  getKey(row: Pick<MediaRow, 'id' | 'mime'>) {
+    return `${getUserFolder(getCurrentUserId())}media/${row.id}.${FILE_ENDINGS[row.mime]}`;
   }
   /** `look`: what is different about it besides the size. */
   #sizeKey(id: string, width: number, look = '') {
-    return `${home(me())}sized/${id}-${look}${width}.webp`;
+    return `${getUserFolder(getCurrentUserId())}sized/${id}-${look}${width}.webp`;
   }
   /** Anything that is not a picture: the manual of the washing machine, uploads that wait for a job. */
-  file(name: string) {
-    return `${home(me())}files/${name}`;
+  getFileKey(name: string) {
+    return `${getUserFolder(getCurrentUserId())}files/${name}`;
   }
 
   /* ---- keeping one ---- */
@@ -137,7 +141,7 @@ export class Media {
   ): Promise<MediaRow> {
     const picture = await preparePicture(input, options.max ?? MAX_SIDE);
     const row: MediaRow = {
-      id: id('m').replace(/[-_]/g, 'x'),
+      id: createId('m').replace(/[-_]/g, 'x'),
       kind,
       mime: picture.mime,
       w: picture.width,
@@ -145,8 +149,8 @@ export class Media {
       bytes: picture.data.length,
       created: Date.now(),
     };
-    await this.#putPatiently(this.key(row), picture, options.wait ?? 0);
-    this.add(row);
+    await this.#putPatiently(this.getKey(row), picture, options.wait ?? 0);
+    this.addRow(row);
     return row;
   }
   async #putPatiently(key: string, picture: PreparedPicture, wait: number) {
@@ -156,7 +160,7 @@ export class Media {
         await this.files.put(key, picture.data, picture.mime);
         return;
       } catch (error) {
-        if (!isAway(error) || Date.now() > end) {
+        if (!isStorageUnavailable(error) || Date.now() > end) {
           throw error;
         }
         await new Promise(resolve => setTimeout(resolve, TRY_AGAIN_AFTER));
@@ -166,20 +170,20 @@ export class Media {
 
   /* ---- looking at one ---- */
   async read(id: string): Promise<Buffer> {
-    const row = this.row(id);
-    const picture = row && (await this.files.get(this.key(row)));
+    const row = this.getRow(id);
+    const picture = row && (await this.files.get(this.getKey(row)));
     if (!picture) {
       throw gone();
     }
     return picture;
   }
   async exists(id: string) {
-    const row = this.row(id);
-    return !!row && !!(await this.files.head(this.key(row)));
+    const row = this.getRow(id);
+    return !!row && !!(await this.files.head(this.getKey(row)));
   }
   /** A picture for the screen, as large as it is or at least this wide. */
-  show(id: string, width?: number): Served {
-    const row = this.row(id);
+  getPicture(id: string, width?: number): Served {
+    const row = this.getRow(id);
     if (!row) {
       throw gone();
     }
@@ -188,7 +192,7 @@ export class Media {
   }
   /** A picture framed for a product box by `frame`, at least this wide. */
   showTile(id: string, width: number, frame: Resize): Served {
-    const row = this.row(id);
+    const row = this.getRow(id);
     if (!row) {
       throw gone();
     }
@@ -197,7 +201,7 @@ export class Media {
   }
   #showOriginal(row: MediaRow): Served {
     // worked out now: later nobody may be signed in any more
-    const key = this.key(row);
+    const key = this.getKey(row);
     return {
       type: row.mime,
       etag: row.id,
@@ -214,7 +218,7 @@ export class Media {
     };
   }
   #showSmaller(row: MediaRow, width: number, look = '', resize = makeSmaller): Served {
-    const key = this.key(row);
+    const key = this.getKey(row);
     const sizeKey = this.#sizeKey(row.id, width, look);
     return {
       type: 'image/webp',
@@ -270,7 +274,7 @@ export class Media {
 
   /** With all its sizes. The files go first: if the bucket is away, the row stays and the next tidying up tries again. */
   async remove(id: string) {
-    const row = this.row(id);
+    const row = this.getRow(id);
     if (!row) {
       return;
     }
@@ -281,10 +285,10 @@ export class Media {
     // a size that is being made now would otherwise stay behind
     await Promise.allSettled(sizeKeys.map(key => this.#making.get(key)));
     await Promise.all(sizeKeys.map(key => this.#storing.get(key)));
-    await this.files.remove([this.key(row), ...sizeKeys]);
+    await this.files.remove([this.getKey(row), ...sizeKeys]);
     for (const key of sizeKeys) {
       this.#cache.delete(key);
     }
-    this.forget(id);
+    this.deleteRow(id);
   }
 }

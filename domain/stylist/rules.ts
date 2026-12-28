@@ -1,10 +1,10 @@
 // What people say about their own clothes: "never white trousers", "I love wide jeans".
-import { slot, TYPES } from '../clothes/kinds.ts';
+import { getSlot, TYPES } from '../clothes/kinds.ts';
 import type { Cut, Item, Pattern, Slot, StyleRule } from '../types.ts';
-import { TONES, toneOf } from './tones.ts';
+import { getTone, TONES } from './tones.ts';
 
 /** The cut, as far as the name or the drawing says. */
-export const cutOf = ({ name, art }: Item): Cut | undefined => {
+export const getCut = ({ name, art }: Item): Cut | undefined => {
   if (/\bskinny\b/i.test(name)) {
     return 'slim';
   }
@@ -21,15 +21,15 @@ function cutInName(name: string): Cut | undefined {
 }
 
 /** Everything the rule names has to be so, and it has to name something. */
-export const matches = (rule: StyleRule, item: Item) =>
-  (!rule.slot || rule.slot === slot(item)) &&
+export const matchesRule = (rule: StyleRule, item: Item) =>
+  (!rule.slot || rule.slot === getSlot(item)) &&
   (!rule.type || rule.type === item.type) &&
-  (!rule.tone || rule.tone === toneOf(item.hex)) &&
-  (!rule.cut || rule.cut === cutOf(item)) &&
+  (!rule.tone || rule.tone === getTone(item.hex)) &&
+  (!rule.cut || rule.cut === getCut(item)) &&
   (!rule.pattern || rule.pattern === item.pattern) &&
   !!(rule.slot || rule.type || rule.tone || rule.cut || rule.pattern);
 /** The more a rule names, the more it counts. */
-export const narrowness = (rule: StyleRule) =>
+export const getRulePrecision = (rule: StyleRule) =>
   Number(!!rule.slot) +
   Number(!!rule.type) * 2 +
   Number(!!rule.tone) +
@@ -53,15 +53,15 @@ const PATTERNS: Record<Pattern, string> = {
   colourblock: 'colour-block',
 };
 type RuleContent = Omit<StyleRule, 'id' | 'at' | 'say'>;
-function nounOf({ type, slot: place }: RuleContent) {
+function getNoun({ type, slot: place }: RuleContent) {
   if (type) {
     return TYPES[type].label.toLowerCase().replace(/^t-shirt/, 'T-shirt');
   }
   return place ? (PLACES[place] ?? '') : '';
 }
 /** "White trousers", "Slim jeans", "Hoodies". */
-export function ruleName(rule: RuleContent): string {
-  const noun = nounOf(rule);
+export function getRuleName(rule: RuleContent): string {
+  const noun = getNoun(rule);
   const isPlural = !noun || /(s|ops)$/i.test(noun);
   const name = [
     rule.tone && TONES[rule.tone].name.toLowerCase(),

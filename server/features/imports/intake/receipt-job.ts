@@ -1,25 +1,25 @@
 // Job draft.receipt: pictures (parts of one receipt), a PDF, a saved email or text. The draft that stands for the receipt gives way to one draft per garment.
 
 import { NOT_KEPT } from '../../../../domain/clothes/kinds.ts';
-import { cap } from '../../../../domain/clothes/names.ts';
-import { Fail } from '../../../../domain/fail.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import type { Draft } from '../../../../domain/types.ts';
 import { hasAI } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { typeOf, unkept } from '../../wardrobe/kind-words.ts';
+import type { AppContext } from '../../../context.ts';
+import { findType, isUntracked } from '../../wardrobe/kind-words.ts';
 import { askReceipt } from '../order-model.ts';
-import { dateIn, orderId } from '../order-number.ts';
+import { findOrderNumber, parseDate } from '../order-number.ts';
 import { type Line, type Order } from '../order-types.ts';
-import { shopNamed } from '../product/shops.ts';
-import { changeDraft, failDraft } from './drafts.ts';
-import { orderIn, parseMail, pdfText, picturesInside } from './mail-message.ts';
+import { findShopByName } from '../product/shops.ts';
+import { markDraftFailed, updateDraft } from './drafts.ts';
+import { getPdfText, parseMail, readOrderFromMessage, saveInlinePictures } from './mail-message.ts';
 import { addLines } from './order-drafts.ts';
-import { receiptLines } from './receipt-lines.ts';
-import { forgetUploads, readUpload, type Upload } from './uploads.ts';
+import { parseReceiptLines } from './receipt-lines.ts';
+import { deleteUploads, readUpload, type Upload } from './uploads.ts';
 
 /** What came out of the parts of a receipt so far. */
 interface Reading {
-  dresser: Dresser;
+  dresser: AppContext;
   made: Draft[];
   /** clothes were on it, new or not */
   hasLines: boolean;
@@ -35,21 +35,21 @@ interface ReceiptJob {
 }
 
 export async function runReceipt(
-  dresser: Dresser,
+  context: AppContext,
   { id: draftId, media = [], files = [], text }: ReceiptJob,
 ) {
-  if (!dresser.store.get('draft', draftId)) {
-    await forgetUploads(dresser, files);
+  if (!context.store.get('draft', draftId)) {
+    await deleteUploads(context, files);
     return;
   }
-  const say = (step: string) => changeDraft(dresser, draftId, { step });
-  const reading: Reading = { dresser, made: [], hasLines: false, problem: '' };
+  const say = (step: string) => updateDraft(context, draftId, { step });
+  const reading: Reading = { dresser: context, made: [], hasLines: false, problem: '' };
   if (text?.trim()) {
     say('Reading the text');
     await readWords(reading, text);
   }
   for (const file of files) {
-    const data = await readUpload(dresser, file);
+    const data = await readUpload(context, file);
     if (data) {
       say(`Reading ${file.name}`);
       await (file.type === 'mail' ? readMail(reading, data) : readPdf(reading, data));
@@ -61,13 +61,13 @@ export async function runReceipt(
     keepWithGarments(reading, media);
   }
   // what was read must not be read again because of this
-  await forgetUploads(dresser, files).catch(error => dresser.log.error(error));
+  await deleteUploads(context, files).catch(error => context.log.error(error));
   if (reading.made.length) {
-    dresser.store.change(() => dresser.store.del('draft', draftId));
+    context.store.change(() => context.store.delete('draft', draftId));
     return;
   }
-  failDraft(
-    dresser,
+  markDraftFailed(
+    context,
     draftId,
     reading.hasLines
       ? 'Everything on it is already here.'
@@ -87,7 +87,7 @@ async function askAbout(reading: Reading, receipt: Parameters<typeof askReceipt>
   try {
     return await askReceipt(reading.dresser, receipt);
   } catch (error) {
-    if (!(error instanceof Fail) || error.code === 'ai_down') {
+    if (!(error instanceof AppError) || error.code === 'ai_down') {
       throw error;
     }
     reading.problem = error.message;
@@ -98,9 +98,14 @@ async function askAbout(reading: Reading, receipt: Parameters<typeof askReceipt>
 /* ---------- text ---------- */
 /** `scan`: a PDF without words, which only a model can read. */
 async function readWords(reading: Reading, text: string, scan?: Buffer) {
-  const { currency } = reading.dresser.store.settings();
-  const lines = receiptLines(text, currency, shopIn(text));
-  const found = { shop: shopIn(text), at: dateIn(text), lines, isSure: !scan && areClear(lines) };
+  const { currency } = reading.dresser.store.getSettings();
+  const lines = parseReceiptLines(text, currency, shopIn(text));
+  const found = {
+    shop: shopIn(text),
+    at: parseDate(text),
+    lines,
+    isSure: !scan && areClear(lines),
+  };
   if (!found.isSure && hasAI()) {
     const answer = await askAbout(reading, scan && !text.trim() ? { pdfs: [scan] } : { text });
     if (answer?.said.kind === 'return' || answer?.said.kind === 'cancel') {
@@ -119,7 +124,7 @@ async function readWords(reading: Reading, text: string, scan?: Buffer) {
   }
   add(
     reading,
-    { shop: found.shop, id: orderId(text), at: found.at ?? Date.now(), lines: found.lines },
+    { shop: found.shop, id: findOrderNumber(text), at: found.at ?? Date.now(), lines: found.lines },
     { from: 'receipt', doubt: !found.isSure },
   );
 }
@@ -127,10 +132,10 @@ async function readWords(reading: Reading, text: string, scan?: Buffer) {
 /** The rules read every line completely, so no model has to be asked. */
 const areClear = (lines: Line[]) =>
   lines.length > 0 &&
-  lines.every(line => typeOf(line.name) && line.price !== undefined && line.size);
+  lines.every(line => findType(line.name) && line.price !== undefined && line.size);
 /** Whether a line is about something Dresser does not keep. */
 const namesUnkeptThing = (text: string) =>
-  text.split('\n').some(line => unkept(line.replace(/[\d.,€£$]+/g, ' ')));
+  text.split('\n').some(line => isUntracked(line.replace(/[\d.,€£$]+/g, ' ')));
 
 /** The shop stands at the top of a receipt, often in capitals and with its legal form. */
 function shopIn(text: string) {
@@ -141,17 +146,17 @@ function shopIn(text: string) {
         .trim()
         .toLowerCase()
         .replace(/\s+(?:plc|ltd|limited|gmbh|retail)\b.*$/, '');
-      return shopNamed(cap(name));
+      return findShopByName(capitalise(name));
     })
     .find(Boolean);
-  const shop = atTop ?? shopNamed(text.slice(0, 600)) ?? shopNamed(text);
+  const shop = atTop ?? findShopByName(text.slice(0, 600)) ?? findShopByName(text);
   return shop?.name ?? '';
 }
 
 /* ---------- files ---------- */
 async function readMail(reading: Reading, source: Buffer) {
   const mail = await parseMail(source);
-  const order: Order = await orderIn(reading.dresser, mail);
+  const order: Order = await readOrderFromMessage(reading.dresser, mail);
   if (order.kind === 'return' || order.kind === 'cancel') {
     reading.problem = 'That email is about a return, so nothing was added.';
     return;
@@ -160,12 +165,12 @@ async function readMail(reading: Reading, source: Buffer) {
     await readWords(reading, `${mail.subject ?? ''}\n${mail.text ?? ''}`);
     return;
   }
-  const pics = await picturesInside(reading.dresser, mail, order.lines);
+  const pics = await saveInlinePictures(reading.dresser, mail, order.lines);
   add(reading, order, { from: 'mail', pics });
 }
 
 async function readPdf(reading: Reading, pdf: Buffer) {
-  const text = await pdfText(pdf).catch(() => '');
+  const text = await getPdfText(pdf).catch(() => '');
   if (text.replace(/\s/g, '').length > 40) {
     await readWords(reading, text);
   } else if (hasAI()) {
@@ -178,26 +183,26 @@ async function readPdf(reading: Reading, pdf: Buffer) {
 
 /* ---------- pictures ---------- */
 async function readPictures(reading: Reading, media: string[]) {
-  const { dresser } = reading;
+  const { dresser: context } = reading;
   if (!hasAI()) {
     reading.problem ||=
       'Pictures cannot be read on this server. Paste the text of the receipt instead.';
     return;
   }
-  const images = await Promise.all(media.map(id => dresser.media.read(id)));
+  const images = await Promise.all(media.map(id => context.media.read(id)));
   const answer = await askAbout(reading, { images });
   if (answer) {
     const { said, lines, at } = answer;
-    const shop = shopNamed(said.shop ?? '')?.name ?? said.shop ?? '';
+    const shop = findShopByName(said.shop ?? '')?.name ?? said.shop ?? '';
     const id = said.orderId?.toUpperCase();
     add(reading, { shop, id, at: at ?? Date.now(), lines }, { from: 'receipt' });
   }
 }
 
 /** The receipt itself stays with its garments, as proof of purchase. */
-function keepWithGarments({ dresser, made }: Reading, media: string[]) {
+function keepWithGarments({ dresser: context, made }: Reading, media: string[]) {
   for (const { id } of made) {
-    changeDraft(dresser, id, ({ item }) => ({
+    updateDraft(context, id, ({ item }) => ({
       item: { ...item, photos: { ...item.photos, more: [...(item.photos?.more ?? []), ...media] } },
     }));
   }

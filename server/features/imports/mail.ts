@@ -1,19 +1,19 @@
 // Reading order emails, from Gmail with Google's permission (gmail.ts) or from any other mailbox over IMAP (mailbox.ts). What is new is found in new-mail.ts.
 
 import type { ParsedMail } from 'mailparser';
-import { Fail } from '../../../domain/fail.ts';
-import { dayKey } from '../../../domain/time.ts';
-import type { Dresser } from '../../context.ts';
-import { mark } from '../../integrations.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { toDayKey } from '../../../domain/time.ts';
+import type { AppContext } from '../../context.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
 import { Retry } from '../../jobs/jobs.ts';
-import { notify } from '../notifications/notifications.ts';
+import { addNotice } from '../notifications/notifications.ts';
 import { type FoundMessage, readNewGmail, readNewImap } from './fetch-mail.ts';
 import { hasGmail } from './gmail.ts';
-import { orderIn, parseMail, picturesInside } from './intake/mail-message.ts';
-import { addLines, lineKey } from './intake/order-drafts.ts';
+import { parseMail, readOrderFromMessage, saveInlinePictures } from './intake/mail-message.ts';
+import { addLines, getLineKey } from './intake/order-drafts.ts';
 import type { MailLogin } from './mailbox.ts';
 import { type Order } from './order-types.ts';
-import { sentBack, whatWentBack } from './returns.ts';
+import { getReturnedItems, markReturned } from './returns.ts';
 
 const HOUR = 36e5;
 const DAY = 24 * HOUR;
@@ -26,37 +26,37 @@ interface Scan {
 }
 
 /** Whether there is anything to read. */
-export const hasMail = (dresser: Dresser) => hasGmail(dresser) || dresser.secrets.has('mail');
+export const hasMail = (context: AppContext) => hasGmail(context) || context.secrets.has('mail');
 
 /** Reads new order emails, or everything of the last `months` when given. */
-async function scanMail(dresser: Dresser, { months }: { months?: number } = {}): Promise<Scan> {
-  const login = dresser.secrets.json<MailLogin>('mail');
-  const usesGmail = hasGmail(dresser);
+async function scanMail(context: AppContext, { months }: { months?: number } = {}): Promise<Scan> {
+  const login = context.secrets.json<MailLogin>('mail');
+  const usesGmail = hasGmail(context);
   if (!login && !usesGmail) {
-    throw new Fail(409, 'no_mail', 'Connect a mailbox in Settings first.');
+    throw new AppError(409, 'no_mail', 'Connect a mailbox in Settings first.');
   }
   const scan: Scan = { read: 0, added: 0, back: 0, shops: [] };
-  const shops = shopsToLookFor(dresser);
+  const shops = shopsToLookFor(context);
   if (!shops.length) {
-    mark(dresser, 'mail', 'on', 'No shops to look for. Add some in Settings.');
+    setIntegrationStatus(context, 'mail', 'on', 'No shops to look for. Add some in Settings.');
     return scan;
   }
-  mark(dresser, 'mail', 'on', 'Looking for order emails');
-  const readAll = messageReader(dresser, scan);
+  setIntegrationStatus(context, 'mail', 'on', 'Looking for order emails');
+  const readAll = messageReader(context, scan);
   if (usesGmail) {
-    await readNewGmail(dresser, { months, shops }, readAll);
+    await readNewGmail(context, { months, shops }, readAll);
   }
   if (login) {
-    await readNewImap(dresser, login, { months, shops }, readAll);
+    await readNewImap(context, login, { months, shops }, readAll);
   }
-  dresser.store.setKv('mail:last', Date.now());
-  mark(dresser, 'mail', 'on', summaryOf(scan));
+  context.store.setValue('mail:last', Date.now());
+  setIntegrationStatus(context, 'mail', 'on', getSummary(scan));
   return scan;
 }
 
 /** The names from Settings, without the characters that mean something in a search. */
-function shopsToLookFor(dresser: Dresser) {
-  const names = dresser.store.settings().mailShops.map(shop =>
+function shopsToLookFor(context: AppContext) {
+  const names = context.store.getSettings().mailShops.map(shop =>
     shop
       .trim()
       .toLowerCase()
@@ -66,11 +66,11 @@ function shopsToLookFor(dresser: Dresser) {
 }
 
 const thingsWord = (count: number) => (count === 1 ? 'thing' : 'things');
-const summaryOf = ({ added, shops }: Scan) =>
+const getSummary = ({ added, shops }: Scan) =>
   added ? `${added} new ${thingsWord(added)} from ${shops.join(', ')}` : 'No new orders';
 
 /** Reads the messages it is given one after the other, counts them in `scan` and says in Settings how far it is. */
-function messageReader(dresser: Dresser, scan: Scan) {
+function messageReader(context: AppContext, scan: Scan) {
   let lastSaid = Date.now();
   return async (messages: FoundMessage[]) => {
     // returns first, so that what went back is not offered; then the newest orders
@@ -78,57 +78,62 @@ function messageReader(dresser: Dresser, scan: Scan) {
     for (const [i, message] of messages.entries()) {
       if (i === 0 || Date.now() - lastSaid > 1200) {
         lastSaid = Date.now();
-        mark(dresser, 'mail', 'on', `Reading order email ${i + 1} of ${messages.length}`);
+        setIntegrationStatus(
+          context,
+          'mail',
+          'on',
+          `Reading order email ${i + 1} of ${messages.length}`,
+        );
       }
-      if (dresser.store.known(message.key)) {
+      if (context.store.isHandled(message.key)) {
         continue;
       }
       const source = await message.read();
       if (source) {
-        await readMessage(dresser, source, scan);
+        await readMessage(context, source, scan);
         // only now: a message that failed half-way is read again next time
-        dresser.store.firstTime(message.key);
+        context.store.markHandled(message.key);
       }
     }
   };
 }
 
-async function readMessage(dresser: Dresser, source: Buffer, scan: Scan) {
+async function readMessage(context: AppContext, source: Buffer, scan: Scan) {
   let mail: ParsedMail;
   let order: Order;
   try {
     mail = await parseMail(source);
-    order = await orderIn(dresser, mail);
+    order = await readOrderFromMessage(context, mail);
   } catch (error) {
-    if (error instanceof Fail && error.code !== 'unreadable') {
+    if (error instanceof AppError && error.code !== 'unreadable') {
       throw error;
     }
     // one broken or crafted message must not keep the others from being read
-    dresser.log.warn({ err: (error as Error).message }, 'unreadable email');
+    context.log.warn({ err: (error as Error).message }, 'unreadable email');
     return;
   }
   scan.read++;
   if (order.kind === 'return' || order.kind === 'cancel') {
-    await sentBack(dresser, order);
+    await markReturned(context, order);
     scan.back++;
   } else if (order.kind === 'order' && order.lines.length) {
-    await addOrder(dresser, mail, order, scan);
+    await addOrder(context, mail, order, scan);
   }
 }
 
 /** Makes drafts of an order, without the lines that a return or cancellation read before was about. */
-async function addOrder(dresser: Dresser, mail: ParsedMail, order: Order, scan: Scan) {
-  const back = order.id ? whatWentBack(dresser, order.id) : undefined;
+async function addOrder(context: AppContext, mail: ParsedMail, order: Order, scan: Scan) {
+  const back = order.id ? getReturnedItems(context, order.id) : undefined;
   const saysWhichLines = !!back?.lines.length;
   if (back?.kind === 'cancel' && !saysWhichLines) {
     return;
   }
   const stillBack = [...(back?.lines ?? [])];
-  const drafts = addLines(dresser, order, {
+  const drafts = addLines(context, order, {
     from: 'mail',
-    pics: await picturesInside(dresser, mail, order.lines),
+    pics: await saveInlinePictures(context, mail, order.lines),
     skip: line => {
-      const i = stillBack.indexOf(lineKey(line));
+      const i = stillBack.indexOf(getLineKey(line));
       return i >= 0 && !!stillBack.splice(i, 1);
     },
   });
@@ -137,30 +142,30 @@ async function addOrder(dresser: Dresser, mail: ParsedMail, order: Order, scan: 
     scan.shops.push(order.shop);
   }
   if (back && !saysWhichLines) {
-    await sentBack(dresser, { ...order, kind: 'return', at: back.at, lines: [] });
+    await markReturned(context, { ...order, kind: 'return', at: back.at, lines: [] });
   }
 }
 
 /** Job mail.scan. */
 export async function runScan(
-  dresser: Dresser,
+  context: AppContext,
   options: { months?: number; quiet?: boolean } = {},
 ) {
   try {
-    const scan = await scanMail(dresser, options);
+    const scan = await scanMail(context, options);
     if (scan.added) {
-      await tellAbout(dresser, scan, !options.quiet);
+      await tellAbout(context, scan, !options.quiet);
     }
   } catch (error) {
-    mark(
-      dresser,
+    setIntegrationStatus(
+      context,
       'mail',
       'error',
-      error instanceof Fail
+      error instanceof AppError
         ? error.message
         : 'Something went wrong while reading the mailbox. It will be tried again.',
     );
-    if (!(error instanceof Fail)) {
+    if (!(error instanceof AppError)) {
       throw error;
     }
     if (['mail_down', 'ai_down'].includes(error.code)) {
@@ -170,11 +175,11 @@ export async function runScan(
   }
 }
 
-const tellAbout = (dresser: Dresser, { added, shops }: Scan, push: boolean) =>
-  notify(
-    dresser,
+const tellAbout = (context: AppContext, { added, shops }: Scan, push: boolean) =>
+  addNotice(
+    context,
     {
-      key: `mail:${dayKey(Date.now())}`,
+      key: `mail:${toDayKey(Date.now())}`,
       kind: 'mail',
       title: `${added} ${thingsWord(added)} from your order emails`,
       body: `From ${shops.join(', ')}. Have a look and add ${added === 1 ? 'it' : 'them'}.`,
@@ -185,8 +190,8 @@ const tellAbout = (dresser: Dresser, { added, shops }: Scan, push: boolean) =>
 
 const SCAN_EVERY: Record<string, number> = { daily: DAY, weekly: 7 * DAY };
 /** Whether the schedule in Settings asks for a scan now. */
-export function mailDue(dresser: Dresser, now = Date.now()) {
-  const gap = SCAN_EVERY[dresser.store.settings().mailEvery] ?? Infinity;
-  const last = dresser.store.kv<number>('mail:last') ?? 0;
-  return hasMail(dresser) && now - last >= gap - HOUR;
+export function isMailScanDue(context: AppContext, now = Date.now()) {
+  const gap = SCAN_EVERY[context.store.getSettings().mailEvery] ?? Infinity;
+  const last = context.store.getValue<number>('mail:last') ?? 0;
+  return hasMail(context) && now - last >= gap - HOUR;
 }

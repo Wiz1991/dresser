@@ -1,8 +1,8 @@
 // What can be done without a connection: the things people do every day with clothes they own. Everything else needs the server.
 
-import { changeId } from '../../../../domain/day/change-id.ts';
-import { type Day, dayOf } from '../../../../domain/day/day.ts';
-import { type DayStore, type DayThings } from '../../../../domain/day/day-store.ts';
+import { createChangeId } from '../../../../domain/day/change-id.ts';
+import { type Day, getDay } from '../../../../domain/day/day.ts';
+import { type DayRecords, type DayStore } from '../../../../domain/day/day-store.ts';
 import {
   emptyMachine,
   markClean,
@@ -11,18 +11,18 @@ import {
   startWash,
 } from '../../../../domain/day/laundry.ts';
 import { changeOutfit, saveOutfit } from '../../../../domain/day/outfits.ts';
-import { withPatch } from '../../../../domain/day/patch.ts';
+import { applyPatch } from '../../../../domain/day/patch.ts';
 import { comeHome } from '../../../../domain/day/return-home.ts';
 import { changeTrip } from '../../../../domain/day/trips.ts';
 import { wearAtHome, wearOutfit } from '../../../../domain/day/wearing.ts';
-import { Fail } from '../../../../domain/fail.ts';
-import { wearingOf } from '../../../../domain/outfits/outfit.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { toWearing } from '../../../../domain/outfits/outfit.ts';
 import type { State } from '../../../../domain/types.ts';
 import { type Outing, type Settings, type WearLog } from '../../../../domain/types.ts';
 
 // The last known state, read and written with the same rules the server uses. So a change made without a connection looks at once the way it will look when the server has it.
 
-type Kind = keyof DayThings;
+type Kind = keyof DayRecords;
 const LISTS = {
   item: 'items',
   plan: 'plans',
@@ -49,30 +49,30 @@ class StateStore implements DayStore {
     return this.#at;
   }
   newId(prefix: string) {
-    return changeId(prefix, this.#key, this.#idCount++);
+    return createChangeId(prefix, this.#key, this.#idCount++);
   }
   change(work: () => void) {
     work();
   }
 
-  all<K extends Kind>(kind: K): DayThings[K][] {
-    return this.state[LISTS[kind]] as unknown as DayThings[K][];
+  getAll<K extends Kind>(kind: K): DayRecords[K][] {
+    return this.state[LISTS[kind]] as unknown as DayRecords[K][];
   }
-  #setAll<K extends Kind>(kind: K, things: DayThings[K][]) {
+  #setAll<K extends Kind>(kind: K, things: DayRecords[K][]) {
     this.state = { ...this.state, [LISTS[kind]]: things };
   }
-  get<K extends Kind>(kind: K, id: string): DayThings[K] | undefined {
-    return this.all(kind).find(thing => thing.id === id);
+  get<K extends Kind>(kind: K, id: string): DayRecords[K] | undefined {
+    return this.getAll(kind).find(thing => thing.id === id);
   }
-  need<K extends Kind>(kind: K, id: string): DayThings[K] {
+  getOrFail<K extends Kind>(kind: K, id: string): DayRecords[K] {
     const thing = this.get(kind, id);
     if (!thing) {
-      throw new Fail(404, 'not_found', 'That is not here any more.');
+      throw new AppError(404, 'not_found', 'That is not here any more.');
     }
     return thing;
   }
-  put<K extends Kind>(kind: K, thing: DayThings[K]) {
-    const things = this.all(kind);
+  save<K extends Kind>(kind: K, thing: DayRecords[K]) {
+    const things = this.getAll(kind);
     const isKnown = things.some(({ id }) => id === thing.id);
     this.#setAll(
       kind,
@@ -83,33 +83,33 @@ class StateStore implements DayStore {
     );
     return thing;
   }
-  del(kind: Kind, id: string) {
+  delete(kind: Kind, id: string) {
     this.#setAll(
       kind,
-      this.all(kind).filter(thing => thing.id !== id),
+      this.getAll(kind).filter(thing => thing.id !== id),
     );
   }
 
   /** A copy, because the day is changed in place. */
-  kv<T>(key: string): T | null {
+  getValue<T>(key: string): T | null {
     const value = this.state[key as keyof State];
     return value === undefined ? null : (structuredClone(value) as T);
   }
-  setKv(key: string, value: unknown) {
+  setValue(key: string, value: unknown) {
     this.state = { ...this.state, [key]: value ?? NOTHING_KEPT[key as keyof State] };
     if (key === 'day') {
-      this.state.wearing = wearingOf(this.state.day as Outing[]);
+      this.state.wearing = toWearing(this.state.day as Outing[]);
     }
   }
 
-  settings() {
+  getSettings() {
     return this.state.settings;
   }
   setSettings(changes: Partial<Settings>) {
     this.state = { ...this.state, settings: { ...this.state.settings, ...changes } };
   }
 
-  log(since: number) {
+  getWearLog(since: number) {
     return this.state.log.filter(worn => worn.at >= since);
   }
   addLog(worn: WearLog) {
@@ -152,12 +152,12 @@ const EVERYDAY: Record<string, Work | undefined> = {
   'POST /api/laundry/dry': ({ store, day }, body) => markClean(store, day, body),
   'PATCH /api/trips/:id': ({ store, day, id }, body) => changeTrip(store, day, id, body),
   'POST /api/plans': ({ store }, body) =>
-    store.put('plan', withPatch({ ...body, id: store.newId('p'), source: 'you' }, {})),
+    store.save('plan', applyPatch({ ...body, id: store.newId('p'), source: 'you' }, {})),
   'PATCH /api/plans/:id': ({ store, id }, body) =>
-    store.put('plan', withPatch(store.need('plan', id), body)),
+    store.save('plan', applyPatch(store.getOrFail('plan', id), body)),
   'POST /api/outfits': ({ store }, body) => saveOutfit(store, body),
   'PATCH /api/outfits/:id': ({ store, id }, body) => changeOutfit(store, id, body),
-  'DELETE /api/outfits/:id': ({ store, id }) => store.del('outfit', id),
+  'DELETE /api/outfits/:id': ({ store, id }) => store.delete('outfit', id),
 };
 
 function findWork(method: Method, url: string): { work: Work; id: string } | undefined {
@@ -176,7 +176,7 @@ export const isEveryday = (method: Method, url: string) => !!findWork(method, ur
 export function applyChange(state: State, change: SentChange): { state: State; data: unknown } {
   const { work, id } = findWork(change.method, change.url)!;
   const store = new StateStore(state, change);
-  const data = work({ store, day: dayOf(store), id }, change.body);
+  const data = work({ store, day: getDay(store), id }, change.body);
   return { state: { ...store.state, now: Math.max(state.now, change.at) }, data };
 }
 

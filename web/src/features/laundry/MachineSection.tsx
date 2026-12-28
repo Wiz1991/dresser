@@ -9,7 +9,7 @@ import {
 import { SheetFooter, SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { FindMachine } from './FindMachine.tsx';
 import { ManualForm } from './ManualForm.tsx';
 import { QUIET_BUTTON } from './machine-styles.ts';
@@ -31,7 +31,7 @@ const describeSizes = (of: Which, { kg, dryKg, sample }: Machine) =>
     .join(', ');
 
 export function MachineSection({ of, onOpen }: MachineSectionProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const machine = state[of];
   const sizes = machine && describeSizes(of, machine);
   return (
@@ -58,7 +58,7 @@ export function MachineSection({ of, onOpen }: MachineSectionProps) {
 }
 
 function ChangeMenu({ of, onOpen }: MachineSectionProps) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   return (
     <DropdownMenu
       trigger={
@@ -72,13 +72,13 @@ function ChangeMenu({ of, onOpen }: MachineSectionProps) {
       }
     >
       <DropdownMenuItem onClick={() => onOpen('which')}>Model</DropdownMenuItem>
-      {able(state, 'read') && (
+      {hasAbility(state, 'read') && (
         <DropdownMenuItem onClick={() => onOpen('manual')}>Manual</DropdownMenuItem>
       )}
       <DropdownMenuSeparator />
       <DropdownMenuItem
         isDestructive
-        onClick={() => act('DELETE', getMachineUrl(of), undefined, 'Deleted')}
+        onClick={() => submitChange('DELETE', getMachineUrl(of), undefined, 'Deleted')}
       >
         Delete
       </DropdownMenuItem>
@@ -87,7 +87,7 @@ function ChangeMenu({ of, onOpen }: MachineSectionProps) {
 }
 
 function ReadingManual({ of, machine }: { of: Which; machine: Machine }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   return (
     <div className="grid gap-5">
       <div className="grid min-h-28 place-items-center">
@@ -96,7 +96,7 @@ function ReadingManual({ of, machine }: { of: Which; machine: Machine }) {
       <SheetFooter>
         <Button
           variant="outline"
-          onClick={() => act('POST', getMachineUrl(of, '/stop'), undefined, 'Stopped')}
+          onClick={() => submitChange('POST', getMachineUrl(of, '/stop'), undefined, 'Stopped')}
         >
           Stop
         </Button>

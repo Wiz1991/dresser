@@ -1,16 +1,18 @@
 // Which text is the name of a product, and what shops put behind it.
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { hexOf } from '../wardrobe/colour-words.ts';
-import { typeOf } from '../wardrobe/kind-words.ts';
-import { isSize, tidySize } from '../wardrobe/size-words.ts';
+import { getColourHex } from '../wardrobe/colour-words.ts';
+import { findType } from '../wardrobe/kind-words.ts';
+import { cleanSize, isSize } from '../wardrobe/size-words.ts';
 import type { Line } from './order-types.ts';
 import { CODE } from './order-words.ts';
-import { tidyColour } from './product/names.ts';
+import { cleanColourName } from './product/names.ts';
 
 /** The first one that names a kind of garment, else (not when `strict`) the first that is short enough to be a name. */
 export function chooseName(names: string[], strict: boolean) {
   const wordCount = (name: string) => name.split(' ').length;
-  const garment = names.find(name => typeOf(name) && !/[.!?]$/.test(name) && wordCount(name) < 14);
+  const garment = names.find(
+    name => findType(name) && !/[.!?]$/.test(name) && wordCount(name) < 14,
+  );
   if (garment || strict) {
     return garment;
   }
@@ -18,16 +20,16 @@ export function chooseName(names: string[], strict: boolean) {
 }
 
 /** Shops put size, colour and code behind the name. They go to their own place, where nothing is known yet. */
-export function takeDetailsOutOfName(line: Line) {
+export function splitProductName(line: Line) {
   const beforeSize = /^(.*?)[\s,–-]+(?:size|größe|taille)\s*:?\s*\S+(?:\s\S+)?$/i.exec(
     line.name,
   )?.[1];
-  if (beforeSize && typeOf(beforeSize)) {
+  if (beforeSize && findType(beforeSize)) {
     line.name = beforeSize;
   }
 
   const [, beforeCode, code] = /^(.*\S)\s+(\S+)$/.exec(line.name) ?? [];
-  if (code && CODE.test(code) && typeOf(beforeCode)) {
+  if (code && CODE.test(code) && findType(beforeCode)) {
     line.code ??= code;
     line.name = beforeCode;
   }
@@ -36,9 +38,9 @@ export function takeDetailsOutOfName(line: Line) {
 
   // tills print the size after the name without a label: "Slim fit jeans 32/32"
   const [, beforeLast, last] = /^(.*\S)[\s,–-]+(\S+)$/.exec(line.name) ?? [];
-  const type = beforeLast && typeOf(beforeLast);
+  const type = beforeLast && findType(beforeLast);
   if (type && isSizeAfterName(last, TYPES[type].slot === 'shoes')) {
-    line.size ??= tidySize(last);
+    line.size ??= cleanSize(last);
     line.name = beforeLast;
   }
 }
@@ -46,15 +48,15 @@ export function takeDetailsOutOfName(line: Line) {
 /** "501 Original Fit Jeans, Dark Stonewash, 32W / 32L" */
 function takeListOffName(line: Line) {
   const parts = line.name.split(/\s*,\s*/);
-  if (parts.length < 2 || !typeOf(parts[0])) {
+  if (parts.length < 2 || !findType(parts[0])) {
     return;
   }
   while (parts.length > 1) {
     const last = parts.at(-1)!;
     if (isSize(last)) {
-      line.size ??= tidySize(last);
-    } else if (hexOf(last) && !typeOf(last)) {
-      line.colour ??= tidyColour(last);
+      line.size ??= cleanSize(last);
+    } else if (getColourHex(last) && !findType(last)) {
+      line.colour ??= cleanColourName(last);
     } else {
       break;
     }

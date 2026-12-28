@@ -1,6 +1,6 @@
 // Which colour a word means, and a likely shade for it.
 
-import { cap } from '../../../domain/clothes/names.ts';
+import { capitalise } from '../../../domain/clothes/names.ts';
 import { POLISH_COLOURS } from './polish-words.ts';
 
 const LIGHT_OR_DARK =
@@ -69,7 +69,7 @@ const shiftShade = (hex: string, share: number) =>
     .join('');
 
 /** A likely shade for a colour name, only used until a picture gives the real one. */
-export function hexOf(colour: string): string | null {
+export function getColourHex(colour: string): string | null {
   const hex = namedShade(colour);
   if (!hex || !SHIFTED_BY_WORDS.includes(hex)) {
     return hex;
@@ -102,10 +102,10 @@ function namedShade(colour: string): string | null {
 const NOT_A_COLOUR_IN_A_NAME = /natural|stone ?wash|\bnude|denim|mint cond/i;
 
 /** A colour written inside a product name ("Slim jeans in dark blue"). */
-export function colourIn(name: string): string | null {
+export function findColour(name: string): string | null {
   const [longest] = COLOURS.flatMap(([, words]) => {
     const match = new RegExp(`${words.source}(?:\\s+marl)?`, 'iu').exec(name);
     return match && !NOT_A_COLOUR_IN_A_NAME.test(match[0]) ? [match[0]] : [];
   }).sort((a, b) => b.length - a.length);
-  return longest ? cap(longest.trim().toLowerCase()) : null;
+  return longest ? capitalise(longest.trim().toLowerCase()) : null;
 }

@@ -2,9 +2,9 @@
 
 import { clsx } from 'clsx';
 import { useState } from 'react';
-import { dryText } from '../../../../domain/laundry/availability.ts';
-import { settingOf } from '../../../../domain/laundry/wash-words.ts';
-import { changed, type Wash } from '../../../../domain/laundry/washes.ts';
+import { getDryingText } from '../../../../domain/laundry/availability.ts';
+import { getSetting } from '../../../../domain/laundry/wash-words.ts';
+import { changeWash, type Wash } from '../../../../domain/laundry/washes.ts';
 import { type Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -12,7 +12,7 @@ import { Checkbox } from '../../components/ui/checkbox.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SHEET_FOOTER, Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { soon } from '../../lib/words.ts';
+import { formatSoon } from '../../lib/words.ts';
 import type { Due } from '../laundry/loads.ts';
 import { startLoad } from '../laundry/loads.ts';
 import { MachineSettings } from '../laundry/MachineSettings.tsx';
@@ -25,12 +25,12 @@ import { LoadPart, LoadStep, LoadWarning } from './LoadStep.tsx';
 
 /** Which pieces of a load go in now. What is left out stays in the laundry, and the settings follow what is in. */
 function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [leftOutIds, setLeftOutIds] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const now = Date.now();
   const items = load.items.filter(item => !leftOutIds.includes(item.id));
-  const wash = leftOutIds.length ? changed(load, items, state.machine, state.settings) : load;
+  const wash = leftOutIds.length ? changeWash(load, items, state.machine, state.settings) : load;
   const [firstDue] = items
     .flatMap(item => due.get(item.id) ?? [])
     .sort((one, other) => one.by - other.by);
@@ -45,7 +45,7 @@ function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
   );
   const start = async () => {
     setIsBusy(true);
-    if (await startLoad(act, wash)) {
+    if (await startLoad(submitChange, wash)) {
       close();
     } else {
       setIsBusy(false);
@@ -56,7 +56,7 @@ function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
     items,
     wash,
     firstDue,
-    readyText: dryText(washing, now, state.settings),
+    readyText: getDryingText(washing, now, state.settings),
     isBusy,
     start,
     isIn: (item: Item) => !leftOutIds.includes(item.id),
@@ -93,7 +93,7 @@ function PutInStep({ load, due, choice }: PutInStepProps) {
       return `Max ${wash.temp}°`;
     }
     const deadline = due.get(item.id);
-    return deadline ? `By ${soon(deadline.by)}` : item.colour;
+    return deadline ? `By ${formatSoon(deadline.by)}` : item.colour;
   };
   const isUrgent = (item: Item) => {
     const deadline = due.get(item.id);
@@ -232,7 +232,7 @@ function PrepareStep({ choice: { wash, items } }: { choice: LoadChoice }) {
 }
 
 function DetergentStep({ wash }: { wash: Wash }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   if (!wash.detergent) {
     return null;
   }
@@ -258,7 +258,7 @@ function SelectStep({ wash }: { wash: Wash }) {
       <MachineSettings load={wash} isBig />
       {wash.none && <LoadWarning>{wash.none}</LoadWarning>}
       {alternative && (
-        <p className="text-base text-muted-foreground">Or {settingOf(alternative).join(', ')}</p>
+        <p className="text-base text-muted-foreground">Or {getSetting(alternative).join(', ')}</p>
       )}
       {wash.check && <LoadWarning>Check in the manual</LoadWarning>}
     </LoadStep>

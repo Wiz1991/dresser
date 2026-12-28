@@ -1,57 +1,57 @@
 // Flat lays: a clean picture of a garment, made from its photo or from the shop's pictures of somebody wearing it.
 import { z } from 'zod';
 import { hasShopPicture } from '../../../domain/clothes/names.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
-import { plainFlat } from '../../ai/abilities.ts';
+import { toPublicFlatLay } from '../../ai/abilities.ts';
 import { NOT_HERE } from '../../ai/failures.ts';
-import { CANCELLED, hasPictures, type Model, productModel } from '../../ai/picture-models.ts';
-import type { Dresser } from '../../context.ts';
-import { id } from '../../database/store/id.ts';
-import { lift } from './lift.ts';
-import { finalWords, type PictureOrders } from './picture-orders.ts';
+import { CANCELLED, getProductModel, hasPictures, type Model } from '../../ai/picture-models.ts';
+import type { AppContext } from '../../context.ts';
+import { createId } from '../../database/store/id.ts';
+import { liftGarment } from './lift.ts';
+import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
-import { referencePhoto } from './reference-photo.ts';
-import { tile } from './tile.ts';
+import { prepareReferencePhoto } from './reference-photo.ts';
+import { createTile } from './tile.ts';
 
 type Payload = { itemId: string };
 type ById = { Params: { id: string } };
 
 const noPhoto = () =>
-  new Fail(422, 'no_picture', 'There is no photo of this item to work from. Add one first.');
+  new AppError(422, 'no_picture', 'There is no photo of this item to work from. Add one first.');
 
-export function flatLays(r: Dresser, orders: PictureOrders) {
-  const { store, jobs } = r;
+export function registerFlatLays(context: AppContext, orders: PictureOrders) {
+  const { store, jobs } = context;
   jobs.on(
     'flatlay',
     orders.guard<Payload>(
-      ({ itemId }, tries) => recordFor(r, itemId, tries),
-      key => makeFlatLay(r, orders, key),
+      ({ itemId }, tries) => recordFor(context, itemId, tries),
+      key => makeFlatLay(context, orders, key),
     ),
     {
       tries: 20,
       lane: 'img',
       dead: ({ itemId }: Payload, error) => {
-        const record = workingOn(r, itemId);
+        const record = workingOn(context, itemId);
         if (record && error !== CANCELLED) {
-          orders.finish(record.id, { state: 'failed', error: finalWords(error) });
+          orders.finish(record.id, { state: 'failed', error: getFinalError(error) });
         }
       },
     },
   );
-  r.app.post<ById>('/api/items/:id/flatlay', async req => {
-    const item = store.need('item', req.params.id);
-    return { data: plainFlat(await orderFlatLay(r, item)) };
+  context.app.post<ById>('/api/items/:id/flatlay', async req => {
+    const item = store.getOrFail('item', req.params.id);
+    return { data: toPublicFlatLay(await orderFlatLay(context, item)) };
   });
-  r.app.post<ById>('/api/flatlays/:id/choose', async req => {
+  context.app.post<ById>('/api/flatlays/:id/choose', async req => {
     const { media } = z.object({ media: z.string().max(40).nullable() }).parse(req.body);
-    return choosePicture(r, store.need('flatlay', req.params.id), media);
+    return choosePicture(context, store.getOrFail('flatlay', req.params.id), media);
   });
-  r.app.delete<ById>('/api/flatlays/:id', async req => {
-    const flatLay = store.need('flatlay', req.params.id);
+  context.app.delete<ById>('/api/flatlays/:id', async req => {
+    const flatLay = store.getOrFail('flatlay', req.params.id);
     return store.change(
       () => {
-        store.del('flatlay', flatLay.id);
+        store.delete('flatlay', flatLay.id);
       },
       flatLay.state === 'working' ? undefined : 'Discarded',
     );
@@ -59,19 +59,19 @@ export function flatLays(r: Dresser, orders: PictureOrders) {
 }
 
 /* ---------- the record ---------- */
-const workingOn = ({ store }: Dresser, itemId: string) =>
-  store.all('flatlay').find(flatLay => flatLay.itemId === itemId && flatLay.state === 'working');
+const workingOn = ({ store }: AppContext, itemId: string) =>
+  store.getAll('flatlay').find(flatLay => flatLay.itemId === itemId && flatLay.state === 'working');
 
 /** A new one takes the place of any other of the same garment. */
-const begin = ({ store }: Dresser, itemId: string) =>
+const begin = ({ store }: AppContext, itemId: string) =>
   store.change(() => {
-    for (const old of store.all('flatlay')) {
+    for (const old of store.getAll('flatlay')) {
       if (old.itemId === itemId) {
-        store.del('flatlay', old.id);
+        store.delete('flatlay', old.id);
       }
     }
-    return store.put('flatlay', {
-      id: id('f'),
+    return store.save('flatlay', {
+      id: createId('f'),
       itemId,
       state: 'working',
       step: 'Waiting to start',
@@ -81,51 +81,64 @@ const begin = ({ store }: Dresser, itemId: string) =>
   }).data!;
 
 /** The record a job works on. When another part of the app asked for it, it is made here. */
-function recordFor(r: Dresser, itemId: string, tries: number): string | null {
-  const record = workingOn(r, itemId);
+function recordFor(context: AppContext, itemId: string, tries: number): string | null {
+  const record = workingOn(context, itemId);
   if (record) {
     return record.id;
   }
-  if (!r.store.get('item', itemId)) {
+  if (!context.store.get('item', itemId)) {
     return null;
   }
   // after a restart a finished one means the work was already done and paid
-  const isDone = tries > 1 && r.store.all('flatlay').some(flatLay => flatLay.itemId === itemId);
-  return isDone ? null : begin(r, itemId).id;
+  const isDone =
+    tries > 1 && context.store.getAll('flatlay').some(flatLay => flatLay.itemId === itemId);
+  return isDone ? null : begin(context, itemId).id;
 }
 
 /* ---------- making it ---------- */
-async function makeFlatLay(r: Dresser, orders: PictureOrders, key: string) {
-  const { store } = r;
-  const flatLay = store.need('flatlay', key);
+async function makeFlatLay(context: AppContext, orders: PictureOrders, key: string) {
+  const { store } = context;
+  const flatLay = store.getOrFail('flatlay', key);
   const item = store.get('item', flatLay.itemId);
   // the shop's picture may have been found after this was asked for; what is already ordered is still collected
   if (!item || (hasShopPicture(item) && !flatLay.calls?.length)) {
-    store.change(() => store.del('flatlay', key));
+    store.change(() => store.delete('flatlay', key));
     return;
   }
   const { cut, front, shop } = item.photos;
   if (!cut && !front && shop) {
-    return fromShopPictures(r, orders, key, item);
+    return fromShopPictures(context, orders, key, item);
   }
   const photo = cut ?? front;
   if (!photo) {
     throw noPhoto();
   }
-  const picture = await r.media.read(photo);
-  return fromOwnPhoto(r, orders, key, item, cut ? picture : await tile(picture), productModel());
+  const picture = await context.media.read(photo);
+  return fromOwnPhoto(
+    context,
+    orders,
+    key,
+    item,
+    cut ? picture : await createTile(picture),
+    getProductModel(),
+  );
 }
 
 /** The shop only shows it on somebody. */
-async function fromShopPictures(r: Dresser, orders: PictureOrders, key: string, item: Item) {
+async function fromShopPictures(
+  context: AppContext,
+  orders: PictureOrders,
+  key: string,
+  item: Item,
+) {
   const { shop, more = [] } = item.photos;
   const shots: Buffer[] = [];
   for (const media of [shop!, ...more].slice(0, 4)) {
-    if (r.media.row(media)) {
-      shots.push(await r.media.read(media));
+    if (context.media.getRow(media)) {
+      shots.push(await context.media.read(media));
     }
   }
-  const made = await lift(r, item, shots, {
+  const made = await liftGarment(context, item, shots, {
     book: orders.book(key),
     key: 'lift',
     tell: text => orders.step(key, text),
@@ -139,18 +152,18 @@ async function fromShopPictures(r: Dresser, orders: PictureOrders, key: string, 
 }
 
 async function fromOwnPhoto(
-  r: Dresser,
+  context: AppContext,
   orders: PictureOrders,
   key: string,
   item: Item,
   real: Buffer,
   model: Model,
 ) {
-  const { candidates, problem } = await drawProductPicture(r, {
+  const { candidates, problem } = await drawProductPicture(context, {
     item,
     real,
-    closeup: await extraPicture(r, item.photos.texture),
-    back: await extraPicture(r, item.photos.back),
+    closeup: await extraPicture(context, item.photos.texture),
+    back: await extraPicture(context, item.photos.back),
     model,
     book: orders.book(key),
     tell: text => orders.step(key, text),
@@ -164,12 +177,16 @@ async function fromOwnPhoto(
   );
   const [best] = candidates;
   if (best && best.score >= GOOD) {
-    showInstead(r, item, best.media);
+    showInstead(context, item, best.media);
   }
 }
 
 /** A faithful one becomes the main picture by itself. The photos stay, and one of them can be made the main picture again. */
-function showInstead({ store }: Dresser, { id: itemId, photos: drawnFrom }: Item, media: string) {
+function showInstead(
+  { store }: AppContext,
+  { id: itemId, photos: drawnFrom }: Item,
+  media: string,
+) {
   store.change(() => {
     const item = store.get('item', itemId);
     const isSettled = !item || !!item.photos.flat || hasShopPicture(item);
@@ -177,52 +194,52 @@ function showInstead({ store }: Dresser, { id: itemId, photos: drawnFrom }: Item
       return; // something better or newer came in the meantime, so it is only offered
     }
     const photos: Item['photos'] = { ...item.photos, flat: media, shown: 'flat' };
-    store.put('item', { ...item, photos, updated: Date.now() });
+    store.save('item', { ...item, photos, updated: Date.now() });
   });
 }
 
-async function extraPicture({ media }: Dresser, photo: string | undefined) {
+async function extraPicture({ media }: AppContext, photo: string | undefined) {
   if (!photo || !(await media.exists(photo))) {
     return null;
   }
-  return referencePhoto(await media.read(photo));
+  return prepareReferencePhoto(await media.read(photo));
 }
 
 /* ---------- asked for by the person ---------- */
-async function orderFlatLay(r: Dresser, item: Item): Promise<FlatLay> {
+async function orderFlatLay(context: AppContext, item: Item): Promise<FlatLay> {
   if (!hasPictures()) {
-    throw new Fail(409, 'no_images', NOT_HERE);
+    throw new AppError(409, 'no_images', NOT_HERE);
   }
   const { cut, front, shop } = item.photos ?? {};
   if (!cut && !front && !shop) {
     throw noPhoto();
   }
   if (hasShopPicture(item)) {
-    throw new Fail(409, 'shop_picture', 'There is a shop picture of this already.');
+    throw new AppError(409, 'shop_picture', 'There is a shop picture of this already.');
   }
-  const underWay = workingOn(r, item.id);
+  const underWay = workingOn(context, item.id);
   if (underWay) {
     return underWay;
   }
-  const flatLay = begin(r, item.id);
+  const flatLay = begin(context, item.id);
   // by its own id: one that was thrown away may still be drawn, and must not hold this one up
-  r.jobs.add('flatlay', { itemId: item.id }, { key: 'flatlay:' + flatLay.id });
+  context.jobs.add('flatlay', { itemId: item.id }, { key: 'flatlay:' + flatLay.id });
   return flatLay;
 }
 
 /** `chosen` null keeps the real photo. */
-function choosePicture({ store }: Dresser, flatLay: FlatLay, chosen: string | null) {
+function choosePicture({ store }: AppContext, flatLay: FlatLay, chosen: string | null) {
   if (chosen && !flatLay.candidates.some(({ media }) => media === chosen)) {
-    throw new Fail(404, 'not_found', 'That picture is not one of these.');
+    throw new AppError(404, 'not_found', 'That picture is not one of these.');
   }
   return store.change(
     () => {
-      const item = store.need('item', flatLay.itemId);
+      const item = store.getOrFail('item', flatLay.itemId);
       const photos: Item['photos'] = chosen
         ? { ...item.photos, flat: chosen, shown: 'flat' }
         : withoutFlatLay(item.photos);
-      store.del('flatlay', flatLay.id);
-      return store.put('item', { ...item, photos, updated: Date.now() });
+      store.delete('flatlay', flatLay.id);
+      return store.save('item', { ...item, photos, updated: Date.now() });
     },
     chosen ? 'Picture changed' : 'Real photo kept',
   );

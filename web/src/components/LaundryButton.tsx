@@ -22,9 +22,9 @@ export function LaundryButton({
   size = 'sm',
   onSent,
 }: LaundryButtonProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const send = () => {
-    act('POST', '/api/piece', { id: item.id, to: 'basket', outing }, 'In laundry');
+    submitChange('POST', '/api/piece', { id: item.id, to: 'basket', outing }, 'In laundry');
     onSent?.();
   };
   return (

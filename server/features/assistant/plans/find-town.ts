@@ -1,11 +1,11 @@
-import { Fail } from '../../../../domain/fail.ts';
-import { type Place, places } from '../../planning/open-meteo.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { type Place, searchPlaces } from '../../planning/open-meteo.ts';
 import type { Turn } from '../turn.ts';
 
 /** A town by its name. The first one the service gives is the best known; a country or region decides between two. */
 async function findTown(name: string, country?: string | null): Promise<Place | undefined> {
   const [town, region] = name.split(/\s*,\s*/);
-  const found = await places(town);
+  const found = await searchPlaces(town);
   const hint = (country || region || '').toLowerCase();
   return found.find(one => !hint || isIn(one, hint)) ?? found[0];
 }
@@ -30,7 +30,7 @@ export async function lookUpPlace(
   turn.step(`Looking up ${shownName}`);
   const found = await findTown(name, country);
   if (!found) {
-    throw new Fail(404, 'not_found', `No town called ${shownName} was found.`);
+    throw new AppError(404, 'not_found', `No town called ${shownName} was found.`);
   }
   return found;
 }

@@ -7,7 +7,7 @@ import { showTab } from '../../components/stage/style-tabs.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { describeGarment } from '../../lib/garment.ts';
-import { date, statusText, wornNote } from '../../lib/words.ts';
+import { formatFullDate, getStatusText, getWornNote } from '../../lib/words.ts';
 import type { Wall } from './use-wall.ts';
 import { CenteredMessage } from './WallPanel.tsx';
 import { GarmentTile, type GarmentTileProps, getTileSpan, WallTiles } from './WallTiles.tsx';
@@ -119,7 +119,9 @@ function Clothes({ wall, isFit }: { wall: Wall; isFit: boolean }) {
   if (trip) {
     return (
       <CenteredMessage title={trip.place} drawing="suitcase">
-        <p className="text-lg text-muted-foreground">Back {date(trip.from + trip.days * DAY)}</p>
+        <p className="text-lg text-muted-foreground">
+          Back {formatFullDate(trip.from + trip.days * DAY)}
+        </p>
       </CenteredMessage>
     );
   }
@@ -150,7 +152,7 @@ function describeHomeTile(wall: Wall, item: Item): TileContent {
   const isOff = view.isOffAtHome(item);
   return {
     isFaded: isOff,
-    note: isOff ? describeGarment(item, state) : wornNote(item, state),
+    note: isOff ? describeGarment(item, state) : getWornNote(item, state),
     label: `Change ${item.name}`,
     onTap: () => setOpen({ kind: 'home-piece', item }),
     children: !isOff && !view.outings.current && (
@@ -179,7 +181,7 @@ function describeOutfitTile(wall: Wall, item: Item): TileContent {
   }
   return {
     isFaded: !isWearing && isNotReady,
-    note: isNotReady ? statusText(item, state.settings) : wornNote(item, state),
+    note: isNotReady ? getStatusText(item, state.settings) : getWornNote(item, state),
     label,
     onTap: () => setOpen({ kind: 'swap', item }),
   };

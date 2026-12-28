@@ -9,7 +9,7 @@ import { Icon } from '../../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
 import { Spinner } from '../../../components/ui/Spinner.tsx';
 import { api } from '../../../lib/api.ts';
-import { dropFullStop } from '../../../lib/drop-full-stop.ts';
+import { removeFullStop } from '../../../lib/drop-full-stop.ts';
 import { useApp } from '../../../lib/store.tsx';
 
 const RANGES: [months: string, text: string][] = [
@@ -19,7 +19,7 @@ const RANGES: [months: string, text: string][] = [
 ];
 
 export function MailWay({ drafts }: { drafts: Draft[] }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const mailbox = state.integrations.find(({ id }) => id === 'mail');
   if (!mailbox || mailbox.state === 'off') {
     return <ConnectMail />;
@@ -93,14 +93,14 @@ interface FindOrdersProps {
 }
 
 function FindOrders({ mailbox, hasOrders, isHidden }: FindOrdersProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [months, setMonths] = useState('12');
   const [hasAsked, setHasAsked] = useState(false);
   if (isHidden) {
     return null;
   }
   const find = async () => {
-    if (await act('POST', '/api/mail/scan', { months: Number(months) })) {
+    if (await submitChange('POST', '/api/mail/scan', { months: Number(months) })) {
       setHasAsked(true);
     }
   };
@@ -113,7 +113,7 @@ function FindOrders({ mailbox, hasOrders, isHidden }: FindOrdersProps) {
       </Button>
       {hasAsked && !hasOrders && (
         <p className="text-sm text-muted-foreground" role="status">
-          {dropFullStop(news)}
+          {removeFullStop(news)}
         </p>
       )}
     </div>

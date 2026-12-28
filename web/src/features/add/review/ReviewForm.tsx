@@ -9,7 +9,7 @@ import { Textarea } from '../../../components/ui/input.tsx';
 import { Spinner } from '../../../components/ui/Spinner.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
 import { cn } from '../../../lib/cn.ts';
-import { linkToGarment } from '../../../lib/garment.ts';
+import { getGarmentLink } from '../../../lib/garment.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { GarmentForm } from '../../garment/form/GarmentForm.tsx';
 import { describeSource } from '../drafts/draft-words.ts';
@@ -35,11 +35,12 @@ const canReadAgain = ({ photos, url, code }: Partial<Item>) =>
 
 /** Why it did not work, and the two ways on: once more, or the text of a page the shop does not let the server read. */
 function FailedNote({ draft, item, onAgain, isBusy }: FailedNoteProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [text, setText] = useState('');
   const isFromShop = draft.from === 'link' || draft.from === 'code';
   const page = item.url && /^https?:\/\//i.test(item.url) ? item.url : null;
-  const readText = () => act('POST', '/api/lookup', { text: text.trim(), draft: draft.id });
+  const readText = () =>
+    submitChange('POST', '/api/lookup', { text: text.trim(), draft: draft.id });
   return (
     <div className="grid gap-3 rounded-md border p-3 text-sm">
       <p className="flex gap-2" role="alert">
@@ -115,7 +116,7 @@ interface TwinNoteProps {
 const TwinNote = ({ twin, isBusy, onMerge }: TwinNoteProps) => (
   <div className="flex items-center gap-3 rounded-md border p-3">
     <a
-      href={linkToGarment(twin.item)}
+      href={getGarmentLink(twin.item)}
       className="h-14 w-11 shrink-0 bg-tile"
       aria-label={`Open ${twin.item.name}`}
     >

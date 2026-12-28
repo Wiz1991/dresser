@@ -36,31 +36,34 @@ const NAMED: [Occasion, RegExp][] = [
   ['street', /\b(street(?:wear| style)?|skat(?:e|ing)|hip.?hop|festival|gig|concert|rave)\b/i],
   ['sporty', /\bsporty\b/i],
 ];
-export const eventIn = (text: string): Event | null =>
+export const findEvent = (text: string): Event | null =>
   EVENTS.find(([, , words]) => words.test(text))?.[0] ?? null;
 /** The style that words ask for: its own name first, then what somebody is going to. */
-export const styleIn = (text: string): Occasion | null =>
+export const findStyle = (text: string): Occasion | null =>
   NAMED.find(([, words]) => words.test(text))?.[0] ??
   EVENTS.find(([, , words]) => words.test(text))?.[1] ??
   null;
-const wordsFor = (wanted: Occasion) =>
+const wordsFor = (requested: Occasion) =>
   new RegExp(
     [
-      ...NAMED.filter(([style]) => style === wanted).map(([, words]) => words.source),
-      ...EVENTS.filter(([, style]) => style === wanted).map(([, , words]) => words.source),
+      ...NAMED.filter(([style]) => style === requested).map(([, words]) => words.source),
+      ...EVENTS.filter(([, style]) => style === requested).map(([, , words]) => words.source),
     ].join('|'),
     'i',
   );
 
 /** `f`: how dressy it is, 1 to 5. `tol`: how far from that a piece may be before it counts against it. */
-export const OCC: Record<Occasion, { label: string; f: number; tol: number; words: RegExp }> = {
+export const OCCASION_INFO: Record<
+  Occasion,
+  { label: string; f: number; tol: number; words: RegExp }
+> = {
   casual: { label: 'Casual', f: 2.5, tol: 0.8, words: wordsFor('casual') },
   street: { label: 'Street', f: 2, tol: 0.9, words: wordsFor('street') },
   smartcasual: { label: 'Smart casual', f: 3.4, tol: 0.6, words: wordsFor('smartcasual') },
   smart: { label: 'Smart', f: 4.2, tol: 0.5, words: wordsFor('smart') },
   sporty: { label: 'Sporty', f: 1.1, tol: 0.6, words: wordsFor('sporty') },
 };
-export const OCCASIONS = Object.keys(OCC) as Occasion[];
+export const OCCASIONS = Object.keys(OCCASION_INFO) as Occasion[];
 
 const OLD_OCCASIONS: Record<string, Occasion> = {
   everyday: 'casual',
@@ -70,12 +73,12 @@ const OLD_OCCASIONS: Record<string, Occasion> = {
   active: 'sporty',
 };
 /** A style from data that may be from the time of occasions. */
-export function asStyle(value: unknown): Occasion {
+export function toStyle(value: unknown): Occasion {
   if (typeof value !== 'string') {
     return 'casual';
   }
   if (Object.hasOwn(OLD_OCCASIONS, value)) {
     return OLD_OCCASIONS[value];
   }
-  return Object.hasOwn(OCC, value) ? (value as Occasion) : 'casual';
+  return Object.hasOwn(OCCASION_INFO, value) ? (value as Occasion) : 'casual';
 }

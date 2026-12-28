@@ -1,10 +1,10 @@
 // What happens to every picture before it is kept.
 import sharp from 'sharp';
-import { Fail } from '../../domain/fail.ts';
+import { AppError } from '../../domain/fail.ts';
 
 const FORMATS = ['jpeg', 'png', 'webp', 'avif', 'heif', 'gif', 'tiff'];
 const LIMITS = { limitInputPixels: 80e6 };
-const badImage = (message: string) => new Fail(415, 'bad_image', message);
+const badImage = (message: string) => new AppError(415, 'bad_image', message);
 
 export interface PreparedPicture {
   data: Buffer;

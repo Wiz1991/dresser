@@ -1,9 +1,9 @@
 // Which model a job goes to, and how it is asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ask } from '../../../server/ai/ask.ts';
+import { askAI } from '../../../server/ai/ask.ts';
 import type { Job } from '../../../server/ai/models.ts';
-import { talk } from '../../../server/ai/talk.ts';
+import { streamAnswer } from '../../../server/ai/talk.ts';
 import type { Service } from '../../fakes/ai.ts';
 import { type AgentService, answers, startAgentService } from '../../fixtures/agents.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -23,7 +23,7 @@ afterEach(async () => {
 
 async function modelFor(job?: Job) {
   service.script('some-job', answers({ name: 'Shirt', size: null }));
-  await ask(dresser.server, {
+  await askAI(dresser.server, {
     what: 'some-job',
     job,
     text: 'Hello',
@@ -91,7 +91,7 @@ it('asks Claude 5.5 for every field, as newer ones', async () => {
 describe('a run of several steps on Claude', () => {
   const CACHED = { type: 'ephemeral' };
   async function conversation() {
-    const pieces = talk(dresser.server, {
+    const pieces = streamAnswer(dresser.server, {
       what: 'chat',
       system: 'Be brief.',
       messages: [{ role: 'user', content: 'Hello' }],

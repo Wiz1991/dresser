@@ -26,4 +26,4 @@ export function writeStored(
   }
 }
 
-export const forThisTab = () => sessionStorage;
+export const createTabStorage = () => sessionStorage;

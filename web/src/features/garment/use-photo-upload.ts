@@ -18,7 +18,7 @@ export const labelPhotos = ({ photos }: Pick<Item, 'photos'>) =>
 
 /** Uploads a picture and lets the server do what follows from it: measure the colour of a front, read a label. `step` says what is going on. */
 export function usePhotoUpload(item: Item) {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [step, setStep] = useState('');
   const replacedCutOut = useRef<{ id?: string } | null>(null);
   const cutOut = item.photos.cut;
@@ -40,18 +40,23 @@ export function usePhotoUpload(item: Item) {
   const readLabel = async ([media, ...more]: string[]) => {
     // the server puts them beside the parts of the label that are there, and reads all of it
     setStep('Reading label');
-    await act('POST', `${address}/label`, { media, more }, 'Label read');
+    await submitChange('POST', `${address}/label`, { media, more }, 'Label read');
     setStep('');
   };
   const keepPhoto = async (kind: PhotoKind, media: string) => {
-    const isSaved = await act('PATCH', address, { photos: { [kind]: media } }, 'Photo added');
+    const isSaved = await submitChange(
+      'PATCH',
+      address,
+      { photos: { [kind]: media } },
+      'Photo added',
+    );
     if (!isSaved || kind !== 'front') {
       setStep('');
       return;
     }
     replacedCutOut.current = { id: cutOut };
     setStep(READING_COLOUR);
-    if (!(await act('POST', `${address}/cutout`, {}))) {
+    if (!(await submitChange('POST', `${address}/cutout`, {}))) {
       setStep('');
     }
   };
@@ -61,7 +66,7 @@ export function usePhotoUpload(item: Item) {
       await save();
     } catch (error) {
       setStep('');
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
     }
   };
   const sendAll = (kind: PhotoKind, files: File[]) =>
@@ -76,12 +81,12 @@ export function usePhotoUpload(item: Item) {
         const leftOut = files.length - taken.length;
         if (!taken.length) {
           setStep('');
-          say(`${MOST_LABEL_PHOTOS} at most, delete one first`, { bad: true });
+          showToast(`${MOST_LABEL_PHOTOS} at most, delete one first`, { bad: true });
           return;
         }
         await readLabel(await sendAll(kind, taken));
         if (leftOut) {
-          say(`${MOST_LABEL_PHOTOS} at most, ${leftOut} left out`);
+          showToast(`${MOST_LABEL_PHOTOS} at most, ${leftOut} left out`);
         }
       } else {
         await keepPhoto(kind, await uploadMedia(kind, files[0], files[0].name));
@@ -95,18 +100,18 @@ export function usePhotoUpload(item: Item) {
       const leftOut = files.length - taken.length;
       if (!taken.length) {
         setStep('');
-        say(`${MOST_BESIDE} at most, delete one first`, { bad: true });
+        showToast(`${MOST_BESIDE} at most, delete one first`, { bad: true });
         return;
       }
       const added = await sendAll(kind, taken);
       const more = [...before, ...added];
-      const isSaved = await act('PATCH', address, { photos: { more } }, 'Photo added');
+      const isSaved = await submitChange('PATCH', address, { photos: { more } }, 'Photo added');
       setStep('');
       if (isSaved && leftOut) {
-        say(`${MOST_BESIDE} at most, ${leftOut} left out`);
+        showToast(`${MOST_BESIDE} at most, ${leftOut} left out`);
       }
     });
   const deleteLabel = (media: string) =>
-    act('DELETE', `${address}/label/${media}`, undefined, 'Photo deleted');
+    submitChange('DELETE', `${address}/label/${media}`, undefined, 'Photo deleted');
   return { step, upload, addMore, deleteLabel };
 }

@@ -2,7 +2,7 @@
 
 import { listOf } from '../../../../../domain/text.ts';
 import type { Item, Source } from '../../../../../domain/types.ts';
-import { careWords, money } from '../../../lib/words.ts';
+import { formatMoney, getCareText } from '../../../lib/words.ts';
 
 /** In the order they are shown. */
 const SOURCE_NAMES: [Source, string][] = [
@@ -55,12 +55,12 @@ function listFacts(item: Partial<Item>): Fact[] {
     { field: 'size', text: item.size && `size ${item.size}`, usualSource: 'label' },
     {
       field: 'care',
-      text: care && careWords(item as Item)[0]?.toLowerCase(),
+      text: care && getCareText(item as Item)[0]?.toLowerCase(),
       usualSource: 'label',
     },
     {
       field: 'price',
-      text: item.price !== undefined && money(item.price, item.currency),
+      text: item.price !== undefined && formatMoney(item.price, item.currency),
       usualSource: 'order',
     },
     { field: 'code', text: item.code && `code ${item.code}`, usualSource: 'label' },

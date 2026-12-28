@@ -8,7 +8,7 @@ interface Hsl {
 const MOST_REMEMBERED = 5000;
 const known = new Map<string, Hsl>();
 
-export const hsl = (hex: string): Hsl => {
+export const getHsl = (hex: string): Hsl => {
   let colour = known.get(hex);
   if (!colour) {
     if (known.size > MOST_REMEMBERED) {
@@ -21,13 +21,13 @@ export const hsl = (hex: string): Hsl => {
 };
 
 /** Red, green and blue from 0 to 255. What is no colour is grey. */
-export function channelsOf(hex: string): [number, number, number] {
+export function toRgb(hex: string): [number, number, number] {
   const value = parseInt((/^#[0-9a-f]{6}$/i.test(hex) ? hex : '#888888').slice(1), 16);
   return [value >> 16, (value >> 8) & 255, value & 255];
 }
 
 function toHsl(hex: string): Hsl {
-  const [red, green, blue] = channelsOf(hex).map(channel => channel / 255);
+  const [red, green, blue] = toRgb(hex).map(channel => channel / 255);
   const highest = Math.max(red, green, blue);
   const lowest = Math.min(red, green, blue);
   const lightness = (highest + lowest) / 2;
@@ -46,7 +46,7 @@ function toHsl(hex: string): Hsl {
 
 /** Goes with every other colour: greys, near black, near white, dark blue, sand and dark brown. */
 export const isNeutral = (hex: string) => {
-  const { h, s, l } = hsl(hex);
+  const { h, s, l } = getHsl(hex);
   return (
     s < 0.18 ||
     l < 0.16 ||

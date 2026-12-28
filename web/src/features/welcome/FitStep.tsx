@@ -71,7 +71,7 @@ interface FitStepProps {
 }
 
 export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const { settings } = state;
   /** Only then is anything marked as wrong. */
   const [wasTried, setWasTried] = useState(false);
@@ -83,7 +83,7 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
     }
     const patch = buildFitPatch(draft, settings);
     const hasChanges = Object.keys(patch).length > 0;
-    if (!hasChanges || (await act('PATCH', '/api/settings', patch, 'Saved'))) {
+    if (!hasChanges || (await submitChange('PATCH', '/api/settings', patch, 'Saved'))) {
       onSaved();
     }
   };
@@ -106,7 +106,7 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
         <Choice title="Department">
           <DepartmentControl
             value={draft.dept ?? settings.dept}
-            onChange={dept => onChange({ ...draft, dept })}
+            onChange={department => onChange({ ...draft, dept: department })}
           />
         </Choice>
         <Choice title="Units">

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { dryText } from '../../../../domain/laundry/availability.ts';
+import { getDryingText } from '../../../../domain/laundry/availability.ts';
 import type { State } from '../../../../domain/types.ts';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { findDeadlines, listRuns, type Run, sortIntoLoads } from '../laundry/loads.ts';
 import { findRunEnd } from '../laundry/run-text.ts';
 import type { CurrentSuggestion } from '../today/use-suggestion.ts';
@@ -17,5 +17,5 @@ export function useWallLaundry(state: State, { coming: plans }: CurrentSuggestio
 /** When the machine is done, or the day the cleaner is. */
 export const describeReadyTime = (run: Run, state: State) =>
   run.w.k === 'clean'
-    ? dryText(run.items, state.now, state.settings)
-    : time(findRunEnd(run, state));
+    ? getDryingText(run.items, state.now, state.settings)
+    : formatTimeOfDay(findRunEnd(run, state));

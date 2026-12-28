@@ -1,15 +1,15 @@
 // Trying each connection for real, so that Settings can say in a sentence whether it works.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { Integration } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
-import { gmailAddress, hasGmail } from '../imports/gmail.ts';
-import { type MailLogin, testMail } from '../imports/mailbox.ts';
-import { pushTest } from '../notifications/delivery.ts';
-import { temperatureAt } from '../planning/open-meteo.ts';
-import { connected, googleEvents } from '../session/google.ts';
+import { getGmailAddress, hasGmail } from '../imports/gmail.ts';
+import { checkMailbox, type MailLogin } from '../imports/mailbox.ts';
+import { sendTestMessage } from '../notifications/delivery.ts';
+import { getTemperature } from '../planning/open-meteo.ts';
+import { getGoogleEvents, isConnected } from '../session/google.ts';
 
 export const CONNECTIONS = ['mail', 'calendar', 'weather', 'push', 'ntfy'] as const;
 
@@ -20,7 +20,7 @@ const failed = (detail: string): Result => ({ state: 'error', detail });
 
 export const CONNECTION_TESTS: Record<
   (typeof CONNECTIONS)[number],
-  (dresser: Dresser) => Promise<Result>
+  (context: AppContext) => Promise<Result>
 > = {
   mail: testMailbox,
   calendar: testCalendars,
@@ -29,38 +29,38 @@ export const CONNECTION_TESTS: Record<
   ntfy: testNtfy,
 };
 
-async function testMailbox(dresser: Dresser): Promise<Result> {
-  const login = dresser.secrets.json<Omit<MailLogin, 'tls'> & { tls?: boolean }>('mail');
-  if (hasGmail(dresser)) {
+async function testMailbox(context: AppContext): Promise<Result> {
+  const login = context.secrets.json<Omit<MailLogin, 'tls'> & { tls?: boolean }>('mail');
+  if (hasGmail(context)) {
     try {
-      return on(`Reads ${(await gmailAddress(dresser)).emailAddress}.`);
+      return on(`Reads ${(await getGmailAddress(context)).emailAddress}.`);
     } catch (error) {
-      return failed((error as Fail).message);
+      return failed((error as AppError).message);
     }
   }
   if (!login) {
     return off('Connect a mailbox first.');
   }
   try {
-    await testMail({ ...login, tls: login.tls !== false });
+    await checkMailbox({ ...login, tls: login.tls !== false });
     return on(`Signed in as ${login.user}.`);
   } catch (error) {
-    return failed((error as Fail).message);
+    return failed((error as AppError).message);
   }
 }
 
-async function testCalendars(dresser: Dresser): Promise<Result> {
-  const addresses = dresser.store.settings().calendars;
-  const hasGoogleCalendar = connected(dresser, 'calendar');
+async function testCalendars(context: AppContext): Promise<Result> {
+  const addresses = context.store.getSettings().calendars;
+  const hasGoogleCalendar = isConnected(context, 'calendar');
   if (!addresses.length && !hasGoogleCalendar) {
     return off('Connect a calendar first.');
   }
   let events = 0;
   if (hasGoogleCalendar) {
     try {
-      events += (await googleEvents(dresser, Date.now(), Date.now() + 21 * DAY)).length;
+      events += (await getGoogleEvents(context, Date.now(), Date.now() + 21 * DAY)).length;
     } catch (error) {
-      return failed((error as Fail).message);
+      return failed((error as AppError).message);
     }
   }
   for (const address of addresses) {
@@ -68,7 +68,9 @@ async function testCalendars(dresser: Dresser): Promise<Result> {
       events += await countEvents(address);
     } catch (error) {
       return failed(
-        error instanceof Fail ? error.message : 'The calendar did not answer. Check the address.',
+        error instanceof AppError
+          ? error.message
+          : 'The calendar did not answer. Check the address.',
       );
     }
   }
@@ -92,32 +94,32 @@ async function countEvents(address: string): Promise<number> {
   return text.split('BEGIN:VEVENT').length - 1;
 }
 
-const notACalendar = (sentence: string) => new Fail(400, 'bad_calendar', sentence);
+const notACalendar = (sentence: string) => new AppError(400, 'bad_calendar', sentence);
 
-async function testWeather({ store }: Dresser): Promise<Result> {
-  const { place } = store.settings();
+async function testWeather({ store }: AppContext): Promise<Result> {
+  const { place } = store.getSettings();
   if (!place) {
     return off('Say where you live first.');
   }
-  const temperature = await temperatureAt(place).catch(() => undefined);
+  const temperature = await getTemperature(place).catch(() => undefined);
   return typeof temperature === 'number'
     ? on(`${Math.round(temperature)}° in ${place.name} now.`)
     : failed('The weather service did not answer. Komoda tries again by itself.');
 }
 
-async function testPush(dresser: Dresser): Promise<Result> {
+async function testPush(context: AppContext): Promise<Result> {
   try {
-    await pushTest(dresser);
+    await sendTestMessage(context);
     return on('A test alert is on its way.');
   } catch (error) {
-    return error instanceof Fail && error.status < 500
+    return error instanceof AppError && error.status < 500
       ? off(error.message)
       : failed('The alert could not be sent. Turn alerts off and on again on this device.');
   }
 }
 
-async function testNtfy({ store }: Dresser): Promise<Result> {
-  const { ntfy } = store.settings();
+async function testNtfy({ store }: AppContext): Promise<Result> {
+  const { ntfy } = store.getSettings();
   if (!ntfy) {
     return off('Add an ntfy address first.');
   }

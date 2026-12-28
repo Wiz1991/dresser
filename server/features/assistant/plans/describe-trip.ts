@@ -1,18 +1,22 @@
 // A trip as the model hears about it: only what is so, and what the rules changed.
 
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
-import { basicText } from '../../../../domain/planning/basics.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
+import { formatBasic } from '../../../../domain/planning/basics.ts';
 import type { Packing } from '../../../../domain/planning/packing.ts';
 import type { Fix } from '../../../../domain/planning/repair-trip.ts';
-import { skyKey, sweatOn, tripWashes } from '../../../../domain/planning/trip-rules.ts';
+import {
+  getSkyKey,
+  getSweatLevel,
+  getTripWashDays,
+} from '../../../../domain/planning/trip-rules.ts';
 import { listOf } from '../../../../domain/text.ts';
-import { dayKey } from '../../../../domain/time.ts';
+import { toDayKey } from '../../../../domain/time.ts';
 import type { Trip } from '../../../../domain/types.ts';
-import { short } from '../turn.ts';
+import { formatShortDate } from '../turn.ts';
 import type { SavedTrip } from './save-trip.ts';
-import { plusDays } from './trip-dates.ts';
+import { addDays } from './trip-dates.ts';
 
 const dayName = (day: number) => `day ${day + 1}`;
 
@@ -21,8 +25,8 @@ export function describeTrip({ trip, packing, fixes, state }: SavedTrip) {
   return {
     id: trip.id,
     place: trip.place,
-    from: dayKey(trip.from),
-    to: dayKey(plusDays(trip.from, trip.days - 1)),
+    from: toDayKey(trip.from),
+    to: toDayKey(addDays(trip.from, trip.days - 1)),
     days: packing.days.map(day => describeDay(trip, day)),
     ...describeWeather(trip),
     changed_by_the_rules: fixes.map(describeFix),
@@ -33,10 +37,12 @@ export function describeTrip({ trip, packing, fixes, state }: SavedTrip) {
     worn_although_not_fresh: packing.stale.map(
       ({ item, d }) => `${item.name} on ${dayName(d)}, nothing else is left`,
     ),
-    wash_on_the_way: tripWashes(trip).map(dayName),
-    wash_before_leaving: packing.wash.map(({ i: item, by }) => `${item.name} by ${short(by)}`),
+    wash_on_the_way: getTripWashDays(trip).map(dayName),
+    wash_before_leaving: packing.wash.map(
+      ({ i: item, by: deadline }) => `${item.name} by ${formatShortDate(deadline)}`,
+    ),
     hand_luggage: trip.how?.bag === 'hand',
-    also_packed: packing.basics.map(basicText),
+    also_packed: packing.basics.map(formatBasic),
     ...(trip.packed.length && { already_in_the_suitcase: alreadyPacked }),
     ...(state.items.length < 5 && {
       note: 'There are hardly any clothes in the wardrobe yet.',
@@ -44,19 +50,21 @@ export function describeTrip({ trip, packing, fixes, state }: SavedTrip) {
   };
 }
 
-function describeDay(trip: Trip, { d: day, at, occ, outfit }: Packing['days'][number]) {
+function describeDay(trip: Trip, { d: day, at, occ: occasion, outfit }: Packing['days'][number]) {
   const sky = trip.how?.sky;
-  const weather = sky?.key === skyKey(trip) ? sky.days[day] : null;
-  const sweat = sweatOn(trip, day);
+  const weather = sky?.key === getSkyKey(trip) ? sky.days[day] : null;
+  const sweat = getSweatLevel(trip, day);
   return {
     day: day + 1,
-    date: short(at),
-    what: trip.how?.what?.[day] ?? OCC[occ].label,
+    date: formatShortDate(at),
+    what: trip.how?.what?.[day] ?? OCCASION_INFO[occasion].label,
     ...(weather && {
       weather: `${weather.min} to ${weather.max} °C${weather.rain ? ', rain' : ''}`,
     }),
     ...(sweat && { sweat: sweat > 1 ? 'a lot' : 'some' }),
-    pieces: outfit ? pieces(outfit.o).map(item => item.name) : 'nothing suitable in the wardrobe',
+    pieces: outfit
+      ? getPieces(outfit.o).map(item => item.name)
+      : 'nothing suitable in the wardrobe',
   };
 }
 
@@ -88,4 +96,6 @@ function describeFix({ d: day, why, item, to: instead }: Fix) {
 
 /** Shoes, coats and accessories aside: nobody wonders about those. */
 const wornAgain = (packing: Packing) =>
-  packing.list.filter(item => packing.worn[item.id] > 1 && after(item) !== 'wardrobe');
+  packing.list.filter(
+    item => packing.worn[item.id] > 1 && getStatusAfterWearing(item) !== 'wardrobe',
+  );

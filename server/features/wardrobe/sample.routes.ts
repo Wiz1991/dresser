@@ -1,31 +1,31 @@
 // The sample wardrobe, to look around before there is one's own.
 
-import { type Day, dayOf } from '../../../domain/day/day.ts';
-import { CARE, MACHINE, sample } from '../../../domain/sample.ts';
+import { type Day, getDay } from '../../../domain/day/day.ts';
+import { CARE, createSampleWardrobe, MACHINE } from '../../../domain/sample.ts';
 import type { Item, Settings } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import type { Kinds } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
-import { machine, putMachine } from '../laundry/machine.ts';
+import { getMachine, saveMachine } from '../laundry/machine.ts';
 
 type SampleKind = 'plan' | 'trip' | 'outfit';
 
-export function addSampleRoutes(dresser: Dresser) {
-  const { app, store } = dresser;
-  const day = dayOf(store);
+export function addSampleRoutes(context: AppContext) {
+  const { app, store } = context;
+  const day = getDay(store);
 
   /** Adds what is missing and leaves everything that is there as it is, so it can be asked for again. */
   app.post('/api/sample', async () =>
     store.change(() => {
-      const { items, plans, trips, outfits, settings } = sample();
-      const hadSample = store.all('item').some(item => item.sample);
+      const { items, plans, trips, outfits, settings } = createSampleWardrobe();
+      const hadSample = store.getAll('item').some(item => item.sample);
       deleteUnkept(store);
       addItems(store, items);
       addMissing(store, 'plan', plans);
       addMissing(store, 'trip', trips);
       addMissing(store, 'outfit', outfits);
-      if (!machine(dresser)) {
-        putMachine(dresser, 'machine', { ...MACHINE, at: Date.now() });
+      if (!getMachine(context)) {
+        saveMachine(context, 'machine', { ...MACHINE, at: Date.now() });
       }
       if (!hadSample) {
         settleIn(store, day, settings);
@@ -36,9 +36,9 @@ export function addSampleRoutes(dresser: Dresser) {
   app.delete('/api/sample', async () =>
     store.change(() => {
       const deleted = new Set<string>();
-      for (const item of [...store.all('item'), ...store.unkept()]) {
+      for (const item of [...store.getAll('item'), ...store.getUntrackedItems()]) {
         if (item.sample) {
-          store.del('item', item.id);
+          store.delete('item', item.id);
           deleted.add(item.id);
         }
       }
@@ -46,26 +46,26 @@ export function addSampleRoutes(dresser: Dresser) {
         deleteSamples(store, kind);
       }
       day.forget(deleted);
-      if (machine(dresser)?.sample) {
-        putMachine(dresser, 'machine', null);
+      if (getMachine(context)?.sample) {
+        saveMachine(context, 'machine', null);
       }
-      const { homeSet, body } = store.settings();
-      const left = new Set(store.all('item').map(item => item.id));
+      const { homeSet, body } = store.getSettings();
+      const left = new Set(store.getAll('item').map(item => item.id));
       store.setSettings({
         homeSet: homeSet.filter(itemId => left.has(itemId)),
         body: ownBody(body, left),
       });
-      store.setKv('day', null);
-      store.setKv('again', null);
+      store.setValue('day', null);
+      store.setValue('again', null);
     }, 'Sample removed'),
   );
 }
 
 /** Socks and underwear that the sample had in an earlier version. */
 function deleteUnkept(store: Store) {
-  for (const item of store.unkept()) {
+  for (const item of store.getUntrackedItems()) {
     if (item.sample) {
-      store.del('item', item.id);
+      store.delete('item', item.id);
     }
   }
 }
@@ -75,9 +75,9 @@ function addItems(store: Store, items: Item[]) {
   for (const item of items) {
     const existing = store.get('item', item.id);
     if (!existing) {
-      store.put('item', item);
+      store.save('item', item);
     } else if (existing.sample && !existing.care && CARE[item.id]) {
-      store.put('item', {
+      store.save('item', {
         ...existing,
         care: item.care,
         src: { ...existing.src, care: item.src.care },
@@ -89,22 +89,22 @@ function addItems(store: Store, items: Item[]) {
 function addMissing<K extends SampleKind>(store: Store, kind: K, things: Kinds[K][]) {
   for (const thing of things) {
     if (!store.get(kind, thing.id)) {
-      store.put(kind, thing);
+      store.save(kind, thing);
     }
   }
 }
 
 function deleteSamples(store: Store, kind: SampleKind) {
-  for (const thing of store.all(kind)) {
+  for (const thing of store.getAll(kind)) {
     if (thing.id.startsWith('sample-')) {
-      store.del(kind, thing.id);
+      store.delete(kind, thing.id);
     }
   }
 }
 
 /** The settings of the sample, but never over measurements that somebody already gave. */
 function settleIn(store: Store, day: Day, settings: Partial<Settings>) {
-  const { body } = store.settings();
+  const { body } = store.getSettings();
   const { refs: _refs, ...measurements } = body;
   store.setSettings({
     ...settings,
@@ -119,7 +119,7 @@ function settleIn(store: Store, day: Day, settings: Partial<Settings>) {
 
 /** Measurements without those of the sample wardrobe, and without garments that are gone. */
 function ownBody({ refs, ...body }: Settings['body'], left: Set<string>): Settings['body'] {
-  const { refs: _refs, ...ofSample } = sample().settings.body!;
+  const { refs: _refs, ...ofSample } = createSampleWardrobe().settings.body!;
   const keptRefs = Object.fromEntries(
     Object.entries(refs ?? {}).filter(([, itemId]) => left.has(itemId)),
   );

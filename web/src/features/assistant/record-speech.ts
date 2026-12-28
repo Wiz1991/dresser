@@ -1,5 +1,5 @@
 // The server listens: the sound is recorded here and sent there.
-import { ApiFail, api } from '../../lib/api.ts';
+import { api, RequestError } from '../../lib/api.ts';
 import { getAssistant, updateAssistant } from './assistant-store.ts';
 import { CUE_TIME, openSound, playCue } from './sound.ts';
 import {
@@ -29,7 +29,7 @@ export class SpeechDetector {
   #startedAt = -1;
 
   /** `level`: loudness in dB, about -100 (nothing) to 0. */
-  hear(level: number, now: number): 'wait' | 'speech' | 'end' | 'nothing' {
+  addLevel(level: number, now: number): 'wait' | 'speech' | 'end' | 'nothing' {
     if (this.#startedAt < 0) {
       this.#startedAt = now;
       this.#lastLoudAt = now;
@@ -156,7 +156,7 @@ function recordUntilPause(sound: AudioContext, microphone: MediaStream, events: 
     if (performance.now() - startedAt < quietTime) {
       return;
     }
-    const heard = detector.hear(decibels, performance.now());
+    const heard = detector.addLevel(decibels, performance.now());
     if (heard === 'end') {
       finish();
     } else if (heard === 'nothing') {
@@ -196,7 +196,7 @@ function recordUntilPause(sound: AudioContext, microphone: MediaStream, events: 
         return;
       }
       const { message } = error as Error;
-      events.onProblem(message, error instanceof ApiFail && error.code === 'unreadable');
+      events.onProblem(message, error instanceof RequestError && error.code === 'unreadable');
     }
   };
   events.onStart(shouldCancel => {

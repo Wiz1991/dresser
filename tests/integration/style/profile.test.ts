@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { shapeOf } from '../../../domain/stylist/shape.ts';
+import { getBodyShape } from '../../../domain/stylist/shape.ts';
 import type { Look } from '../../../domain/types.ts';
 import { mostWorn } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
@@ -62,7 +62,7 @@ const questions = (what: string) => ai.calls.filter(call => call.what === what);
 const addPhoto = async (kind: 'face' | 'front') => {
   const { media, store } = dresser.server;
   const photo = await media.save(await facePhoto(), 'body');
-  store.change(() => store.put('bodyphoto', { id: photo.id, kind, at: Date.now() }));
+  store.change(() => store.save('bodyphoto', { id: photo.id, kind, at: Date.now() }));
 };
 const getAdvice = async (photos: boolean) => {
   await dresser.post('/api/style/advice', { photos });
@@ -111,7 +111,7 @@ describe('advice from photos of the person', () => {
   });
   it('goes on without a face photo that is damaged', async () => {
     const { store } = dresser.server;
-    const face = store.all('bodyphoto').find(photo => photo.kind === 'face')!;
+    const face = store.getAll('bodyphoto').find(photo => photo.kind === 'face')!;
     const read = dresser.server.media.read.bind(dresser.server.media);
     vi.spyOn(dresser.server.media, 'read').mockImplementation(async id =>
       id === face.id ? Buffer.from('damaged') : read(id),
@@ -199,7 +199,7 @@ describe('reading the photos of the person', () => {
     await read();
     await dresser.patch('/api/settings', { body: { height: 180, waist: 70 } });
 
-    expect(shapeOf((await dresser.state()).settings).build).toBe('slim');
+    expect(getBodyShape((await dresser.state()).settings).build).toBe('slim');
   });
 });
 
@@ -208,7 +208,9 @@ describe('advice about the clothes they own', () => {
     const { store, media } = dresser.server;
     const photo = await media.save(await garment('#4b4f3a'), 'cut');
     store.change(() =>
-      store.all('item').forEach(item => store.put('item', { ...item, photos: { cut: photo.id } })),
+      store
+        .getAll('item')
+        .forEach(item => store.save('item', { ...item, photos: { cut: photo.id } })),
     );
     ai.answers.style = {
       ...ADVICE,
@@ -236,11 +238,11 @@ describe('a garment picture that cannot be read', () => {
   it.each(['missing', 'damaged'])('does not shift the advice when it is %s', async how => {
     const { store, media } = dresser.server;
     const data = await garment('#4b4f3a');
-    for (const item of store.all('item')) {
+    for (const item of store.getAll('item')) {
       const photo = await media.save(data, 'cut');
-      store.change(() => store.put('item', { ...item, photos: { cut: photo.id } }));
+      store.change(() => store.save('item', { ...item, photos: { cut: photo.id } }));
     }
-    const [first, second, third] = mostWorn(store.all('item'));
+    const [first, second, third] = mostWorn(store.getAll('item'));
     const read = media.read.bind(media);
     vi.spyOn(media, 'read').mockImplementation(async id => {
       if (id !== second.photos.cut) {
@@ -268,7 +270,7 @@ describe('a garment picture that cannot be read', () => {
 
 describe('pictures of looks somebody likes', () => {
   it('become words and likes, and are not kept', async () => {
-    const files = () => dresser.server.store.all('bodyphoto').length;
+    const files = () => dresser.server.store.getAll('bodyphoto').length;
     const before = files();
 
     expect((await likePictures()).status).toBe(200);

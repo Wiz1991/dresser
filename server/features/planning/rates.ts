@@ -1,15 +1,15 @@
 // What prices are worth in the currency somebody chose. A price keeps the currency it was paid in; only what is shown is converted.
 // The rates are the reference rates of the European Central Bank, new every working day around 16:00 and without a key.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { HOUR } from '../../../domain/time.ts';
 import type { Rates } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 
 const HALF_DAY = 12 * HOUR;
 const RETRY_AFTER = 10 * 60_000;
 const ratesDown = () =>
-  new Fail(
+  new AppError(
     502,
     'rates_down',
     'The exchange rates did not come. Prices are shown as they were paid.',
@@ -17,7 +17,7 @@ const ratesDown = () =>
 /** The same for everybody on this server. */
 let latest: { rates?: Rates; triedAt: number; fetching?: Promise<Rates> } = { triedAt: 0 };
 /** For tests. */
-export const forgetRates = () => {
+export const clearRates = () => {
   latest = { triedAt: 0 };
 };
 
@@ -49,9 +49,9 @@ async function fetchRates(): Promise<Rates> {
 }
 
 /** Is there a price in another currency, and are the rates on file missing or old? */
-export function needsRates({ store }: Dresser): boolean {
-  const ownCurrency = store.settings().currency;
-  const onFile = store.kv<Rates>('rates');
+export function needsRates({ store }: AppContext): boolean {
+  const ownCurrency = store.getSettings().currency;
+  const onFile = store.getValue<Rates>('rates');
   if (onFile && Date.now() - onFile.at <= HALF_DAY) {
     return false;
   }
@@ -61,12 +61,12 @@ export function needsRates({ store }: Dresser): boolean {
   const isForeign = ({ price, currency }: { price?: number; currency?: string }) =>
     price !== undefined && !!currency && currency !== ownCurrency;
   return (
-    store.all('item').some(isForeign) ||
-    store.all('deal').some(isForeign) ||
-    store.all('watch').some(isForeign)
+    store.getAll('item').some(isForeign) ||
+    store.getAll('deal').some(isForeign) ||
+    store.getAll('watch').some(isForeign)
   );
 }
-export async function refreshRates({ store }: Dresser) {
+export async function refreshRates({ store }: AppContext) {
   if (!latest.rates || Date.now() - latest.rates.at > HALF_DAY) {
     latest.triedAt = Date.now();
     latest.fetching ??= fetchRates().finally(() => {
@@ -74,5 +74,5 @@ export async function refreshRates({ store }: Dresser) {
     });
     latest.rates = await latest.fetching;
   }
-  store.change(() => store.setKv('rates', latest.rates));
+  store.change(() => store.setValue('rates', latest.rates));
 }

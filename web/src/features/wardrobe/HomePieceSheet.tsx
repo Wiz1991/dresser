@@ -1,8 +1,8 @@
-import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot, SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { statusText } from '../../lib/words.ts';
+import { getStatusText } from '../../lib/words.ts';
 import { findHomeOutfit } from '../today/home-outfit.ts';
 import { PieceSheet } from './GarmentChoices.tsx';
 import { useHomeChoices } from './use-home-choices.ts';
@@ -15,15 +15,15 @@ interface HomePieceSheetProps {
 
 /** One piece for at home: a tap is enough. */
 export function HomePieceSheet({ current, close }: HomePieceSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { on: outing } = findHomeOutfit(state);
   const { ready, unavailable, pick, takeOff } = useHomeChoices(current, close);
   const isWornNow =
     !!current && !state.wearing && outing?.ids.includes(current.id) && !outing.did[current.id];
-  const describe = (item: Item) => statusText(item, state.settings);
+  const describe = (item: Item) => getStatusText(item, state.settings);
   return (
     <PieceSheet
-      title={current ? SLOT_NAMES[slot(current)] : 'Add'}
+      title={current ? SLOT_NAMES[getSlot(current)] : 'Add'}
       current={current}
       ready={ready}
       unavailable={unavailable}

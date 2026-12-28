@@ -6,7 +6,7 @@ import { TopBar } from '../../components/TopBar.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Tabs } from '../../components/ui/tabs.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { AddToWanted, countWanted, WantedScreen } from '../wanted/WantedScreen.tsx';
@@ -27,10 +27,10 @@ const TAB =
   'inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-[15px] whitespace-nowrap text-muted-foreground transition-colors duration-200 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-selected:text-background max-[359px]:px-2';
 
 const chooseTab = (id: string): TabName => (id === 'wanted' || id === 'outfits' ? id : 'clothes');
-const openTab = (name: string) => go(name === 'clothes' ? 'wardrobe' : `wardrobe-${name}`);
+const openTab = (name: string) => navigate(name === 'clothes' ? 'wardrobe' : `wardrobe-${name}`);
 
 function WardrobeTabs({ hasCounts }: { hasCounts: boolean }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const counts: Record<TabName, number> = {
     clothes: state.items.length,
     outfits: state.outfits.length,
@@ -50,7 +50,7 @@ function WardrobeTabs({ hasCounts }: { hasCounts: boolean }) {
 
 /** With a red dot when something that was added waits for a look. */
 function AddButton({ isWide }: { isWide: boolean }) {
-  const { drafts } = useApp().s;
+  const { drafts } = useApp().state;
   const toReview = drafts.filter(draft => draft.state !== 'working').length;
   return (
     <Button
@@ -78,7 +78,7 @@ const WantedAdd = ({ isWide }: { isWide: boolean }) => (
 
 /** `id`: the tab, or `search` for the clothes with the search field ready. */
 export function WardrobeScreen({ id }: { id: string }) {
-  const { items } = useApp().s;
+  const { items } = useApp().state;
   const [view, setView] = useState<ClothesView>(() => getKeptPlace()?.view ?? FRESH_VIEW);
   const isWide = useWide();
   const tab = chooseTab(id);

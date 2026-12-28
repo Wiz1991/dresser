@@ -1,6 +1,6 @@
 // Order emails through the Gmail API, with the permission somebody gave on Google's own page. Read-only, and only messages from the shops on their list are ever asked for.
-import type { Dresser } from '../../context.ts';
-import { connected, googleGet, leaveGoogle } from '../session/google.ts';
+import type { AppContext } from '../../context.ts';
+import { disconnectGoogle, fetchGoogle, isConnected } from '../session/google.ts';
 
 const MOST_MESSAGES = 5000;
 const AT_ONCE = 10;
@@ -8,18 +8,18 @@ const AT_ONCE = 10;
 const apiAddress = () =>
   (process.env.GMAIL_BASE_URL || 'https://gmail.googleapis.com').replace(/\/+$/, '') +
   '/gmail/v1/users/me';
-const getFromGmail = <T>(dresser: Dresser, path: string) =>
-  googleGet<T>(dresser, 'mail', apiAddress() + path);
+const getFromGmail = <T>(context: AppContext, path: string) =>
+  fetchGoogle<T>(context, 'mail', apiAddress() + path);
 
-export const hasGmail = (dresser: Dresser) => connected(dresser, 'mail');
-export const leaveGmail = (dresser: Dresser) => leaveGoogle(dresser, 'mail');
+export const hasGmail = (context: AppContext) => isConnected(context, 'mail');
+export const disconnectGmail = (context: AppContext) => disconnectGoogle(context, 'mail');
 
 /** The address of the mailbox. */
-export const gmailAddress = (dresser: Dresser) =>
-  getFromGmail<{ emailAddress: string; messagesTotal?: number }>(dresser, '/profile');
+export const getGmailAddress = (context: AppContext) =>
+  getFromGmail<{ emailAddress: string; messagesTotal?: number }>(context, '/profile');
 
 /** What to type into Gmail's own search to see the messages of these shops since a day. */
-export function gmailQuery(shops: string[], since: number) {
+export function buildGmailQuery(shops: string[], since: number) {
   const day = new Date(since);
   const senders = shops.map(shop => (/\s/.test(shop) ? `"${shop}"` : shop)).join(' OR ');
   return `from:(${senders}) after:${day.getFullYear()}/${day.getMonth() + 1}/${day.getDate()}`;
@@ -32,23 +32,23 @@ export interface GmailMessage {
   size: number;
 }
 /** The messages of these shops since a day, newest first, with what is needed to judge them. */
-export async function gmailList(
-  dresser: Dresser,
+export async function listGmailMessages(
+  context: AppContext,
   shops: string[],
   since: number,
   skip: (id: string) => boolean,
 ): Promise<GmailMessage[]> {
-  const ids = await messageIds(dresser, gmailQuery(shops, since));
+  const ids = await messageIds(context, buildGmailQuery(shops, since));
   const unread = ids.filter(id => !skip(id));
   const messages: GmailMessage[] = [];
   for (let i = 0; i < unread.length; i += AT_ONCE) {
     const some = unread.slice(i, i + AT_ONCE);
-    messages.push(...(await Promise.all(some.map(id => describeMessage(dresser, id)))));
+    messages.push(...(await Promise.all(some.map(id => describeMessage(context, id)))));
   }
   return messages;
 }
 
-async function messageIds(dresser: Dresser, query: string) {
+async function messageIds(context: AppContext, query: string) {
   const ids: string[] = [];
   let pageToken = '';
   do {
@@ -58,7 +58,7 @@ async function messageIds(dresser: Dresser, query: string) {
       ...(pageToken && { pageToken }),
     });
     const page = await getFromGmail<{ messages?: { id: string }[]; nextPageToken?: string }>(
-      dresser,
+      context,
       `/messages?${search}`,
     );
     ids.push(...(page.messages ?? []).map(message => message.id));
@@ -67,12 +67,12 @@ async function messageIds(dresser: Dresser, query: string) {
   return ids;
 }
 
-async function describeMessage(dresser: Dresser, id: string): Promise<GmailMessage> {
+async function describeMessage(context: AppContext, id: string): Promise<GmailMessage> {
   const message = await getFromGmail<{
     internalDate: string;
     sizeEstimate?: number;
     payload?: { headers?: { name: string; value: string }[] };
-  }>(dresser, `/messages/${id}?format=metadata&metadataHeaders=Subject`);
+  }>(context, `/messages/${id}?format=metadata&metadataHeaders=Subject`);
   const subject = message.payload?.headers?.find(header => /^subject$/i.test(header.name));
   return {
     id,
@@ -83,7 +83,7 @@ async function describeMessage(dresser: Dresser, id: string): Promise<GmailMessa
 }
 
 /** One message as it was sent. */
-export async function gmailRaw(dresser: Dresser, id: string) {
-  const { raw } = await getFromGmail<{ raw: string }>(dresser, `/messages/${id}?format=raw`);
+export async function getGmailMessage(context: AppContext, id: string) {
+  const { raw } = await getFromGmail<{ raw: string }>(context, `/messages/${id}?format=raw`);
   return Buffer.from(raw, 'base64url');
 }

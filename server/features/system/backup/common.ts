@@ -1,5 +1,5 @@
 // What making, checking and restoring a backup have in common.
-import { Fail } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/fail.ts';
 
 export const MB = 2 ** 20;
 export const LIMITS = {
@@ -16,7 +16,7 @@ export const README_FILE = 'README.txt';
 export const PICTURES_FOLDER = 'pictures/';
 
 export const noSpace = () =>
-  new Fail(
+  new AppError(
     507,
     'no_space',
     'There is not enough free space on the server for this backup. Nothing was changed.',

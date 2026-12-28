@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { useBusy } from '../../../lib/use-busy.ts';
 import { hasValue, listDoubts } from '../drafts/draft-doubts.ts';
-import { linkToReview, suggestName } from '../drafts/draft-words.ts';
+import { getReviewLink, suggestDraftName } from '../drafts/draft-words.ts';
 import { findTwin } from '../drafts/find-twin.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 import type { GoOnAfter } from './use-review.ts';
@@ -17,11 +17,11 @@ interface Options {
 
 /** A name nobody typed follows the type and the colour. */
 function addSuggestedName(item: Partial<Item>, change: Partial<Item>): Partial<Item> {
-  const isSuggested = !item.name || item.name === suggestName(item);
+  const isSuggested = !item.name || item.name === suggestDraftName(item);
   if (!(change.type || change.colour) || 'name' in change || !isSuggested) {
     return change;
   }
-  const name = suggestName({ ...item, ...change });
+  const name = suggestDraftName({ ...item, ...change });
   return name ? { ...change, name } : change;
 }
 
@@ -37,7 +37,7 @@ const listCheckedGuesses = (item: Partial<Item>, doubts: string[]) =>
 export function useReviewForm({ draft, drafts, goOnAfter }: Options) {
   const item = drafts.getItem(draft);
   const doubts = listDoubts(draft, item);
-  const name = item.name || suggestName(item);
+  const name = item.name || suggestDraftName(item);
   const { items: owned } = drafts.state;
   const twin = useMemo(() => findTwin(item, owned), [item, owned]);
   /** Fields that Save cannot do without. */
@@ -91,6 +91,6 @@ async function startOver(draft: Draft, item: Partial<Item>, { act, remove }: Dra
   });
   if (answer?.data) {
     await remove(draft, '');
-    location.replace(linkToReview(answer.data.id));
+    location.replace(getReviewLink(answer.data.id));
   }
 }

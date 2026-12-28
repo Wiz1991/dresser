@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
-  chosenStudioPhoto,
+  getChosenStudioPhoto,
   isStudioPhoto,
   STUDIO_POSES,
   type StudioPose,
@@ -33,10 +33,10 @@ function findMissing({ bodyPhotos }: State): string {
 
 /** The studio photo that is used, the ones to choose from, and what can be done with them. */
 function useStudioPhoto() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [pose, setPose] = useState<StudioPose>('relaxed');
   const [isBusy, run] = useBusy();
-  const chosen = chosenStudioPhoto(state.bodyPhotos);
+  const chosen = getChosenStudioPhoto(state.bodyPhotos);
   const orders = state.tryons
     .filter(isStudioPhoto)
     .sort((one, other) => other.created - one.created);
@@ -53,11 +53,13 @@ function useStudioPhoto() {
     isBusy,
     pose,
     setPose,
-    make: () => run(() => act('POST', '/api/body/studio', { pose })),
+    make: () => run(() => submitChange('POST', '/api/body/studio', { pose })),
     choose: (id: string) =>
-      run(() => act('POST', `/api/body/studio/${id}/choose`, {}, 'Used for try-ons')),
-    discard: (id: string) => run(() => act('DELETE', `/api/tryon/${id}`, undefined, 'Deleted')),
-    remove: () => run(() => act('DELETE', `/api/body/photos/${chosen?.id}`, undefined, 'Deleted')),
+      run(() => submitChange('POST', `/api/body/studio/${id}/choose`, {}, 'Used for try-ons')),
+    discard: (id: string) =>
+      run(() => submitChange('DELETE', `/api/tryon/${id}`, undefined, 'Deleted')),
+    remove: () =>
+      run(() => submitChange('DELETE', `/api/body/photos/${chosen?.id}`, undefined, 'Deleted')),
   };
 }
 

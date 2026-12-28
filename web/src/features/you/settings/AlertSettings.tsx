@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { PushState } from '../../../lib/push.ts';
-import { disablePush, enablePush, pushState } from '../../../lib/push.ts';
+import { disablePush, enablePush, getPushState } from '../../../lib/push.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { describeFault } from './describe-fault.tsx';
 import { SettingButton, SettingSelect, SettingSwitch } from './SettingControls.tsx';
@@ -12,13 +12,13 @@ import { useSaveSettings } from './use-save-settings.ts';
 
 /** Whether alerts are on in this browser. Null until it has answered. */
 function useDeviceAlerts() {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [state, setState] = useState<PushState | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   // the permission can change in the settings of the browser, so look again on the way back
   useEffect(() => {
     const look = () => {
-      pushState().then(setState, () => setState('unsupported'));
+      getPushState().then(setState, () => setState('unsupported'));
     };
     look();
     document.addEventListener('visibilitychange', look);
@@ -28,13 +28,13 @@ function useDeviceAlerts() {
   const turnOff = async () => {
     await disablePush();
     setState('off');
-    say('Alerts off');
+    showToast('Alerts off');
   };
   const turnOn = async () => {
     const reached = await enablePush();
     setState(reached);
     if (reached === 'on') {
-      await act('POST', '/api/push/test', undefined, 'Alerts on');
+      await submitChange('POST', '/api/push/test', undefined, 'Alerts on');
     }
   };
   const toggle = async () => {
@@ -45,7 +45,7 @@ function useDeviceAlerts() {
     try {
       await (state === 'on' ? turnOff() : turnOn());
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
     }
     setIsBusy(false);
   };
@@ -60,7 +60,7 @@ const HOURS = Array.from({ length: 18 }, (_, index): [string, string] => {
 
 /** `url` is the address of the server, once it is known. */
 export function AlertSettings({ url }: { url: string | null }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const save = useSaveSettings();
   const { ntfy, notifyAt, morning } = state.settings;
   return (
@@ -129,14 +129,14 @@ function describeAlerts(state: PushState, url: string | null): ReactNode {
 }
 
 function DeviceAlertsRow({ url }: { url: string | null }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { state, toggle } = useDeviceAlerts();
   return (
     <SettingRow title="This device" note={state && describeAlerts(state, url)}>
       {state === 'on' && (
         <SettingButton
           label="Send test alert"
-          onClick={() => act('POST', '/api/push/test', undefined, 'Test sent')}
+          onClick={() => submitChange('POST', '/api/push/test', undefined, 'Test sent')}
         >
           Test
         </SettingButton>

@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { receiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
+import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
 import { eml, LETTERS } from '../../fakes/imap.ts';
 import { pdf } from '../../fakes/rig.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
@@ -184,7 +184,7 @@ describe('a photo of a receipt', () => {
 
 describe('a till that prints no currency beside its prices', () => {
   it('is read with the currency of the total', () => {
-    const [shirt] = receiptLines('OXFORD SHIRT M 29,90 A\nSUMME 29,90 EUR', 'GBP');
+    const [shirt] = parseReceiptLines('OXFORD SHIRT M 29,90 A\nSUMME 29,90 EUR', 'GBP');
 
     expect(shirt).toMatchObject({
       name: 'Oxford shirt',

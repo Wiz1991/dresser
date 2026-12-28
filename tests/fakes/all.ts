@@ -52,7 +52,7 @@ export async function startAll(): Promise<{
     // the mailbox last: its letters point at the shop
     const m = await import(join(import.meta.dirname, f));
     const start = Object.entries(m).find(
-      ([k, v]) => /^start/.test(k) && typeof v === 'function',
+      ([key, value]) => /^start/.test(key) && typeof value === 'function',
     )?.[1] as undefined | ((...a: unknown[]) => Promise<any>);
     if (!start) {
       continue;
@@ -64,7 +64,7 @@ export async function startAll(): Promise<{
             Object.values(m.LETTERS),
             {
               shop: fakes
-                .find(k => k.name === 'shop')
+                .find(fake => fake.name === 'shop')
                 ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1'),
             },
           ]
@@ -90,12 +90,12 @@ export async function startAll(): Promise<{
     const p = await passage(x.url);
     const env: Record<string, string> = {};
     if (x.env) {
-      for (const [k, v] of Object.entries(x.env as Record<string, string>)) {
-        env[k] = String(v).replaceAll(x.url, p.url);
+      for (const [key, value] of Object.entries(x.env as Record<string, string>)) {
+        env[key] = String(value).replaceAll(x.url, p.url);
       }
     } else {
-      for (const k of VARS[name] ?? []) {
-        env[k] = k.endsWith('_URL') ? p.url : 'fake';
+      for (const key of VARS[name] ?? []) {
+        env[key] = key.endsWith('_URL') ? p.url : 'fake';
       }
     }
     fakes.push({
@@ -110,18 +110,18 @@ export async function startAll(): Promise<{
   }
   // a search that finds the trousers and the jumper of the shop next door, for whichever numbered lines ask for such a thing
   const at = fakes
-    .find(k => k.name === 'prices')
+    .find(fake => fake.name === 'prices')
     ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1');
   const what = { trousers: /trouser|chino|jean/i, crew: /jumper|knit|polo|crew/i };
   if (answers && at) {
     answers['finds:search'] = (c: { text: string }) => ({
       offers: c.text.split('\n').flatMap(l => {
-        const n = /^(\d+)\. /.exec(l);
-        const hit = n && Object.entries(what).find(([, r]) => r.test(l));
+        const match = /^(\d+)\. /.exec(l);
+        const hit = match && Object.entries(what).find(([, r]) => r.test(l));
         return hit
           ? [
               {
-                want: +n![1],
+                want: +match![1],
                 title: 'What the search said',
                 url: `${at}/p/${hit[0]}?utm_source=x`,
                 price: 50,
@@ -138,7 +138,7 @@ export async function startAll(): Promise<{
   }
   // the manual of a washing machine, on its maker's site
   const maker = fakes
-    .find(k => k.name === 'machine')
+    .find(fake => fake.name === 'machine')
     ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1');
   if (answers && maker) {
     Object.assign(answers, (await import('./machine.ts')).answersFor(maker));
@@ -168,16 +168,19 @@ export async function startAll(): Promise<{
   }
   return {
     fakes,
-    env: Object.assign({}, ...fakes.map(f => f.env)),
+    env: Object.assign({}, ...fakes.map(fake => fake.env)),
     close: async () => {
-      await Promise.all(fakes.map(f => f.close()));
+      await Promise.all(fakes.map(fake => fake.close()));
     },
   };
 }
 if (import.meta.main) {
   const all = await startAll();
   console.log(
-    JSON.stringify({ env: all.env, urls: Object.fromEntries(all.fakes.map(f => [f.name, f.url])) }),
+    JSON.stringify({
+      env: all.env,
+      urls: Object.fromEntries(all.fakes.map(fake => [fake.name, fake.url])),
+    }),
   );
   const stop = async () => {
     await all.close();

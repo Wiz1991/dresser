@@ -20,7 +20,7 @@ export interface Call {
   body: any;
   headers: http.IncomingHttpHeaders;
 }
-type Answer = unknown | ((c: Call) => unknown);
+type Answer = unknown | ((call: Call) => unknown);
 /** One step of a conversation: words, tools to use, or both. Return it from the answer to a `what` tag, by looking at c.results. */
 export interface Say {
   say?: string;
@@ -55,12 +55,12 @@ function clothesIn(said: string) {
 /** Sensible fixed answers by `what` tag. A tag that is not here gets an answer invented from the schema it sent. */
 const ANSWERS: Record<string, Answer> = {
   // plans like a real one: looks first, saves, then says something. It knows Lisbon, "no boots", a dinner, "delete it", and what clothesIn() reads
-  chat: (c: Call): Say => {
-    const said = c.text.split('\n').at(-1) ?? '';
+  chat: (call: Call): Say => {
+    const said = call.text.split('\n').at(-1) ?? '';
     const id = /they mean the (?:trip|event) ([\w-]+):/.exec(
-      c.text.slice(c.text.lastIndexOf('<context>')),
+      call.text.slice(call.text.lastIndexOf('<context>')),
     )?.[1];
-    const n = c.results.length;
+    const n = call.results.length;
     const day = (d: number) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv');
     if (/lisbon/i.test(said)) {
       return n === 0
@@ -271,9 +271,9 @@ function badSchema(s: any, at = 'schema'): string | null {
   if (!s || typeof s !== 'object') {
     return null;
   }
-  for (const k of BANNED) {
-    if (k in s) {
-      return `output_config.format.${at}: For '${s.type}' type, property '${k}' is not supported`;
+  for (const key of BANNED) {
+    if (key in s) {
+      return `output_config.format.${at}: For '${s.type}' type, property '${key}' is not supported`;
     }
   }
   if (s.type === 'object' && s.additionalProperties !== false) {
@@ -282,8 +282,8 @@ function badSchema(s: any, at = 'schema'): string | null {
   if (s.minItems > 1) {
     return `output_config.format.${at}: minItems`;
   }
-  for (const [k, p] of Object.entries(s.properties ?? {})) {
-    const b = badSchema(p, `${at}.${k}`);
+  for (const [key, p] of Object.entries(s.properties ?? {})) {
+    const b = badSchema(p, `${at}.${key}`);
     if (b) {
       return b;
     }
@@ -333,20 +333,20 @@ function looseSchema(s: any, at = 'schema'): string | null {
   if (!s || typeof s !== 'object') {
     return null;
   }
-  for (const k of ['oneOf', 'allOf', 'default', '$schema']) {
-    if (k in s) {
-      return `Invalid schema for response_format at ${at}: '${k}' is not permitted.`;
+  for (const key of ['oneOf', 'allOf', 'default', '$schema']) {
+    if (key in s) {
+      return `Invalid schema for response_format at ${at}: '${key}' is not permitted.`;
     }
   }
   if (
     s.type === 'object' &&
     (s.additionalProperties !== false ||
-      Object.keys(s.properties ?? {}).some(k => !(s.required ?? []).includes(k)))
+      Object.keys(s.properties ?? {}).some(key => !(s.required ?? []).includes(key)))
   ) {
     return `Invalid schema for response_format at ${at}: 'required' must name every key and 'additionalProperties' must be false.`;
   }
-  for (const [k, p] of Object.entries(s.properties ?? {})) {
-    const b = looseSchema(p, `${at}.${k}`);
+  for (const [key, p] of Object.entries(s.properties ?? {})) {
+    const b = looseSchema(p, `${at}.${key}`);
     if (b) {
       return b;
     }
@@ -423,14 +423,17 @@ function talked(from: Service, b: any): { results: Call['results']; bad: string 
     }
   }
   if (from === 'anthropic') {
-    for (const m of b.messages) {
-      const parts = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content;
-      if (m.role === 'assistant') {
-        const uses = parts.filter((p: any) => p.type === 'tool_use');
+    for (const message of b.messages) {
+      const parts =
+        typeof message.content === 'string'
+          ? [{ type: 'text', text: message.content }]
+          : message.content;
+      if (message.role === 'assistant') {
+        const uses = parts.filter((part: any) => part.type === 'tool_use');
         if (
           uses.length &&
           b.thinking &&
-          !parts.some((p: any) => p.type === 'thinking' && p.signature)
+          !parts.some((part: any) => part.type === 'thinking' && part.signature)
         ) {
           no('messages: Expected `thinking` or `redacted_thinking`, but found `tool_use`.');
         }
@@ -443,12 +446,12 @@ function talked(from: Service, b: any): { results: Call['results']; bad: string 
           open.add(p.id);
         }
       } else {
-        for (const p of parts) {
-          if (p.type === 'tool_result') {
-            got(p.tool_use_id, Array.isArray(p.content) ? text(p.content) : p.content);
+        for (const part of parts) {
+          if (part.type === 'tool_result') {
+            got(part.tool_use_id, Array.isArray(part.content) ? text(part.content) : part.content);
           }
         }
-        if (parts.some((p: any) => p.type === 'text')) {
+        if (parts.some((part: any) => part.type === 'text')) {
           fresh();
         }
       }
@@ -472,9 +475,9 @@ function talked(from: Service, b: any): { results: Call['results']; bad: string 
   }
   if (from === 'gemini') {
     let calls: string[] = [];
-    for (const c of b.contents) {
-      const uses = c.parts.filter((p: any) => p.functionCall);
-      const outs = c.parts.filter((p: any) => p.functionResponse);
+    for (const content of b.contents) {
+      const uses = content.parts.filter((part: any) => part.functionCall);
+      const outs = content.parts.filter((part: any) => part.functionResponse);
       if (uses.length) {
         if (!uses[0].thoughtSignature) {
           no(
@@ -488,32 +491,35 @@ function talked(from: Service, b: any): { results: Call['results']; bad: string 
             'Please ensure that the number of function response parts is equal to the number of function call parts of the function call turn.',
           );
         }
-        for (const p of outs) {
+        for (const out of outs) {
           results.push({
-            name: p.functionResponse.name,
+            name: out.functionResponse.name,
             output: json(
-              p.functionResponse.response?.content ??
-                p.functionResponse.response?.output ??
-                p.functionResponse.response,
+              out.functionResponse.response?.content ??
+                out.functionResponse.response?.output ??
+                out.functionResponse.response,
             ),
           });
         }
         calls = [];
-      } else if (c.role === 'user') {
+      } else if (content.role === 'user') {
         results.length = 0;
       }
     }
   }
   if (from === 'openrouter' || from === 'other') {
-    for (const m of b.messages) {
-      if (m.role === 'assistant') {
-        for (const t of m.tool_calls ?? []) {
+    for (const message of b.messages) {
+      if (message.role === 'assistant') {
+        for (const t of message.tool_calls ?? []) {
           JSON.parse(t.function.arguments);
           use(t.id, t.function.name);
         }
-      } else if (m.role === 'tool') {
-        got(m.tool_call_id, typeof m.content === 'string' ? m.content : text(m.content));
-      } else if (m.role === 'user') {
+      } else if (message.role === 'tool') {
+        got(
+          message.tool_call_id,
+          typeof message.content === 'string' ? message.content : text(message.content),
+        );
+      } else if (message.role === 'user') {
         fresh();
       }
     }
@@ -588,13 +594,13 @@ async function stream(
       }
       await e({ type: 'content_block_stop', index: i++ });
     }
-    for (const u of uses) {
+    for (const use of uses) {
       await e({
         type: 'content_block_start',
         index: i,
-        content_block: { type: 'tool_use', id: 'toolu_' + u.id, name: u.name, input: {} },
+        content_block: { type: 'tool_use', id: 'toolu_' + use.id, name: use.name, input: {} },
       });
-      for (const t of ['', ...bits(u.args)]) {
+      for (const t of ['', ...bits(use.args)]) {
         await e({
           type: 'content_block_delta',
           index: i,
@@ -686,20 +692,20 @@ async function stream(
       await e('response.output_item.done', { output_index: i++, item });
       out.push(item);
     }
-    for (const u of uses) {
+    for (const use of uses) {
       const item = {
         type: 'function_call',
-        id: 'fc_' + u.id,
-        call_id: u.id,
-        name: u.name,
-        arguments: u.args,
+        id: 'fc_' + use.id,
+        call_id: use.id,
+        name: use.name,
+        arguments: use.args,
         status: 'completed',
       };
       await e('response.output_item.added', {
         output_index: i,
         item: { ...item, arguments: '', status: 'in_progress' },
       });
-      for (const t of bits(u.args)) {
+      for (const t of bits(use.args)) {
         await e('response.function_call_arguments.delta', {
           item_id: item.id,
           output_index: i,
@@ -709,8 +715,8 @@ async function stream(
       await e('response.function_call_arguments.done', {
         item_id: item.id,
         output_index: i,
-        name: u.name,
-        arguments: u.args,
+        name: use.name,
+        arguments: use.args,
       });
       await e('response.output_item.done', { output_index: i++, item });
       out.push(item);
@@ -748,8 +754,8 @@ async function stream(
     }
     if (uses.length) {
       await e(
-        uses.map((u, j) => ({
-          functionCall: { id: u.id, name: u.name, args: JSON.parse(u.args) },
+        uses.map((use, j) => ({
+          functionCall: { id: use.id, name: use.name, args: JSON.parse(use.args) },
           ...(!j && { thoughtSignature: 'c2VhbGVk' }),
         })),
       );
@@ -1014,9 +1020,11 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
           ? (b.contents ?? []).map((c: any) => ({ role: c.role, content: c.parts }))
           : (b.messages ?? []);
     const users = turns
-      .filter(m => m.role === 'user')
-      .flatMap(m =>
-        typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content ?? []),
+      .filter(turn => turn.role === 'user')
+      .flatMap(turn =>
+        typeof turn.content === 'string'
+          ? [{ type: 'text', text: turn.content }]
+          : (turn.content ?? []),
       );
     const said = text(users);
     const system =
@@ -1024,7 +1032,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
         ? text(b.system)
         : from === 'gemini'
           ? text(b.systemInstruction?.parts)
-          : text(turns.find(m => m.role === 'system' || m.role === 'developer')?.content);
+          : text(turns.find(turn => turn.role === 'system' || turn.role === 'developer')?.content);
     const file = (p: any) => p.inlineData ?? p.inline_data;
     const mime = (p: any) => file(p)?.mimeType ?? file(p)?.mime_type ?? '';
     const web =
@@ -1045,7 +1053,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
       seen.push('refused: ' + bad);
       return err(400, 'invalid_request_error', bad);
     }
-    const c: Call = {
+    const call: Call = {
       results,
       from,
       what: String(req.headers['x-dresser-what'] ?? ''),
@@ -1053,16 +1061,17 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
       text: said,
       system,
       images: users.filter(
-        p => ['image', 'input_image', 'image_url'].includes(p.type) || /^image/.test(mime(p)),
+        user =>
+          ['image', 'input_image', 'image_url'].includes(user.type) || /^image/.test(mime(user)),
       ).length,
       pdfs: users.filter(
-        p => ['document', 'input_file', 'file'].includes(p.type) || /pdf/.test(mime(p)),
+        user => ['document', 'input_file', 'file'].includes(user.type) || /pdf/.test(mime(user)),
       ).length,
       web,
       body: b,
       headers: req.headers,
     };
-    calls.push(c);
+    calls.push(call);
     const o = odd.shift();
     if (o?.status) {
       return err(
@@ -1093,14 +1102,14 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
     if (streams) {
       const a =
         o?.text ??
-        (typeof own[c.what] === 'function'
-          ? await (own[c.what] as Function)(c)
-          : (own[c.what] ?? 'Fine.'));
+        (typeof own[call.what] === 'function'
+          ? await (own[call.what] as Function)(call)
+          : (own[call.what] ?? 'Fine.'));
       const say: Say = typeof a === 'string' ? { say: a } : a;
       return void (await stream(
         from,
         res,
-        b.model ?? c.model,
+        b.model ?? call.model,
         say,
         o?.stop ?? '',
         1000 + Math.round(JSON.stringify(b).length / 4),
@@ -1112,23 +1121,23 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
       try {
         schema = JSON.parse(
           /JSON Schema: (\{[\s\S]*\})\s*$/.exec(
-            users.map(p => p.text).find((x?: string) => x?.includes('JSON Schema: ')) ?? '',
+            users.map(user => user.text).find((x?: string) => x?.includes('JSON Schema: ')) ?? '',
           )?.[1] ?? 'null',
         );
       } catch {
         schema = null;
       }
     }
-    const mine = own[c.what];
+    const mine = own[call.what];
     const out =
       o?.text ??
       JSON.stringify(
-        typeof mine === 'function' ? await (mine as Function)(c) : (mine ?? invent(schema)),
+        typeof mine === 'function' ? await (mine as Function)(call) : (mine ?? invent(schema)),
       );
     const stop = o?.stop ?? 'end';
-    const tokens = 1000 + c.images * 1500 + Math.round(said.length / 4);
+    const tokens = 1000 + call.images * 1500 + Math.round(said.length / 4);
     const found =
-      c.web && !turns.some(m => m.role === 'assistant' || m.role === 'model')
+      call.web && !turns.some(turn => turn.role === 'assistant' || turn.role === 'model')
         ? [
             'https://shop.example/p/123456',
             ...[...out.matchAll(/https?:\/\/[^"\\\s]+/g)]
@@ -1220,7 +1229,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
           candidatesTokenCount: 200,
           totalTokenCount: tokens + 200,
         },
-        modelVersion: c.model,
+        modelVersion: call.model,
       });
     }
     if (from !== 'anthropic') {
@@ -1334,7 +1343,7 @@ if (import.meta.main) {
   const c = await startFakeAI({}, +(process.argv[2] ?? 8899));
   console.log(
     `${Object.entries(c.env)
-      .map(([k, v]) => `${k}=${v}`)
+      .map(([key, value]) => `${key}=${value}`)
       .join(' ')}\nOther: ${c.home}`,
   );
 }

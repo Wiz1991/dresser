@@ -6,8 +6,8 @@ import { Icon } from '../../../components/ui/Icon.tsx';
 import { cn } from '../../../lib/cn.ts';
 import {
   findFreeSlot,
+  getShotNumber,
   listSlots,
-  numberOf,
   type QueuedGarment,
   type QueuedPhoto,
   SHOTS,
@@ -164,7 +164,7 @@ function ShotNotes({ kind, garment }: { kind: ShotKind; garment?: QueuedGarment 
         const photo = garment.shots[slot]!;
         return (
           <div key={slot} className="grid justify-items-start gap-2">
-            {numberOf(slot) > 1 && (
+            {getShotNumber(slot) > 1 && (
               <span className="text-[13px] text-muted-foreground">{nameShot(slot)}</span>
             )}
             <PhotoVerdict photo={photo} />

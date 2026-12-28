@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evenOut, findLight } from '../../../server/features/capture/lighting.ts';
+import { evenOutLight, findLight } from '../../../server/features/capture/lighting.ts';
 
 const SIZE = 200;
 type Shade = (x: number) => number;
@@ -26,19 +26,19 @@ const lampOnTheRight: Shade = x => 0.8 + 0.4 * x;
 const even: Shade = () => 1;
 
 /** How much brighter the garment is on its right than on its left. */
-const slopeOf = (rgb: Uint8Array) =>
+const getSlope = (rgb: Uint8Array) =>
   rgb[(100 * SIZE + 145) * 3 + 2] / rgb[(100 * SIZE + 55) * 3 + 2];
 
 describe('taking a lamp out of a photo', () => {
   it('evens out a garment that is brighter towards the lamp, as its table is', () => {
     const { rgb, inside, outside } = aPhoto({ garment: lampOnTheRight, table: lampOnTheRight });
-    const before = slopeOf(rgb);
+    const before = getSlope(rgb);
 
     const light = findLight(rgb, SIZE, SIZE, inside, outside);
-    evenOut(rgb, SIZE, SIZE, light!, (x, y) => [x / SIZE, y / SIZE]);
+    evenOutLight(rgb, SIZE, SIZE, light!, (x, y) => [x / SIZE, y / SIZE]);
 
     expect(before).toBeGreaterThan(1.15);
-    expect(slopeOf(rgb)).toBeCloseTo(1, 1);
+    expect(getSlope(rgb)).toBeCloseTo(1, 1);
   });
 
   it('keeps a garment that fades by design on an evenly lit table', () => {

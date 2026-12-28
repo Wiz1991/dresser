@@ -27,7 +27,7 @@ describe('the colour a shop shows', () => {
     ['Fjord mist', 'Fjord mist', true],
     ['Olive', 'Black', false],
     ['Olive', 'Fjord mist', null],
-  ])('%s and %s', (wanted, shown, same) => {
-    expect(isSameColour(wanted, shown)).toBe(same);
+  ])('%s and %s', (requested, shown, same) => {
+    expect(isSameColour(requested, shown)).toBe(same);
   });
 });

@@ -17,7 +17,7 @@ const ADD_ROW = `h-16 w-full justify-center ${ROW_SIZE}`;
 
 /** Everybody this tablet hangs there for. The one whose wall it is has the filled row. */
 function WallPeople() {
-  const { s: state, say, refresh } = useApp();
+  const { state: state, showToast, refresh } = useApp();
   const [isBusy, setIsBusy] = useState(false);
   const people = state.wall ?? [];
   // what the one before was looking at
@@ -32,7 +32,7 @@ function WallPeople() {
       await api('POST', '/api/wall', { person });
       await refresh(); // it brings the other person, and App starts over with them
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
     }
     setIsBusy(false);
   };
@@ -64,7 +64,7 @@ interface ThisTabletProps {
 }
 
 export function ThisTablet({ close, onDarken }: ThisTabletProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const isPaired = state.role === 'tablet';

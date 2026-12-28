@@ -14,7 +14,7 @@ interface Budget {
   left: number;
 }
 
-export function* dataInScripts($: CheerioAPI): Generator<any> {
+export function* parseScriptData($: CheerioAPI): Generator<any> {
   const budget: Budget = { left: 3e7 };
   for (const script of $('script').toArray()) {
     const type = $(script).attr('type') ?? '';

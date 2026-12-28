@@ -46,32 +46,32 @@ export const SERVICES: Record<Service, Facts> = {
 const ALL = Object.keys(SERVICES) as Service[];
 const HEARING: Service[] = ['openai', 'gemini', 'openrouter', 'other'];
 
-export const env = (name: string) => process.env[name]?.trim() || undefined;
-export const keyOf = (service: Service) =>
-  service === 'other' ? undefined : env(SERVICES[service].env);
-export const withKey = () => ALL.filter(keyOf);
+export const readEnv = (name: string) => process.env[name]?.trim() || undefined;
+export const getApiKey = (service: Service) =>
+  service === 'other' ? undefined : readEnv(SERVICES[service].env);
+export const getServicesWithKey = () => ALL.filter(getApiKey);
 
 /** What each package of the AI SDK is set up with. ANTHROPIC_BASE_URL and its like are for tests. */
-export function access(service: Exclude<Service, 'other'>) {
+export function getServiceAccess(service: Exclude<Service, 'other'>) {
   const usual = SERVICES[service].address!;
-  const address = env(`${service.toUpperCase()}_BASE_URL`)?.replace(/\/+$/, '') ?? usual;
+  const address = readEnv(`${service.toUpperCase()}_BASE_URL`)?.replace(/\/+$/, '') ?? usual;
   const hasVersion = /\/v\d+\w*$/.test(address);
   return {
-    apiKey: keyOf(service),
+    apiKey: getApiKey(service),
     baseURL: hasVersion ? address : address + usual.slice(usual.lastIndexOf('/')),
   };
 }
 
 /** The server of one's own: any address that speaks like OpenAI. */
-export function own(): { url: string; key?: string } | null {
-  const url = URL.parse(env('AI_BASE_URL') ?? '');
+export function getOwnServer(): { url: string; key?: string } | null {
+  const url = URL.parse(readEnv('AI_BASE_URL') ?? '');
   if (!url || !/^https?:$/.test(url.protocol)) {
     return null;
   }
   if (url.pathname === '/') {
     url.pathname = '/v1';
   }
-  return { url: url.href.replace(/\/+$/, ''), key: env('AI_API_KEY') };
+  return { url: url.href.replace(/\/+$/, ''), key: readEnv('AI_API_KEY') };
 }
 
 /* ---------- what the environment asks for ---------- */
@@ -88,10 +88,10 @@ function whyNot(part: 'AI' | 'VOICE', name: string, model?: string): string | un
   }
   if (from !== 'other') {
     const { env } = SERVICES[from];
-    return keyOf(from) ? undefined : `${part}_PROVIDER is ${from}, but ${env} is empty.`;
+    return getApiKey(from) ? undefined : `${part}_PROVIDER is ${from}, but ${env} is empty.`;
   }
-  if (!own()) {
-    const state = env('AI_BASE_URL') ? 'not a web address' : 'empty';
+  if (!getOwnServer()) {
+    const state = readEnv('AI_BASE_URL') ? 'not a web address' : 'empty';
     return `AI_BASE_URL is ${state}, but ${part}_PROVIDER is other.`;
   }
   return model
@@ -99,7 +99,7 @@ function whyNot(part: 'AI' | 'VOICE', name: string, model?: string): string | un
     : `${part}_MODEL is empty. An address of your own needs the name of a model.`;
 }
 
-interface Wanted {
+interface ConfiguredServices {
   /** Who may answer, in this order. Empty when nobody is named. */
   named: { from: Service; model?: string }[];
   /** Why this part stays off. */
@@ -108,10 +108,10 @@ interface Wanted {
   hint?: string;
 }
 /** AI_PROVIDER, which may name several, separated by commas, and AI_MODEL, a model of the first one. What is named is all that is used, so that nothing goes to a service nobody chose. One that cannot be used is left out. */
-export function wanted(): Wanted {
-  const model = env('AI_MODEL');
+export function getConfiguredServices(): ConfiguredServices {
+  const model = readEnv('AI_MODEL');
   // an address of one's own is enough to say that it is meant
-  const text = env('AI_PROVIDER')?.toLowerCase() ?? (env('AI_BASE_URL') && 'other');
+  const text = readEnv('AI_PROVIDER')?.toLowerCase() ?? (readEnv('AI_BASE_URL') && 'other');
   if (!text) {
     const hint = 'AI_MODEL is ignored, because AI_PROVIDER does not say whose model it is.';
     return { named: [], hint: model && hint };
@@ -130,9 +130,9 @@ export function wanted(): Wanted {
 }
 
 /** Who turns speech into words: VOICE_PROVIDER and VOICE_MODEL, else the service for text when it can hear as well, else the first key in order. */
-export function voice(): { from?: Service; model?: string; bad?: string } {
-  const name = env('VOICE_PROVIDER')?.toLowerCase();
-  const model = env('VOICE_MODEL');
+export function getVoiceService(): { from?: Service; model?: string; bad?: string } {
+  const name = readEnv('VOICE_PROVIDER')?.toLowerCase();
+  const model = readEnv('VOICE_MODEL');
   if (name === 'off' || name === 'none') {
     return {};
   }
@@ -140,8 +140,8 @@ export function voice(): { from?: Service; model?: string; bad?: string } {
   if (bad) {
     return { bad };
   }
-  const able = withKey().filter(service => SERVICES[service].hears);
-  const forText = wanted().named[0]?.from;
+  const able = getServicesWithKey().filter(service => SERVICES[service].hears);
+  const forText = getConfiguredServices().named[0]?.from;
   const from = name ? serviceNamed(name) : (able.find(one => one === forText) ?? able[0]);
   return from ? { from, model: model ?? SERVICES[from].hears } : {};
 }

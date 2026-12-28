@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
-import { minutesText } from '../../../../domain/laundry/wash-words.ts';
+import { formatMinutes } from '../../../../domain/laundry/wash-words.ts';
 import type { Machine, Programme } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { QUIET_BUTTON } from './machine-styles.ts';
 import { describeProgramme, getMachineUrl, type Which } from './machine-text.ts';
-import { linkToManual } from './manual-link.ts';
+import { getManualLink } from './manual-link.ts';
 
 interface ProgrammeListProps {
   of: Which;
@@ -19,7 +19,7 @@ interface ProgrammeListProps {
 
 /** Every programme of the machine or the dryer, by what it does. */
 export function ProgrammeList({ of, machine, onEdit, onAddManual }: ProgrammeListProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const listByUse = (...uses: Programme['use'][]) =>
     machine.programmes.filter(({ use }) => uses.includes(use));
   const washing = listByUse('wash', 'washdry');
@@ -30,7 +30,7 @@ export function ProgrammeList({ of, machine, onEdit, onAddManual }: ProgrammeLis
     const programmes = machine.programmes.map(programme =>
       programme.id === id ? { ...programme, unsure: [] } : programme,
     );
-    return act('PATCH', getMachineUrl(of), { programmes }, 'Saved');
+    return submitChange('PATCH', getMachineUrl(of), { programmes }, 'Saved');
   };
   const renderRows = (programmes: Programme[]) =>
     programmes.map(programme => (
@@ -84,8 +84,8 @@ export function ProgrammeList({ of, machine, onEdit, onAddManual }: ProgrammeLis
 }
 
 function ManualLink({ of, machine, onAdd }: { of: Which; machine: Machine; onAdd: () => void }) {
-  const { s: state } = useApp();
-  const manual = linkToManual(machine, undefined, of);
+  const { state: state } = useApp();
+  const manual = getManualLink(machine, undefined, of);
   if (manual) {
     return (
       <Button
@@ -100,7 +100,7 @@ function ManualLink({ of, machine, onAdd }: { of: Which; machine: Machine; onAdd
     );
   }
   // photos of a manual are read and not kept: nothing to open, and nothing to add
-  if (machine.manual || !able(state, 'read')) {
+  if (machine.manual || !hasAbility(state, 'read')) {
     return null;
   }
   return (
@@ -170,7 +170,7 @@ function ProgrammeRow({
             {describeProgramme(programme)}
           </span>
         </span>
-        {programme.minutes && <span className="shrink-0">{minutesText(programme.minutes)}</span>}
+        {programme.minutes && <span className="shrink-0">{formatMinutes(programme.minutes)}</span>}
       </button>
       {programme.unsure.length > 0 && (
         <span className="flex gap-2 max-sm:pb-1.5">

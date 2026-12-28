@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { cap, shortName } from '../../../../domain/clothes/names.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { capitalise, getShortName } from '../../../../domain/clothes/names.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
-import { tripWashes } from '../../../../domain/planning/trip-rules.ts';
-import { pack } from '../../../../domain/planning/trips.ts';
+import { getTripWashDays } from '../../../../domain/planning/trip-rules.ts';
+import { planTripOutfits } from '../../../../domain/planning/trips.ts';
 import { DAY } from '../../../../domain/time.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { n as count, date } from '../../lib/words.ts';
+import { formatCount as count, formatFullDate } from '../../lib/words.ts';
 import { GarmentStrip } from '../planning/GarmentStrip.tsx';
 import { describeWashBy, formatDateSpan } from '../planning/plan-words.ts';
 import { TripDayWeather } from '../planning/TripDayWeather.tsx';
@@ -20,7 +20,9 @@ const DAYS_SHOWN = 7;
 
 /** "8° to 14° · Hand luggage · Washing on Thu". */
 function describeTrip(trip: Trip) {
-  const washDays = tripWashes(trip).map(day => date(trip.from + day * DAY).split(' ')[0]);
+  const washDays = getTripWashDays(trip).map(
+    day => formatFullDate(trip.from + day * DAY).split(' ')[0],
+  );
   return [
     describeTripWeather(trip),
     trip.how?.bag === 'hand' && 'Hand luggage',
@@ -31,9 +33,9 @@ function describeTrip(trip: Trip) {
 }
 
 export function TripCard({ id }: { id: string }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const trip = state.trips.find(other => other.id === id);
-  const packing = useMemo(() => trip && pack(state, trip), [state, trip]);
+  const packing = useMemo(() => trip && planTripOutfits(state, trip), [state, trip]);
   if (!trip || !packing) {
     return null;
   }
@@ -63,11 +65,11 @@ function TripDays({ trip, days }: { trip: Trip; days: TripDay[] }) {
           <li key={day.d} className="grid gap-2 px-4 py-3">
             <span className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0">
-                <LabelledNote label={date(day.at)}>{nameTripDay(trip, day)}</LabelledNote>
+                <LabelledNote label={formatFullDate(day.at)}>{nameTripDay(trip, day)}</LabelledNote>
               </span>
               <TripDayWeather trip={trip} day={day.d} />
             </span>
-            {day.outfit ? <GarmentStrip items={pieces(day.outfit.o)} isRow /> : <NoOutfit />}
+            {day.outfit ? <GarmentStrip items={getPieces(day.outfit.o)} isRow /> : <NoOutfit />}
           </li>
         ))}
       </ul>
@@ -86,14 +88,16 @@ function TripDays({ trip, days }: { trip: Trip; days: TripDay[] }) {
 }
 
 /** What is worn more than once, what is not fresh, and what has to be washed before. */
-function PackingNotes({ packing }: { packing: ReturnType<typeof pack> }) {
-  const { list, worn, stale, wash, by } = packing;
-  const wornAgain = list.filter(item => worn[item.id] > 1 && after(item) !== 'wardrobe');
+function PackingNotes({ packing }: { packing: ReturnType<typeof planTripOutfits> }) {
+  const { list, worn, stale, wash, by: deadline } = packing;
+  const wornAgain = list.filter(
+    item => worn[item.id] > 1 && getStatusAfterWearing(item) !== 'wardrobe',
+  );
   const notFresh = [...new Set(stale.map(({ item }) => item))];
   if (!wornAgain.length && !notFresh.length && !wash.length) {
     return null;
   }
-  const describeWorn = (item: Item) => `${shortName(item)} ${count(worn[item.id], 'day')}`;
+  const describeWorn = (item: Item) => `${getShortName(item)} ${count(worn[item.id], 'day')}`;
   return (
     <div className="grid gap-1 border-t px-4 py-3 text-[13px]">
       {wornAgain.length > 0 && (
@@ -102,12 +106,12 @@ function PackingNotes({ packing }: { packing: ReturnType<typeof pack> }) {
         </p>
       )}
       {notFresh.length > 0 && (
-        <p className="text-warn">Not fresh: {notFresh.map(shortName).join(', ')}</p>
+        <p className="text-warn">Not fresh: {notFresh.map(getShortName).join(', ')}</p>
       )}
       {wash.length > 0 && (
         <p>
-          <LabelledNote label={cap(describeWashBy(wash[0].i, by!))}>
-            {wash.map(({ i: item }) => shortName(item)).join(', ')}
+          <LabelledNote label={capitalise(describeWashBy(wash[0].i, deadline!))}>
+            {wash.map(({ i: item }) => getShortName(item)).join(', ')}
           </LabelledNote>
         </p>
       )}

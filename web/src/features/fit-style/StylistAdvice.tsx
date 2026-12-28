@@ -8,9 +8,9 @@ import { Button } from '../../components/ui/button.tsx';
 import { ToggleRow } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo, date as formatDate } from '../../lib/words.ts';
+import { hasAbility as canDo, formatFullDate as formatDate } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 interface AdvisedPiece {
@@ -26,7 +26,7 @@ const listAdvisedPieces = ({ advice, items }: State): AdvisedPiece[] =>
   });
 
 export function StylistAdvice() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const { advice } = state;
   const canAsk = canDo(state, 'read');
   const isBusy = state.notices.some(notice => notice.key === 'style:running');
@@ -48,7 +48,7 @@ export function StylistAdvice() {
             variant="outline"
             size="sm"
             disabled={isBusy || (sendsPhotos && !service)}
-            onClick={() => act('POST', '/api/style/advice', { photos: sendsPhotos })}
+            onClick={() => submitChange('POST', '/api/style/advice', { photos: sendsPhotos })}
           >
             <AskText isBusy={isBusy}>{advice ? 'Update' : 'Get advice'}</AskText>
           </Button>
@@ -92,7 +92,7 @@ function PieceList({ title, pieces }: { title: string; pieces: AdvisedPiece[] })
         {pieces.map(({ item, text }) => (
           <li key={item.id}>
             <a
-              href={linkToGarment(item)}
+              href={getGarmentLink(item)}
               className="flex items-center gap-3 py-2 text-sm no-underline"
             >
               <span className="h-14 w-11 shrink-0 bg-tile p-0.5 has-[.photo]:p-0">

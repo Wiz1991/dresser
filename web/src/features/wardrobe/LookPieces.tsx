@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Item } from '../../../../domain/types.ts';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { sortCoatDown } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';
 
@@ -33,7 +33,7 @@ function LookPiece({ item, note, isFaded, hasNoteBelow, onSwap }: LookPieceProps
   );
   if (!onSwap) {
     return (
-      <a href={linkToGarment(item)} className={ROW}>
+      <a href={getGarmentLink(item)} className={ROW}>
         {content}
       </a>
     );

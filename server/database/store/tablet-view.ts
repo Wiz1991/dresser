@@ -1,5 +1,5 @@
 // What a tablet on the wall gets to see. Anybody in the room can pick it up, so it gets no more than its screen needs.
-import { dressAge, person } from '../../../domain/stylist/person.ts';
+import { getDressAge, getPerson } from '../../../domain/stylist/person.ts';
 import type { Item, Look, Notice, Settings } from '../../../domain/types.ts';
 
 /** The pictures of a garment that the screen on the wall shows. */
@@ -9,7 +9,7 @@ const AGE_BANDS = [16, 21, 27, 31, 33];
 const WALL_NOTICES: Notice['kind'][] = ['wash', 'plan', 'trip'];
 
 /** How a garment looks, wears and washes. Not what it cost, where it came from or what was noted. */
-export const itemForTablet = (item: Item): Item => ({
+export const toTabletItem = (item: Item): Item => ({
   ...without(item, ['price', 'currency', 'store', 'url', 'code', 'bought', 'notes', 'calls']),
   src: {},
   photos: Object.fromEntries(
@@ -21,7 +21,7 @@ export const itemForTablet = (item: Item): Item => ({
 
 export const isNoticeForTablet = (notice: Notice) => WALL_NOTICES.includes(notice.kind);
 
-export const settingsForTablet = (settings: Settings, items: Item[]): Settings => ({
+export const toTabletSettings = (settings: Settings, items: Item[]): Settings => ({
   ...settings,
   calendars: [],
   body: {},
@@ -35,8 +35,8 @@ export const settingsForTablet = (settings: Settings, items: Item[]): Settings =
 
 /** The conclusions of the stylist without what they were drawn from. */
 function lookForTablet(items: Item[], settings: Settings): Look {
-  const wearer = person(items, settings);
-  const age = dressAge(wearer);
+  const wearer = getPerson(items, settings);
+  const age = getDressAge(wearer);
   return {
     ...without(settings.look, ['note', 'born', 'src', 'seems', 'build', 'liked', 'board']),
     derived: { shape: wearer.shape, ...(age && { age: ageBand(age) }) },

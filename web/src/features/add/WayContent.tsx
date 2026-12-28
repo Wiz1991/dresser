@@ -6,7 +6,7 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Textarea } from '../../components/ui/input.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
 import { useIsPhone } from '../../lib/use-is-phone.ts';
@@ -39,13 +39,13 @@ function ReceiptWay({ drafts }: { drafts: Draft[] }) {
 }
 
 function ReceiptForm() {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const isPhone = useIsPhone();
   const { files, text } = usePapers();
   const [isSending, run] = useBusy();
   const isEmpty = !files.length && !text.trim();
   const send = async () => {
-    if (await run(() => act('POST', '/api/receipts', createForm(files, text.trim())))) {
+    if (await run(() => submitChange('POST', '/api/receipts', createForm(files, text.trim())))) {
       changePapers({ files: [], text: '' });
     }
   };
@@ -196,7 +196,7 @@ function PhotoHeader({ garment, isInPanel, isAtHome, isPhone, take }: PhotoHeade
             variant="outline"
             onClick={() => {
               finish();
-              go('add');
+              navigate('add');
             }}
           >
             Done

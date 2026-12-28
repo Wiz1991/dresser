@@ -22,15 +22,15 @@ const FREQUENCIES: [Settings['mailEvery'], string][] = [
 
 /** What is read in the order emails. */
 export function GmailSheet({ close }: { close: () => void }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const save = useSaveSettings();
   const findPastOrders = async () => {
-    if (await act('POST', '/api/mail/scan', { months: 24 }, 'Searching')) {
+    if (await submitChange('POST', '/api/mail/scan', { months: 24 }, 'Searching')) {
       close();
     }
   };
   const disconnect = async () => {
-    if (await act('DELETE', '/api/google/mail', undefined, 'Gmail disconnected')) {
+    if (await submitChange('DELETE', '/api/google/mail', undefined, 'Gmail disconnected')) {
       close();
     }
   };
@@ -63,7 +63,7 @@ export function GmailSheet({ close }: { close: () => void }) {
 }
 
 function MailShops() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const save = useSaveSettings();
   const [shops, changeShops] = useList(state.settings.mailShops, (mailShops, message) =>
     save({ mailShops }, message),

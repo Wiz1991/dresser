@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
-import { type ApiFail, api } from '../../lib/api.ts';
+import { api, type RequestError } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { prepareUpload } from '../../lib/photo/files.ts';
@@ -74,7 +74,7 @@ interface DoubtfulPhoto {
 }
 
 function useAddPhoto() {
-  const { say, refresh } = useApp();
+  const { showToast, refresh } = useApp();
   const [sending, setSending] = useState<Kind | null>(null);
   const [doubt, setDoubt] = useState<DoubtfulPhoto | null>(null);
   const add = async (kind: Kind, file: File, isAccepted = false) => {
@@ -83,13 +83,13 @@ function useAddPhoto() {
     try {
       await saveBodyPhoto(kind, file, isAccepted);
       await refresh();
-      say('Added');
+      showToast('Added');
     } catch (error) {
-      const failure = error as ApiFail;
+      const failure = error as RequestError;
       if (failure.code === 'photo_check') {
         setDoubt({ kind, file, reason: failure.message });
       } else {
-        say(failure.message, { bad: true });
+        showToast(failure.message, { bad: true });
       }
     }
     setSending(null);
@@ -174,12 +174,13 @@ interface PhotoBoxProps {
 }
 
 function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const photo = findLatestPhoto(state.bodyPhotos, kind);
   const name = PHOTO_NAMES[kind];
-  const remove = (id: string) => act('DELETE', `/api/body/photos/${id}`, undefined, 'Deleted');
+  const remove = (id: string) =>
+    submitChange('DELETE', `/api/body/photos/${id}`, undefined, 'Deleted');
   const box = (
     <button
       type="button"

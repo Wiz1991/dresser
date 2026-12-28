@@ -1,6 +1,6 @@
 // A wash that runs, or dries: when it is ready, and what to do then.
 
-import { stainOf } from '../../../../domain/laundry/stains.ts';
+import { getStain } from '../../../../domain/laundry/stains.ts';
 import type { State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -86,7 +86,7 @@ function RunButtons({ run, onEmptied, onDone }: Omit<RunDetailsProps, 'state'>) 
 function RunPieces({ run }: { run: Run }) {
   const { putAway } = useLaundryActions();
   const { w: wash, items } = run;
-  const stained = items.filter(stainOf).map(item => item.id);
+  const stained = items.filter(getStain).map(item => item.id);
   // it is washed already: how hot no longer matters, and once it dries only a stain is left to look at
   const tips = run.k === 'washing' ? wash.tips : [{ text: 'Check the stain', ids: stained }];
   const prepared = { ...wash, tips, because: undefined };

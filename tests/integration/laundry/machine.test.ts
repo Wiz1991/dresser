@@ -1,16 +1,16 @@
 // The washing machine: from its model to the instructions, by search, by a file, by photos or by hand.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { where } from '../../../domain/laundry/availability.ts';
-import { settingText } from '../../../domain/laundry/wash-words.ts';
-import { washes } from '../../../domain/laundry/washes.ts';
+import { getLocation } from '../../../domain/laundry/availability.ts';
+import { formatSetting } from '../../../domain/laundry/wash-words.ts';
+import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { manualPdf, PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import {
+  getProgramme,
   type MachineServices,
   machineNow,
   machineWhenRead,
-  programmeOf,
   startMachineServices,
   WX_840,
 } from '../../fixtures/machine.ts';
@@ -106,14 +106,14 @@ describe('From the model to the instructions', () => {
     await dresser.post('/api/sample');
     const { items } = await dresser.state();
 
-    const loads = washes(
+    const loads = sortIntoWashes(
       items.map(garment => ({ ...garment, status: 'basket' as const })),
       machine,
     );
 
     expect(loads.filter(load => load.set).length).toBeGreaterThan(2);
     const wool = loads.find(load => load.k === 'wool')!;
-    expect(settingText(wool)).toBe('Wool · 30° · 800 rpm · 40 min');
+    expect(formatSetting(wool)).toBe('Wool · 30° · 800 rpm · 40 min');
   });
 
   it('takes brand and model from a photo of the plate, and saves nothing yet', async () => {
@@ -232,8 +232,8 @@ describe('A manual that is sent', () => {
     });
     expect(services.ai.calls.at(-1)!.images).toBe(2);
     const database = dresser.server.store.db.$client;
-    const kept = database.prepare("select count(*) n from media where kind='manual'").get();
-    expect(kept).toEqual({ n: 0 });
+    const stored = database.prepare("select count(*) n from media where kind='manual'").get();
+    expect(stored).toEqual({ n: 0 });
   });
 });
 
@@ -247,10 +247,10 @@ describe('Corrections', () => {
     );
 
     const { body } = await change(corrected);
-    expect(programmeOf(await machineNow(dresser), 'Wool').spin).toBe(400);
+    expect(getProgramme(await machineNow(dresser), 'Wool').spin).toBe(400);
 
     await dresser.post(`/api/undo/${body.undo}`);
-    expect(programmeOf(await machineNow(dresser), 'Wool').spin).toBe(800);
+    expect(getProgramme(await machineNow(dresser), 'Wool').spin).toBe(800);
   });
 
   it('stay when the manual is read again', async () => {
@@ -260,7 +260,7 @@ describe('Corrections', () => {
 
     await dresser.post('/api/machine/manual', { url: services.manualUrl });
 
-    expect(programmeOf(await whenRead(), 'My favourite')).toBeTruthy();
+    expect(getProgramme(await whenRead(), 'My favourite')).toBeTruthy();
   });
 
   it('are all there is without a key: the machine is saved and filled in by hand', async () => {
@@ -288,5 +288,5 @@ it('The time of the programme is the time in the machine', async () => {
 
   await dresser.post('/api/laundry/start', { ids: [id], minutes: 45, minutesAgo: 50 });
 
-  expect(where(await dresser.item(id)).k).toBe('drying');
+  expect(getLocation(await dresser.item(id)).k).toBe('drying');
 });

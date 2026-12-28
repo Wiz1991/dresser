@@ -6,10 +6,10 @@ import Database from 'better-sqlite3';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { dataDir, MIGRATIONS_DIR } from '../paths.ts';
+import { getDataDir, MIGRATIONS_DIR } from '../paths.ts';
 import * as schema from './schema/index.ts';
 
-export const DATA = dataDir();
+export const DATA = getDataDir();
 export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 const settle = (d: Database.Database) => {
   d.pragma('journal_mode = WAL');

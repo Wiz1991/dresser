@@ -19,7 +19,7 @@ import { FindMachine } from './FindMachine.tsx';
 import { MachineSection, type MachineSectionProps } from './MachineSection.tsx';
 import { ManualForm } from './ManualForm.tsx';
 import { getMachineUrl, MACHINE_NAMES, type Which } from './machine-text.ts';
-import { linkToManual } from './manual-link.ts';
+import { getManualLink } from './manual-link.ts';
 import {
   ActionField,
   DrynessField,
@@ -49,7 +49,7 @@ function ProgrammeEditor({ of, machine, programme, close }: ProgrammeEditorProps
   const change = (part: Partial<Programme>) => setDraft({ ...draft, ...part });
   const field = { draft, change };
   const page = programme?.page;
-  const manual = page ? linkToManual(machine, page, of) : undefined;
+  const manual = page ? getManualLink(machine, page, of) : undefined;
   const isWash = canWash(draft);
   return (
     <Sheet
@@ -96,9 +96,9 @@ function ProgrammeEditor({ of, machine, programme, close }: ProgrammeEditorProps
 
 /** The programmes of a machine are saved as a whole. */
 function useSaveProgramme({ of, machine, programme }: Omit<ProgrammeEditorProps, 'close'>) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const send = (programmes: Programme[], word: string) =>
-    act('PATCH', getMachineUrl(of), { programmes }, word);
+    submitChange('PATCH', getMachineUrl(of), { programmes }, word);
   const save = (draft: Programme) => {
     const finished = finishProgramme(draft);
     const programmes = programme
@@ -116,7 +116,7 @@ function useSaveProgramme({ of, machine, programme }: Omit<ProgrammeEditorProps,
 
 /** Whether clothes may be tumble dried, and in what: the washing machine itself, or a dryer beside it. */
 function DryerSection({ onOpen }: Pick<MachineSectionProps, 'onOpen'>) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const isBuiltIn = !!state.machine?.programmes.some(programme => programme.use === 'dry');
   const isUsed = state.settings.dryer;
@@ -130,7 +130,7 @@ function DryerSection({ onOpen }: Pick<MachineSectionProps, 'onOpen'>) {
           <span className="sr-only">{MACHINE_NAMES.dryer}</span>
           <Switch
             checked={isUsed}
-            onCheckedChange={dryer => act('PATCH', '/api/settings', { dryer }, 'Saved')}
+            onCheckedChange={dryer => submitChange('PATCH', '/api/settings', { dryer }, 'Saved')}
           />
         </label>
       </div>
@@ -158,9 +158,9 @@ const nameDay = (day: number, weekday: 'short' | 'long') =>
   new Date(2026, 0, 4 + day).toLocaleDateString('en-GB', { weekday });
 
 function WashDays() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [days, setDays] = useList(state.settings.washDays, washDays =>
-    act('PATCH', '/api/settings', { washDays }, 'Saved'),
+    submitChange('PATCH', '/api/settings', { washDays }, 'Saved'),
   );
   const toggle = (day: number) =>
     setDays(list => (list.includes(day) ? list.filter(other => other !== day) : [...list, day]));
@@ -203,7 +203,7 @@ function useScrollToDryer(of?: Which) {
 }
 
 export function MachineScreen({ of }: { of?: Which }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isWide = useWide();
   const [open, setOpen] = useState<OpenSheet | null>(null);
   useScrollToDryer(of);
@@ -257,7 +257,7 @@ function MachineSheet({
   open: OpenSheet;
   setOpen: (open: OpenSheet | null) => void;
 }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { of } = open;
   const machine = state[of];
   const close = () => setOpen(null);

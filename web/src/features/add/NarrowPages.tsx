@@ -5,7 +5,7 @@ import { TopBar } from '../../components/TopBar.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { Arriving } from './Arriving.tsx';
 import { PHOTOS, type Way } from './add-ways.ts';
 import { BackLink } from './BackLink.tsx';
@@ -26,7 +26,7 @@ export function AddHome({ drafts }: { drafts: Drafts }) {
   const wasIdle = useRef(isIdle);
   useEffect(() => {
     if (wasIdle.current && open) {
-      go('add-photos');
+      navigate('add-photos');
     }
     wasIdle.current = isIdle;
   }, [isIdle, !!open]);

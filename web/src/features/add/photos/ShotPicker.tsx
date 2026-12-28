@@ -1,7 +1,7 @@
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { cn } from '../../../lib/cn.ts';
 import {
-  kindOf,
+  getShotKind,
   listSlots,
   type QueuedGarment,
   type QueuedPhoto,
@@ -72,7 +72,10 @@ function ShotButton({ slot, photo, isMissing, isSelected, onClick }: ShotButtonP
         {photo?.url ? (
           <img src={photo.url} alt="" className="size-full object-cover" />
         ) : (
-          <ShotOutline kind={kindOf(slot)} className={cn('size-12', isMissing && 'opacity-30')} />
+          <ShotOutline
+            kind={getShotKind(slot)}
+            className={cn('size-12', isMissing && 'opacity-30')}
+          />
         )}
         {photo && photo.state !== 'checking' && <PhotoMark isBad={needsDecision(photo)} />}
       </span>

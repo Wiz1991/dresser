@@ -2,8 +2,8 @@
 
 import { basename } from 'node:path';
 import { DAY } from '../../../../domain/time.ts';
-import type { Dresser } from '../../../context.ts';
-import { id } from '../../../database/store/id.ts';
+import type { AppContext } from '../../../context.ts';
+import { createId } from '../../../database/store/id.ts';
 
 export interface Upload {
   name: string;
@@ -11,44 +11,44 @@ export interface Upload {
   path: string;
   type: 'pdf' | 'mail';
 }
-const inboxPath = (dresser: Dresser, upload: Pick<Upload, 'path'>) =>
-  dresser.media.file('inbox/' + basename(upload.path));
+const inboxPath = (context: AppContext, upload: Pick<Upload, 'path'>) =>
+  context.media.getFileKey('inbox/' + basename(upload.path));
 
-export async function keepUpload(
-  dresser: Dresser,
+export async function saveUpload(
+  context: AppContext,
   data: Buffer,
   name: string,
   type: Upload['type'],
 ): Promise<Upload> {
-  const upload = { name, path: id('f') + (type === 'pdf' ? '.pdf' : '.eml'), type };
-  await dresser.media.files.put(inboxPath(dresser, upload), data);
+  const upload = { name, path: createId('f') + (type === 'pdf' ? '.pdf' : '.eml'), type };
+  await context.media.files.put(inboxPath(context, upload), data);
   return upload;
 }
 
-export const readUpload = (dresser: Dresser, upload: Upload) =>
-  dresser.media.files.get(inboxPath(dresser, upload));
+export const readUpload = (context: AppContext, upload: Upload) =>
+  context.media.files.get(inboxPath(context, upload));
 
-export const forgetUploads = (dresser: Dresser, uploads: Upload[] = []) =>
-  dresser.media.files.remove(uploads.map(upload => inboxPath(dresser, upload)));
+export const deleteUploads = (context: AppContext, uploads: Upload[] = []) =>
+  context.media.files.remove(uploads.map(upload => inboxPath(context, upload)));
 
 /** Shop, receipt and cut-out pictures that no draft, garment, deal or undo step points to any more. */
-export async function tidyMedia(dresser: Dresser, now = Date.now()) {
-  const old = dresser.media.old(now - DAY, ['shop', 'receipt', 'cut']);
+export async function deleteUnusedMedia(context: AppContext, now = Date.now()) {
+  const old = context.media.getOldRows(now - DAY, ['shop', 'receipt', 'cut']);
   if (!old.length) {
     return;
   }
-  const used = dresser.store.mentions([], now);
+  const used = context.store.getPictureReferences([], now);
   for (const mediaId of old) {
     if (!used.includes(mediaId)) {
-      await dresser.media.remove(mediaId);
+      await context.media.remove(mediaId);
     }
   }
 }
 
 /** Uploads whose job was taken back. A job that still wants one gives up after a day. */
-export async function tidyInbox(dresser: Dresser, now = Date.now()) {
-  const { files } = dresser.media;
-  const all = await files.list(dresser.media.file('inbox/'));
+export async function deleteOldUploads(context: AppContext, now = Date.now()) {
+  const { files } = context.media;
+  const all = await files.list(context.media.getFileKey('inbox/'));
   const late = all.filter(one => one.at < now - 2 * DAY).map(one => one.key);
   if (late.length) {
     await files.remove(late);

@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Trip } from '../../../domain/types.ts';
-import { tripWeather } from '../../../server/features/planning/trip-temperature.ts';
+import { getTripWeather } from '../../../server/features/planning/trip-temperature.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -159,7 +159,7 @@ describe('the weather of a trip', () => {
   });
 
   it('keeps following the forecast when a trip is saved with the numbers that were looked up', async () => {
-    const found = await tripWeather(null, 52.52, 13.41, december(27, 8), 2);
+    const found = await getTripWeather(null, 52.52, 13.41, december(27, 8), 2);
     await addTrip({
       place: 'Berlin',
       lat: 52.52,

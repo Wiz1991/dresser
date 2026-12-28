@@ -1,9 +1,9 @@
 // What went back to a shop or was cancelled: drafts get a note, things already in the wardrobe get a notice, and orders read later skip those lines.
 import { DAY } from '../../../domain/time.ts';
-import type { Dresser } from '../../context.ts';
-import { notify } from '../notifications/notifications.ts';
-import { changeDraft } from './intake/drafts.ts';
-import { lineKey, matching } from './intake/order-drafts.ts';
+import type { AppContext } from '../../context.ts';
+import { addNotice } from '../notifications/notifications.ts';
+import { updateDraft } from './intake/drafts.ts';
+import { findMatchingItems, getLineKey } from './intake/order-drafts.ts';
 import { type Line, type Order } from './order-types.ts';
 
 const MOST_ORDERS_KEPT = 400;
@@ -16,28 +16,28 @@ interface OrderSentBack {
 }
 type SentBackByOrder = Record<string, OrderSentBack>;
 
-export const whatWentBack = (dresser: Dresser, orderId: string): OrderSentBack | undefined =>
-  dresser.store.kv<SentBackByOrder>('mail:back')?.[orderId];
+export const getReturnedItems = (context: AppContext, orderId: string): OrderSentBack | undefined =>
+  context.store.getValue<SentBackByOrder>('mail:back')?.[orderId];
 
 /** Marks what a return or a cancellation is about. */
-export async function sentBack(dresser: Dresser, order: Order) {
+export async function markReturned(context: AppContext, order: Order) {
   const day = dayAndMonth(order.at);
   const note = `${order.kind === 'cancel' ? 'Cancelled' : 'Returned'} at ${order.shop} on ${day}.`;
   if (order.id) {
-    remember(dresser, order.id, order);
+    remember(context, order.id, order);
   }
   if (order.lines.length) {
     for (const line of order.lines) {
-      await markLine(dresser, order, line, note);
+      await markLine(context, order, line, note);
     }
     return;
   }
   const drafts = order.id
-    ? dresser.store.all('draft').filter(draft => draft.orderId === order.id)
+    ? context.store.getAll('draft').filter(draft => draft.orderId === order.id)
     : [];
   for (const draft of drafts) {
     addNote(
-      dresser,
+      context,
       draft.id,
       order.kind === 'cancel' ? note : `Part of this order went back to ${order.shop} on ${day}.`,
     );
@@ -47,29 +47,29 @@ export async function sentBack(dresser: Dresser, order: Order) {
 const dayAndMonth = (at: number) =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
-function remember(dresser: Dresser, orderId: string, { at, kind, lines }: Order) {
-  const saved = dresser.store.kv<SentBackByOrder>('mail:back') ?? {};
+function remember(context: AppContext, orderId: string, { at, kind, lines }: Order) {
+  const saved = context.store.getValue<SentBackByOrder>('mail:back') ?? {};
   const others = Object.entries(saved)
     .filter(([id]) => id !== orderId)
     .slice(-MOST_ORDERS_KEPT);
   const known = saved[orderId]?.lines ?? [];
-  dresser.store.setKv(
+  context.store.setValue(
     'mail:back',
     Object.fromEntries([
       ...others,
-      [orderId, { at, kind, lines: [...new Set([...known, ...lines.map(lineKey)])] }],
+      [orderId, { at, kind, lines: [...new Set([...known, ...lines.map(getLineKey)])] }],
     ]),
   );
 }
 
 /** Notes it on the drafts of this line. When there are none, asks about the garments that came from it. */
-async function markLine(dresser: Dresser, order: Order, line: Line, note: string) {
-  const found = matching(dresser, line, order.shop);
+async function markLine(context: AppContext, order: Order, line: Line, note: string) {
+  const found = findMatchingItems(context, line, order.shop);
   const drafts = found.drafts.filter(
     draft => !order.id || !draft.orderId || draft.orderId === order.id,
   );
   for (const draft of drafts.slice(0, line.qty)) {
-    addNote(dresser, draft.id, note);
+    addNote(context, draft.id, note);
   }
   if (drafts.length) {
     return;
@@ -78,7 +78,7 @@ async function markLine(dresser: Dresser, order: Order, line: Line, note: string
     item => item.src.price === 'order' && (!item.bought || item.bought <= order.at + DAY),
   );
   for (const item of items.slice(0, line.qty)) {
-    await notify(dresser, {
+    await addNotice(context, {
       key: `back:${item.id}`,
       kind: 'mail',
       title: `${item.name} went back to ${order.shop}`,
@@ -88,7 +88,7 @@ async function markLine(dresser: Dresser, order: Order, line: Line, note: string
   }
 }
 
-const addNote = (dresser: Dresser, draftId: string, note: string) =>
-  changeDraft(dresser, draftId, draft =>
+const addNote = (context: AppContext, draftId: string, note: string) =>
+  updateDraft(context, draftId, draft =>
     draft.notes?.includes(note) ? {} : { notes: [note, ...(draft.notes ?? [])] },
   );

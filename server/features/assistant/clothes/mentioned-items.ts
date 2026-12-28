@@ -3,18 +3,18 @@
 import { z } from 'zod';
 import { NOT_KEPT } from '../../../../domain/clothes/kinds.ts';
 import { listOf } from '../../../../domain/text.ts';
-import type { Deed } from '../actions/action.ts';
+import type { AssistantAction } from '../actions/action.ts';
 import type { Piece } from '../actions/choose-garment.ts';
-import { type Outcome, propose } from '../actions.ts';
-import { nil, type Turn, text } from '../turn.ts';
+import { type Outcome, proposeAction } from '../actions.ts';
+import { optional, optionalText, type Turn } from '../turn.ts';
 
 export const SaidPieces = z
   .array(
     z.object({
-      words: text(120).describe(
+      words: optionalText(120).describe(
         'Exactly what the person called it: "the green shirt". "it" when they mean the garment being talked about',
       ),
-      ids: nil(z.array(text(60)).max(6)).describe(
+      ids: optional(z.array(optionalText(60)).max(6)).describe(
         'Every garment it could be, best first. One id only when no other fits',
       ),
     }),
@@ -30,7 +30,7 @@ const whichOne = (candidates: number) => (candidates > 1 ? 'Which one?' : 'This 
 export const UNKEPT = { not_done: `${NOT_KEPT} Say only that.` };
 
 /** What a model hears about a deed. It never learns that something was done before it was. */
-export function tellOutcome(turn: Turn, outcome: Outcome) {
+export function describeOutcome(turn: Turn, outcome: Outcome) {
   if ('unkept' in outcome) {
     return UNKEPT;
   }
@@ -58,7 +58,7 @@ export function tellOutcome(turn: Turn, outcome: Outcome) {
   return { not_done: `Nothing in the wardrobe fits ${listOf(words)}.` };
 }
 
-export function carryOutFor(turn: Turn, deed: Deed, said: SaidPieces) {
-  turn.step(deed.do === 'wear' ? 'Checking the wardrobe' : 'Looking for it');
-  return tellOutcome(turn, propose(turn, deed, toPieces(said)));
+export function runAction(turn: Turn, action: AssistantAction, said: SaidPieces) {
+  turn.step(action.do === 'wear' ? 'Checking the wardrobe' : 'Looking for it');
+  return describeOutcome(turn, proposeAction(turn, action, toPieces(said)));
 }

@@ -1,11 +1,11 @@
 // What the models are told, and everything that leaves this server for a search.
 
-import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
-import { styleOf } from '../../../../domain/clothes/wardrobe-style.ts';
-import { cutOf, ruleName } from '../../../../domain/stylist/rules.ts';
-import { plainWords } from '../../../../domain/text.ts';
+import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { getWardrobeStyle } from '../../../../domain/clothes/wardrobe-style.ts';
+import { getCut, getRuleName } from '../../../../domain/stylist/rules.ts';
+import { removeSpecialCharacters } from '../../../../domain/text.ts';
 import type { Item, Settings } from '../../../../domain/types.ts';
-import { money } from '../product-page.ts';
+import { formatPrice } from '../product-page.ts';
 import type { Lesson } from './lessons.ts';
 import type { Want } from './search-ideas.ts';
 import type { SeenStyle } from './style-from-pictures.ts';
@@ -36,8 +36,8 @@ const FIT = { slim: 'slim fit', straight: 'regular fit', wide: 'relaxed fit' };
 
 /** The cut in the words shops use: "straight leg", "relaxed fit". Nothing when the name says it already. */
 function cutWords(item: Item, name: string): string {
-  const cut = cutOf(item);
-  const isBottom = slot(item) === 'bottom';
+  const cut = getCut(item);
+  const isBottom = getSlot(item) === 'bottom';
   if (!cut || (CUT_IN_NAME[cut].test(name) && (!isBottom || /\b(leg|fit)\b/i.test(name)))) {
     return '';
   }
@@ -50,29 +50,32 @@ function describeWant(want: Want, department: string): string {
   const cloth = item.texture === 'jersey' ? '' : `, ${item.texture}`;
   const name = want.isLikeOwn ? kind + cloth : item.name.toLowerCase();
   return [
-    `${department}${plainWords(name)}`,
+    `${department}${removeSpecialCharacters(name)}`,
     cutWords(item, name),
-    plainWords(item.colour.toLowerCase()),
-    want.size && `size ${plainWords(want.size)}`,
+    removeSpecialCharacters(item.colour.toLowerCase()),
+    want.size && `size ${removeSpecialCharacters(want.size)}`,
   ]
     .filter(Boolean)
     .join(', ');
 }
 
-function rulesOf(settings: Settings, say: 'never' | 'love'): string {
+function getRules(settings: Settings, say: 'never' | 'love'): string {
   return (settings.look?.rules ?? [])
     .filter(rule => rule.say === say)
-    .map(rule => plainWords(ruleName(rule).toLowerCase()))
+    .map(rule => removeSpecialCharacters(getRuleName(rule).toLowerCase()))
     .filter(Boolean)
     .slice(0, 20)
     .join(', ');
 }
 
-function tasteOf(items: Item[], style?: SeenStyle | null): string {
+function getTaste(items: Item[], style?: SeenStyle | null): string {
   if (style) {
-    return plainWords(style.corrected ?? [style.summary, ...style.likes].join(', '), 600);
+    return removeSpecialCharacters(
+      style.corrected ?? [style.summary, ...style.likes].join(', '),
+      600,
+    );
   }
-  return styleOf(items)?.words.join(', ').toLowerCase() ?? '';
+  return getWardrobeStyle(items)?.words.join(', ').toLowerCase() ?? '';
 }
 
 interface SearchContext {
@@ -90,17 +93,18 @@ export function searchText(wants: Want[], context: SearchContext): string {
     new Intl.DisplayNames(['en'], { type: 'region' }).of(settings.country) ?? settings.country;
   const shops = settings.shops
     .slice(0, 12)
-    .map(shop => plainWords(shop))
+    .map(shop => removeSpecialCharacters(shop))
     .filter(Boolean);
-  const taste = tasteOf(items, style);
-  const unlike = style && !style.corrected ? style.avoids.map(words => plainWords(words)) : [];
-  const loves = rulesOf(settings, 'love');
-  const never = rulesOf(settings, 'never');
-  const ratherNot = lessons.map(lesson => plainWords(lesson.words.toLowerCase()));
+  const taste = getTaste(items, style);
+  const unlike =
+    style && !style.corrected ? style.avoids.map(words => removeSpecialCharacters(words)) : [];
+  const loves = getRules(settings, 'love');
+  const never = getRules(settings, 'never');
+  const ratherNot = lessons.map(lesson => removeSpecialCharacters(lesson.words.toLowerCase()));
   return [
     `Find offers that can be bought online right now and delivered in ${country}, priced in ${settings.currency}:`,
     ...wants.map((want, index) => `${index}. ${describeWant(want, DEPARTMENT[settings.dept])}`),
-    settings.budget && `No more than ${money(settings.budget, settings.currency)} each.`,
+    settings.budget && `No more than ${formatPrice(settings.budget, settings.currency)} each.`,
     shops.length && `Look first at: ${shops.join(', ')}.`,
     taste && `Taste: ${taste.replace(/\.$/, '')}.`,
     unlike.length && `Not their style: ${unlike.join(', ')}.`,

@@ -1,8 +1,8 @@
 // What the pictures and the lines under them need to know about a garment.
-import { where } from '../../../domain/laundry/availability.ts';
+import { getLocation } from '../../../domain/laundry/availability.ts';
 import type { Item, State } from '../../../domain/types.ts';
 import { drawGarmentArt } from './art/draw.ts';
-import { statusText } from './words.ts';
+import { getStatusText } from './words.ts';
 
 interface ShownPhoto {
   id: string;
@@ -52,9 +52,11 @@ export const hasBackground = ({ kind }: ShownPhoto) => kind !== 'flat';
 /** A picture on the board somebody follows. The server fetches it from Pinterest. */
 export const getLookPictureUrl = (id: string) => `/looks/${encodeURIComponent(id)}`;
 
-export const linkToGarment = (item: Item) => `#item-${encodeURIComponent(item.id)}`;
+export const getGarmentLink = (item: Item) => `#item-${encodeURIComponent(item.id)}`;
 
 export function describeGarment(item: Item, state: Pick<State, 'again' | 'settings' | 'now'>) {
-  const isReady = where(item, state.now, state.settings).k === 'ready';
-  return state.again.includes(item.id) && isReady ? 'Wear again' : statusText(item, state.settings);
+  const isReady = getLocation(item, state.now, state.settings).k === 'ready';
+  return state.again.includes(item.id) && isReady
+    ? 'Wear again'
+    : getStatusText(item, state.settings);
 }

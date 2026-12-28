@@ -98,7 +98,7 @@ test('connect a calendar and its plans get outfits', async ({ page, dresser }) =
     const { plans } = await dresser.state();
     expect(plans.some(({ title }) => /cancelled/i.test(title))).toBe(false);
     const meeting = plans.some(
-      ({ title, occ }) => title === 'Client meeting' && occ === 'smartcasual',
+      ({ title, occ: occasion }) => title === 'Client meeting' && occasion === 'smartcasual',
     );
     expect(meeting).toBe(true);
   });

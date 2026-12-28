@@ -1,5 +1,5 @@
 import type { State } from '../../../../domain/types.ts';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { getPlanState } from './plan-state.ts';
 import { describeWashBy, isDueSoon } from './plan-words.ts';
 import type { DayOutfit } from './week.ts';
@@ -16,8 +16,8 @@ function getPlanProblem(planned: NonNullable<DayOutfit['planned']>, state: State
     return { text: 'Not ready', isUrgent: true };
   }
   if (first) {
-    const by = washBy.get(first.id)!;
-    return { text: describeWashBy(first, by), isUrgent: isDueSoon(by, state.now) };
+    const deadline = washBy.get(first.id)!;
+    return { text: describeWashBy(first, deadline), isUrgent: isDueSoon(deadline, state.now) };
   }
   if (nothingClean) {
     return { text: 'Nothing clean', isUrgent: true };
@@ -34,6 +34,6 @@ export function getOutfitNote(outfit: DayOutfit, state: State): Note {
   if (problem) {
     return problem;
   }
-  const start = outfit.at === undefined ? '' : time(outfit.at);
+  const start = outfit.at === undefined ? '' : formatTimeOfDay(outfit.at);
   return { text: outfit.note ?? start };
 }

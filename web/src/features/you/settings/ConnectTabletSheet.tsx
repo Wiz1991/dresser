@@ -56,7 +56,7 @@ interface ConnectTabletSheetProps {
 }
 
 export function ConnectTabletSheet({ url, close }: ConnectTabletSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const newTablet = useNewTablet(state.tablets);
   const { code, isValid, error, makeCode } = useTabletCode();
   const address = findServerAddress(url);
@@ -124,11 +124,11 @@ function CodeToType({ address, code }: { address: string | null; code: string })
 
 /** It has only just come in, so this is the moment to say where it hangs. */
 function TabletConnectedSheet({ tablet, close }: { tablet: Tablet; close: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [name, setName] = useState('');
   const save = () => {
     const typed = name.trim();
-    return !typed || act('PATCH', `/api/tablets/${tablet.id}`, { name: typed }, 'Saved');
+    return !typed || submitChange('PATCH', `/api/tablets/${tablet.id}`, { name: typed }, 'Saved');
   };
   return (
     <Sheet title="Tablet connected" close={close} onDo={save} action="Done">

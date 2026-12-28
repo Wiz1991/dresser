@@ -1,4 +1,4 @@
-import { lookOf } from '../../../../../domain/clothes/names.ts';
+import { describeLook } from '../../../../../domain/clothes/names.ts';
 import { TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';
@@ -45,7 +45,7 @@ export const OtherFields = ({ form, hasOwnPage }: OtherFieldsProps) => (
         value={form.item.look ?? ''}
         onChange={look => form.change({ look })}
         maxLength={300}
-        placeholder={lookOf({ ...form.item, look: undefined })}
+        placeholder={describeLook({ ...form.item, look: undefined })}
       />
     </Field>
     <Field label="You call it" className="col-span-full">

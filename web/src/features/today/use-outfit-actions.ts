@@ -1,15 +1,15 @@
-import { exchange, type Outfit, pieces } from '../../../../domain/outfits/outfit.ts';
+import { exchangePiece, getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
 import type { Item, Outing } from '../../../../domain/types.ts';
 import { api } from '../../lib/api.ts';
 import { useApp } from '../../lib/store.tsx';
 import { showWhatIsOn } from './suggestion-session.ts';
 import { type CurrentSuggestion, showAnotherOutfit } from './use-suggestion.ts';
 
-const listIds = (outfit: Outfit) => pieces(outfit).map(item => item.id);
+const listIds = (outfit: Outfit) => getPieces(outfit).map(item => item.id);
 
 /** What can be done with an outfit, on Today and on the wall. */
 export function useOutfitActions(suggestion: CurrentSuggestion, close: () => void) {
-  const { act, say, byId } = useApp();
+  const { submitChange, showToast, getItem } = useApp();
   return {
     wear: async (items: Item[]) => {
       const { session, context, planned } = suggestion;
@@ -18,26 +18,26 @@ export function useOutfitActions(suggestion: CurrentSuggestion, close: () => voi
         occ: context.occ,
         ...(planned && { planId: planned.plan.id }),
       };
-      if (await act('POST', '/api/wear', body, 'Wearing')) {
+      if (await submitChange('POST', '/api/wear', body, 'Wearing')) {
         close();
         showWhatIsOn(session);
       }
     },
     /** Another piece while out. */
     changeWorn: (
-      { ids, occ, planId }: Outing,
+      { ids, occ: occasion, planId }: Outing,
       current: Item | undefined,
       nextId: string | null,
     ) => {
-      const worn = ids.flatMap(id => byId(id) ?? []);
-      const next = nextId ? byId(nextId) : undefined;
+      const worn = ids.flatMap(id => getItem(id) ?? []);
+      const next = nextId ? getItem(nextId) : undefined;
       const body = {
-        ids: exchange(worn, current, next).map(item => item.id),
-        occ,
+        ids: exchangePiece(worn, current, next).map(item => item.id),
+        occ: occasion,
         change: true,
         ...(planId && { planId }),
       };
-      return act('POST', '/api/wear', body, 'Changed');
+      return submitChange('POST', '/api/wear', body, 'Changed');
     },
     showAnother: () => {
       if (suggestion.outfit) {
@@ -46,9 +46,9 @@ export function useOutfitActions(suggestion: CurrentSuggestion, close: () => voi
       }
       const message = showAnotherOutfit(suggestion);
       if (message) {
-        say(message);
+        showToast(message);
       }
     },
-    cancelWearing: () => act('POST', '/api/wear/cancel', undefined, 'Cancelled'),
+    cancelWearing: () => submitChange('POST', '/api/wear/cancel', undefined, 'Cancelled'),
   };
 }

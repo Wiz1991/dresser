@@ -15,15 +15,15 @@ import {
 import { ConfiguredRetryStrategy } from '@smithy/core/retry';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import pMap from 'p-map';
-import { checksumOf, md5 } from './disk.ts';
+import { createMd5, getChecksum } from './disk.ts';
 import {
-  Away,
   type Content,
+  checkKey,
   type Files,
+  getContentType,
   type Span,
+  StorageUnavailable,
   type StoredFile,
-  safeKey,
-  typeOf,
 } from './storage.ts';
 
 interface Bucket {
@@ -76,7 +76,7 @@ export class S3 implements Files {
     this.name = nameOf(settings.endpoint);
     this.settings = settings;
     const folder = (settings.prefix ?? '').replace(/^\/+|\/+$/g, '');
-    this.#prefix = folder && `${safeKey(folder)}/`;
+    this.#prefix = folder && `${checkKey(folder)}/`;
     this.#client = new S3Client({
       endpoint: settings.endpoint,
       region: settings.region,
@@ -97,7 +97,7 @@ export class S3 implements Files {
   }
 
   #at(key: string) {
-    return { Bucket: this.settings.bucket, Key: this.#prefix + safeKey(key) };
+    return { Bucket: this.settings.bucket, Key: this.#prefix + checkKey(key) };
   }
 
   async #ask<T>(call: () => Promise<T>): Promise<T> {
@@ -126,12 +126,12 @@ export class S3 implements Files {
     });
   }
 
-  async put(key: string, content: Content, type = typeOf(key)) {
+  async put(key: string, content: Content, type = getContentType(key)) {
     const place = this.#at(key);
     const isBuffer = Buffer.isBuffer(content);
     const sent = isBuffer
-      ? { bytes: content.length, sum: md5(content) }
-      : await checksumOf(content.file);
+      ? { bytes: content.length, sum: createMd5(content) }
+      : await getChecksum(content.file);
     await this.#ask(() =>
       this.#client.send(
         new PutObjectCommand({
@@ -161,7 +161,7 @@ export class S3 implements Files {
     const found = await this.#find(() => this.#client.send(command));
     if (span && found && !found.ContentRange) {
       (found.Body as Readable).destroy();
-      throw new Away('The bucket refused this: Range');
+      throw new StorageUnavailable('The bucket refused this: Range');
     }
     return found && { stream: found.Body as Readable, bytes: found.ContentLength ?? 0 };
   }
@@ -216,16 +216,16 @@ export class S3 implements Files {
     });
     const copied = await this.#find(() => this.#client.send(command));
     if (!copied) {
-      throw new Away('That file is gone', from);
+      throw new StorageUnavailable('That file is gone', from);
     }
   }
 
   /** What went wrong, in words for the person. */
-  #explain(error: any): Away {
+  #explain(error: any): StorageUnavailable {
     const status: number = error?.$metadata?.httpStatusCode ?? 0;
     const code: string = error?.name ?? '';
     const because = (message: string) =>
-      new Away(message, `${status || ''} ${code} ${error?.message ?? ''}`.trim());
+      new StorageUnavailable(message, `${status || ''} ${code} ${error?.message ?? ''}`.trim());
     if (!(error instanceof S3ServiceException) || status >= 500 || [408, 429].includes(status)) {
       return because(NO_ANSWER);
     }

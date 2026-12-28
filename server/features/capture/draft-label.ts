@@ -1,17 +1,17 @@
 // A care label on its way into a garment: its pages, the codes on them, and the facts it adds.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import { CARE_RULES } from '../../../domain/laundry/care-rules.ts';
 import type { Draft, Item, ItemPhotos } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
+import { askAI } from '../../ai/ask.ts';
 import { hasAI } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import type { LabelClues } from '../imports/product-finder/product-finder.agent.ts';
 import { labelAnswer } from './care-label.schema.ts';
 import { checkLabel, type LabelRead, NOTHING_READ } from './check-label.ts';
-import { readCodes, validEan } from './codes.ts';
-import { FACTS, join } from './merge-facts.ts';
-import { productLinkIn } from './product-link.ts';
+import { isValidEan, readCodes } from './codes.ts';
+import { FACTS, mergeFacts } from './merge-facts.ts';
+import { parseProductLink } from './product-link.ts';
 
 const rules = Object.entries(CARE_RULES)
   .map(([rule, words]) => `${rule} (${words})`)
@@ -31,12 +31,12 @@ const LABEL_PROMPT = `Transcribe this garment label exactly. Copy numbers and wo
 - origin: the country it was made in, in English.
 - null for whatever cannot be read. A wrong percentage is worse than a missing one. Never add a fibre that is not printed.`;
 
-async function readLabel(dresser: Dresser, pages: Buffer[]): Promise<LabelRead> {
+async function readLabel(context: AppContext, pages: Buffer[]): Promise<LabelRead> {
   if (!hasAI()) {
     return NOTHING_READ;
   }
   try {
-    const answer = await ask(dresser, {
+    const answer = await askAI(context, {
       what: 'label',
       job: 'label',
       // with little thinking it missed the line under the tub and the dots in the iron once in four tries
@@ -48,7 +48,7 @@ async function readLabel(dresser: Dresser, pages: Buffer[]): Promise<LabelRead> 
     });
     return checkLabel(answer);
   } catch (error) {
-    if (!(error instanceof Fail)) {
+    if (!(error instanceof AppError)) {
       throw error;
     }
     return error.code === 'unreadable' ? NOTHING_READ : { ...NOTHING_READ, notes: [error.message] };
@@ -59,13 +59,13 @@ async function readLabel(dresser: Dresser, pages: Buffer[]): Promise<LabelRead> 
 /** Labels are little books, and a garment often has more than one. */
 const MOST_PAGES = 6;
 /** The newest page comes first. */
-export const labelPages = (photos?: ItemPhotos): string[] =>
+export const getLabelPages = (photos?: ItemPhotos): string[] =>
   [photos?.label, ...(photos?.labelMore ?? [])].filter(page => !!page) as string[];
 
 /** Puts new label photos before the ones that are there. All of them are read together. */
-export function withPages({ photos = {} }: Partial<Item>, added: string[]): ItemPhotos {
+export function addLabelPages({ photos = {} }: Partial<Item>, added: string[]): ItemPhotos {
   const { labelMore: _, ...others } = photos;
-  const pages = [...new Set([...added, ...labelPages(photos)])].slice(0, MOST_PAGES);
+  const pages = [...new Set([...added, ...getLabelPages(photos)])].slice(0, MOST_PAGES);
   const [label, ...labelMore] = pages;
   return { ...others, label, ...(labelMore.length && { labelMore }) };
 }
@@ -82,9 +82,9 @@ const ONLY_ON_LABEL = {
 } satisfies Partial<Item>;
 
 /** Takes one photo of the label away, with everything the label said: it may have been the label of something else. The photos that are left are to be read again. */
-export function withoutPage<T extends Partial<Item>>(item: T, page: string): T {
+export function removeLabelPage<T extends Partial<Item>>(item: T, page: string): T {
   const { label: _, labelMore: __, ...others } = item.photos ?? {};
-  const [label, ...labelMore] = labelPages(item.photos).filter(other => other !== page);
+  const [label, ...labelMore] = getLabelPages(item.photos).filter(other => other !== page);
   const src = { ...item.src };
   // a doubtful reading is kept as a guess, and so is what a search found at a shop
   const fromLabel = (Object.keys(ONLY_ON_LABEL) as (keyof typeof ONLY_ON_LABEL)[]).filter(
@@ -104,8 +104,8 @@ export function withoutPage<T extends Partial<Item>>(item: T, page: string): T {
 const LABEL_NOTE =
   /^(?:Check the fibres|Check .* on the label|Labels are not read|Fibres add up|Lining:|Filling:|Trim:|Another part:|Retake the label)/;
 
-export function draftWithoutPage(draft: Draft, page: string): Draft {
-  const item = withoutPage(draft.item, page);
+export function removeDraftLabelPage(draft: Draft, page: string): Draft {
+  const item = removeLabelPage(draft.item, page);
   const isGone = (fact: string) =>
     !!draft.item.src?.[fact as 'comp'] && !item.src?.[fact as 'comp'];
   return {
@@ -117,19 +117,19 @@ export function draftWithoutPage(draft: Draft, page: string): Draft {
 }
 /** Whether a reading of these pages still counts, or one of them was deleted while it was read. */
 export const hasPages = (photos: ItemPhotos | undefined, pages: string[]) =>
-  pages.every(page => labelPages(photos).includes(page));
+  pages.every(page => getLabelPages(photos).includes(page));
 
 /* ---------- reading ---------- */
 /** What the label says, and what it gives to look the product up with. */
 export async function readLabelPhotos(
-  dresser: Dresser,
+  context: AppContext,
   photos: string[],
 ): Promise<{ label: LabelRead; clues: LabelClues }> {
-  const pages = await Promise.all(photos.map(photo => dresser.media.read(photo)));
-  const [label, codes] = await Promise.all([readLabel(dresser, pages), codesOn(pages)]);
+  const pages = await Promise.all(photos.map(photo => context.media.read(photo)));
+  const [label, codes] = await Promise.all([readLabel(context, pages), codesOn(pages)]);
 
-  const link = codes.map(productLinkIn).find(found => !!found);
-  const ean = link?.ean ?? codes.find(validEan);
+  const link = codes.map(parseProductLink).find(found => !!found);
+  const ean = link?.ean ?? codes.find(isValidEan);
   if (label.item.code === link?.batch) {
     delete label.item.code;
   }
@@ -159,20 +159,20 @@ async function codesOn(pages: Buffer[]): Promise<string[]> {
 }
 
 /* ---------- into the garment ---------- */
-export const labelFacts = (label: LabelRead): Partial<Item> => ({
+export const getLabelFacts = (label: LabelRead): Partial<Item> => ({
   ...label.item,
   src: Object.fromEntries(Object.keys(label.item).map(fact => [fact, 'label'])),
 });
 
 /** A label read now beats the one read before, but never what the person typed. */
-export function joinLabel<T extends Partial<Item>>(had: T, facts: Partial<Item>): T {
+export function mergeLabel<T extends Partial<Item>>(had: T, facts: Partial<Item>): T {
   const src = { ...had.src };
   for (const fact of FACTS) {
     if (src[fact] === 'label' && facts.src?.[fact] === 'label') {
       src[fact] = 'guess';
     }
   }
-  return join({ ...had, src }, facts);
+  return mergeFacts({ ...had, src }, facts);
 }
 
 const CHECKED_BY_PERSON = ['comp', 'care'] as const;
@@ -183,7 +183,7 @@ export function addLabel(
   label: LabelRead,
   notes: { unread?: string; settled: string[] },
 ): Partial<Draft> {
-  const item = joinLabel(draft.item, labelFacts(label));
+  const item = mergeLabel(draft.item, getLabelFacts(label));
   const isFromLabel = (fact: string) => item.src?.[fact as 'comp'] === 'label';
   const doubts = [
     ...draft.unsure.filter(fact => !isFromLabel(fact)),

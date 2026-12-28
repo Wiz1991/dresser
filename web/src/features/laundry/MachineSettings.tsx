@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Setting } from '../../../../domain/laundry/programmes.ts';
-import { degrees, minutesText, settingText } from '../../../../domain/laundry/wash-words.ts';
+import {
+  formatMinutes,
+  formatSetting,
+  formatTemperature,
+} from '../../../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 
@@ -13,7 +17,7 @@ interface MachineSettingsProps {
 /** What to select, large enough to read from where the machine stands. */
 export function MachineSettings({ load, isBig }: MachineSettingsProps) {
   if (load.k === 'clean' || load.k === 'wipe') {
-    return <p className={isBig ? 'text-xl' : 'text-sm'}>{settingText(load)}</p>;
+    return <p className={isBig ? 'text-xl' : 'text-sm'}>{formatSetting(load)}</p>;
   }
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
@@ -38,7 +42,7 @@ const ProgrammeSettings = ({
       {programme.name}
     </BigFact>
     <BigFact name="Temperature" isBig={isBig}>
-      {degrees(temp)}
+      {formatTemperature(temp)}
     </BigFact>
     {spin !== undefined && (
       <BigFact name="Spin" isBig={isBig}>
@@ -47,7 +51,7 @@ const ProgrammeSettings = ({
     )}
     {programme.minutes && (
       <BigFact name="Time" isBig={isBig}>
-        {minutesText(programme.minutes)}
+        {formatMinutes(programme.minutes)}
       </BigFact>
     )}
   </>
@@ -59,11 +63,11 @@ function LabelSettings({ load, isBig }: MachineSettingsProps) {
   return (
     <>
       <BigFact name="Wash" isBig={isBig}>
-        {isByHand ? 'By hand' : settingText(load).split(' · ')[0]}
+        {isByHand ? 'By hand' : formatSetting(load).split(' · ')[0]}
       </BigFact>
       <BigFact name="Temperature" isBig={isBig}>
         {isByHand && 'Up to '}
-        {degrees(load.temp ?? 30)}
+        {formatTemperature(load.temp ?? 30)}
       </BigFact>
       {!isByHand && load.spin && (
         <BigFact name="Spin" isBig={isBig}>

@@ -38,13 +38,13 @@ const LIMITS: Record<Field, [number, number]> = {
   hem: [8, 90],
 };
 
-export const fieldOf = (label: string) =>
+export const getMeasureField = (label: string) =>
   FIELD_NAMES.find(([, words]) => words.test(label))?.[0] ?? null;
 /** Whether a text speaks of any measurement that Dresser keeps. */
-export const namesAField = (text: string) =>
+export const mentionsMeasure = (text: string) =>
   FIELD_NAMES.some(([field, words]) => field && words.test(text));
 
-export const numbersIn = (text: string) =>
+export const parseNumbers = (text: string) =>
   [
     ...text
       .replace(/(\d)\s?1\/2/g, '$1.5')
@@ -59,7 +59,7 @@ export const numbersIn = (text: string) =>
 export const isRange = (text: string) =>
   /\d\s?(?:-|–|—|to|bis|à|\/)\s?\d{2}/.test(text.replace(/\d\s?1\/[24]|3\/4/g, '1'));
 
-export function unitOf(text: string): Unit | null {
+export function getUnit(text: string): Unit | null {
   if (/\bcm\b|centimet|zentimeter/i.test(text)) {
     return 'cm';
   }
@@ -67,14 +67,14 @@ export function unitOf(text: string): Unit | null {
 }
 
 /** The number in a cell that has one. Of "54 cm / 21.3 in" the centimetres. */
-export function valueIn(cell: string): number {
-  const numbers = numbersIn(cell);
+export function parseCentimetres(cell: string): number {
+  const numbers = parseNumbers(cell);
   const hasBothUnits = /cm/i.test(cell) && /in|"|”|″/i.test(cell) && numbers.length > 1;
   if (!hasBothUnits) {
     return numbers[0];
   }
   const centimetres = cell.match(/([\d.,]+)\s*cm/i)?.[1] ?? '';
-  return numbersIn(centimetres)[0] ?? numbers[0];
+  return parseNumbers(centimetres)[0] ?? numbers[0];
 }
 
 /** Brings one number to centimetres and to the way Dresser measures: chest, shoulder, sleeve, length and hem flat, waist and hip all the way round. */

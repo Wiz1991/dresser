@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Icon, type IconName } from '../components/ui/Icon.tsx';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { Sheet } from '../components/ui/Sheet.tsx';
-import { isIos, standalone, useUpdate } from './pwa.tsx';
+import { isIos, isStandalone, useUpdate } from './pwa.tsx';
 
 type InstallPrompt = Event & {
   prompt: () => Promise<unknown>;
@@ -49,7 +49,7 @@ function findManualHow(): ManualHow | null {
 /** Nothing when Dresser runs as an app already, or this browser has no way: Chrome stays silent when Dresser is installed. */
 function findHow(): How {
   const { prompt, isInstalled } = useBrowser.getState();
-  if (isInstalled || standalone()) {
+  if (isInstalled || isStandalone()) {
     return null;
   }
   if (!isSecureContext) {
@@ -111,7 +111,7 @@ const isPhone = () =>
 
 /** Someone is signed in here, on their own device. */
 export function offerInstall() {
-  if (!readOffer() && isPhone() && !standalone()) {
+  if (!readOffer() && isPhone() && !isStandalone()) {
     writeOffer('offer');
   }
 }

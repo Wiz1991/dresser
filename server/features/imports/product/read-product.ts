@@ -1,19 +1,19 @@
 // Reading the product at an address: the page itself first. When the shop does not let servers in, a product service is asked, then a web search by a model.
 
-import { Fail } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import { hasSearch } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { safeFetch, webUrl } from '../../../http/safe-fetch.ts';
-import { apart } from '../../../jobs/child-process.ts';
-import { tidySize } from '../../wardrobe/size-words.ts';
+import type { AppContext } from '../../../context.ts';
+import { parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
+import { runInChildProcess } from '../../../jobs/child-process.ts';
+import { cleanSize } from '../../wardrobe/size-words.ts';
 import { searchProductAt } from './ask-product.ts';
-import { tidyColour } from './names.ts';
-import { listOf, type PageNode, picturesIn, textOf } from './page-values.ts';
-import { tidyUrl } from './product-address.ts';
+import { cleanColourName } from './names.ts';
+import { getPictureUrls, listOf, type PageNode, toText } from './page-values.ts';
+import { removeTrackingParameters } from './product-address.ts';
 import { lookUpProduct } from './product-lookup.ts';
 import type { Found, FoundPage, MissedPage, Product } from './product-types.ts';
-import { shopOf } from './shops.ts';
-import { zaraPictures } from './zara-pictures.ts';
+import { getShopByUrl } from './shops.ts';
+import { getZaraPictures } from './zara-pictures.ts';
 
 // Shopify shops publish every size and its stock beside the page.
 
@@ -45,24 +45,24 @@ async function addShopifyData(product: Product, html: string, url: string) {
 }
 
 /** Prices are in cents. */
-function addVariants(product: Product, data: PageNode, wanted: string | null) {
-  const options = listOf<any>(data.options).map(option => textOf(option) ?? '');
+function addVariants(product: Product, data: PageNode, requested: string | null) {
+  const options = listOf<any>(data.options).map(option => toText(option) ?? '');
   const sizeAt = options.findIndex(name => /size|größe|taille/i.test(name));
   const colourAt = options.findIndex(name => /colou?r|farbe|couleur/i.test(name));
   const variants = listOf<any>(data.variants);
   const shown =
-    variants.find(variant => String(variant.id) === wanted) ??
+    variants.find(variant => String(variant.id) === requested) ??
     variants.find(variant => variant.available) ??
     variants[0];
   const colour = colourAt >= 0 ? shown?.options?.[colourAt] : undefined;
   if (colour && !product.colour) {
-    product.colour = tidyColour(colour);
+    product.colour = cleanColourName(colour);
   }
   if (sizeAt >= 0) {
     product.sizes = variants
       .filter(variant => colourAt < 0 || variant.options?.[colourAt] === colour)
       .map(variant => ({
-        size: tidySize(String(variant.options[sizeAt])),
+        size: cleanSize(String(variant.options[sizeAt])),
         inStock: !!variant.available,
         price: variant.price / 100,
       }));
@@ -87,7 +87,7 @@ function addPictures(product: Product, data: PageNode, url: string) {
   ];
   const withoutSize = (address: string) => address.split('?')[0];
   const known = product.images.map(withoutSize);
-  const others = picturesIn(addresses, url).filter(
+  const others = getPictureUrls(addresses, url).filter(
     address => !known.includes(withoutSize(address)),
   );
   if (others.length) {
@@ -101,14 +101,14 @@ const SMALL_PAGE = 60_000;
 
 /** `web: false` never pays for a search. Private or malformed addresses throw. */
 export async function readProduct(
-  dresser: Dresser,
+  context: AppContext,
   address: string,
   options: { web?: boolean } = {},
 ): Promise<Found> {
-  const url = tidyUrl(address);
+  const url = removeTrackingParameters(address);
   const page = await openPage(address, url);
   if (page.state === 'blocked') {
-    const product = await lookUpProduct(dresser, url);
+    const product = await lookUpProduct(context, url);
     if (product) {
       return withPictures(product);
     }
@@ -117,17 +117,17 @@ export async function readProduct(
   if (!isWorthASearch || options.web === false || !hasSearch()) {
     return page;
   }
-  return searchInstead(dresser, page);
+  return searchInstead(context, page);
 }
 
 /** Neither the service nor a search has a picture of everything. */
 async function withPictures(product: Product): Promise<FoundPage> {
-  const images = product.images.length ? product.images : await zaraPictures(product.url);
+  const images = product.images.length ? product.images : await getZaraPictures(product.url);
   return { state: 'ok', product: { ...product, images }, text: '' };
 }
 
 async function openPage(address: string, url: string): Promise<Found> {
-  const shop = shopOf(webUrl(url).hostname).name;
+  const shop = getShopByUrl(parseWebUrl(url).hostname).name;
   try {
     const response = await safeFetch(address.trim(), {
       accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
@@ -138,7 +138,7 @@ async function openPage(address: string, url: string): Promise<Found> {
       return { state: 'gone', message: `${shop} no longer has this page.`, url };
     }
     const html = decoded(body, type);
-    const { parsed, isWall } = await apart(
+    const { parsed, isWall } = await runInChildProcess(
       'page',
       html,
       response.url,
@@ -152,7 +152,7 @@ async function openPage(address: string, url: string): Promise<Found> {
     }
     return missedPage(shop, url, status, isWall);
   } catch (error) {
-    if (!(error instanceof Fail) || ['bad_url', 'private_url'].includes(error.code)) {
+    if (!(error instanceof AppError) || ['bad_url', 'private_url'].includes(error.code)) {
       throw error;
     }
     return { state: 'down', message: error.message, url };
@@ -184,15 +184,15 @@ function missedPage(shop: string, url: string, status: number, isWall: boolean):
   };
 }
 
-async function searchInstead(dresser: Dresser, missed: MissedPage): Promise<Found> {
+async function searchInstead(context: AppContext, missed: MissedPage): Promise<Found> {
   try {
-    const product = await searchProductAt(dresser, missed.url);
+    const product = await searchProductAt(context, missed.url);
     return product ? await withPictures(product) : missed;
   } catch (error) {
-    if (!(error instanceof Fail)) {
+    if (!(error instanceof AppError)) {
       throw error;
     }
-    dresser.log.info({ code: error.code }, 'product search failed');
+    context.log.info({ code: error.code }, 'product search failed');
     return error.code === 'ai_used_up'
       ? { ...missed, message: `${missed.message} ${error.message}` }
       : missed;

@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { kindOf } from '../../../domain/clothes/names.ts';
+import { getKindName } from '../../../domain/clothes/names.ts';
 import type { Item } from '../../../domain/types.ts';
 import { GarmentPicture } from './GarmentPicture.tsx';
 import { SearchField } from './SearchField.tsx';
@@ -62,7 +62,7 @@ function findItems(items: Item[], query: string) {
     return items;
   }
   return items.filter(item =>
-    `${item.name} ${item.colour} ${item.brand} ${kindOf(item)}`.toLowerCase().includes(words),
+    `${item.name} ${item.colour} ${item.brand} ${getKindName(item)}`.toLowerCase().includes(words),
   );
 }
 

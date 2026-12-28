@@ -6,13 +6,13 @@ import type { DayStore } from './day-store.ts';
 function ownPieces(store: DayStore, ids: string[]) {
   const pieces = [...new Set(ids)];
   for (const piece of pieces) {
-    store.need('item', piece);
+    store.getOrFail('item', piece);
   }
   return pieces;
 }
 
 export const saveOutfit = (store: DayStore, { name, ids }: Pick<SavedOutfit, 'name' | 'ids'>) =>
-  store.put('outfit', {
+  store.save('outfit', {
     id: store.newId('f'),
     name,
     ids: ownPieces(store, ids),
@@ -24,7 +24,7 @@ export function changeOutfit(
   outfitId: string,
   change: Partial<Pick<SavedOutfit, 'name' | 'ids'>>,
 ) {
-  const outfit = store.need('outfit', outfitId);
+  const outfit = store.getOrFail('outfit', outfitId);
   const ids = change.ids ? ownPieces(store, change.ids) : outfit.ids;
-  return store.put('outfit', { ...outfit, name: change.name ?? outfit.name, ids });
+  return store.save('outfit', { ...outfit, name: change.name ?? outfit.name, ids });
 }

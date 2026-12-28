@@ -175,7 +175,7 @@ const capitalised = (text: string) =>
   text.replace(/(?<!\p{L})\p{Ll}/gu, letter => letter.toUpperCase());
 
 /** Where an all-day event of two days or more takes someone, '' when it is a trip but does not say where, null when it is no trip. */
-export function tripTo({
+export function getTripDestination({
   title,
   at,
   end,

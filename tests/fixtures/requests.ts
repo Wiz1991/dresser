@@ -1,7 +1,7 @@
 // Requests as somebody with a cookie of their own: a person, a tablet, or a stranger without one. For tests with more than the one signed-in owner of startDresser().
 import type { InjectOptions } from 'fastify';
 import type { State } from '../../domain/types.ts';
-import type { Dresser } from '../../server/context.ts';
+import type { AppContext } from '../../server/context.ts';
 
 export interface RequestOptions {
   headers?: Record<string, string>;
@@ -19,7 +19,7 @@ export interface Reply {
 }
 
 export async function send(
-  server: Dresser,
+  server: AppContext,
   method: string,
   url: string,
   options: RequestOptions & { body?: unknown } = {},
@@ -51,7 +51,7 @@ function jsonOrNull(text: string) {
 export type Client = ReturnType<typeof clientWith>;
 
 /** Somebody who sends this cookie with everything. `server` is asked each time, so that a client outlives a restart. */
-export function clientWith(cookie: string, server: () => Dresser) {
+export function clientWith(cookie: string, server: () => AppContext) {
   const request = (method: string, url: string, body?: unknown, options: RequestOptions = {}) =>
     send(server(), method, url, {
       ...options,

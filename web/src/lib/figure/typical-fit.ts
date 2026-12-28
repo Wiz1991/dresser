@@ -1,4 +1,4 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentFit, GarmentType, Item } from '../../../../domain/types.ts';
 import type { FullBody } from './body.ts';
 
@@ -72,7 +72,7 @@ function guessSleeve(item: Pick<Item, 'type'>, body: FullBody, scale: number): n
     case 'polo':
       return 21 * scale;
     default:
-      return body.arm + (slot(item) === 'outer' ? 1.5 : 0.5);
+      return body.arm + (getSlot(item) === 'outer' ? 1.5 : 0.5);
   }
 }
 

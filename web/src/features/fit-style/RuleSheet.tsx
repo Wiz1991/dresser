@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ruleName as nameRule } from '../../../../domain/stylist/rules.ts';
+import { getRuleName as nameRule } from '../../../../domain/stylist/rules.ts';
 import { TONES } from '../../../../domain/stylist/tones.ts';
 import type { GarmentType, Slot, Tone } from '../../../../domain/types.ts';
 import { type Cut, type Pattern, type StyleRule } from '../../../../domain/types.ts';

@@ -132,10 +132,10 @@ function measureStep(values: Float32Array, at: number, step: number): number {
 
 /** The strongest edges only, then the crisp quarter of those: folds and shadows are soft in a perfect photo too. */
 function readCrispness({ histogram, count }: EdgeCount): number | null {
-  const wanted = Math.max(MIN_EDGES, count * 0.12);
+  const requested = Math.max(MIN_EDGES, count * 0.12);
   const strongest = new Uint32Array(CRISP_LEVELS);
   let taken = 0;
-  for (let height = HEIGHT_LEVELS - 1; height >= 0 && taken < wanted; height--) {
+  for (let height = HEIGHT_LEVELS - 1; height >= 0 && taken < requested; height--) {
     for (let level = 0; level < CRISP_LEVELS; level++) {
       const edges = histogram[height * CRISP_LEVELS + level];
       strongest[level] += edges;

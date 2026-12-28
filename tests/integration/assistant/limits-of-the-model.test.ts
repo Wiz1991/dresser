@@ -1,7 +1,7 @@
 // What a model may not do when it plans, and what happens when it or its service lets us down. Stand-ins only.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Item } from '../../../domain/types.ts';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   chunksIn,
@@ -9,7 +9,7 @@ import {
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { aPlainGarment, TRAVEL_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { LISBON, plansLisbon } from '../../fixtures/lisbon.ts';
@@ -36,7 +36,9 @@ afterEach(() => dresser.close());
 
 function putClothes(person: string, clothes: Item[]) {
   const { store } = dresser.server;
-  as(person, () => store.change(() => clothes.forEach(garment => store.put('item', garment))));
+  runAsUser(person, () =>
+    store.change(() => clothes.forEach(garment => store.save('item', garment))),
+  );
 }
 const useModel = () => withEnv({ ANTHROPIC_API_KEY: 'fake' });
 const say = (text: string, more?: { about?: string }) => converse(dresser, text, more);
@@ -58,10 +60,10 @@ describe('What somebody else owns', () => {
     putClothes(id, [aPlainGarment('bensecret', 'tee')]);
     const { store } = dresser.server;
     const trip = aTrip({ id: 'bentrip', place: 'Bensecret', from: NOW + 9e8, acts: [] });
-    as(id, () =>
+    runAsUser(id, () =>
       store.change(() => {
-        store.put('trip', { ...trip, days: 2, state: 'planned' });
-        store.put('plan', aPlan({ id: 'benplan', title: 'bensecret', at: NOW + DAY }));
+        store.save('trip', { ...trip, days: 2, state: 'planned' });
+        store.save('plan', aPlan({ id: 'benplan', title: 'bensecret', at: NOW + DAY }));
       }),
     );
   });
@@ -126,11 +128,11 @@ describe('Orders in a calendar or in the name of a garment', () => {
     const { store } = dresser.server;
     const calendarEvent = aPlan({ id: 'cal', title: ORDER, at: NOW + DAY });
     store.change(() => {
-      store.put('plan', { ...calendarEvent, source: 'calendar', uid: 'x' });
-      store.put('item', aPlainGarment('odd', 'tee', { name: ORDER }));
+      store.save('plan', { ...calendarEvent, source: 'calendar', uid: 'x' });
+      store.save('item', aPlainGarment('odd', 'tee', { name: ORDER }));
       for (const id of ['a', 'b']) {
         const trip = aTrip({ id, place: id, from: NOW + 9e8, days: 2, acts: [] });
-        store.put('trip', { ...trip, state: 'planned' });
+        store.save('trip', { ...trip, state: 'planned' });
       }
     });
     const deletions = ['a', 'b', 'cal'].map(id => ({
@@ -232,7 +234,7 @@ describe('When the credit or the limit of the key is used up', () => {
 });
 
 describe('When the service does not do its part', () => {
-  const rolesKept = async () => (await messagesOf(dresser)).map(message => message.role);
+  const rolesKept = async () => (await getMessages(dresser)).map(message => message.role);
 
   it('says so in a sentence, and a second try goes on from there', async () => {
     useModel();

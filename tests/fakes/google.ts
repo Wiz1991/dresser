@@ -26,14 +26,14 @@ export function startGoogle(accounts: Account[]) {
     new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const give = (who: Account, scope: string) => {
-    const t = 'ya29.access-' + ++n;
-    access.set(t, { who, scope, ends: Date.now() + 36e5 });
-    return t;
+    const text = 'ya29.access-' + ++n;
+    access.set(text, { who, scope, ends: Date.now() + 36e5 });
+    return text;
   };
   globalThis.fetch = async (input: any, init?: any) => {
     const q = new Request(input, init);
-    const u = new URL(q.url);
-    if (u.host === 'oauth2.googleapis.com' && u.pathname === '/token') {
+    const url = new URL(q.url);
+    if (url.host === 'oauth2.googleapis.com' && url.pathname === '/token') {
       const f = new URLSearchParams(await q.text());
       calls.push('token ' + f.get('grant_type'));
       if (f.get('grant_type') === 'refresh_token') {
@@ -72,12 +72,12 @@ export function startGoogle(accounts: Account[]) {
         id_token: `${b64({ alg: 'RS256' })}.${b64({ iss: 'https://accounts.google.com', sub: x.who.sub, email: x.who.email, email_verified: x.who.verified ?? true, name: x.who.name, picture: 'https://lh3.example/x' })}.sig`,
       });
     }
-    if (u.host === 'oauth2.googleapis.com' && u.pathname === '/revoke') {
+    if (url.host === 'oauth2.googleapis.com' && url.pathname === '/revoke') {
       calls.push('revoke');
       return json({});
     }
-    if (u.host === 'gmail.googleapis.com') {
-      calls.push('gmail ' + u.pathname.slice('/gmail/v1/users/me'.length));
+    if (url.host === 'gmail.googleapis.com') {
+      calls.push('gmail ' + url.pathname.slice('/gmail/v1/users/me'.length));
       if (state.down) {
         return json({ error: { status: 'UNAVAILABLE' } }, 503);
       }
@@ -100,17 +100,17 @@ export function startGoogle(accounts: Account[]) {
         return json({ error: { details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }, 403);
       }
       const box = a.who.mail ?? [];
-      const path = u.pathname.slice('/gmail/v1/users/me'.length);
+      const path = url.pathname.slice('/gmail/v1/users/me'.length);
       if (path === '/profile') {
         return json({ emailAddress: a.who.email, messagesTotal: box.length });
       }
       if (path === '/messages') {
-        const s = u.searchParams.get('q')!;
+        const text = url.searchParams.get('q')!;
         const from = /from:\(([^)]*)\)/
-          .exec(s)![1]
+          .exec(text)![1]
           .split(' OR ')
           .map(x => x.replace(/"/g, ''));
-        const after = new Date(/after:(\S+)/.exec(s)![1]).getTime();
+        const after = new Date(/after:(\S+)/.exec(text)![1]).getTime();
         const hit = box.filter(
           m => from.some(f => m.from.includes(f)) && Date.now() - m.days * 864e5 >= after,
         );
@@ -123,7 +123,7 @@ export function startGoogle(accounts: Account[]) {
         return json({ error: { code: 404 } }, 404);
       }
       return json(
-        u.searchParams.get('format') === 'raw'
+        url.searchParams.get('format') === 'raw'
           ? { id: m.id, raw: Buffer.from(m.raw).toString('base64url') }
           : {
               id: m.id,
@@ -133,8 +133,8 @@ export function startGoogle(accounts: Account[]) {
             },
       );
     }
-    if (u.host === 'www.googleapis.com' && u.pathname.startsWith('/calendar/v3/')) {
-      calls.push('calendar ' + u.pathname.slice('/calendar/v3'.length));
+    if (url.host === 'www.googleapis.com' && url.pathname.startsWith('/calendar/v3/')) {
+      calls.push('calendar ' + url.pathname.slice('/calendar/v3'.length));
       if (state.off) {
         return json({ error: { errors: [{ reason: 'accessNotConfigured' }] } }, 403);
       }
@@ -145,11 +145,13 @@ export function startGoogle(accounts: Account[]) {
       if (!/calendar/.test(a.scope)) {
         return json({ error: { errors: [{ reason: 'insufficientPermissions' }] } }, 403);
       }
-      const from = Date.parse(u.searchParams.get('timeMin')!);
-      const to = Date.parse(u.searchParams.get('timeMax')!);
+      const from = Date.parse(url.searchParams.get('timeMin')!);
+      const to = Date.parse(url.searchParams.get('timeMax')!);
       const time = (w: any) => Date.parse(w?.dateTime ?? w?.date);
-      const hit = (a.who.events ?? []).filter(e => time(e.end) > from && time(e.start) < to);
-      const n = +(u.searchParams.get('pageToken') ?? 0);
+      const hit = (a.who.events ?? []).filter(
+        error => time(error.end) > from && time(error.start) < to,
+      );
+      const n = +(url.searchParams.get('pageToken') ?? 0);
       return json({
         items: hit.slice(n, n + 2),
         ...(hit.length > n + 2 && { nextPageToken: String(n + 2) }),
@@ -177,10 +179,12 @@ export function startGoogle(accounts: Account[]) {
       const scope = u.searchParams
         .get('scope')!
         .split(' ')
-        .map(s =>
-          s === 'email' || s === 'profile' ? 'https://www.googleapis.com/auth/userinfo.' + s : s,
+        .map(text =>
+          text === 'email' || text === 'profile'
+            ? 'https://www.googleapis.com/auth/userinfo.' + text
+            : text,
         )
-        .filter(s => !(o.withoutMail && /gmail|calendar/.test(s)))
+        .filter(text => !(o.withoutMail && /gmail|calendar/.test(text)))
         .join(' ');
       codes.set(code, { who, scope, challenge: u.searchParams.get('code_challenge') ?? undefined });
       return {

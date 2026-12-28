@@ -33,5 +33,5 @@ const KG: Partial<Record<GarmentType, number>> = {
   swimwear: 0.15,
 };
 const USUAL_KG = 0.3;
-export const weigh = (items: Item[]) =>
+export const weighItem = (items: Item[]) =>
   items.reduce((sum, item) => sum + (KG[item.type] ?? USUAL_KG), 0);

@@ -1,12 +1,12 @@
 // The words people use for kinds of clothes, for colours and for how a piece looks.
 
 import type { GarmentType, Item, Slot, Tone } from '../types.ts';
-import { slot } from './kinds.ts';
+import { getSlot } from './kinds.ts';
 
 const inSlots =
   (...places: Slot[]) =>
   (type: GarmentType) =>
-    places.includes(slot({ type }));
+    places.includes(getSlot({ type }));
 export type Kinds = GarmentType[] | ((type: GarmentType) => boolean);
 export const isOneOf = (kinds: Kinds, type: GarmentType) =>
   typeof kinds === 'function' ? kinds(type) : kinds.includes(type);
@@ -99,7 +99,7 @@ const WEAK = new Set(
 export const isWeak = (word: string) => WEAK.has(word);
 
 /** The words that say something, in small letters, without accents and fillers. */
-export const plainly = (text: string) =>
+export const getPlainWords = (text: string) =>
   text
     .toLowerCase()
     .normalize('NFD')
@@ -111,19 +111,19 @@ export const plainly = (text: string) =>
     .split(/\s+/)
     .filter(word => word && !FILLERS.has(word));
 /** The same as one text with a space around every word. */
-export const padded = (text: string) => ` ${plainly(text).join(' ')} `;
+export const padWords = (text: string) => ` ${getPlainWords(text).join(' ')} `;
 
-export const namesKind = (text: string) => {
-  const said = padded(text);
+export const mentionsKind = (text: string) => {
+  const said = padWords(text);
   return KIND_WORDS.some(([words]) => new RegExp(` (?:${words.source}) `).test(said));
 };
 const UNKEPT =
   / (?:socks?|tights|stockings|underwear|undies|underpants|undershirts?|boxers?(?: (?:shorts|briefs))?|briefs|panties|knickers|thongs?|bras?|bralettes?)(?= )/g;
 /** Only socks or underwear, which are not kept here. "Sock boots" are boots. */
-export const namesUnkept = (text: string) => {
-  const said = padded(text);
+export const mentionsOnlyUnderwear = (text: string) => {
+  const said = padWords(text);
   const rest = said.replace(UNKEPT, ' ');
-  return rest !== said && !namesKind(rest);
+  return rest !== said && !mentionsKind(rest);
 };
 
 const LOOK_WORDS: [RegExp, (item: Item) => boolean][] = [
@@ -139,5 +139,5 @@ const LOOK_WORDS: [RegExp, (item: Item) => boolean][] = [
   [/^fleece$/, item => item.texture === 'fleece'],
 ];
 /** "Striped", "denim": the word is about a pattern or a cloth, and the piece has it. */
-export const looksLike = (word: string, item: Item) =>
+export const matchesPatternOrCloth = (word: string, item: Item) =>
   LOOK_WORDS.some(([words, isSo]) => words.test(word) && isSo(item));

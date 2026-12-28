@@ -3,8 +3,8 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Draft, Item } from '../../../domain/types.ts';
 import { stopCutout } from '../../../server/features/capture/cutout.ts';
-import { join } from '../../../server/features/capture/merge-facts.ts';
-import { tidyOldPictures } from '../../../server/features/capture/unused-pictures.ts';
+import { mergeFacts } from '../../../server/features/capture/merge-facts.ts';
+import { deleteOldPictures } from '../../../server/features/capture/unused-pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 const storedDraft = (id: string) => dresser.server.store.get('draft', id);
-const storedItem = (id: string) => dresser.server.store.need('item', id);
+const storedItem = (id: string) => dresser.server.store.getOrFail('item', id);
 
 /** A navy shirt shape on a pale table. */
 const shirtPhoto = (fill = '#26304f') =>
@@ -42,7 +42,7 @@ async function savePicture(kind = 'front', picture?: Buffer) {
 function putDraft(details: Partial<Draft>) {
   const { store } = dresser.server;
   store.change(() =>
-    store.put('draft', {
+    store.save('draft', {
       id: 'd1',
       from: 'mail',
       state: 'ready',
@@ -116,7 +116,7 @@ describe('photos of a garment', () => {
     await dresser.post(`/api/undo/${accepted.body.undo}`);
 
     expect(storedDraft(draft.id)).toBeTruthy();
-    expect(dresser.server.store.all('item')).toHaveLength(0);
+    expect(dresser.server.store.getAll('item')).toHaveLength(0);
   });
 });
 
@@ -199,7 +199,7 @@ describe('joining a draft to a garment', () => {
       src: { name: 'you', colour: 'photo', comp: 'label', price: 'receipt', size: 'guess' },
     } as unknown as Item;
 
-    const joined = join(mine, {
+    const joined = mergeFacts(mine, {
       name: 'Merino crew neck',
       brand: 'Cos',
       colour: 'Dark navy',
@@ -327,7 +327,7 @@ describe('a label', () => {
 });
 
 describe('pictures nobody uses', () => {
-  const isThere = (id: string) => !!dresser.server.media.row(id);
+  const isThere = (id: string) => !!dresser.server.media.getRow(id);
   const run = (sql: string, ...values: unknown[]) =>
     dresser.server.store.db.$client.prepare(sql).run(...values);
 
@@ -346,7 +346,7 @@ describe('pictures nobody uses', () => {
     putDraft({ id: 'd2', from: 'photos', item: { photos: { back: inUndo } } });
     await dresser.delete('/api/drafts/d2');
 
-    const removed = await tidyOldPictures(server);
+    const removed = await deleteOldPictures(server);
 
     expect(removed).toBe(1);
     expect([inDraft, inLog, inJob, inUndo, fresh].every(isThere)).toBe(true);

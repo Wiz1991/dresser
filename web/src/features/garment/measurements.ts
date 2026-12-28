@@ -48,11 +48,11 @@ export const keepFilledIn = (fit: GarmentFit = {}): GarmentFit =>
 const halve = (size: number) => Math.round(size * 5) / 10;
 
 /** What the tape says: half of a circumference. */
-export function toTape(measure: Measure, kept: number | undefined) {
-  if (kept === undefined || !MEASURE_GUIDES[measure].isAround) {
-    return kept;
+export function toTape(measure: Measure, stored: number | undefined) {
+  if (stored === undefined || !MEASURE_GUIDES[measure].isAround) {
+    return stored;
   }
-  return halve(kept);
+  return halve(stored);
 }
 
 export function fromTape(measure: Measure, onTape: number | undefined) {
@@ -63,12 +63,12 @@ export function fromTape(measure: Measure, onTape: number | undefined) {
 }
 
 /** When a number is so large that it must be the way round, half of it: as the tape would say, and as it is kept. */
-export function suggestHalf(measure: Measure, kept: number | undefined) {
+export function suggestHalf(measure: Measure, stored: number | undefined) {
   const guide = MEASURE_GUIDES[measure];
-  const onTape = toTape(measure, kept);
-  if (kept === undefined || onTape === undefined || onTape <= guide.most) {
+  const onTape = toTape(measure, stored);
+  if (stored === undefined || onTape === undefined || onTape <= guide.most) {
     return null;
   }
   const half = halve(onTape);
-  return { onTape: half, kept: guide.isAround ? kept / 2 : half };
+  return { onTape: half, kept: guide.isAround ? stored / 2 : half };
 }

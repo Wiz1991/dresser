@@ -160,12 +160,12 @@ describe('the shape of a garment', () => {
     ['swim shorts', 'swimwear'],
     ['???', 'tee'],
   ])('is found for the common name "%s": %s', (commonName, type) => {
-    const outlineOf = (name: string) => {
+    const getOutline = (name: string) => {
       const [outline] = draw({ type: name, color: '#777777' }).match(/<g id='\w+u'>.*?<\/g>/)!;
       return outline.replace(/id='\w+'/g, '');
     };
 
-    expect(outlineOf(commonName)).toBe(outlineOf(type));
+    expect(getOutline(commonName)).toBe(getOutline(type));
   });
 });
 

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { slot } from '../../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../../domain/clothes/kinds.ts';
 import type { GarmentType, Item, Slot, State } from '../../../../../domain/types.ts';
 import { NumberInput, TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { ChoiceSelect } from '../../../components/ui/select.tsx';
-import { hexOf } from '../../../lib/colour.ts';
+import { getColourHex } from '../../../lib/colour.ts';
 import { groupTypes } from '../../../lib/group-types.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { FIELD_GRID } from './FormField.tsx';
@@ -58,7 +58,7 @@ interface ColourInputProps {
 /** The name of a colour, with the colour itself at its end. A name that is known sets the colour too. */
 function ColourInput({ colour, hex, onChange }: ColourInputProps) {
   const rename = (name: string) => {
-    const known = hexOf(name);
+    const known = getColourHex(name);
     onChange({ colour: name, ...(known && { hex: known }) });
   };
   return (
@@ -102,7 +102,7 @@ function listKnownSizes(
   const fromSettings = Object.entries(settings.sizes)
     .filter(([name]) => name.toLowerCase() === type || name.toLowerCase() === group)
     .map(([, size]) => size);
-  const fromItems = items.filter(item => group && slot(item) === group).map(item => item.size);
+  const fromItems = items.filter(item => group && getSlot(item) === group).map(item => item.size);
   return [...new Set([...fromSettings, ...fromItems].filter(Boolean))].slice(0, MOST_KNOWN_SIZES);
 }
 
@@ -122,9 +122,9 @@ interface MainFieldsProps {
 
 /** What a garment cannot do without, and what it cost. */
 export function MainFields({ form, sizes, extra }: MainFieldsProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { item, type, change, needsCheck, isMissing } = form;
-  const group = type ? slot(item) : null;
+  const group = type ? getSlot(item) : null;
   return (
     <>
       <div className={FIELD_GRID}>
@@ -218,7 +218,7 @@ function SizeField({ form: { item, change, needsCheck }, sizes, group }: SizeFie
 }
 
 function PriceFields({ form: { item, change, needsCheck } }: { form: GarmentFormState }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const own = state.settings.currency;
   const currency = item.currency ?? own;
   const currencies = [...new Set([currency, own, ...CURRENCIES])];

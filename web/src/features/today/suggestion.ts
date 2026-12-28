@@ -1,36 +1,36 @@
 // What to wear. Which style is asked for, which clothes can be chosen, and which outfit is shown.
 
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import { OCCASIONS } from '../../../../domain/clothes/occasions.ts';
-import { availability } from '../../../../domain/laundry/availability.ts';
-import type { Ctx } from '../../../../domain/outfits/context.ts';
+import { checkAvailability } from '../../../../domain/laundry/availability.ts';
+import type { OutfitContext } from '../../../../domain/outfits/context.ts';
 import {
-  look,
+  createOutfit,
+  getLookKey,
+  getPieces,
+  getRestingOutfits,
+  getUpperPiece,
   type Outfit,
-  outfitOf,
-  pieces,
-  resting,
   type Scored,
-  upper,
 } from '../../../../domain/outfits/outfit.ts';
-import { type Answer, answer } from '../../../../domain/outfits/suggest-outfit.ts';
+import { type OutfitSuggestion, suggestOutfit } from '../../../../domain/outfits/suggest-outfit.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import { ctxOf, weatherAt } from '../../../../domain/planning/weather.ts';
-import { DAY, HOUR, wday } from '../../../../domain/time.ts';
+import { getOutfitContext, getWeatherAt } from '../../../../domain/planning/weather.ts';
+import { DAY, getWardrobeDay, HOUR } from '../../../../domain/time.ts';
 import type { Item, Occasion, Plan, Slot, State, Trip } from '../../../../domain/types.ts';
 import { findCurrentTrip, findTripDay } from '../planning/current-trip.ts';
 import type { Session, SlotIds } from './suggestion-session.ts';
 
 export interface Suggestion {
   outfit: Outfit | null;
-  context: Ctx;
+  context: OutfitContext;
   isWeatherKnown: boolean;
   /** Everything that could be chosen from, on a trip as it is in the suitcase. */
   items: Item[];
   ready: Scored[];
-  answer: Answer;
+  answer: OutfitSuggestion;
   /** Pieces promised to a plan, by id. */
   kept: Map<string, Plan>;
   planned: Planned | null;
@@ -72,18 +72,18 @@ const lookInSuitcase = (items: Item[], trip: Trip) =>
 
 /** Pieces promised to a plan soon, which one more wear would use up. */
 export function findKeptForPlans(state: State, coming: Planned[], until: number, except?: string) {
-  const kept = new Map<string, Plan>();
+  const stored = new Map<string, Plan>();
   const soon = coming.filter(
     ({ plan }) => plan.id !== except && plan.at > state.now && plan.at < until + KEEP_AHEAD,
   );
   for (const { plan, reserve } of soon) {
     for (const id of reserve) {
-      if (!kept.has(id)) {
-        kept.set(id, plan);
+      if (!stored.has(id)) {
+        stored.set(id, plan);
       }
     }
   }
-  return kept;
+  return stored;
 }
 
 /** What is on now was worn today. What goes to the laundry after it is no choice for a second outfit, unless it was marked to wear again. */
@@ -93,7 +93,9 @@ function countWornNow(state: State, items: Item[]) {
     return { spent: new Set<string>(), items, log: state.log };
   }
   const worn = new Set(wearing.ids.filter(id => !state.again.includes(id)));
-  const spent = items.filter(item => worn.has(item.id) && after(item) === 'laundry');
+  const spent = items.filter(
+    item => worn.has(item.id) && getStatusAfterWearing(item) === 'laundry',
+  );
   return {
     spent: new Set(spent.map(item => item.id)),
     items: items.map(item => (worn.has(item.id) ? { ...item, last: wearing.since } : item)),
@@ -139,28 +141,30 @@ function readLock(ids: SlotIds, byId: Map<string, Item>, canWear: CanWear): Lock
 }
 
 /** Outfits for a plan, the one that was picked for it first. */
-function answerPlan(planned: Planned, canWear: CanWear): Answer {
+function answerPlan(planned: Planned, canWear: CanWear): OutfitSuggestion {
   const { pick, answer: planAnswer } = planned;
-  if (!pick || !pieces(pick.o).every(canWear)) {
+  if (!pick || !getPieces(pick.o).every(canWear)) {
     return planAnswer;
   }
-  const others = planAnswer.ready.filter(({ o: outfit }) => look(outfit) !== look(pick.o));
+  const others = planAnswer.ready.filter(
+    ({ o: outfit }) => getLookKey(outfit) !== getLookKey(pick.o),
+  );
   return { ...planAnswer, ready: [pick, ...others] };
 }
 
 /** The outfit that the trip shows for today comes first, as long as it can be worn. */
 function startWithPacked(
-  found: Answer,
+  found: OutfitSuggestion,
   { outfit }: TripDay,
   { byId, canWear }: { byId: Map<string, Item>; canWear: CanWear },
-): Answer {
+): OutfitSuggestion {
   // in the suitcase the pieces are packed, here they are there to be worn
   const packed = outfit?.ids.map(id => byId.get(id)) ?? [];
   if (!outfit || !packed.every(canWear)) {
     return found;
   }
-  const first = { ...outfit, o: outfitOf(packed) };
-  const others = found.ready.filter(({ o: other }) => look(other) !== look(first.o));
+  const first = { ...outfit, o: createOutfit(packed) };
+  const others = found.ready.filter(({ o: other }) => getLookKey(other) !== getLookKey(first.o));
   return { ...found, ready: [first, ...others] };
 }
 
@@ -173,25 +177,25 @@ interface Choices {
 
 /** Outfits from what is free. Better a piece kept for a plan than nothing, and then better one that was worn today. */
 function answerFromFree(
-  { items, kept, spent, locked }: Choices,
-  context: Ctx,
+  { items, kept: stored, spent, locked }: Choices,
+  context: OutfitContext,
   options: { n: number; lock: Lock },
-): Answer {
+): OutfitSuggestion {
   const leaveOut = (...taken: { has(id: string): boolean }[]) =>
     items.filter(item => locked.includes(item) || !taken.some(ids => ids.has(item.id)));
-  let found = answer(leaveOut(kept, spent), context, options);
-  if (!found.ready.length && kept.size) {
-    found = answer(leaveOut(spent), context, options);
+  let found = suggestOutfit(leaveOut(stored, spent), context, options);
+  if (!found.ready.length && stored.size) {
+    found = suggestOutfit(leaveOut(spent), context, options);
   }
   if (!found.ready.length && spent.size) {
-    found = answer(items, context, options);
+    found = suggestOutfit(items, context, options);
   }
   return found;
 }
 
 /** Without what was passed over before, unless nothing else is left. */
-function leaveOutRefused(found: Answer, state: State): Answer {
-  const isRefused = resting(state);
+function leaveOutRefused(found: OutfitSuggestion, state: State): OutfitSuggestion {
+  const isRefused = getRestingOutfits(state);
   const others = found.ready.filter(scored => !isRefused(scored.o));
   return others.length && others.length < found.ready.length ? { ...found, ready: others } : found;
 }
@@ -202,7 +206,7 @@ function nameWornLook({ wearing }: State, byId: Map<string, Item>) {
     return '';
   }
   const worn = wearing.ids.map(id => byId.get(id)).filter(item => !!item);
-  return look(Object.fromEntries(worn.map(item => [slot(item), item])));
+  return getLookKey(Object.fromEntries(worn.map(item => [getSlot(item), item])));
 }
 
 /** What is on screen, unless a piece of it cannot be worn any more. */
@@ -218,43 +222,45 @@ function readPinned(ids: SlotIds, byId: Map<string, Item>, canWear: CanWear): Ou
     }
     outfit[place] = item;
   }
-  return upper(outfit) ? outfit : null;
+  return getUpperPiece(outfit) ? outfit : null;
 }
 
-const isSameWeather = (pin: NonNullable<Session['pin']>, context: Ctx) =>
+const isSameWeather = (pin: NonNullable<Session['pin']>, context: OutfitContext) =>
   Math.abs(pin.temp - context.temp) < SAME_WEATHER && pin.rain === context.rain;
 
 export const listSlotIds = (outfit: Outfit): SlotIds =>
   Object.fromEntries(SLOTS.filter(place => outfit[place]).map(place => [place, outfit[place]!.id]));
 
-export function suggest(state: State, coming: Planned[], session: Session): Suggestion {
+export function getSuggestion(state: State, coming: Planned[], session: Session): Suggestion {
   const trip = findCurrentTrip(state);
   const owned = trip ? lookInSuitcase(state.items, trip) : state.items;
   const { items, spent, log } = countWornNow(state, owned);
   const byId = new Map(items.map(item => [item.id, item]));
 
-  const plansToday = coming.filter(({ plan }) => wday(plan.at) === wday(state.now));
+  const plansToday = coming.filter(
+    ({ plan }) => getWardrobeDay(plan.at) === getWardrobeDay(state.now),
+  );
   const planned = choosePlan(plansToday, session, state.now);
   const tripDay = findTripDay(state);
   const occasion = chooseOccasion(state, { session, planned, tripDay });
   const laterAt = planned && planned.plan.at > state.now ? planned.plan.at : undefined;
   const at = laterAt ?? state.now;
   const place = planned?.plan ?? trip ?? undefined;
-  const context = { ...ctxOf(state, occasion, laterAt, place), log };
+  const context = { ...getOutfitContext(state, occasion, laterAt, place), log };
 
   const canWear = (item?: Item | null): item is Item =>
-    !!item && availability(item, at, state.now, state.settings).k === 'yes';
+    !!item && checkAvailability(item, at, state.now, state.settings).k === 'yes';
   const lock = readLock(session.lock, byId, canWear);
   const locked = Object.values(lock).filter(item => !!item);
   const hasLock = Object.keys(lock).length > 0;
-  const kept = trip
+  const stored = trip
     ? new Map<string, Plan>()
     : findKeptForPlans(state, coming, at, planned?.plan.id);
 
   const found =
     planned && !trip && !hasLock
       ? answerPlan(planned, canWear)
-      : answerFromFree({ items, kept, spent, locked }, context, { n: OUTFITS_ASKED, lock });
+      : answerFromFree({ items, kept: stored, spent, locked }, context, { n: OUTFITS_ASKED, lock });
   const isForTripDay = !!tripDay && !hasLock && occasion === tripDay.occ;
   const forToday = isForTripDay ? startWithPacked(found, tripDay, { byId, canWear }) : found;
   const answered = hasLock ? found : leaveOutRefused(forToday, state);
@@ -263,25 +269,25 @@ export function suggest(state: State, coming: Planned[], session: Session): Sugg
   const wornLook = nameWornLook(state, byId);
   const canStay = !!session.pin && (hasLock || isSameWeather(session.pin, context));
   const pinned = canStay ? readPinned(session.pin!.o, byId, canWear) : null;
-  const shown = pinned && (hasLock || look(pinned) !== wornLook) ? pinned : null;
+  const shown = pinned && (hasLock || getLookKey(pinned) !== wornLook) ? pinned : null;
   // going out again: not the outfit that is on already
   const seen = wornLook ? [...session.seen, wornLook] : session.seen;
-  const next = answered.ready.find(({ o: outfit }) => !seen.includes(look(outfit)));
+  const next = answered.ready.find(({ o: outfit }) => !seen.includes(getLookKey(outfit)));
   const best = next ?? answered.ready[0];
   const outfit = shown ?? best?.o ?? answered.wash?.outfit.o ?? null;
   return {
     outfit,
     context,
-    isWeatherKnown: weatherAt(state, at, place).known,
+    isWeatherKnown: getWeatherAt(state, at, place).known,
     items,
     ready: answered.ready,
     answer: answered,
-    kept,
+    kept: stored,
     planned,
     plansToday,
     trip,
     tripDay,
     locked,
-    needs: outfit ? pieces(outfit).filter(item => !canWear(item)) : [],
+    needs: outfit ? getPieces(outfit).filter(item => !canWear(item)) : [],
   };
 }

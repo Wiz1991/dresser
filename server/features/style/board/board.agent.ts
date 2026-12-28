@@ -1,14 +1,14 @@
 // Reads the pictures of a board: what is worn in each, and what all of them say about somebody's taste.
 
 import { z } from 'zod';
-import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
 import { OCCASIONS } from '../../../../domain/clothes/occasions.ts';
-import { profileInWords } from '../../../../domain/stylist/profile.ts';
-import { oneLine } from '../../../../domain/text.ts';
+import { describeProfile } from '../../../../domain/stylist/profile.ts';
+import { toOneLine } from '../../../../domain/text.ts';
 import type { Advice, LookPiece, Occasion, SavedLook } from '../../../../domain/types.ts';
-import { ask } from '../../../ai/ask.ts';
-import { quoted } from '../../../ai/attachments.ts';
-import type { Dresser } from '../../../context.ts';
+import { askAI } from '../../../ai/ask.ts';
+import { quoteUntrustedText } from '../../../ai/attachments.ts';
+import type { AppContext } from '../../../context.ts';
 import { contactSheet } from '../../shop/finds/contact-sheet.ts';
 import { KIND_NOTES } from '../../wardrobe/kind-notes.ts';
 
@@ -56,10 +56,10 @@ const LOOKS_IN_WORDS = 60;
 function tidyPieces(seen: SeenPiece[]): LookPiece[] {
   const pieces = new Map<string, LookPiece>();
   for (const { type, colour, hex, pattern, cut } of seen) {
-    if (/^#[0-9a-f]{6}$/i.test(hex) && slot({ type }) !== 'base' && !pieces.has(type)) {
+    if (/^#[0-9a-f]{6}$/i.test(hex) && getSlot({ type }) !== 'base' && !pieces.has(type)) {
       pieces.set(type, {
         type,
-        colour: oneLine(colour, 40),
+        colour: toOneLine(colour, 40),
         hex: hex.toLowerCase(),
         pattern,
         ...(cut && { cut }),
@@ -71,12 +71,12 @@ function tidyPieces(seen: SeenPiece[]): LookPiece[] {
 
 /** What is worn in each picture, in the same order. Without pieces when there are no clothes in it. */
 export async function seeLooks(
-  dresser: Dresser,
+  context: AppContext,
   pictures: Buffer[],
 ): Promise<Omit<SavedLook, 'id'>[]> {
   const count = pictures.length;
   const sheet = await contactSheet(pictures, LARGE_CELL);
-  const { looks } = await ask(dresser, {
+  const { looks } = await askAI(context, {
     what: 'style:board',
     job: 'look',
     system: SEE_LOOKS,
@@ -89,7 +89,7 @@ export async function seeLooks(
     const seen = looks.find(({ n }) => n === index + 1);
     return {
       style: seen?.style ?? 'casual',
-      about: oneLine(seen?.about ?? '', 120),
+      about: toOneLine(seen?.about ?? '', 120),
       pieces: tidyPieces(seen?.pieces ?? []),
     };
   });
@@ -105,22 +105,22 @@ const inWords = ({ style, about, pieces }: SavedLook) => {
   return `${style}: ${about ? `${about}. ` : ''}${worn.join(', ')}`;
 };
 
-export async function describeTaste(dresser: Dresser, looks: SavedLook[]) {
-  const { store } = dresser;
-  const settings = store.settings();
-  const profile = profileInWords({
+export async function describeTaste(context: AppContext, looks: SavedLook[]) {
+  const { store } = context;
+  const settings = store.getSettings();
+  const profile = describeProfile({
     // what was read from pictures before is not a fact about the person
     settings: { ...settings, look: { ...settings.look, liked: undefined, board: undefined } },
-    items: store.all('item'),
-    advice: store.kv<Advice>('advice') ?? undefined,
+    items: store.getAll('item'),
+    advice: store.getValue<Advice>('advice') ?? undefined,
   });
-  const { words, onYou } = await ask(dresser, {
+  const { words, onYou } = await askAI(context, {
     what: 'style:board-taste',
     job: 'look',
     system: DESCRIBE_TASTE,
     text: [
-      `The looks:\n${quoted('looks', looks.slice(0, LOOKS_IN_WORDS).map(inWords).join('\n'))}`,
-      profile && `About the client:\n${quoted('client', profile)}`,
+      `The looks:\n${quoteUntrustedText('looks', looks.slice(0, LOOKS_IN_WORDS).map(inWords).join('\n'))}`,
+      profile && `About the client:\n${quoteUntrustedText('client', profile)}`,
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -128,9 +128,9 @@ export async function describeTaste(dresser: Dresser, looks: SavedLook[]) {
     maxTokens: 2000,
   });
   return {
-    words: oneLine(words, 500),
+    words: toOneLine(words, 500),
     onYou: onYou
-      .map(phrase => oneLine(phrase, 90).replace(/\.$/, ''))
+      .map(phrase => toOneLine(phrase, 90).replace(/\.$/, ''))
       .filter(Boolean)
       .slice(0, 4),
   };

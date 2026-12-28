@@ -22,7 +22,7 @@ export function useNow(interval = 15_000) {
 
 /** The state with a clock that keeps going when the server cannot be reached. */
 export function useLiveState(now: number): State {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const stepsBehind = Math.floor(Math.max(0, now - state.now) / TWO_MINUTES);
   return useMemo(() => (stepsBehind ? { ...state, now } : state), [state, stepsBehind]);
 }

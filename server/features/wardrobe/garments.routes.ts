@@ -1,50 +1,50 @@
 // Garments: adding, changing, copying and deleting them, one or many at once.
 
 import { z } from 'zod';
-import { type Day, dayOf } from '../../../domain/day/day.ts';
-import { withoutEmpty } from '../../../domain/day/patch.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { type Day, getDay } from '../../../domain/day/day.ts';
+import { removeEmptyFields } from '../../../domain/day/patch.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Item } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { id } from '../../database/store/id.ts';
+import type { AppContext } from '../../context.ts';
+import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
-import { blank, type ItemPatch, itemPatch } from './garment-fields.ts';
-import { type ById, text } from './input.ts';
+import { type ItemPatch, itemPatch, optionalField } from './garment-fields.ts';
+import { type ById, textField } from './input.ts';
 
 const MOST_TAGS = 30;
 const bulkChange = z.object({
   ids: z.array(z.string()).min(1).max(500),
   set: itemPatch.pick({ home: true, status: true }).optional(),
-  tag: text(40).min(1).optional(),
-  untag: text(40).min(1).optional(),
+  tag: textField(40).min(1).optional(),
+  untag: textField(40).min(1).optional(),
   remove: z.boolean().optional(),
 });
 type BulkChange = z.infer<typeof bulkChange>;
 
-export function addGarmentRoutes({ app, store }: Dresser) {
-  const day = dayOf(store);
+export function addGarmentRoutes({ app, store }: AppContext) {
+  const day = getDay(store);
 
   app.post('/api/items', async request => {
     const fields = itemPatch.parse(request.body);
     if (!fields.type || !fields.name) {
-      throw new Fail(400, 'invalid', 'Give it a name and a type.');
+      throw new AppError(400, 'invalid', 'Give it a name and a type.');
     }
     return store.change(
-      () => day.save({ ...blank(), ...(withoutEmpty(fields) as Partial<Item>) }),
+      () => day.save({ ...optionalField(), ...(removeEmptyFields(fields) as Partial<Item>) }),
       'Added',
     );
   });
   app.patch<ById>('/api/items/:id', async request => {
     const patch = itemPatch.parse(request.body);
     return store.change(() => {
-      const item = day.settle(store.need('item', request.params.id));
+      const item = day.settle(store.getOrFail('item', request.params.id));
       return day.save(withPatch(item, patch));
     }, 'Saved');
   });
   app.delete<ById>('/api/items/:id', async request =>
     store.change(() => {
-      const item = store.need('item', request.params.id);
-      store.del('item', item.id);
+      const item = store.getOrFail('item', request.params.id);
+      store.delete('item', item.id);
       day.forget(new Set([item.id]));
     }, 'Deleted'),
   );
@@ -67,10 +67,10 @@ export function addGarmentRoutes({ app, store }: Dresser) {
         load: _load,
         swing: _swing,
         ...item
-      } = store.need('item', request.params.id);
+      } = store.getOrFail('item', request.params.id);
       return day.save({
         ...item,
-        id: id('i'),
+        id: createId('i'),
         status: 'ready',
         wears: 0,
         total: 0,
@@ -129,7 +129,7 @@ function changeMany(store: Store, day: Day, { ids, set, tag, untag, remove }: Bu
       continue;
     }
     if (remove) {
-      store.del('item', itemId);
+      store.delete('item', itemId);
       deleted.add(itemId);
       continue;
     }

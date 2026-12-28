@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
 import { type GarmentFit, type ShopPage, type State } from '../../../../domain/types.ts';
-import type { ApiFail } from '../../lib/api.ts';
+import type { RequestError } from '../../lib/api.ts';
 import { api } from '../../lib/api.ts';
 import { type Sized } from '../../lib/fitcheck/best-size.ts';
 import { canCheckFit } from '../../lib/fitcheck/reference.ts';
@@ -16,7 +16,7 @@ import {
   createDraft,
   findUsualSize,
   getKeptDraft,
-  keepDraft,
+  saveDraft,
 } from './check-draft.ts';
 
 // Asking the server what a product page or a size chart says.
@@ -143,9 +143,9 @@ function scrollTo(element: HTMLElement | null) {
 }
 
 function useCheckDraft() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [draft, setDraft] = useState(() => getKeptDraft() ?? createDraft(state));
-  const change = (changes: Change) => setDraft(current => keepDraft({ ...current, ...changes }));
+  const change = (changes: Change) => setDraft(current => saveDraft({ ...current, ...changes }));
   return { state, draft, change };
 }
 
@@ -196,7 +196,7 @@ export function useShopCheck() {
       }
     } catch (failure) {
       if (!isAbort(failure)) {
-        setError({ text: (failure as Error).message, code: (failure as ApiFail).code });
+        setError({ text: (failure as Error).message, code: (failure as RequestError).code });
       }
     } finally {
       if (running.current === controller) {

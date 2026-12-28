@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as yauzl from 'yauzl';
 import type { State } from '../../../domain/types.ts';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import { addMemory, listMemories } from '../../../server/features/assistant/memory.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
 import { csv } from '../../../server/features/system/backup/export.ts';
@@ -49,7 +49,7 @@ interface BackupData {
   media: { bytes: number }[];
 }
 
-const zipOf = async (...entries: ZipEntry[]) => {
+const getZip = async (...entries: ZipEntry[]) => {
   const zip = new ZipArchive({});
   const parts: Buffer[] = [];
   zip.on('data', part => parts.push(part));
@@ -113,9 +113,9 @@ const furnish = async (): Promise<MediaRow> => {
     ntfy: 'https://ntfy.sh/my-secret-topic',
   });
   secrets.set('mail', JSON.stringify({ user: 'sam', pass: 'gem-secret-value-1' }));
-  store.change(() => store.setKv('skips', { 's6,s16': [1, 2] }));
+  store.change(() => store.setValue('skips', { 's6,s16': [1, 2] }));
   addMemory(dresser.server, 'Hates ironing');
-  store.firstTime('mail:order-1');
+  store.markHandled('mail:order-1');
   return picture;
 };
 
@@ -169,7 +169,7 @@ describe('a backup', () => {
       const byId = ({ items }: State) => Object.fromEntries(items.map(item => [item.id, item]));
       expect(byId(after)).toEqual(byId(before));
       expect(after.log).toEqual(before.log);
-      expect(dresser.server.store.firstTime('mail:order-1'), 'an order is not read twice').toBe(
+      expect(dresser.server.store.markHandled('mail:order-1'), 'an order is not read twice').toBe(
         false,
       );
     });
@@ -177,7 +177,7 @@ describe('a backup', () => {
     it('brings back what the assistant remembers', async () => {
       await restore(backup);
 
-      const memories = as('owner', () => listMemories(dresser.server));
+      const memories = runAsUser('owner', () => listMemories(dresser.server));
       expect(memories.map(memory => memory.text)).toEqual(['Hates ironing']);
     });
 
@@ -242,7 +242,7 @@ const edited = (json: string, edit: (data: BackupData) => void) => {
   return JSON.stringify(data);
 };
 const withData = ({ json, pictureName, picture }: TakenApart, edit: (data: BackupData) => void) =>
-  zipOf(['dresser.json', edited(json, edit)], [pictureName, picture, true]);
+  getZip(['dresser.json', edited(json, edit)], [pictureName, picture, true]);
 
 describe('a backup of an earlier version', () => {
   const DRYER = {
@@ -308,7 +308,7 @@ describe('a backup of an earlier version', () => {
   });
 
   it('comes back without what was spent, which is not counted any more', () => {
-    const flatLay = dresser.server.store.all('flatlay').find(({ id }) => id === 'f1');
+    const flatLay = dresser.server.store.getAll('flatlay').find(({ id }) => id === 'f1');
 
     expect(flatLay).toBeDefined();
     expect(flatLay).not.toHaveProperty('cost');
@@ -323,7 +323,7 @@ describe('a backup of an earlier version', () => {
   });
 
   it('leaves what the assistant remembers as it is', () => {
-    const memories = as('owner', () => listMemories(dresser.server));
+    const memories = runAsUser('owner', () => listMemories(dresser.server));
 
     expect(memories.map(memory => memory.text)).toEqual(['Hates ironing']);
   });
@@ -340,7 +340,7 @@ describe('a backup of an earlier version', () => {
 describe('a zip that is not a good backup', () => {
   /** A path that climbs out of the folder. The name has the same length, so the bytes of a finished zip can be patched. */
   const climbingOut = async ({ json }: TakenApart) => {
-    const zip = await zipOf(['dresser.json', json], ['pictures/xxxx.sh', 'boom']);
+    const zip = await getZip(['dresser.json', json], ['pictures/xxxx.sh', 'boom']);
     const patched = zip.toString('latin1').replaceAll('pictures/xxxx.sh', '../../../../a.sh');
     return Buffer.from(patched, 'latin1');
   };
@@ -357,22 +357,22 @@ describe('a zip that is not a good backup', () => {
     [
       'holds files of a stranger',
       /did not put there/,
-      ({ json }) => zipOf(['dresser.json', json], ['run.sh', 'x']),
+      ({ json }) => getZip(['dresser.json', json], ['run.sh', 'x']),
     ],
-    ['has no data', /not a Komoda backup/, () => zipOf(['items.csv', 'x'])],
+    ['has no data', /not a Komoda backup/, () => getZip(['items.csv', 'x'])],
     [
       'is a bomb',
       /far too large/,
-      ({ json }) => zipOf(['dresser.json', json], ['items.csv', Buffer.alloc(40 * MB)]),
+      ({ json }) => getZip(['dresser.json', json], ['items.csv', Buffer.alloc(40 * MB)]),
     ],
     [
       'has a picture that is a bomb',
       /far too large/,
       ({ json }) =>
-        zipOf(['dresser.json', json], ['pictures/mabcdefgh.png', Buffer.alloc(20 * MB)]),
+        getZip(['dresser.json', json], ['pictures/mabcdefgh.png', Buffer.alloc(20 * MB)]),
     ],
     ['has a flipped byte', /damaged/, withFlippedByte],
-    ['has data that is not JSON', /cannot be read/, () => zipOf(['dresser.json', '{"format":'])],
+    ['has data that is not JSON', /cannot be read/, () => getZip(['dresser.json', '{"format":'])],
     [
       'is from a newer version',
       /newer version/,
@@ -399,7 +399,7 @@ describe('a zip that is not a good backup', () => {
           ];
         }),
     ],
-    ['misses a picture', /missing/, ({ json }) => zipOf(['dresser.json', json])],
+    ['misses a picture', /missing/, ({ json }) => getZip(['dresser.json', json])],
     [
       'has another picture in place of its own',
       /damaged/,
@@ -407,14 +407,14 @@ describe('a zip that is not a good backup', () => {
         const data = edited(json, ({ media }) => {
           media[0].bytes = 4;
         });
-        return zipOf(['dresser.json', data], [pictureName, 'text', true]);
+        return getZip(['dresser.json', data], [pictureName, 'text', true]);
       },
     ],
     [
       'has a picture that its data does not know',
       /does not mention/,
       ({ json, pictureName, picture }) =>
-        zipOf(
+        getZip(
           ['dresser.json', json],
           [pictureName, picture, true],
           ['pictures/mzzzzzzzz.jpg', picture, true],

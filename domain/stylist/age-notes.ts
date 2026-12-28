@@ -1,9 +1,9 @@
 // Whether a piece looks older or younger than the person.
 import type { Item } from '../types.ts';
 import type { Note } from './judge.ts';
-import { dressAge, type Person } from './person.ts';
-import { cutOf } from './rules.ts';
-import { toneOf } from './tones.ts';
+import { getDressAge, type Person } from './person.ts';
+import { getCut } from './rules.ts';
+import { getTone } from './tones.ts';
 
 /** How old a piece reads: -1 teenage, 1 middle-aged. A convention of its time, so mild, and never applied to smart occasions. */
 const REGISTER: Partial<Record<Item['type'], number>> = {
@@ -25,22 +25,22 @@ const REGISTER: Partial<Record<Item['type'], number>> = {
 };
 const PATTERN_REGISTER: Partial<Record<Item['pattern'], number>> = { print: -0.45, check: 0.15 };
 /** From -1 to 1, see REGISTER: the kind, moved by its pattern, colour, cut and name. */
-export function registerOf(item: Item) {
-  const tone = toneOf(item.hex);
+export function getRegister(item: Item) {
+  const tone = getTone(item.hex);
   const isSand = tone === 'beige' || tone === 'cream';
   const register =
     (REGISTER[item.type] ?? 0) +
     (PATTERN_REGISTER[item.pattern] ?? 0) +
     (['chinos', 'coat'].includes(item.type) && isSand ? 0.3 : 0) +
-    (cutOf(item) === 'wide' ? -0.2 : 0) +
+    (getCut(item) === 'wide' ? -0.2 : 0) +
     (/\b(tweed|quilted|boat|deck|trench|waxed)\b/i.test(item.name) ? 0.3 : 0) +
     (/\b(graphic|logo|cargo|varsity)\b/i.test(item.name) ? -0.3 : 0);
   return Math.max(-1, Math.min(1, register));
 }
 
-export function ageNotes(item: Item, person: Person): Note[] {
-  const age = dressAge(person);
-  const register = registerOf(item);
+export function getAgeNotes(item: Item, person: Person): Note[] {
+  const age = getDressAge(person);
+  const register = getRegister(item);
   if (age === undefined) {
     return [];
   }

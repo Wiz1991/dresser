@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { wday } from '../../../../domain/time.ts';
+import { getWardrobeDay } from '../../../../domain/time.ts';
 import { MINUTE } from './use-minute.ts';
 
 const DIMS_AFTER = 2 * MINUTE;
@@ -85,7 +85,7 @@ export function useNight({ now, minute, startOver }: NightOptions) {
       startOver();
     }
   }, [minute]);
-  useEffect(startOver, [wday(now)]);
+  useEffect(startOver, [getWardrobeDay(now)]);
 
   const wake = () => {
     lastTouch.current = Date.now();

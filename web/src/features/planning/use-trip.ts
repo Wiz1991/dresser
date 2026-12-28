@@ -1,13 +1,13 @@
 // One trip as its page shows it, and everything that can be done with it there.
 import { useMemo, useRef, useState } from 'react';
-import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
-import { availFor } from '../../../../domain/planning/timeline.ts';
+import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
+import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
 import { copyText } from '../../lib/copy-text.ts';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { finishTrip, getTripUrl } from './current-trip.ts';
-import { fillSuitcase, getBasicId, getTripStage, type Suitcase } from './suitcase.ts';
+import { getBasicId, getSuitcase, getTripStage, type Suitcase } from './suitcase.ts';
 import { writeTripAsText } from './trip-list.ts';
 import { useLiveState, useNow } from './use-live-state.ts';
 
@@ -26,7 +26,7 @@ interface TickOptions {
 
 /** Ticks show at once and are sent one after the other, so quick fingers on a slow phone never undo each other. */
 function usePackingTicks(saved: Trip) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [draft, setDraft] = useState<string[] | null>(null);
   const queue = useRef<Queue>({ last: Promise.resolve(), openCount: 0, packed: saved.packed });
   if (!queue.current.openCount) {
@@ -43,7 +43,7 @@ function usePackingTicks(saved: Trip) {
     current.openCount++;
     setDraft(packed);
     const send = async () => {
-      const answer = await act(
+      const answer = await submitChange(
         'PATCH',
         getTripUrl(trip),
         { packed, ...(swaps && { swaps }) },
@@ -70,8 +70,11 @@ export function useTrip(saved: Trip) {
   const { trip, tick, waitForTicks } = usePackingTicks(saved);
   const now = useNow(30_000);
   const state = useLiveState(now);
-  const suitcase = useMemo(() => fillSuitcase(state, trip), [state, trip]);
-  const getAvailability = useMemo(() => availFor(state, trip.from, trip.id), [state, trip]);
+  const suitcase = useMemo(() => getSuitcase(state, trip), [state, trip]);
+  const getAvailability = useMemo(
+    () => getAvailabilityAt(state, trip.from, trip.id),
+    [state, trip],
+  );
   const { items, basics, tickedIds } = suitcase;
   const isPacked = (item: Item) => tickedIds.has(item.id);
   const stage = getTripStage(trip);
@@ -101,12 +104,12 @@ export function useTrip(saved: Trip) {
 export type TripView = ReturnType<typeof useTrip>;
 
 export function useTripActions(view: TripView) {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const { trip, suitcase, waitForTicks, tickItems } = view;
   const { items, basics, tickedIds } = suitcase;
   const allIds = [...items.map(item => item.id), ...basics.map(basic => getBasicId(basic.what))];
   const patch = (changes: Record<string, unknown>, toast: string) =>
-    act('PATCH', getTripUrl(trip), changes, toast);
+    submitChange('PATCH', getTripUrl(trip), changes, toast);
   return {
     /** Without `isAll`, what is not ticked stays at home. */
     leave: async (isAll: boolean) => {
@@ -122,7 +125,7 @@ export function useTripActions(view: TripView) {
     },
     finish: () =>
       finishTrip(
-        act,
+        submitChange,
         trip,
         items.filter(item => item.status === 'packed'),
       ),
@@ -133,14 +136,14 @@ export function useTripActions(view: TripView) {
     copyList: async () => {
       const isCopied = await copyText(writeTripAsText(trip, suitcase));
       if (isCopied) {
-        say('Copied');
+        showToast('Copied');
       } else {
-        say('Copying blocked, use Print', { bad: true });
+        showToast('Copying blocked, use Print', { bad: true });
       }
     },
     remove: async () => {
-      if (await act('DELETE', getTripUrl(trip), undefined, 'Deleted')) {
-        go('plan');
+      if (await submitChange('DELETE', getTripUrl(trip), undefined, 'Deleted')) {
+        navigate('plan');
       }
     },
   };
@@ -152,4 +155,4 @@ export const listAddable = ({ state, suitcase, getAvailability }: TripView) =>
   state.items
     .filter(item => !suitcase.items.some(({ id }) => id === item.id))
     .filter(item => getAvailability(item).k !== 'no')
-    .sort((one, other) => SLOTS.indexOf(slot(one)) - SLOTS.indexOf(slot(other)));
+    .sort((one, other) => SLOTS.indexOf(getSlot(one)) - SLOTS.indexOf(getSlot(other)));

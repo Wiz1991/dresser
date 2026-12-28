@@ -1,17 +1,17 @@
 // What one shop picture shows, measured without a model: one garment by itself on plain ground, or something else.
 
 import sharp from 'sharp';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { lab } from '../../../domain/clothes/lab.ts';
-import { type Bounds, boundsOf } from '../../../domain/photos/pose.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { rgbToLab } from '../../../domain/clothes/lab.ts';
+import { type Bounds, getBounds } from '../../../domain/photos/pose.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { clothDeltaE } from '../capture/colour-space.ts';
-import { blobs, countAtEdge } from '../capture/cutout/shapes.ts';
-import { rgbaOf } from '../capture/pixels.ts';
-import { maskOf } from '../pictures/plain-ground.ts';
+import { getClothColourDifference } from '../capture/colour-space.ts';
+import { countAtEdge, findBlobs } from '../capture/cutout/shapes.ts';
+import { readRgba } from '../capture/pixels.ts';
+import { createMask } from '../pictures/plain-ground.ts';
 
 export type Lab = [number, number, number];
-export interface Look {
+export interface PictureAnalysis {
   /** surely one garment by itself on plain ground */
   alone: boolean;
   /** share of skin in what is shown */
@@ -49,31 +49,35 @@ interface Shape {
   box: Bounds;
 }
 
-export async function look(picture: Buffer, type?: GarmentType): Promise<Look> {
+export async function analysePicture(
+  picture: Buffer,
+  type?: GarmentType,
+): Promise<PictureAnalysis> {
   const {
     data: pixels,
     width,
     height,
-  } = await rgbaOf(
+  } = await readRgba(
     sharp(picture, { limitInputPixels: 80e6 })
       .rotate()
       .resize({ width: 260, height: 260, fit: 'inside' })
       .toColourspace('srgb'),
   );
-  const mask = maskOf(pixels, width, height);
-  const box = boundsOf(mask, width, height);
+  const mask = createMask(pixels, width, height);
+  const box = getBounds(mask, width, height);
   if (!box) {
     return { alone: false, skin: 0, near: () => 0, why: 'nothing' };
   }
   const shape: Shape = { pixels, mask, width, height, box };
-  const { colours, count, skin, skinAtTop } = coloursOf(shape);
+  const { colours, count, skin, skinAtTop } = getColours(shape);
   const why = whyNotAlone(shape, { count, skin, skinAtTop }, type);
   return {
     alone: !why,
     skin: why || skin < SKIN_COLOURED ? skin : 0,
-    tint: medianColour(colours),
+    tint: getMedianColour(colours),
     near: colour =>
-      colours.filter(one => clothDeltaE(one, colour) < 9).length / (colours.length || 1),
+      colours.filter(one => getClothColourDifference(one, colour) < 9).length /
+      (colours.length || 1),
     ...(why && { why }),
   };
 }
@@ -86,7 +90,7 @@ interface Measured {
 }
 function whyNotAlone(shape: Shape, { count, skin, skinAtTop }: Measured, type?: GarmentType) {
   const { mask, width, height, box } = shape;
-  const garmentSlot = type && slot({ type });
+  const garmentSlot = type && getSlot({ type });
   const isShoes = garmentSlot === 'shoes';
   if (countAtEdge(mask, width, height) > (width + height) * 0.012) {
     return 'cut off';
@@ -96,7 +100,7 @@ function whyNotAlone(shape: Shape, { count, skin, skinAtTop }: Measured, type?: 
     return 'size';
   }
   // a pair of shoes is two pieces
-  const [largest, second = 0] = blobs(mask, width, height)
+  const [largest, second = 0] = findBlobs(mask, width, height)
     .list.slice(1)
     .map(piece => piece.n)
     .sort((a, b) => b - a);
@@ -118,7 +122,7 @@ function whyNotAlone(shape: Shape, { count, skin, skinAtTop }: Measured, type?: 
 }
 
 const colourAt = (pixels: Buffer, i: number) =>
-  lab(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]);
+  rgbToLab(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]);
 
 export function isSkin(red: number, green: number, blue: number) {
   const cb = 128 - 0.169 * red - 0.331 * green + 0.5 * blue;
@@ -127,7 +131,7 @@ export function isSkin(red: number, green: number, blue: number) {
 }
 
 /** A third of the colours in it, and how much of it is skin: in all, and where a head and neck would be. */
-function coloursOf({ pixels, mask, width, box }: Shape) {
+function getColours({ pixels, mask, width, box }: Shape) {
   const colours: Lab[] = [];
   let count = 0;
   let skin = 0;
@@ -156,7 +160,7 @@ function coloursOf({ pixels, mask, width, box }: Shape) {
 }
 
 /** The middle of each channel. */
-export function medianColour(colours: Lab[]): Lab {
+export function getMedianColour(colours: Lab[]): Lab {
   const middle = (channel: number) => {
     const values = colours.map(colour => colour[channel]).sort((a, b) => a - b);
     return values[values.length >> 1];
@@ -207,7 +211,7 @@ function colourAsymmetry({ pixels, mask, width, box }: Shape) {
     }
   }
   const leastCount = ((box.w * box.h) / GRID / GRID) * 0.5;
-  const meanOf = ({ sum, count }: (typeof cells)[number]): Lab => [
+  const getMean = ({ sum, count }: (typeof cells)[number]): Lab => [
     sum[0] / count,
     sum[1] / count,
     sum[2] / count,
@@ -218,7 +222,7 @@ function colourAsymmetry({ pixels, mask, width, box }: Shape) {
       const left = cells[row * GRID + column];
       const right = cells[row * GRID + GRID - 1 - column];
       if (left.count >= leastCount && right.count >= leastCount) {
-        differences.push(clothDeltaE(meanOf(left), meanOf(right)));
+        differences.push(getClothColourDifference(getMean(left), getMean(right)));
       }
     }
   }

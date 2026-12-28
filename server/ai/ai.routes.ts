@@ -1,7 +1,7 @@
 // AI comes with the deployment. This says at the start what is set up, and forgets what earlier versions kept about it for each person.
-import type { Dresser, Module } from '../context.ts';
-import { me } from '../current-user.ts';
-import { report, where } from './abilities.ts';
+import type { AppContext, FeatureModule } from '../context.ts';
+import { getCurrentUserId } from '../current-user.ts';
+import { getServiceName, logAbilities } from './abilities.ts';
 
 /** What earlier versions kept, when each person had keys of their own. */
 const OLD_VALUES = [
@@ -16,17 +16,17 @@ const OLD_VALUES = [
 ];
 const OLD_INTEGRATIONS = ['claude', 'ai', 'images'];
 
-export const ai: Module = r => {
-  report(r.log);
-  r.people.forAll(() => forgetOldSettings(r));
-  const services = JSON.stringify(where());
-  r.people.forAll(() => askAgainWhenMoved(r, services));
-  r.app.get('/api/ai/where', async () => ({ data: where() }));
+export const aiRoutes: FeatureModule = context => {
+  logAbilities(context.log);
+  context.people.runForAll(() => forgetOldSettings(context));
+  const services = JSON.stringify(getServiceName());
+  context.people.runForAll(() => askAgainWhenMoved(context, services));
+  context.app.get('/api/ai/where', async () => ({ data: getServiceName() }));
 };
 
-function forgetOldSettings({ store }: Dresser) {
-  const settings = store.kv<Record<string, unknown>>('settings') ?? {};
-  const values = OLD_VALUES.filter(key => store.kv(key));
+function forgetOldSettings({ store }: AppContext) {
+  const settings = store.getValue<Record<string, unknown>>('settings') ?? {};
+  const values = OLD_VALUES.filter(key => store.getValue(key));
   const integrations = OLD_INTEGRATIONS.filter(id => store.get('integration', id));
   const hasOldFields = 'models' in settings || 'prices' in settings;
   if (!values.length && !integrations.length && !hasOldFields) {
@@ -34,27 +34,27 @@ function forgetOldSettings({ store }: Dresser) {
   }
   store.change(() => {
     for (const key of values) {
-      store.setKv(key, null);
+      store.setValue(key, null);
     }
     for (const id of integrations) {
-      store.del('integration', id);
+      store.delete('integration', id);
     }
     const { models: _models, prices: _prices, ...rest } = settings;
-    store.setKv('settings', rest);
+    store.setValue('settings', rest);
   });
 }
 
 /** Somebody agreed to their photos going to one service. When this server uses another one now, they are asked again. */
-function askAgainWhenMoved({ store, log }: Dresser, services: string) {
-  const before = store.kv<string>('ai:where');
+function askAgainWhenMoved({ store, log }: AppContext, services: string) {
+  const before = store.getValue<string>('ai:where');
   if (before === services) {
     return;
   }
   store.change(() => {
-    if (before && store.settings().adultConfirmed) {
+    if (before && store.getSettings().adultConfirmed) {
       store.setSettings({ adultConfirmed: false });
-      log.info({ user: me() }, 'asked again before photos go to another service');
+      log.info({ user: getCurrentUserId() }, 'asked again before photos go to another service');
     }
-    store.setKv('ai:where', services);
+    store.setValue('ai:where', services);
   });
 }

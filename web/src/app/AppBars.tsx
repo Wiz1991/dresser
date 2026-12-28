@@ -45,7 +45,7 @@ interface TabLinkProps {
 }
 
 function TabLink({ tab, screen, place }: TabLinkProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const news = describeTabNews(tab, state);
   return (
     <a
@@ -70,7 +70,7 @@ interface BarProps {
 }
 
 export function AppHeader({ screen }: BarProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isWide = useWide();
   return (
     <header

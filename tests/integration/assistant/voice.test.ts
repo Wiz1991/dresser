@@ -4,14 +4,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test } from 'vitest';
-import { voice as choose } from '../../../server/ai/services.ts';
-import type { Dresser } from '../../../server/context.ts';
-import { soundKind } from '../../../server/features/assistant/voice.ts';
+import { getVoiceService as choose } from '../../../server/ai/services.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { getAudioType } from '../../../server/features/assistant/voice.ts';
 import { SpeechDetector } from '../../../web/src/features/assistant/record-speech.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { signIn } from '../../fixtures/session.ts';
 
-let r: Dresser;
+let r: AppContext;
 let dir: string;
 let cookie = '';
 let ai: FakeAI;
@@ -61,7 +61,7 @@ beforeAll(async () => {
 });
 afterAll(() => ai.close());
 beforeEach(async () => {
-  for (const k of [
+  for (const key of [
     'VOICE_PROVIDER',
     'VOICE_MODEL',
     'OPENAI_API_KEY',
@@ -72,19 +72,19 @@ beforeEach(async () => {
     'AI_BASE_URL',
     'AI_MODEL',
   ]) {
-    delete process.env[k];
+    delete process.env[key];
   }
   Object.assign(process.env, ai.env);
   ai.heard.length = 0;
   ai.odd.length = 0;
   ai.speech = '  I am wearing the Uniqlo\n sweatpants ';
   dir = mkdtempSync(join(tmpdir(), 'dresser-'));
-  const { build } = await import('../../../server/app.ts');
-  const [{ core }, { voice }] = await Promise.all([
+  const { buildApp } = await import('../../../server/app.ts');
+  const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
     import('../../../server/features/wardrobe/wardrobe.routes.ts'),
     import('../../../server/features/assistant/voice.routes.ts'),
   ]);
-  r = await build({ dir, quiet: true, modules: [core, voice] });
+  r = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });
   logged = [];
   for (const k of ['info', 'warn', 'error'] as const) {
     const was = r.log[k].bind(r.log);
@@ -231,20 +231,20 @@ it('takes what is set up, and says what is wrong with it', () => {
   expect(choose().bad).toMatch(/AI_BASE_URL is empty/);
 });
 it('knows a recording by how it begins', () => {
-  expect(soundKind(WEBM)).toBe('audio/webm');
-  expect(soundKind(MP4)).toBe('audio/mp4');
-  expect(soundKind(Buffer.from('OggS and more and more'))).toBe('audio/ogg');
-  expect(soundKind(Buffer.from('%PDF-1.7 something else'))).toBeNull();
+  expect(getAudioType(WEBM)).toBe('audio/webm');
+  expect(getAudioType(MP4)).toBe('audio/mp4');
+  expect(getAudioType(Buffer.from('OggS and more and more'))).toBe('audio/ogg');
+  expect(getAudioType(Buffer.from('%PDF-1.7 something else'))).toBeNull();
 });
 describe('the microphone stops by itself', () => {
   /** Plays a room to it: [seconds, dB] after another, a value every 50 ms. */
   const play = (...parts: [number, number][]) => {
-    const e = new SpeechDetector();
+    const speechDetector = new SpeechDetector();
     let ms = 0;
     for (const [s, db] of parts) {
       for (let i = 0; i < s * 20; i++) {
         ms += 50;
-        const x = e.hear(db + (i % 3), ms);
+        const x = speechDetector.addLevel(db + (i % 3), ms);
         if (x === 'end' || x === 'nothing') {
           return [x, +(ms / 1000).toFixed(1)];
         }

@@ -89,7 +89,7 @@ function turnNow(from: string, to: string, show: () => void) {
 let latest = 0;
 
 /** For `turnPagesWith` in lib/route.ts. */
-export function turnPage(from: string, to: string, show: () => void) {
+export function changePage(from: string, to: string, show: () => void) {
   latest += 1;
   const own = latest;
   const { name } = readRoute(to);

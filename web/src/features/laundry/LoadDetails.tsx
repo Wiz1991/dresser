@@ -1,21 +1,21 @@
 // One wash that waits, as one does it at the machine: what to set, then each piece with how to prepare and dry it.
 
 import { type ReactNode, useState } from 'react';
-import { dryText, isWorn } from '../../../../domain/laundry/availability.ts';
-import { loadOf } from '../../../../domain/laundry/loads.ts';
+import { getDryingText, isWorn } from '../../../../domain/laundry/availability.ts';
+import { getLoad } from '../../../../domain/laundry/loads.ts';
 import { canTreatStain } from '../../../../domain/laundry/stains.ts';
-import { changed, type Wash, washes } from '../../../../domain/laundry/washes.ts';
+import { changeWash, sortIntoWashes, type Wash } from '../../../../domain/laundry/washes.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList, Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { LoadDeadline } from '../planning/LoadDeadline.tsx';
 import { getStartIcon, getStartWord } from '../planning/load-words.ts';
 import { type Due, startLoad } from './loads.ts';
-import { linkToManual } from './manual-link.ts';
+import { getManualLink } from './manual-link.ts';
 import { PieceButton, PieceLine } from './PieceLine.tsx';
 import { StainSheet } from './StainSheet.tsx';
 import { StartTimeField, useStartTime } from './StartTimeField.tsx';
@@ -42,12 +42,12 @@ const Warning = ({ children, names, button }: WarningProps) => (
 );
 
 function CheckManual({ wash }: { wash: Wash }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   if (!wash.check) {
     return null;
   }
   const page = wash.set?.programme.page;
-  const manual = state.role === 'owner' ? linkToManual(state.machine, page) : undefined;
+  const manual = state.role === 'owner' ? getManualLink(state.machine, page) : undefined;
   const link = manual && (
     <Button variant="outline" href={manual} target="_blank" rel="noreferrer">
       {page ? `Page ${page}` : 'Manual'}
@@ -100,8 +100,8 @@ function listWornThatFit(load: Wash, worn: Item[], { machine, settings, now }: S
   return worn.filter(
     item =>
       isWorn(item, now, settings) &&
-      loadOf(item) === load.k &&
-      washes([...load.items, item], machine, settings).length === 1,
+      getLoad(item) === load.k &&
+      sortIntoWashes([...load.items, item], machine, settings).length === 1,
   );
 }
 
@@ -115,17 +115,17 @@ function describeDryTime(wash: Wash, items: Item[], startedAt: number, state: St
       washMin: wash.set?.programme.minutes,
     }),
   );
-  return dryText(washing, state.now, state.settings).replace(/^(All dry|Dry|Back) /, '');
+  return getDryingText(washing, state.now, state.settings).replace(/^(All dry|Dry|Back) /, '');
 }
 
 /** The load without what the person leaves out. */
 function useLoad(load: Wash) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const items = load.items.filter(item => !leftOut.includes(item.id));
   return {
     items,
-    wash: leftOut.length ? changed(load, items, state.machine, state.settings) : load,
+    wash: leftOut.length ? changeWash(load, items, state.machine, state.settings) : load,
     isLeftOut: (item: Item) => leftOut.includes(item.id),
     leaveOut: (more: Item[]) => setLeftOut([...leftOut, ...more.map(item => item.id)]),
     putBack: (item: Item) => setLeftOut(leftOut.filter(id => id !== item.id)),
@@ -144,12 +144,12 @@ interface LoadDetailsProps {
 }
 
 export function LoadDetails({ load, due, worn, machineFreeAt, onDone }: LoadDetailsProps) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const { items, wash, isLeftOut, leaveOut, putBack } = useLoad(load);
   const startTime = useStartTime();
   const isWiped = load.k === 'wipe';
   const start = async () => {
-    if (await startLoad(act, wash, startTime.countMinutesAgo())) {
+    if (await startLoad(submitChange, wash, startTime.countMinutesAgo())) {
       onDone();
     }
   };
@@ -216,7 +216,9 @@ function StartButton({
   const start = () => run(onStart);
   return (
     <div className="grid gap-2">
-      {isWaiting && <p className="text-lg font-medium">Machine free {time(machineFreeAt)}</p>}
+      {isWaiting && (
+        <p className="text-lg font-medium">Machine free {formatTimeOfDay(machineFreeAt)}</p>
+      )}
       <Button
         variant={isWaiting ? 'outline' : 'default'}
         className="h-12 text-base lg:h-11 lg:text-[15px]"

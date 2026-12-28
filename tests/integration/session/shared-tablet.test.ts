@@ -1,7 +1,7 @@
 // One tablet on the wall for several people. It shows one of them at a time.
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as, OWNER } from '../../../server/current-user.ts';
+import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
@@ -37,7 +37,7 @@ const itemsOnTablet = async () => (await tablet.state()).items.map(item => item.
 /** The names on its buttons, with a star at the one it shows: "Ann,Ben*". */
 const namesOnTablet = async () =>
   (await tablet.state()).wall?.map(({ name, on }) => name + (on ? '*' : '')).join();
-const onlyItemOf = async (person: Person) => (await person.state()).items[0];
+const getOnlyItem = async (person: Person) => (await person.state()).items[0];
 const removeTabletOf = async (person: Person) => {
   const [paired] = (await person.state()).tablets;
   await person.delete(`/api/tablets/${paired.id}`);
@@ -97,14 +97,14 @@ describe('the wall that is showing', () => {
   beforeEach(addBen);
 
   it('is the only one that can be changed', async () => {
-    const annsTee = await onlyItemOf(ann);
-    const bensTee = await onlyItemOf(ben);
+    const annsTee = await getOnlyItem(ann);
+    const bensTee = await getOnlyItem(ben);
 
     const onAnns = await tablet.post('/api/piece', { id: annsTee.id, to: 'basket' });
     await tablet.post('/api/piece', { id: bensTee.id, to: 'basket' });
 
     expect(onAnns.status, 'not while it shows Ben').toBe(404);
-    expect((await onlyItemOf(ben)).status).toBe('basket');
+    expect((await getOnlyItem(ben)).status).toBe('basket');
   });
 
   it('can be turned to another person of the tablet', async () => {
@@ -123,8 +123,8 @@ describe('the wall that is showing', () => {
   });
 
   it('is the only one whose pictures are shown', async () => {
-    const annsPhoto = await photographItemOf(ann);
-    const bensPhoto = await photographItemOf(ben);
+    const annsPhoto = await getPhotographItem(ann);
+    const bensPhoto = await getPhotographItem(ben);
     const statuses = async () => [
       (await tablet.get('/media/' + annsPhoto)).status,
       (await tablet.get('/media/' + bensPhoto)).status,
@@ -159,13 +159,13 @@ describe('leaving the tablet', () => {
   });
 });
 
-const photographItemOf = async (person: Person) => {
-  const { id } = await onlyItemOf(person);
+const getPhotographItem = async (person: Person) => {
+  const { id } = await getOnlyItem(person);
   const { store, media } = household.server;
-  return as(person.id, async () => {
+  return runAsUser(person.id, async () => {
     const photo = await media.save(await aPhoto(), 'front');
     store.change(() =>
-      store.put('item', { ...store.need('item', id), photos: { front: photo.id } }),
+      store.save('item', { ...store.getOrFail('item', id), photos: { front: photo.id } }),
     );
     return photo.id;
   });

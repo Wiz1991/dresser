@@ -1,9 +1,9 @@
 // Notices in the app, and which of them reach a phone.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addNotice,
   type NewNotice,
-  notify,
-  unnotify,
+  removeNotice,
 } from '../../../server/features/notifications/notifications.ts';
 import { updateReminders } from '../../../server/features/planning/reminders.ts';
 import { december, setClock } from '../../fixtures/december.ts';
@@ -28,7 +28,7 @@ afterEach(() => dresser.close());
 
 const subscribe = (phone: object) => dresser.post('/api/push/subscribe', phone);
 const push = (key: string, details: Partial<NewNotice> = {}) =>
-  notify(
+  addNotice(
     dresser.server,
     { key, kind: 'wash', title: 'About ' + key, link: '#laundry', ...details },
     { push: true },
@@ -101,7 +101,7 @@ describe('a notice', () => {
     setClock(december(22, 23));
     await push('night');
     await push('stale');
-    unnotify(dresser.server, 'stale');
+    removeNotice(dresser.server, 'stale');
 
     setClock(december(23, 7));
     await updateReminders(dresser.server);
@@ -128,7 +128,7 @@ describe('the test notification', () => {
     const answer = await sendTest();
 
     expect(answer.body.data.sent).toBe(1);
-    const phones = dresser.server.store.kv<{ endpoint: string }[]>('push:subs')!;
+    const phones = dresser.server.store.getValue<{ endpoint: string }[]>('push:subs')!;
     expect(phones.map(phone => phone.endpoint)).toEqual(['https://push.example.com/2']);
   });
 

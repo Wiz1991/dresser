@@ -49,7 +49,7 @@ async function startOn(old: OldFolder, env?: Record<string, string>) {
   const storage = await startStorage({ env, dir: old.dir });
   for (const [created, { id, content }] of old.pictures.entries()) {
     const row = { id, kind: 'front', mime: 'image/jpeg', w: 900, h: 1100, created };
-    storage.media.add({ ...row, bytes: content.length });
+    storage.media.addRow({ ...row, bytes: content.length });
   }
   return storage;
 }
@@ -66,7 +66,8 @@ async function expectEveryPicture(media: Media, { pictures }: OldFolder) {
     }),
   );
 }
-const smallBytes = async (media: Media, id: string) => (await media.show(id, 320).load()).bytes;
+const smallBytes = async (media: Media, id: string) =>
+  (await media.getPicture(id, 320).load()).bytes;
 
 describe('files of an earlier version, with a bucket', () => {
   it('can all be seen before they move', async () => {
@@ -83,7 +84,7 @@ describe('files of an earlier version, with a bucket', () => {
   it('can be seen all the time while they move', async () => {
     const { files, media, log, old } = await startWithBucket();
 
-    const moving = files.run(log);
+    const moving = files.moveRemaining(log);
     for (let round = 0; round < 5; round++) {
       await expectEveryPicture(media, old);
     }
@@ -95,7 +96,7 @@ describe('files of an earlier version, with a bucket', () => {
   it('end up in the bucket, and only then leave the disk', async () => {
     const { files, log, bucket, dir } = await startWithBucket();
 
-    await files.run(log);
+    await files.moveRemaining(log);
 
     expect(files.left).toBe(0);
     expect(files.done).toBe(9);
@@ -108,9 +109,9 @@ describe('files of an earlier version, with a bucket', () => {
 
   it('are done with after that', async () => {
     const { files } = await startWithBucket();
-    await files.run();
+    await files.moveRemaining();
 
-    await files.run();
+    await files.moveRemaining();
 
     expect(files.total).toBe(0);
   });
@@ -118,7 +119,7 @@ describe('files of an earlier version, with a bucket', () => {
   it('leave no copy behind when they are deleted while they move', async () => {
     const { files, media, bucket, dir } = await startWithBucket();
 
-    const moving = files.run();
+    const moving = files.moveRemaining();
     await Promise.all(PICTURE_IDS.map(id => media.remove(id)));
     await moving;
 
@@ -133,7 +134,7 @@ describe('files of an earlier version, without a bucket', () => {
     const old = await anOldFolder();
     const { files, media } = await startOn(old);
 
-    await files.run();
+    await files.moveRemaining();
 
     expect(filesIn(old.dir)).toEqual([...MOVED, ...STAYS].sort());
     const { id, content } = old.pictures[3];
@@ -143,8 +144,8 @@ describe('files of an earlier version, without a bucket', () => {
   it('move on to a bucket that comes later', async () => {
     const old = await anOldFolder();
     const before = await startOn(old);
-    await before.files.run();
-    await before.media.show(PICTURE_IDS[3], 160).load();
+    await before.files.moveRemaining();
+    await before.media.getPicture(PICTURE_IDS[3], 160).load();
     // a small size is kept after it was shown
     const hasSmallSize = () => filesIn(old.dir).some(path => path.startsWith('u/owner/sized/'));
     await expect.poll(hasSmallSize).toBe(true);
@@ -152,7 +153,7 @@ describe('files of an earlier version, without a bucket', () => {
     const bucket = await startBucket();
 
     const after = await startStorage({ env: bucket.env, dir: old.dir });
-    await after.files.run();
+    await after.files.moveRemaining();
 
     const expected = ['backups/before-users.db', ...MOVED].sort();
     expect([...bucket.objects.keys()].sort()).toEqual(expected);
@@ -164,7 +165,7 @@ describe('when the bucket goes away while files move', () => {
   async function startAndFail() {
     const started = await startWithBucket();
     started.bucket.mode = 'error';
-    await started.files.run(started.log);
+    await started.files.moveRemaining(started.log);
     return started;
   }
 
@@ -197,7 +198,7 @@ describe('when the bucket goes away while files move', () => {
     await files.put('u/owner/files/manual.pdf', Buffer.from('newer'));
     await files.remove([pictureKey(PICTURE_IDS[0])]);
 
-    await files.run();
+    await files.moveRemaining();
 
     expect(files.left).toBe(0);
     expect(bucket.objects.get('u/owner/files/manual.pdf')!.body.toString()).toBe('newer');
@@ -210,7 +211,7 @@ describe('a file that arrives damaged', () => {
   async function startAndDamage() {
     const started = await startWithBucket();
     started.bucket.mode = 'rot';
-    await started.files.run(started.log);
+    await started.files.moveRemaining(started.log);
     return started;
   }
 
@@ -229,7 +230,7 @@ describe('a file that arrives damaged', () => {
     const { files, bucket } = await startAndDamage();
     bucket.mode = 'ok';
 
-    await files.run();
+    await files.moveRemaining();
 
     expect(files.left).toBe(0);
     expect(files.error).toBeUndefined();

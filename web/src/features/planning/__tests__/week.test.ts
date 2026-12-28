@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { upcoming } from '../../../../../domain/planning/timeline.ts';
-import { sample } from '../../../../../domain/sample.ts';
+import { getUpcomingOutfits } from '../../../../../domain/planning/timeline.ts';
+import { createSampleWardrobe } from '../../../../../domain/sample.ts';
 import type { State } from '../../../../../domain/types.ts';
 import { SAMPLE } from '../../../../../tests/fixtures/sample-clothes.ts';
 import { aState, someSettings } from '../../../../../tests/fixtures/state.ts';
@@ -17,11 +17,11 @@ import {
 const THURSDAY = new Date(2026, 11, 24, 15).getTime();
 const HOUR = 36e5;
 const HOME_CLOTHES: string[] = [SAMPLE.sweatpants, SAMPLE.oldTee];
-const dateOf = (at: number) => new Date(at).getDate();
+const getDate = (at: number) => new Date(at).getDate();
 
 /** The sample wardrobe with its plans. The settings say what is worn at home. */
 function stateAt(now: number, details: Partial<State> = {}): State {
-  const { items, plans, trips, outfits } = sample(now);
+  const { items, plans, trips, outfits } = createSampleWardrobe(now);
   return aState({
     now,
     items,
@@ -32,30 +32,30 @@ function stateAt(now: number, details: Partial<State> = {}): State {
     ...details,
   });
 }
-const sourceOf = (state: State): WeekSource => ({
+const getSource = (state: State): WeekSource => ({
   state,
-  upcoming: upcoming(state),
+  upcoming: getUpcomingOutfits(state),
   home: state.items.filter(item => HOME_CLOTHES.includes(item.id)),
   tripDays: () => [],
 });
 
 describe('the days of a week', () => {
   it('starts today, and the one before ends yesterday', () => {
-    expect(getWeekDays(THURSDAY).map(dateOf)).toEqual([24, 25, 26, 27, 28, 29, 30]);
-    expect(getWeekDays(THURSDAY, -1).map(dateOf)).toEqual([17, 18, 19, 20, 21, 22, 23]);
+    expect(getWeekDays(THURSDAY).map(getDate)).toEqual([24, 25, 26, 27, 28, 29, 30]);
+    expect(getWeekDays(THURSDAY, -1).map(getDate)).toEqual([17, 18, 19, 20, 21, 22, 23]);
   });
 
   it('still shows the evening before at two in the morning', () => {
     const night = new Date(2026, 11, 28, 2).getTime();
 
-    expect(getWeekDays(night).map(dateOf)[0]).toBe(27);
+    expect(getWeekDays(night).map(getDate)[0]).toBe(27);
   });
 
   it('has seven days when the clocks change', () => {
     const march = new Date(2027, 2, 26, 12).getTime();
 
-    expect(getWeekDays(march).map(dateOf)).toEqual([26, 27, 28, 29, 30, 31, 1]);
-    expect(getWeekDays(march, 1).map(dateOf)[0]).toBe(2);
+    expect(getWeekDays(march).map(getDate)).toEqual([26, 27, 28, 29, 30, 31, 1]);
+    expect(getWeekDays(march, 1).map(getDate)[0]).toBe(2);
   });
 
   it('names the month once, or both', () => {
@@ -89,7 +89,7 @@ describe('what is worn on a day', () => {
     const state = stateAt(THURSDAY);
     state.plans.push(drinksAt(new Date(2026, 11, 25, 19, 30).getTime()));
 
-    const outfits = listOutfitsOn(FRIDAY, sourceOf(state));
+    const outfits = listOutfitsOn(FRIDAY, getSource(state));
 
     expect(outfits.map(outfit => outfit.title)).toEqual(['Office day', 'Drinks']);
     expect(outfits.every(outfit => outfit.items.length > 1)).toBe(true);
@@ -102,7 +102,7 @@ describe('what is worn on a day', () => {
       ids: [...jumperAndChinos, 'gone'],
       occ: 'smart' as const,
     };
-    const source = sourceOf(stateAt(THURSDAY, { log: [worn] }));
+    const source = getSource(stateAt(THURSDAY, { log: [worn] }));
 
     it('comes from the log, without garments that are gone', () => {
       expect(listOutfitsOn(MONDAY, source)).toMatchObject([
@@ -129,7 +129,7 @@ describe('what is worn on a day', () => {
         ids: jumperAndChinos,
         did: {},
       };
-      const source = sourceOf(stateAt(THURSDAY, { day: [morning] }));
+      const source = getSource(stateAt(THURSDAY, { day: [morning] }));
 
       const outfits = listOutfitsOn(TODAY, source);
 
@@ -154,7 +154,7 @@ describe('what is worn on a day', () => {
         },
       ];
 
-      const outfits = listOutfitsOn(TODAY, sourceOf(state));
+      const outfits = listOutfitsOn(TODAY, getSource(state));
 
       expect(outfits.map(outfit => [outfit.kind, outfit.title])).toEqual([['now', 'Drinks']]);
     });
@@ -163,17 +163,17 @@ describe('what is worn on a day', () => {
 
 describe('the time of an outfit that is added', () => {
   const [today, friday] = getWeekDays(THURSDAY);
-  const hourOf = (time: number) => new Date(time).getHours();
+  const getHour = (time: number) => new Date(time).getHours();
 
   it('is the morning, and the evening when there is one already', () => {
-    expect(hourOf(chooseTimeFor(friday, THURSDAY, false))).toBe(9);
-    expect(hourOf(chooseTimeFor(friday, THURSDAY, true))).toBe(19);
+    expect(getHour(chooseTimeFor(friday, THURSDAY, false))).toBe(9);
+    expect(getHour(chooseTimeFor(friday, THURSDAY, true))).toBe(19);
   });
 
   it('is never over today', () => {
     const evening = new Date(2026, 11, 24, 20, 30).getTime();
 
-    expect(hourOf(chooseTimeFor(today, THURSDAY, false))).toBe(19);
-    expect(hourOf(chooseTimeFor(today, evening, true))).toBe(21);
+    expect(getHour(chooseTimeFor(today, THURSDAY, false))).toBe(19);
+    expect(getHour(chooseTimeFor(today, evening, true))).toBe(21);
   });
 });

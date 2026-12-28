@@ -1,5 +1,5 @@
 // Products in the plain text of an order or a receipt.
-import { notClothes, typeOf } from '../wardrobe/kind-words.ts';
+import { findType, isNotClothing } from '../wardrobe/kind-words.ts';
 import { readLines } from './order-line.ts';
 import type { Line } from './order-types.ts';
 import { ALSO, LABEL, TOTAL } from './order-words.ts';
@@ -7,7 +7,7 @@ import { ALSO, LABEL, TOTAL } from './order-words.ts';
 const MOST_LINES_OF_ONE = 10;
 
 /** Long runs of blank space say nothing and make the patterns here very slow. */
-export const calm = (text: string) =>
+export const collapseWhitespace = (text: string) =>
   text
     .replace(/[^\S\n]{2,}/g, blanks => (blanks.includes('\t') ? '\t' : '  '))
     .replace(/(?:\n[^\S\n]?){4,}/g, '\n\n\n');
@@ -18,7 +18,7 @@ export const isEnough = (line: Line | null): line is Line =>
 
 /** Products in plain text: a name, then its details until the next name. */
 export function fromText(text: string): Line[] {
-  const all = calm(text)
+  const all = collapseWhitespace(text)
     .split('\n')
     .map(line => line.trim());
   const advertsAt = all.findIndex(line => ALSO.test(line));
@@ -42,10 +42,10 @@ function startsProduct(line: string) {
   }
   const name = line.replace(/^\d{1,2}\s*[x×]\s*/i, '');
   const isGarment =
-    typeOf(name) &&
+    findType(name) &&
     !LABEL.test(line) &&
     !/[.!?:]$/.test(line) &&
     line.length < 100 &&
     name.split(' ').length < 13;
-  return isGarment || (notClothes(line) && line.length < 60);
+  return isGarment || (isNotClothing(line) && line.length < 60);
 }

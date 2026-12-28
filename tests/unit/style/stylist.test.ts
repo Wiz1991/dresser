@@ -1,15 +1,15 @@
 // What the stylist says about one garment on one person: colour, build, age, and what they told it.
 import { describe, expect, it } from 'vitest';
-import { ideas } from '../../../domain/sample.ts';
-import { registerOf } from '../../../domain/stylist/age-notes.ts';
-import { contrastOf, depthOf, eyesOf } from '../../../domain/stylist/colouring.ts';
-import { guide } from '../../../domain/stylist/guide.ts';
-import { judge } from '../../../domain/stylist/judge.ts';
-import { dressAge, type Person } from '../../../domain/stylist/person.ts';
-import { cutOf, ruleName } from '../../../domain/stylist/rules.ts';
-import { shapeOf } from '../../../domain/stylist/shape.ts';
-import { tailored } from '../../../domain/stylist/tailored.ts';
-import { sameColour, TONES, toneOf } from '../../../domain/stylist/tones.ts';
+import { getSampleIdeas } from '../../../domain/sample.ts';
+import { getRegister } from '../../../domain/stylist/age-notes.ts';
+import { getContrast, getEyeColour, getSkinDepth } from '../../../domain/stylist/colouring.ts';
+import { getStyleGuide } from '../../../domain/stylist/guide.ts';
+import { judgePiece } from '../../../domain/stylist/judge.ts';
+import { getDressAge, type Person } from '../../../domain/stylist/person.ts';
+import { getCut, getRuleName } from '../../../domain/stylist/rules.ts';
+import { getBodyShape } from '../../../domain/stylist/shape.ts';
+import { tailorIdea } from '../../../domain/stylist/tailored.ts';
+import { getTone, isSameColour, TONES } from '../../../domain/stylist/tones.ts';
 import type { Item, Settings } from '../../../domain/types.ts';
 import {
   aPerson,
@@ -24,7 +24,7 @@ import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 /** Without a name or a fabric, so that only what a test names is judged. */
 const aPiece = (details: Partial<Item>) => anItem({ name: '', colour: '', comp: [], ...details });
 /** Judged as something the person has already, not as something to buy. */
-const judgeOwned = (item: Item, person: Person) => judge(item, person, { owned: true });
+const judgeOwned = (item: Item, person: Person) => judgePiece(item, person, { owned: true });
 
 describe('the name of a colour', () => {
   it.each([
@@ -46,11 +46,11 @@ describe('the name of a colour', () => {
     ['#4a3325', 'brown'],
     ['#e9e3d4', 'cream'],
   ])('%s is what a person would call %s', (hex, tone) => {
-    expect(toneOf(hex)).toBe(tone);
+    expect(getTone(hex)).toBe(tone);
   });
 
   it.each(Object.entries(TONES))('%s is found again from its own shade', (tone, { hex }) => {
-    expect(toneOf(hex)).toBe(tone);
+    expect(getTone(hex)).toBe(tone);
   });
 });
 
@@ -61,27 +61,27 @@ describe('the same colour', () => {
     ['white and off-white', '#ffffff', '#f4f1ea', true],
     ['two navies', '#1f2a44', '#232f4b', true],
   ])('is judged by hue as well as lightness: %s', (_, one, other, same) => {
-    expect(sameColour(one, other)).toBe(same);
+    expect(isSameColour(one, other)).toBe(same);
   });
 });
 
 describe('the colours of a person', () => {
   it('has skin and eyes in steps no finer than a phone photo allows', () => {
-    expect(['#f6ede4', '#d7bd96', '#604134'].map(depthOf)).toEqual(['fair', 'medium', 'deep']);
-    expect(['#3b2418', '#5f83a6'].map(eyesOf)).toEqual(['dark', 'light']);
+    expect(['#f6ede4', '#d7bd96', '#604134'].map(getSkinDepth)).toEqual(['fair', 'medium', 'deep']);
+    expect(['#3b2418', '#5f83a6'].map(getEyeColour)).toEqual(['dark', 'light']);
   });
 
   it('has a contrast between skin and hair, when there is hair', () => {
-    expect(contrastOf({ skin: '#f3e7db', hair: '#1d1a19' })).toBe('high');
-    expect(contrastOf({ skin: '#eadaba', hair: '#c9a873' })).toBe('low');
-    expect(contrastOf({ skin: '#eadaba', hair: '#1d1a19', bald: true })).toBeUndefined();
+    expect(getContrast({ skin: '#f3e7db', hair: '#1d1a19' })).toBe('high');
+    expect(getContrast({ skin: '#eadaba', hair: '#c9a873' })).toBe('low');
+    expect(getContrast({ skin: '#eadaba', hair: '#1d1a19', bald: true })).toBeUndefined();
   });
 
   it('gives different people different colours', () => {
-    const blueEyed = guide(
+    const blueEyed = getStyleGuide(
       aPerson({ look: { eyes: '#5f83a6', skin: '#f3e7db', hair: '#c9a873' } }),
     );
-    const darkEyed = guide(
+    const darkEyed = getStyleGuide(
       aPerson({ look: { eyes: '#3b2418', skin: '#a07e56', hair: '#1d1a19' } }),
     );
 
@@ -124,7 +124,7 @@ describe('a colour on a person', () => {
 
 describe('build', () => {
   const shapeWith = (details: Partial<Settings>) =>
-    shapeOf(someSettings({ dept: 'men', ...details }));
+    getBodyShape(someSettings({ dept: 'men', ...details }));
 
   it('says only what the numbers clearly show', () => {
     expect(shapeWith({ body: SLIM_BODY })).toMatchObject({ tall: 'average', build: 'slim' });
@@ -158,13 +158,13 @@ describe('build', () => {
       art: { type: 'trousers', color: '#33353b', cut: 'slim' },
     });
 
-    const suggested = tailored(slimTrousers, aPerson({ body: SLIM_BODY }));
+    const suggested = tailorIdea(slimTrousers, aPerson({ body: SLIM_BODY }));
 
-    expect(cutOf(suggested)).not.toBe('slim');
+    expect(getCut(suggested)).not.toBe('slim');
   });
 
   it('is not mentioned to somebody it knows nothing of', () => {
-    const notes = ideas(NOW, 'men').map(idea => judgeOwned(idea, aPerson()).notes);
+    const notes = getSampleIdeas(NOW, 'men').map(idea => judgeOwned(idea, aPerson()).notes);
 
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.flat()).toEqual([]);
@@ -183,8 +183,8 @@ describe('age', () => {
   it('does not dress a young person like a 40 year old', () => {
     const young = aPerson({ look: { born: 2001, seems: 'younger' } });
 
-    expect(judge(gilet, young).no).toBe('Looks older than you');
-    expect(dressAge(young)!).toBeLessThan(25);
+    expect(judgePiece(gilet, young).no).toBe('Looks older than you');
+    expect(getDressAge(young)!).toBeLessThan(25);
   });
 
   it('has nothing against the same piece on somebody older', () => {
@@ -198,7 +198,7 @@ describe('age', () => {
 
     expect(verdict.v).toBeLessThan(0);
     expect(verdict.notes[0].text).toBe('Makes you look younger still');
-    expect(registerOf(printedHoodie)).toBeLessThan(-0.55);
+    expect(getRegister(printedHoodie)).toBeLessThan(-0.55);
   });
 
   it('is not mentioned when it is not given', () => {
@@ -217,13 +217,13 @@ describe('a colour the person does not wear', () => {
   });
 
   it('is not for them', () => {
-    expect(judge(whiteJeans, aPerson()).no).toBe('You own no white trousers');
+    expect(judgePiece(whiteJeans, aPerson()).no).toBe('You own no white trousers');
   });
 
   it('is fine once they own and wear it', () => {
     const items = [...SAMPLE_CLOTHES, { ...whiteJeans, id: 'mine', total: 20 }];
 
-    const verdict = judge({ ...whiteJeans, hex: '#f1f1ee' }, aPerson({ items }));
+    const verdict = judgePiece({ ...whiteJeans, hex: '#f1f1ee' }, aPerson({ items }));
 
     expect(verdict.no).toBeUndefined();
   });
@@ -231,13 +231,13 @@ describe('a colour the person does not wear', () => {
   it('is fine when they say that they love it', () => {
     const loved = { id: 'a', say: 'love', slot: 'bottom', tone: 'white', at: 1 } as const;
 
-    expect(judge(whiteJeans, aPerson({ look: { rules: [loved] } })).no).toBeUndefined();
+    expect(judgePiece(whiteJeans, aPerson({ look: { rules: [loved] } })).no).toBeUndefined();
   });
 
   it('is fine as long as nothing is known about their clothes', () => {
     const jeans = aPiece({ type: 'jeans', hex: '#f7f7f5' });
 
-    expect(judge(jeans, aPerson({ items: [] })).no).toBeUndefined();
+    expect(judgePiece(jeans, aPerson({ items: [] })).no).toBeUndefined();
   });
 });
 
@@ -253,6 +253,6 @@ describe('a rule of the person', () => {
     ['Yellow', { tone: 'yellow' }],
     ['Printed tops', { slot: 'top', pattern: 'print' }],
   ] as const)('has a name in plain words: %s', (name, rule) => {
-    expect(ruleName(rule)).toBe(name);
+    expect(getRuleName(rule)).toBe(name);
   });
 });

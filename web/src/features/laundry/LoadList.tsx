@@ -36,8 +36,8 @@ function useScrollOnOpen(isOpen: boolean) {
     const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
     const highest = Number.parseFloat(scrollMarginTop);
     const lowest = innerHeight - Number.parseFloat(scrollMarginBottom) - element.offsetHeight;
-    const wanted = Math.max(highest, Math.min(top.current, lowest));
-    scrollBy({ top: measureTop(element) - wanted, behavior: 'instant' });
+    const requested = Math.max(highest, Math.min(top.current, lowest));
+    scrollBy({ top: measureTop(element) - requested, behavior: 'instant' });
   }, [isOpen]);
   const noteTop = () => {
     top.current = row.current ? measureTop(row.current) : 0;

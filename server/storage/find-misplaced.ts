@@ -2,7 +2,7 @@
 import { basename } from 'node:path';
 import { OWNER } from '../current-user.ts';
 import { Disk } from './disk.ts';
-import { home, type StoredFile } from './storage.ts';
+import { getUserFolder, type StoredFile } from './storage.ts';
 
 /** `key` is where it belongs, `path` where it lies. */
 export type Misplaced = StoredFile & { path: string };
@@ -65,7 +65,7 @@ export async function findMisplaced(root: string, goesToBucket: boolean): Promis
 
 /** The key today of a file from before there were users. Nothing for what was put there by hand. */
 function placeSinceUsers(oldKey: string) {
-  const owner = home(OWNER);
+  const owner = getUserFolder(OWNER);
   const name = basename(oldKey);
   if (oldKey.startsWith('media/inbox/')) {
     return `${owner}files/inbox/${name}`;

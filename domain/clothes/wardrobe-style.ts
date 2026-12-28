@@ -2,8 +2,8 @@
 import { DAY } from '../time.ts';
 import type { Item } from '../types.ts';
 import { isChunky, isPatterned } from './cloth.ts';
-import { hsl, isNeutral } from './colour.ts';
-import { dressy, slot } from './kinds.ts';
+import { getHsl, isNeutral } from './colour.ts';
+import { getDressiness, getSlot } from './kinds.ts';
 
 const FEWEST = 3;
 const UNWORN_AFTER = 180 * DAY;
@@ -15,22 +15,22 @@ function dressinessWord(dressiness: number) {
   return dressiness < 3.3 ? 'smart-casual' : 'dressy';
 }
 /** What is worn more counts more. Null while there is too little to say anything. */
-export function styleOf(items: Item[]) {
+export function getWardrobeStyle(items: Item[]) {
   const own = items.filter(
-    item => !item.home && !item.sport && !['extra', 'base'].includes(slot(item)),
+    item => !item.home && !item.sport && !['extra', 'base'].includes(getSlot(item)),
   );
   if (own.length < FEWEST) {
     return null;
   }
-  const weightOf = (item: Item) => 1 + (item.total || 0);
-  const sumOf = (some: Item[], valueOf: (item: Item) => number) =>
-    some.reduce((sum, item) => sum + valueOf(item), 0);
-  const whole = sumOf(own, weightOf);
-  const f = sumOf(own, item => dressy(item) * weightOf(item)) / whole;
+  const getWeight = (item: Item) => 1 + (item.total || 0);
+  const getSum = (some: Item[], getValue: (item: Item) => number) =>
+    some.reduce((sum, item) => sum + getValue(item), 0);
+  const whole = getSum(own, getWeight);
+  const f = getSum(own, item => getDressiness(item) * getWeight(item)) / whole;
   const loud =
-    sumOf(
+    getSum(
       own.filter(item => !isNeutral(item.hex)),
-      weightOf,
+      getWeight,
     ) / whole;
   const tex = own.filter(isChunky).length / own.length;
   const pat = own.filter(isPatterned).length / own.length;
@@ -46,8 +46,8 @@ export function styleOf(items: Item[]) {
       dressinessWord(f),
     ],
     colours: own
-      .map(item => ({ hex: item.hex, w: weightOf(item) / whole, name: item.colour }))
-      .sort((one, other) => hsl(one.hex).l - hsl(other.hex).l),
+      .map(item => ({ hex: item.hex, w: getWeight(item) / whole, name: item.colour }))
+      .sort((one, other) => getHsl(one.hex).l - getHsl(other.hex).l),
     unworn: own.filter(
       item => (item.last ?? item.bought ?? item.created) < Date.now() - UNWORN_AFTER,
     ),

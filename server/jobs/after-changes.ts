@@ -1,17 +1,17 @@
 // Work that follows a change of the data: a few seconds after the last one, so that several changes in a row are handled together.
-import type { Dresser } from '../context.ts';
-import { Each } from '../current-user.ts';
+import type { AppContext } from '../context.ts';
+import { PerUser } from '../current-user.ts';
 
 const HOUR = 36e5;
 const WAIT = 2500;
 
 /** Queues the job `name` when `isNeeded`, after changes and every six hours. `pause` leaves it alone for an hour. */
-export function afterChanges(
-  { app, store, jobs }: Dresser,
+export function runAfterChanges(
+  { app, store, jobs }: AppContext,
   name: string,
   isNeeded: () => boolean,
 ): { pause: () => void } {
-  const perPerson = new Each(() => ({
+  const perPerson = new PerUser(() => ({
     timer: undefined as NodeJS.Timeout | undefined,
     pausedUntil: 0,
   }));
@@ -22,10 +22,10 @@ export function afterChanges(
       jobs.add(name, {}, { key: name });
     }
   };
-  jobs.every(6 * HOUR, start, 20_000);
+  jobs.schedule(6 * HOUR, start, 20_000);
 
   const startSoon = () => {
-    const person = perPerson.v;
+    const person = perPerson.value;
     if (person.timer || person.pausedUntil > Date.now()) {
       return;
     }
@@ -46,7 +46,7 @@ export function afterChanges(
   });
   return {
     pause: () => {
-      perPerson.v.pausedUntil = Date.now() + HOUR;
+      perPerson.value.pausedUntil = Date.now() + HOUR;
     },
   };
 }

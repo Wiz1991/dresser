@@ -1,11 +1,11 @@
 // The fields of a garment that a request may set, and a garment with nothing filled in.
 
 import { z } from 'zod';
-import { itemFrom } from '../../../domain/clothes/item-from.ts';
-import { isKept, NOT_KEPT } from '../../../domain/clothes/kinds.ts';
+import { createItem } from '../../../domain/clothes/item-from.ts';
+import { isTracked, NOT_KEPT } from '../../../domain/clothes/kinds.ts';
 import { CARE_RULE_NAMES } from '../../../domain/laundry/care-rules.ts';
 import type { Item } from '../../../domain/types.ts';
-import { id } from '../../database/store/id.ts';
+import { createId } from '../../database/store/id.ts';
 import {
   centimetres,
   currencyCode,
@@ -14,7 +14,7 @@ import {
   number,
   occasion,
   pattern,
-  text,
+  textField,
 } from './input.ts';
 
 const webAddress = z
@@ -52,7 +52,7 @@ const measurements = z
     hem: centimetres,
   })
   .partial();
-const material = z.object({ fibre: text(40).min(1), pct: number.min(0).max(100) });
+const material = z.object({ fibre: textField(40).min(1), pct: number.min(0).max(100) });
 const care = z.object({
   wash: z.enum(['machine', 'wool', 'hand', 'dryclean', 'wipe']),
   temp: number.min(0).max(95).optional(),
@@ -100,24 +100,24 @@ const sources = z.partialRecord(
 export const itemPatch = z
   .object({
     type: z.enum(GARMENT_TYPES, {
-      error: issue => (isKept({ type: String(issue.input) }) ? undefined : NOT_KEPT),
+      error: issue => (isTracked({ type: String(issue.input) }) ? undefined : NOT_KEPT),
     }),
-    name: text(120),
-    brand: text(60),
-    colour: text(60),
+    name: textField(120),
+    brand: textField(60),
+    colour: textField(60),
     hex: hexColour,
     pattern,
     texture,
-    size: text(40),
+    size: textField(40),
     comp: z.array(material).max(12),
     care: care.nullable(),
     careRules: z.array(z.enum(CARE_RULE_NAMES)).max(CARE_RULE_NAMES.length).nullable(),
-    origin: text(60).nullable(),
+    origin: textField(60).nullable(),
     fit: measurements.nullable(),
-    code: text(60),
+    code: textField(60),
     price: number.min(0).max(1e6).nullable(),
     currency: currencyCode,
-    store: text(80),
+    store: textField(80),
     url: webAddress,
     bought: number.nullable(),
     f: number.min(1).max(5).nullable(),
@@ -126,11 +126,11 @@ export const itemPatch = z
     rain: z.boolean(),
     home: z.boolean(),
     sport: z.boolean(),
-    tags: z.array(text(40).min(1)).max(30),
-    look: text(300).nullable(),
-    calls: z.array(text(60).min(1)).max(12).nullable(),
+    tags: z.array(textField(40).min(1)).max(30),
+    look: textField(300).nullable(),
+    calls: z.array(textField(60).min(1)).max(12).nullable(),
     styles: z.array(occasion).max(5).nullable(),
-    notes: text(2000),
+    notes: textField(2000),
     status: z.enum(['ready', 'basket', 'away', 'repair']),
     wears: z.number().int().min(0).max(999),
     photos,
@@ -139,4 +139,4 @@ export const itemPatch = z
   .partial();
 export type ItemPatch = z.infer<typeof itemPatch>;
 
-export const blank = (now = Date.now()): Item => itemFrom({ id: id('i') }, now);
+export const optionalField = (now = Date.now()): Item => createItem({ id: createId('i') }, now);

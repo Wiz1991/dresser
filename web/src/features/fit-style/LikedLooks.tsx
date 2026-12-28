@@ -15,7 +15,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { makeSmallCopy } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo, n as count, date } from '../../lib/words.ts';
+import { hasAbility as canDo, formatCount as count, formatFullDate } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 /** What pictures of looks have in common, and how to wear that. */
@@ -41,7 +41,7 @@ const PICTURES_SHOWN = 5;
 const PROBLEMS = { gone: 'Not public any more', away: 'Could not be read' };
 
 function FollowedBoard() {
-  const { board, settings } = useApp().s;
+  const { board, settings } = useApp().state;
   if (!board) {
     return <FollowForm />;
   }
@@ -60,12 +60,12 @@ function FollowedBoard() {
 }
 
 function FollowForm() {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [link, setLink] = useState('');
   const [isAsking, setIsAsking] = useState(false);
   const follow = async () => {
     setIsAsking(true);
-    await act('POST', '/api/style/board', { link }, 'Following');
+    await submitChange('POST', '/api/style/board', { link }, 'Following');
     setIsAsking(false);
   };
   return (
@@ -98,7 +98,9 @@ function FollowForm() {
 }
 
 function describeBoard({ looks, checked, problem }: LookBoard) {
-  const state = problem ? PROBLEMS[problem] : checked && `checked ${date(checked).toLowerCase()}`;
+  const state = problem
+    ? PROBLEMS[problem]
+    : checked && `checked ${formatFullDate(checked).toLowerCase()}`;
   return [looks.length ? count(looks.length, 'look') : 'No clothes on it', state]
     .filter(Boolean)
     .join(', ');
@@ -125,15 +127,17 @@ const BoardLine = ({ board }: { board: LookBoard }) => (
 );
 
 function BoardMenu({ isReading }: { isReading: boolean }) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   return (
     <MoreMenu className="-mr-2">
       {canDo(state, 'read') && !isReading && (
-        <DropdownMenuItem onClick={() => act('POST', '/api/style/board/read')}>
+        <DropdownMenuItem onClick={() => submitChange('POST', '/api/style/board/read')}>
           Check now
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onClick={() => act('DELETE', '/api/style/board', undefined, 'Unfollowed')}>
+      <DropdownMenuItem
+        onClick={() => submitChange('DELETE', '/api/style/board', undefined, 'Unfollowed')}
+      >
         Unfollow
       </DropdownMenuItem>
     </MoreMenu>
@@ -142,7 +146,7 @@ function BoardMenu({ isReading }: { isReading: boolean }) {
 
 /** A way to all of them, where each can be worn. Not in the first steps, which it would leave. */
 function NewestLooks({ board }: { board: LookBoard }) {
-  const { onboarded } = useApp().s.settings;
+  const { onboarded } = useApp().state.settings;
   const pictures = board.looks.slice(0, PICTURES_SHOWN).map(look => (
     <span key={look.id} className="block aspect-[4/5] overflow-hidden bg-tile">
       <PinPicture look={look} />
@@ -161,7 +165,7 @@ function NewestLooks({ board }: { board: LookBoard }) {
 const MOST_PICTURES = 9;
 
 function useReadLooks() {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [isReading, setIsReading] = useState(false);
   const read = async (files: File[]) => {
     setIsReading(true);
@@ -170,9 +174,9 @@ function useReadLooks() {
       for (const file of files.slice(0, MOST_PICTURES)) {
         form.append('file', await makeSmallCopy(file), 'look.jpg');
       }
-      await act('POST', '/api/style/liked', form, 'Added');
+      await submitChange('POST', '/api/style/liked', form, 'Added');
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
     }
     setIsReading(false);
   };
@@ -180,7 +184,7 @@ function useReadLooks() {
 }
 
 export function LikedLooks() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { isReading, read } = useReadLooks();
   const canRead = canDo(state, 'read');
   const service = usePhotoServices(canRead)?.read;
@@ -223,7 +227,7 @@ export function LikedLooks() {
 
 /** What the pictures have in common, and how to wear that. */
 function LikedStyle({ liked }: { liked: NonNullable<Look['liked']> }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   return (
     <>
       <TasteWords {...liked} />
@@ -235,7 +239,7 @@ function LikedStyle({ liked }: { liked: NonNullable<Look['liked']> }) {
           variant="ghost"
           size="sm"
           className="font-normal text-muted-foreground"
-          onClick={() => act('DELETE', '/api/style/liked', undefined, 'Deleted')}
+          onClick={() => submitChange('DELETE', '/api/style/liked', undefined, 'Deleted')}
         >
           Delete
         </Button>

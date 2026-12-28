@@ -3,9 +3,9 @@ import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';
 import { Progress } from '../../../components/ui/progress.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
-import { whose } from '../../../lib/api.ts';
+import { getPersonHeader } from '../../../lib/api.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { n } from '../../../lib/words.ts';
+import { formatCount } from '../../../lib/words.ts';
 import { SheetNote } from './SheetParts.tsx';
 
 function describeFailure({ status, responseText }: XMLHttpRequest) {
@@ -39,7 +39,7 @@ function useRestore() {
       running.current = request;
       request.open('POST', '/api/restore');
       request.setRequestHeader('x-dresser', '1');
-      request.setRequestHeader('x-dresser-who', whose());
+      request.setRequestHeader('x-dresser-who', getPersonHeader());
       request.upload.onprogress = event =>
         setProgress(event.lengthComputable ? event.loaded / event.total : 0);
       request.onload = () => {
@@ -66,12 +66,12 @@ interface RestoreSheetProps {
 }
 
 export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
-  const { s: state, refresh, say } = useApp();
+  const { state: state, refresh, showToast } = useApp();
   const [file, setFile] = useState<File | null>(null);
   const { progress, send } = useRestore();
   const restore = async () => {
     await send(file!);
-    say('Restored');
+    showToast('Restored');
     refresh();
     return true;
   };
@@ -92,9 +92,9 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
       }}
     >
       <p className="text-sm">
-        Replaces {n(state.items.length, 'item')}
+        Replaces {formatCount(state.items.length, 'item')}
         {', '}
-        {pictureCount > 0 && `${n(pictureCount, 'picture')}, `}
+        {pictureCount > 0 && `${formatCount(pictureCount, 'picture')}, `}
         plans and history.
       </p>
       {/* stays in the page while sending, or the browser forgets which file was chosen */}

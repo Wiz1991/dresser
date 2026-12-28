@@ -1,14 +1,14 @@
 // Faults that were found and fixed once: what was chosen, paid for or typed stays.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { after } from '../../../domain/clothes/cloth.ts';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { loadOf } from '../../../domain/laundry/loads.ts';
-import { outfits } from '../../../domain/outfits/build-outfits.ts';
-import type { Ctx } from '../../../domain/outfits/context.ts';
-import { pieces } from '../../../domain/outfits/outfit.ts';
-import { answer } from '../../../domain/outfits/suggest-outfit.ts';
-import { sample } from '../../../domain/sample.ts';
+import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { getLoad } from '../../../domain/laundry/loads.ts';
+import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
+import type { OutfitContext } from '../../../domain/outfits/context.ts';
+import { getPieces } from '../../../domain/outfits/outfit.ts';
+import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { Item, Occasion } from '../../../domain/types.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
@@ -27,7 +27,7 @@ const wear = (...ids: string[]) => dresser.post('/api/wear', { ids });
 const changeInto = (...ids: string[]) => dresser.post('/api/wear', { ids, change: true });
 const comeBack = (details: object = {}) => dresser.post('/api/return', details);
 const outfitsToday = async () => (await dresser.state()).day;
-const statusOf = async (id: string) => (await dresser.item(id)).status;
+const getStatus = async (id: string) => (await dresser.item(id)).status;
 
 describe('putting away', () => {
   it('leaves alone what was already put in the laundry, in a wash or aside', async () => {
@@ -38,10 +38,10 @@ describe('putting away', () => {
 
     await comeBack();
 
-    expect(await statusOf(indigoJeans)).toBe('basket');
-    expect(await statusOf(chinos)).toBe('repair');
-    expect(await statusOf(navyJumper)).toBe('washing');
-    expect(await statusOf(trainers)).toBe('ready');
+    expect(await getStatus(indigoJeans)).toBe('basket');
+    expect(await getStatus(chinos)).toBe('repair');
+    expect(await getStatus(navyJumper)).toBe('washing');
+    expect(await getStatus(trainers)).toBe('ready');
   });
 
   it('works for an earlier outfit too, and leaves the one that is on alone', async () => {
@@ -99,7 +99,7 @@ describe('a piece that was put on again', () => {
     expect(first.did[whiteTee]).toBeUndefined();
 
     await comeBack({ outing: first.id });
-    expect(await statusOf(whiteTee)).toBe('basket');
+    expect(await getStatus(whiteTee)).toBe('basket');
   });
 });
 
@@ -121,22 +121,28 @@ describe('how a day felt', () => {
 describe('laundry only for what is washed', () => {
   const LEATHER = [{ fibre: 'leather', pct: 100 }];
   const sampleItem = (id: string, changes: Partial<Item>): Item => ({
-    ...sample().items.find(item => item.id === id)!,
+    ...createSampleWardrobe().items.find(item => item.id === id)!,
     ...changes,
   });
 
   it('never takes blazers, caps and leather by itself, also when they are for sport', () => {
-    expect(after(sampleItem(whiteTee, { type: 'blazer', sport: true }))).toBe('wardrobe');
-    expect(after(sampleItem(whiteTee, { type: 'cap', sport: true }))).toBe('wardrobe');
-    expect(after(sampleItem(blackJeans, { texture: 'twill', comp: LEATHER }))).toBe('wardrobe');
+    expect(getStatusAfterWearing(sampleItem(whiteTee, { type: 'blazer', sport: true }))).toBe(
+      'wardrobe',
+    );
+    expect(getStatusAfterWearing(sampleItem(whiteTee, { type: 'cap', sport: true }))).toBe(
+      'wardrobe',
+    );
+    expect(getStatusAfterWearing(sampleItem(blackJeans, { texture: 'twill', comp: LEATHER }))).toBe(
+      'wardrobe',
+    );
   });
 
   it('takes a T-shirt for sport', () => {
-    expect(after(sampleItem(whiteTee, { sport: true }))).toBe('laundry');
+    expect(getStatusAfterWearing(sampleItem(whiteTee, { sport: true }))).toBe('laundry');
   });
 
   it('wipes leather shoes', () => {
-    expect(loadOf(sampleItem(loafers, { comp: LEATHER }))).toBe('wipe');
+    expect(getLoad(sampleItem(loafers, { comp: LEATHER }))).toBe('wipe');
   });
 
   it('takes only what is washed after wearing when a trip is over', async () => {
@@ -147,7 +153,7 @@ describe('laundry only for what is washed', () => {
 
     await dresser.patch(`/api/trips/${trip.id}`, { state: 'done' });
 
-    const statuses = await Promise.all(packed.map(statusOf));
+    const statuses = await Promise.all(packed.map(getStatus));
     expect(statuses).toEqual(['basket', 'ready', 'ready', 'ready']);
     expect((await dresser.item(indigoJeans)).wears).toBeGreaterThan(0);
     expect((await dresser.item(trainers)).wears).toBe(0);
@@ -156,9 +162,12 @@ describe('laundry only for what is washed', () => {
 
 describe('what is suggested', () => {
   const now = new Date(2026, 11, 22, 9).getTime();
-  const wardrobe = sample(now).items.map(item => ({ ...item, status: 'ready' as const }));
-  const forStyle = (occ: Occasion, details: Partial<Ctx> = {}): Ctx => ({
-    occ,
+  const wardrobe = createSampleWardrobe(now).items.map(item => ({
+    ...item,
+    status: 'ready' as const,
+  }));
+  const forStyle = (occasion: Occasion, details: Partial<OutfitContext> = {}): OutfitContext => ({
+    occ: occasion,
     now,
     temp: 8,
     rain: false,
@@ -168,18 +177,18 @@ describe('what is suggested', () => {
   it('takes jeans from the worn pile before a clean pair', () => {
     const jeans = wardrobe.find(item => item.id === indigoJeans)!;
     const twoPairs = [
-      ...wardrobe.filter(item => slot(item) !== 'bottom'),
+      ...wardrobe.filter(item => getSlot(item) !== 'bottom'),
       { ...jeans, id: 'clean', wears: 0, last: now - 30 * DAY },
       { ...jeans, id: 'pile', wears: 1, last: now - 3 * DAY },
     ];
 
-    const [best] = outfits(twoPairs, forStyle('casual'), { n: 1 });
+    const [best] = buildOutfits(twoPairs, forStyle('casual'), { n: 1 });
 
     expect(best.o.bottom!.id).toBe('pile');
   });
 
   it.each([indigoJeans, chinos])('takes what is to be worn again before everything (%s)', id => {
-    const [best] = outfits(wardrobe, forStyle('casual', { again: new Set([id]) }), { n: 1 });
+    const [best] = buildOutfits(wardrobe, forStyle('casual', { again: new Set([id]) }), { n: 1 });
 
     expect(best.ids).toContain(id);
   });
@@ -187,8 +196,10 @@ describe('what is suggested', () => {
   it('is never jeans, a shirt or a coat for sport', () => {
     const notForSport = ['jeans', 'chinos', 'trousers', 'shirt', 'knit', 'boot', 'loafer', 'coat'];
 
-    for (const { o: outfit } of outfits(wardrobe, forStyle('sporty'), { n: 12 })) {
-      const wrong = pieces(outfit).filter(item => !item.sport && notForSport.includes(item.type));
+    for (const { o: outfit } of buildOutfits(wardrobe, forStyle('sporty'), { n: 12 })) {
+      const wrong = getPieces(outfit).filter(
+        item => !item.sport && notForSport.includes(item.type),
+      );
       expect(wrong).toEqual([]);
     }
   });
@@ -196,24 +207,24 @@ describe('what is suggested', () => {
   it('says that trousers are missing when there are none for sport', () => {
     const withoutSportswear = wardrobe.filter(item => !item.sport);
 
-    expect(answer(withoutSportswear, forStyle('sporty')).missing).toContain('bottom');
+    expect(suggestOutfit(withoutSportswear, forStyle('sporty')).missing).toContain('bottom');
   });
 
   it('is never jeans for a wedding while there are trousers', () => {
-    for (const { o: outfit } of outfits(wardrobe, forStyle('smart'), { n: 12 })) {
+    for (const { o: outfit } of buildOutfits(wardrobe, forStyle('smart'), { n: 12 })) {
       expect(outfit.bottom!.type).not.toBe('jeans');
     }
   });
 
   it('is jeans for a wedding when there is nothing else', () => {
-    const onlyJeans = wardrobe.filter(item => slot(item) !== 'bottom' || item.type === 'jeans');
+    const onlyJeans = wardrobe.filter(item => getSlot(item) !== 'bottom' || item.type === 'jeans');
 
-    expect(outfits(onlyJeans, forStyle('smart'), { n: 1 })).toHaveLength(1);
+    expect(buildOutfits(onlyJeans, forStyle('smart'), { n: 1 })).toHaveLength(1);
   });
 
   it('is a rain jacket when it rains, and a coat when it does not', () => {
     const outerLayers = (rain: boolean) =>
-      outfits(wardrobe, forStyle('casual', { rain }), { n: 5 }).map(({ o }) => o.outer?.type);
+      buildOutfits(wardrobe, forStyle('casual', { rain }), { n: 5 }).map(({ o }) => o.outer?.type);
 
     expect(outerLayers(true)[0]).toBe('shell');
     expect(outerLayers(false)).toContain('coat');

@@ -1,10 +1,10 @@
 // Whether the cut and the cloth of a piece suit somebody's height and build.
-import { hsl } from '../clothes/colour.ts';
-import { slot } from '../clothes/kinds.ts';
+import { getHsl } from '../clothes/colour.ts';
+import { getSlot } from '../clothes/kinds.ts';
 import type { Cut, Item } from '../types.ts';
 import type { Note } from './judge.ts';
 import type { Person } from './person.ts';
-import { cutOf } from './rules.ts';
+import { getCut } from './rules.ts';
 import type { Shape } from './shape.ts';
 
 const CLINGY = new Set(['rib', 'satin']);
@@ -14,8 +14,8 @@ const note = (value: number, text: string): Note => ({ k: 'build', v: value, tex
 const hasShortLegs = ({ tall, legs }: Shape) => tall === 'short' || legs === 'short';
 
 export function buildNotes(item: Item, { shape }: Person): Note[] {
-  const place = slot(item);
-  const cut = cutOf(item);
+  const place = getSlot(item);
+  const cut = getCut(item);
   const hasLegs = place === 'bottom' && !['shorts', 'skirt', 'leggings'].includes(item.type);
   return [
     ...(hasLegs && cut ? [legNote(cut, shape), legLengthNote(item, cut, shape)] : []),
@@ -51,7 +51,7 @@ function legLengthNote(item: Item, cut: Cut, shape: Shape): Note | null {
     }
     return shape.tall === 'tall' ? note(0.15, 'You have the height for a wide leg') : null;
   }
-  return hasShortLegs(shape) && hsl(item.hex).l < 0.35
+  return hasShortLegs(shape) && getHsl(item.hex).l < 0.35
     ? note(0.15, 'Dark, narrow legs look longer')
     : null;
 }
@@ -69,7 +69,7 @@ function coatNote({ type, name }: Item, shape: Shape): Note | null {
 function topNotes(item: Item, { build, tall }: Shape): Note[] {
   const { type, texture } = item;
   const notes: Note[] = [];
-  if (build === 'slim' && THICK.has(texture) && slot(item) === 'mid') {
+  if (build === 'slim' && THICK.has(texture) && getSlot(item) === 'mid') {
     notes.push(note(0.3, 'Thicker cloth adds shape to a slim build'));
   }
   if ((build === 'full' || build === 'broad') && CLINGY.has(texture)) {

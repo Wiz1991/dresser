@@ -1,8 +1,8 @@
 // What a picture model is asked for when it dresses somebody.
-import { fit } from '../../../../domain/clothes/fit.ts';
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { checkFit } from '../../../../domain/clothes/fit.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Body, Item, Settings } from '../../../../domain/types.ts';
-import { garmentName } from '../garment-name.ts';
+import { getGarmentName } from '../garment-name.ts';
 import { clothWords } from './cloth-words.ts';
 import { layers } from './outfit.ts';
 
@@ -22,7 +22,7 @@ const CUT_WORDS: [GarmentCut, RegExp][] = [
 ];
 
 /** What shops, labels and the person say comes before what was read from a photo. */
-export function cutOf({ name, tags, notes, labels }: Item): GarmentCut | undefined {
+export function getCut({ name, tags, notes, labels }: Item): GarmentCut | undefined {
   const sources = [
     [name, ...(tags ?? []), notes ?? ''],
     [...(labels?.kinds ?? []), ...(labels?.details ?? [])],
@@ -62,8 +62,8 @@ function lengthWords({ name, tags }: Item): string {
 
 /** "oversized cut: wide, boxy body …", or nothing when nobody says how it is cut. */
 export function cutWords(item: Item): string {
-  const cut = cutOf(item);
-  const place = slot(item);
+  const cut = getCut(item);
+  const place = getSlot(item);
   const shapes = WORN_ON_TOP.includes(place) ? ON_TOP : place === 'bottom' && ON_LEGS;
   if (!shapes) {
     return '';
@@ -72,14 +72,14 @@ export function cutWords(item: Item): string {
 }
 
 const LETTERS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-const rankOf = (size: string) =>
+const getRank = (size: string) =>
   LETTERS.indexOf(size.trim().toUpperCase().replace('2XL', 'XXL').replace('3XL', 'XXXL'));
 
 /** The garment's size beside the one the person usually wears. Only letters: the numbers of two brands cannot be compared. */
 export function sizeWords(item: Item, sizes: Settings['sizes'] = {}): string {
-  const usual = sizes[item.type] || sizes[slot(item)] || '';
-  const steps = rankOf(item.size) - rankOf(usual);
-  if (rankOf(item.size) < 0 || rankOf(usual) < 0) {
+  const usual = sizes[item.type] || sizes[getSlot(item)] || '';
+  const steps = getRank(item.size) - getRank(usual);
+  if (getRank(item.size) < 0 || getRank(usual) < 0) {
     return '';
   }
   if (!steps) {
@@ -109,7 +109,7 @@ const HANGS_FROM_NECK = ['top', 'mid', 'outer', 'full'];
 /** Where a hem ends, from the garment's length and the person's height. */
 export function hemAt(item: Item, body: Body): string | null {
   const length = item.fit?.length;
-  const place = slot(item);
+  const place = getSlot(item);
   const hasHem = HANGS_FROM_NECK.includes(place) || item.type === 'skirt';
   if (!length || !body.height || !hasHem) {
     return null;
@@ -121,7 +121,7 @@ export function hemAt(item: Item, body: Body): string | null {
 }
 
 function fitWords(item: Item, body: Body): string {
-  const rows = (fit(item, body)?.rows ?? []).map(({ part, diff }) =>
+  const rows = (checkFit(item, body)?.rows ?? []).map(({ part, diff }) =>
     partWords(part.toLowerCase(), diff),
   );
   return [hemAt(item, body), ...rows].filter(Boolean).join(', ');
@@ -177,18 +177,18 @@ One realistic photo, no text, no border.`;
 
 /** The cut belongs to the name: it is the first thing a model gets wrong. */
 function nameWithCut(item: Item) {
-  const cut = cutWords(item) ? cutOf(item) : undefined;
-  return cut ? `${cut} ${garmentName(item)}` : garmentName(item);
+  const cut = cutWords(item) ? getCut(item) : undefined;
+  return cut ? `${cut} ${getGarmentName(item)}` : getGarmentName(item);
 }
 
 function clothSentence(worn: Item[], cloths: PromptOptions['cloths'] = []) {
   const known = worn.flatMap(item => {
     const words = clothWords(item);
-    return words ? [`${garmentName(item)}: ${words}`] : [];
+    return words ? [`${getGarmentName(item)}: ${words}`] : [];
   });
   const closeups = cloths.map(
     ({ item, picture }) =>
-      ` Picture ${picture} is a close-up of the cloth of the ${garmentName(item)}, only for its surface: show the same weave or knit on the whole garment, at its real, small scale.`,
+      ` Picture ${picture} is a close-up of the cloth of the ${getGarmentName(item)}, only for its surface: show the same weave or knit on the whole garment, at its real, small scale.`,
   );
   return `${known.length ? ` Cloth: ${known.join('; ')}.` : ''}${closeups.join('')}`;
 }
@@ -199,15 +199,16 @@ const pictureNumbers = (worn: Item[]) =>
 const OPENS = ['jacket', 'coat', 'blazer', 'cardigan', 'overshirt', 'gilet', 'shell'];
 /** Something that can be worn open over something worth seeing. */
 function hasOpenLayer(worn: Item[]) {
-  const isOver = (item: Item) => ['mid', 'outer'].includes(slot(item)) && OPENS.includes(item.type);
-  const isUnder = (item: Item) => ['top', 'mid'].includes(slot(item));
+  const isOver = (item: Item) =>
+    ['mid', 'outer'].includes(getSlot(item)) && OPENS.includes(item.type);
+  const isUnder = (item: Item) => ['top', 'mid'].includes(getSlot(item));
   return worn.length > 1 && worn.some(isOver) && worn.some(isUnder);
 }
 
 function fitSentence(worn: Item[], body: Body, sizes?: Settings['sizes']) {
   const fits = worn.flatMap(item => {
     const words = [cutWords(item), sizeWords(item, sizes), fitWords(item, body)].filter(Boolean);
-    return words.length ? [`${garmentName(item)}: ${words.join(', ')}`] : [];
+    return words.length ? [`${getGarmentName(item)}: ${words.join(', ')}`] : [];
   });
   return fits.length
     ? ` How they fit: ${fits.join('; ')}. Show that fit honestly, also where it is wider, longer or tighter than the clothes in picture 1.`

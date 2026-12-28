@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import { fadePage } from '../../lib/motion/fade-page.ts';
-import { allowSpeaking, speaksHere } from './sound.ts';
+import { allowSpeaking, hasSpeech } from './sound.ts';
 
 /** What the next message is about, what is typed for the person, and whether it is sent or listened to at once. */
 interface Context {
@@ -80,7 +80,7 @@ function startTalking({ text, send, talk }: Context) {
 
 /** Has to be called right from the tap: phones open the keyboard and the microphone for nothing else. */
 export function openAssistant(context: Context = {}) {
-  const isTalking = !!context.talk && speaksHere();
+  const isTalking = !!context.talk && hasSpeech();
   if (isTalking) {
     allowSpeaking();
   }
@@ -142,8 +142,8 @@ export async function sendMessage() {
   if (!text) {
     return;
   }
-  const { say } = await import('./conversation.ts');
-  if (await say(text)) {
+  const { askAssistant } = await import('./conversation.ts');
+  if (await askAssistant(text)) {
     updateAssistant({ text: '' });
   }
 }

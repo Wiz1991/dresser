@@ -22,7 +22,7 @@ export const PanelHeader = ({ canClear, close }: PanelHeaderProps) => (
 );
 
 function ConversationMenu({ canClear }: { canClear: boolean }) {
-  const { s: state, say: showMessage } = useApp();
+  const { state: state, showToast: showMessage } = useApp();
   const { isSilent } = useSilence();
   const canTalk = canSpeak() && !!canHear(state);
   const clear = () => {

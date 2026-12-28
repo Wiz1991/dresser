@@ -117,7 +117,7 @@ export interface Blobs {
   list: Blob[];
 }
 /** Connected areas where `on` is not zero. */
-export function blobs(on: Uint8Array, width: number, height: number): Blobs {
+export function findBlobs(on: Uint8Array, width: number, height: number): Blobs {
   const id = new Int32Array(on.length);
   const list: Blob[] = [{ n: 0, x0: 0, y0: 0, x1: 0, y1: 0 }];
   const stack = new Int32Array(on.length);
@@ -160,10 +160,11 @@ export function blobs(on: Uint8Array, width: number, height: number): Blobs {
 }
 
 /** Share of the box around it that a blob covers. */
-export const fillOf = (blob: Blob) => blob.n / ((blob.x1 - blob.x0 + 1) * (blob.y1 - blob.y0 + 1));
+export const getFillShare = (blob: Blob) =>
+  blob.n / ((blob.x1 - blob.x0 + 1) * (blob.y1 - blob.y0 + 1));
 
 /** How many sides of the picture it reaches, give or take a pixel. */
-export const sidesTouched = (blob: Blob, width: number, height: number) =>
+export const countTouchedSides = (blob: Blob, width: number, height: number) =>
   [blob.x0 <= 1, blob.y0 <= 1, blob.x1 >= width - 2, blob.y1 >= height - 2].filter(Boolean).length;
 
 /** Nowhere at the edge of the picture. */
@@ -173,9 +174,9 @@ export const isEnclosed = (blob: Blob, width: number, height: number) =>
 const where = (values: Float32Array, isOn: (value: number) => boolean) =>
   Uint8Array.from(values, value => (isOn(value) ? 1 : 0));
 /** 1 where a value is more than a half. */
-export const solid = (values: Float32Array) => where(values, value => value > 0.5);
+export const toMask = (values: Float32Array) => where(values, value => value > 0.5);
 /** 1 where a value is a half or less. */
-export const hollow = (values: Float32Array) => where(values, value => value <= 0.5);
+export const toInverseMask = (values: Float32Array) => where(values, value => value <= 0.5);
 
 /** How many pixels at the edge of the picture are on. */
 export function countAtEdge(shape: Uint8Array, width: number, height: number) {
@@ -198,7 +199,7 @@ export function countOn(shape: Uint8Array) {
 }
 
 /** What two shapes share, as a part of what they cover together: 1 is the same shape. */
-export function overlap(one: Uint8Array, other: Uint8Array) {
+export function getOverlap(one: Uint8Array, other: Uint8Array) {
   let both = 0;
   let either = 0;
   for (let i = 0; i < one.length; i++) {
@@ -209,9 +210,9 @@ export function overlap(one: Uint8Array, other: Uint8Array) {
 }
 
 /** The shape made larger by about `reach` pixels. */
-export const grow = (shape: Uint8Array, width: number, height: number, reach: number) =>
+export const growShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
   where(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1e-4);
 
 /** The shape made smaller by about `reach` pixels. */
-export const shrink = (shape: Uint8Array, width: number, height: number, reach: number) =>
+export const shrinkShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
   where(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1 - 1e-4);

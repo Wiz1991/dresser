@@ -1,16 +1,18 @@
 // What to say about an outfit: why it suits somebody, and how to wear it.
-import { judge } from '../stylist/judge.ts';
+import { judgePiece } from '../stylist/judge.ts';
 import type { Item } from '../types.ts';
-import { type Ctx, styleWanted } from './context.ts';
-import { type Outfit, pieces, upper } from './outfit.ts';
+import { getWantedStyle, type OutfitContext } from './context.ts';
+import { getPieces, getUpperPiece, type Outfit } from './outfit.ts';
 import { isWideLeg } from './score.ts';
 
 /** What this outfit does for the person: the strongest thing the stylist has to say about one of its pieces. A colour counts only next to the face. */
-export const forYou = (outfit: Outfit, { person }: Ctx): string | undefined =>
+export const getOutfitReason = (outfit: Outfit, { person }: OutfitContext): string | undefined =>
   person &&
-  pieces(outfit)
+  getPieces(outfit)
     .flatMap(item =>
-      judge(item, person).notes.filter(note => note.k !== 'colour' || item === upper(outfit)),
+      judgePiece(item, person).notes.filter(
+        note => note.k !== 'colour' || item === getUpperPiece(outfit),
+      ),
     )
     .filter(note => note.v >= 0.2 && note.k !== 'habit')
     .sort((one, other) => other.v - one.v)[0]?.text;
@@ -23,14 +25,14 @@ function shirtTip(mid: Item | undefined, isDressy: boolean) {
   }
   return isDressy ? 'Tuck the shirt in, sleeves down' : 'Wear it untucked, sleeves rolled twice';
 }
-export function styling(outfit: Outfit, context: Ctx): string[] {
+export function getStylingTips(outfit: Outfit, context: OutfitContext): string[] {
   if (context.occ === 'sporty') {
     return [];
   }
   const { mid, top, bottom, shoes } = outfit;
   const tips: string[] = [];
   if (top?.type === 'shirt') {
-    tips.push(shirtTip(mid, styleWanted(context).f > 3.2));
+    tips.push(shirtTip(mid, getWantedStyle(context).f > 3.2));
   }
   if (mid?.type === 'overshirt') {
     tips.push('Leave the overshirt open');

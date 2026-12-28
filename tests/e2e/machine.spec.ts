@@ -1,7 +1,7 @@
 // The washing machine and the dryer: from their manual, typed in, and as an example.
 import type { Page } from '@playwright/test';
-import { where } from '../../domain/laundry/availability.ts';
-import { selectOf } from '../../domain/laundry/wash-words.ts';
+import { getLocation } from '../../domain/laundry/availability.ts';
+import { getMachineSteps } from '../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../domain/laundry/washes.ts';
 import type { State } from '../../domain/types.ts';
 import { button, chooseFromList, exactButton, mainView } from './support/controls.ts';
@@ -110,7 +110,7 @@ test.describe('with a key', () => {
       await openScreen(page, 'wall');
       // with its number: the clothes for at home have a Laundry button each
       await button(page, /^Laundry \d/).click();
-      for (const setting of selectOf(firstLoad)) {
+      for (const setting of getMachineSteps(firstLoad)) {
         await expect(sheet).toContainText(setting);
       }
       await button(sheet, `${LAUNDRY.startWash}, ${firstLoad.name}`).click();
@@ -123,7 +123,7 @@ test.describe('with a key', () => {
         return inMachine.length === idsOfLoad.length ? inMachine : null;
       });
       expect(washing.washMin).toBe(firstLoad.set!.programme.minutes);
-      const timeLeft = where(washing).until! - Date.now();
+      const timeLeft = getLocation(washing).until! - Date.now();
       expect(timeLeft).toBeLessThan((washing.washMin! + 1) * MINUTE);
     });
   });

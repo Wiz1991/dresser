@@ -1,12 +1,12 @@
 // A stain, told by what made it. Below that is what to do before the wash.
 import { useState } from 'react';
-import { withoutOldStain } from '../../../../domain/laundry/availability.ts';
+import { removeOldStain } from '../../../../domain/laundry/availability.ts';
 import {
+  getStain,
+  getStainTreatment,
   STAIN_NAMES,
   STAINS,
   type Stain,
-  stainOf,
-  treatmentOf,
 } from '../../../../domain/laundry/stains.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';
@@ -24,10 +24,10 @@ interface StainSheetProps {
 }
 
 export function StainSheet({ items, toLaundry = false, onSaved, close }: StainSheetProps) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   // it may have dried since the page was loaded
   const findStain = (piece?: Item) =>
-    (piece && stainOf(withoutOldStain(piece, Date.now(), state.settings))) ?? null;
+    (piece && getStain(removeOldStain(piece, Date.now(), state.settings))) ?? null;
   const [item, setItem] = useState(items.length === 1 ? items[0] : undefined);
   const [stain, setStain] = useState(findStain(item));
   const before = findStain(item);
@@ -36,7 +36,7 @@ export function StainSheet({ items, toLaundry = false, onSaved, close }: StainSh
     setStain(findStain(picked));
   };
   const save = async () => {
-    const isSaved = await act(
+    const isSaved = await submitChange(
       'POST',
       '/api/laundry/stain',
       { id: item!.id, stain, basket: toLaundry && !!stain },
@@ -76,7 +76,7 @@ export function StainSheet({ items, toLaundry = false, onSaved, close }: StainSh
                 </Chip>
               ))}
             </div>
-            {stain && <p className="text-[15px]">{treatmentOf(item, stain)}</p>}
+            {stain && <p className="text-[15px]">{getStainTreatment(item, stain)}</p>}
           </>
         )}
       </Sheet>

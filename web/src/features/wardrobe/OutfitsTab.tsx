@@ -1,15 +1,15 @@
 // The outfits somebody saved, and the looks on the board they follow. A tap shows one in the second column.
 
 import { useMemo, useState } from 'react';
-import { SLOTS, slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import {
   countReady,
+  getLookPieceName,
   type LookMatch,
-  lookPieceName,
+  matchLook,
   type WornLook,
-  wearLook,
 } from '../../../../domain/outfits/match-look.ts';
-import { outfitOf } from '../../../../domain/outfits/outfit.ts';
+import { createOutfit } from '../../../../domain/outfits/outfit.ts';
 import type { Item, SavedOutfit } from '../../../../domain/types.ts';
 import { type LookBoard, type LookPiece, type SavedLook } from '../../../../domain/types.ts';
 import { OutfitCollage } from '../../components/OutfitCollage.tsx';
@@ -21,10 +21,10 @@ import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
@@ -41,12 +41,12 @@ function describePiece(item: Item, { matches, added }: WornLook): string {
   if (match?.inLaundry) {
     return `${match.inLaundry.name} in laundry`;
   }
-  return match?.isStandIn ? `Instead of ${lookPieceName(match.wanted).toLowerCase()}` : '';
+  return match?.isStandIn ? `Instead of ${getLookPieceName(match.wanted).toLowerCase()}` : '';
 }
 
 function WearLookPanel({ look, close }: { look: SavedLook; close: () => void }) {
-  const { s: state } = useApp();
-  const worn = useMemo(() => wearLook(look, state), [look, state]);
+  const { state: state } = useApp();
+  const worn = useMemo(() => matchLook(look, state), [look, state]);
   const missing = worn.matches.filter(match => !match.item);
   return (
     <SidePanel title="Wear this look" close={close}>
@@ -56,7 +56,7 @@ function WearLookPanel({ look, close }: { look: SavedLook; close: () => void }) 
         </span>
         {worn.items.length > 0 && (
           <span className="relative block aspect-[4/5] bg-tile" aria-hidden="true">
-            <OutfitCollage outfit={outfitOf(worn.items)} pictureWidth={320} />
+            <OutfitCollage outfit={createOutfit(worn.items)} pictureWidth={320} />
           </span>
         )}
       </div>
@@ -80,11 +80,11 @@ function MissingPieces({ look, missing }: { look: SavedLook; missing: LookMatch[
     <section aria-label="Not in your clean clothes">
       <h3 className="mb-2 text-sm font-medium">Missing</h3>
       <ul className="divide-y border-y">
-        {missing.map(({ wanted, inLaundry }) => (
+        {missing.map(({ wanted: requested, inLaundry }) => (
           <MissingPiece
-            key={wanted.type}
+            key={requested.type}
             look={look}
-            piece={wanted}
+            piece={requested}
             note={inLaundry && `${inLaundry.name} in laundry`}
           />
         ))}
@@ -101,12 +101,12 @@ interface MissingPieceProps {
 }
 
 function MissingPiece({ look, piece, note }: MissingPieceProps) {
-  const { s: state, act } = useApp();
-  const name = lookPieceName(piece);
+  const { state: state, submitChange } = useApp();
+  const name = getLookPieceName(piece);
   const isSearching = state.notices.some(notice => notice.key === 'deals:running');
   const find = async () => {
-    if (await act('POST', '/api/deals/run', { only: `look-${look.id}-${piece.type}` })) {
-      go('wardrobe-wanted');
+    if (await submitChange('POST', '/api/deals/run', { only: `look-${look.id}-${piece.type}` })) {
+      navigate('wardrobe-wanted');
     }
   };
   return (
@@ -120,7 +120,7 @@ function MissingPiece({ look, piece, note }: MissingPieceProps) {
         {name}
         {note && <span className="block text-[13px] text-muted-foreground">{note}</span>}
       </span>
-      {!note && able(state, 'search') && (
+      {!note && hasAbility(state, 'search') && (
         <Button
           variant="outline"
           size="sm"
@@ -145,7 +145,7 @@ interface BoardLooksProps {
 }
 
 function BoardLooks({ board, openId, onOpen }: BoardLooksProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { items, settings, now } = state;
   const ready = useMemo(
     () => countReady(board.looks, { items, settings, now }),
@@ -189,7 +189,7 @@ interface OutfitProps {
 
 /** On a laptop: the outfit laid out, with its name below. */
 function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: boolean }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   return (
     <button
       type="button"
@@ -201,7 +201,7 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: b
         aria-hidden="true"
         className="relative mb-2.5 block aspect-square bg-tile outline-offset-2 outline-foreground group-aria-pressed:outline-2"
       >
-        <OutfitCollage outfit={outfitOf(items)} pictureWidth={320} />
+        <OutfitCollage outfit={createOutfit(items)} pictureWidth={320} />
       </span>
       <span className="block truncate text-[15px]">{outfit.name}</span>
       <span className="block truncate text-sm text-muted-foreground">
@@ -213,9 +213,9 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: b
 
 /** On a phone: the name, with the pieces side by side below. */
 function OutfitRow({ outfit, items, onOpen }: OutfitProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const worn = [...items].sort(
-    (one, other) => SLOTS.indexOf(slot(one)) - SLOTS.indexOf(slot(other)),
+    (one, other) => SLOTS.indexOf(getSlot(one)) - SLOTS.indexOf(getSlot(other)),
   );
   const missing = findNotReady(worn, state);
   return (
@@ -247,7 +247,7 @@ const NoOutfits = () => (
 );
 
 export function OutfitsTab() {
-  const { s: state, byId } = useApp();
+  const { state: state, getItem } = useApp();
   const { outfits, board } = state;
   const isWide = useWide();
   const [openId, setOpenId] = useState('');
@@ -255,14 +255,14 @@ export function OutfitsTab() {
   if (!outfits.length && !looks.length) {
     return <NoOutfits />;
   }
-  const itemsOf = (outfit: SavedOutfit) => outfit.ids.flatMap(id => byId(id) ?? []);
+  const getItems = (outfit: SavedOutfit) => outfit.ids.flatMap(id => getItem(id) ?? []);
   // on a laptop the second column always shows one of them
   const inColumn = isWide ? (outfits[0] ?? looks[0]).id : '';
   const isThere = [...outfits, ...looks].some(({ id }) => id === openId);
   const shownId = isThere ? openId : inColumn;
   const shown = outfits.find(({ id }) => id === shownId);
   const shownLook = looks.find(({ id }) => id === shownId);
-  const items = shown && itemsOf(shown);
+  const items = shown && getItems(shown);
   const close = () => setOpenId('');
   return (
     <>
@@ -272,7 +272,7 @@ export function OutfitsTab() {
             className={isWide ? 'mt-4 grid grid-cols-2 gap-x-2 gap-y-6 xl:grid-cols-3' : 'divide-y'}
           >
             {outfits.map(outfit => {
-              const props = { outfit, items: itemsOf(outfit), onOpen: () => setOpenId(outfit.id) };
+              const props = { outfit, items: getItems(outfit), onOpen: () => setOpenId(outfit.id) };
               return (
                 <li key={outfit.id}>
                   {isWide ? (

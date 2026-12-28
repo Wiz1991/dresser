@@ -1,7 +1,7 @@
 // The words a garment can be found by, tidied up after the model wrote them.
 import { describe, expect, it } from 'vitest';
 import type { AnsweredLabels } from '../../../server/features/wardrobe/describer.agent.ts';
-import { tidyLabels } from '../../../server/features/wardrobe/describer.agent.ts';
+import { cleanLabels } from '../../../server/features/wardrobe/describer.agent.ts';
 
 const answered = (details: Partial<AnsweredLabels>): AnsweredLabels => ({
   says: [],
@@ -21,23 +21,23 @@ describe('garment labels', () => {
       { text: ' Google ', where: 'chest' },
       { text: 'NYC', where: null },
     ];
-    expect(tidyLabels(answered({ says })).says).toEqual([
+    expect(cleanLabels(answered({ says })).says).toEqual([
       { text: 'Google', where: 'chest' },
       { text: 'NYC' },
     ]);
   });
   it('writes ordinary words in lower case, once, and names as they are', () => {
-    const labels = tidyLabels(
+    const labels = cleanLabels(
       answered({ details: ['Crew neck', 'crew  neck'], logos: ['The North Face'] }),
     );
     expect(labels).toEqual({ details: ['crew neck'], logos: ['The North Face'] });
   });
   it('leaves out materials, which a picture cannot show', () => {
-    expect(tidyLabels(answered({ surface: ['Soft cotton', 'ribbed'] })).surface).toEqual([
+    expect(cleanLabels(answered({ surface: ['Soft cotton', 'ribbed'] })).surface).toEqual([
       'ribbed',
     ]);
   });
   it('is empty when nothing was seen', () => {
-    expect(tidyLabels(null)).toEqual({});
+    expect(cleanLabels(null)).toEqual({});
   });
 });

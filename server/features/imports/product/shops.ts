@@ -1,5 +1,5 @@
 // The shops Dresser knows by name, and what the name of any other shop is.
-import { cap } from '../../../../domain/clothes/names.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
 
 export interface Shop {
   name: string;
@@ -85,7 +85,7 @@ const registeredName = (host: string) => {
 };
 
 /** The shop behind a web address or mail domain. */
-export function shopOf(hostname: string): Shop & { known: boolean } {
+export function getShopByUrl(hostname: string): Shop & { known: boolean } {
   const host = hostname.toLowerCase();
   const registered = registeredName(host);
   const shop = SHOPS.find(({ hosts }) => new RegExp(`^(?:${hosts})$`).test(registered));
@@ -97,11 +97,11 @@ export function shopOf(hostname: string): Shop & { known: boolean } {
     .split('.');
   const isNameBeforeEnding = parts.length > 2 && !HALF_ENDING.test(parts.at(-2)!);
   const name = isNameBeforeEnding ? parts.at(-2)! : parts[0];
-  return { name: cap(name.replaceAll('-', ' ')), own: false, known: false };
+  return { name: capitalise(name.replaceAll('-', ' ')), own: false, known: false };
 }
 
 /** A shop named in words ("zara oxford shirt"). */
-export const shopNamed = (words: string): KnownShop | undefined =>
+export const findShopByName = (words: string): KnownShop | undefined =>
   SHOPS.find(({ name }) => {
     const pattern = name.replace('.', '\\.').replace("'", "'?");
     const flags = ORDINARY_WORDS.has(name) ? '' : 'i';

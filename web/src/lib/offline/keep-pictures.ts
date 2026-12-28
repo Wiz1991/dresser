@@ -40,8 +40,8 @@ export function listPicturesToKeep({ items, tryons }: Pick<State, 'items' | 'try
 
 async function listMissing(urls: string[]) {
   const cache = await caches.open(CACHE);
-  const kept = new Set((await cache.keys()).map(({ url }) => url.slice(location.origin.length)));
-  return urls.filter(url => !kept.has(url));
+  const stored = new Set((await cache.keys()).map(({ url }) => url.slice(location.origin.length)));
+  return urls.filter(url => !stored.has(url));
 }
 
 async function fetchAll(urls: string[]) {
@@ -64,21 +64,21 @@ let isBusy = false;
 let doneFor = '';
 
 /** Call it with every new state. */
-export function keepPictures(state: State) {
+export function cachePictures(state: State) {
   if (!navigator.serviceWorker?.controller || wantsLittleData()) {
     return;
   }
   clearTimeout(timer);
   timer = window.setTimeout(async () => {
     const urls = listPicturesToKeep(state);
-    const wanted = urls.join();
-    if (isBusy || wanted === doneFor) {
+    const requested = urls.join();
+    if (isBusy || requested === doneFor) {
       return;
     }
     isBusy = true;
     try {
       await fetchAll(await listMissing(urls));
-      doneFor = wanted;
+      doneFor = requested;
     } catch {
       // no connection any more: the next state tries again
     }

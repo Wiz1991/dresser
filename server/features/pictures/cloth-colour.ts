@@ -2,8 +2,14 @@
 
 import sharp from 'sharp';
 import { type Lab } from '../../../domain/clothes/lab.ts';
-import { clothDeltaE, clothDist, palette, rgb, toLab } from '../capture/colour-space.ts';
-import { rgbaOf } from '../capture/pixels.ts';
+import {
+  getClothColourDifference,
+  getClothDistance,
+  getPalette,
+  labToRgb,
+  toLab,
+} from '../capture/colour-space.ts';
+import { readRgba } from '../capture/pixels.ts';
 
 /** Further apart than this is another garment, not another light. */
 const ANOTHER_COLOUR = 12;
@@ -31,7 +37,7 @@ interface Move {
 }
 
 async function readPixels(picture: Buffer, width?: number): Promise<Pixels> {
-  const pixels = await rgbaOf(sharp(picture).resize({ width, withoutEnlargement: true }));
+  const pixels = await readRgba(sharp(picture).resize({ width, withoutEnlargement: true }));
   return { ...pixels, lab: toLab(pixels.data, pixels.width * pixels.height, 4) };
 }
 
@@ -43,14 +49,14 @@ function litColour(lab: Float32Array, members: number[]): Lab {
   return [0, 1, 2].map(channel => middle(lit.map(i => lab[i * 3 + channel]))) as Lab;
 }
 
-function clothsOf({ data, lab }: Pixels): Cloth[] {
+function getCloths({ data, lab }: Pixels): Cloth[] {
   const isSolid = (i: number) => data[i * 4 + 3] > 250;
-  return palette(lab, isSolid, SAME_CLOTH, 5)
+  return getPalette(lab, isSolid, SAME_CLOTH, 5)
     .filter(swatch => swatch.share > SMALLEST_SHARE)
     .flatMap(swatch => {
       const members: number[] = [];
       for (let i = 0; i < lab.length / 3; i++) {
-        if (isSolid(i) && clothDist(lab, swatch.lab, i * 3) < SAME_CLOTH) {
+        if (isSolid(i) && getClothDistance(lab, swatch.lab, i * 3) < SAME_CLOTH) {
           members.push(i);
         }
       }
@@ -62,7 +68,9 @@ function clothsOf({ data, lab }: Pixels): Cloth[] {
 
 const nearestCloth = (cloth: Cloth, others: Cloth[]) =>
   others.reduce((best, other) =>
-    clothDeltaE(cloth.lit, other.lit) < clothDeltaE(cloth.lit, best.lit) ? other : best,
+    getClothColourDifference(cloth.lit, other.lit) < getClothColourDifference(cloth.lit, best.lit)
+      ? other
+      : best,
   );
 
 /** Cameras turn white cloth grey, blue or yellow indoors, so white that was drawn white is left alone. */
@@ -76,7 +84,7 @@ function movesBetween(made: Cloth[], real: Cloth[]): Move[] | null {
   const moves: Move[] = [];
   for (const [rank, cloth] of made.entries()) {
     const target = nearestCloth(cloth, real);
-    if (clothDeltaE(cloth.lit, target.lit) > ANOTHER_COLOUR) {
+    if (getClothColourDifference(cloth.lit, target.lit) > ANOTHER_COLOUR) {
       if (rank === 0) {
         return null;
       }
@@ -90,7 +98,7 @@ function movesBetween(made: Cloth[], real: Cloth[]): Move[] | null {
 }
 
 /** Each pixel follows the cloths it resembles, so a white print stays white while the black around it moves. */
-function shiftOf(colour: Lab, moves: Move[]): Lab {
+function getShift(colour: Lab, moves: Move[]): Lab {
   const shift: Lab = [0, 0, 0];
   let total = 0;
   for (const { centre, by } of moves) {
@@ -114,19 +122,19 @@ function repaint({ data, lab }: Pixels, moves: Move[]) {
       continue;
     }
     const colour: Lab = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]];
-    const shift = shiftOf(colour, moves);
+    const shift = getShift(colour, moves);
     const lightness = Math.max(0, Math.min(100, colour[0] + shift[0]));
-    data.set(rgb([lightness, colour[1] + shift[1], colour[2] + shift[2]]), i * 4);
+    data.set(labToRgb([lightness, colour[1] + shift[1], colour[2] + shift[2]]), i * 4);
   }
 }
 
 /** Both pictures are cut-outs. `moved` is how far the main cloth was off, in CIEDE2000. Null: nothing to do, or beyond repair. */
-export async function matchColour(
+export async function matchClothColour(
   real: Buffer,
   made: Buffer,
 ): Promise<{ image: Buffer; moved: number } | null> {
-  const realCloths = clothsOf(await readPixels(real, 400));
-  const madeCloths = clothsOf(await readPixels(made, 400));
+  const realCloths = getCloths(await readPixels(real, 400));
+  const madeCloths = getCloths(await readPixels(made, 400));
   if (!realCloths.length || !madeCloths.length) {
     return null;
   }
@@ -135,7 +143,7 @@ export async function matchColour(
     return null;
   }
   const distances = madeCloths.map(cloth => {
-    const distance = clothDeltaE(cloth.lit, nearestCloth(cloth, realCloths).lit);
+    const distance = getClothColourDifference(cloth.lit, nearestCloth(cloth, realCloths).lit);
     return distance > ANOTHER_COLOUR ? 0 : distance;
   });
   if (Math.max(...distances) < JUST_VISIBLE) {

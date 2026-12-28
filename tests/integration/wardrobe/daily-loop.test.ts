@@ -1,15 +1,15 @@
 // The loop of a day: wear something, come home, wash what is due. And who may see it.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { after } from '../../../domain/clothes/cloth.ts';
+import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { isWorn } from '../../../domain/laundry/availability.ts';
-import { gaps } from '../../../domain/outfits/gaps.ts';
-import { answer } from '../../../domain/outfits/suggest-outfit.ts';
-import { upcoming } from '../../../domain/planning/timeline.ts';
-import { pack } from '../../../domain/planning/trips.ts';
-import { washTasks } from '../../../domain/planning/wash-tasks.ts';
-import { ctxOf } from '../../../domain/planning/weather.ts';
-import { ideas, sample } from '../../../domain/sample.ts';
+import { findGaps } from '../../../domain/outfits/gaps.ts';
+import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../../domain/planning/trips.ts';
+import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
+import { getOutfitContext } from '../../../domain/planning/weather.ts';
+import { createSampleWardrobe, getSampleIdeas } from '../../../domain/sample.ts';
 import type { Item, State } from '../../../domain/types.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';
@@ -74,17 +74,17 @@ describe('wearing something and coming home', () => {
   beforeEach(async () => {
     await addSampleClothes();
     before = await dresser.state();
-    const context = ctxOf({ ...before, forecast: null }, 'smartcasual', undefined, {
+    const context = getOutfitContext({ ...before, forecast: null }, 'smartcasual', undefined, {
       temp: 6,
       rain: true,
     });
-    const { ready } = answer(before.items, context);
+    const { ready } = suggestOutfit(before.items, context);
     expect(ready.length).toBeGreaterThan(2);
     ids = ready[0].ids;
   });
 
   it('starts with all the sample clothes', () => {
-    expect(before.items).toHaveLength(sample().items.length);
+    expect(before.items).toHaveLength(createSampleWardrobe().items.length);
   });
 
   it('counts every piece once, and only what is due goes to the wash', async () => {
@@ -100,7 +100,7 @@ describe('wearing something and coming home', () => {
       const was = before.items.find(item => item.id === id)!;
       const item = await dresser.item(id);
       expect(item.total).toBe(was.total + 1);
-      expect(item.status).toBe(after(was) === 'laundry' ? 'basket' : 'ready');
+      expect(item.status).toBe(getStatusAfterWearing(was) === 'laundry' ? 'basket' : 'ready');
     }
   });
 
@@ -139,7 +139,7 @@ describe('wash days', () => {
 
   it('take over the one of an earlier version, and keep it when something else changes', async () => {
     const { store } = dresser.server;
-    store.change(() => store.setKv('settings', { washDay: 0 }));
+    store.change(() => store.setValue('settings', { washDay: 0 }));
 
     const takenOver = await settings();
     expect(takenOver.washDays).toEqual([0]);
@@ -176,31 +176,31 @@ describe('looking ahead', () => {
   });
 
   it('picks an outfit for every plan', () => {
-    const plans = upcoming(state);
+    const plans = getUpcomingOutfits(state);
 
     expect(plans).toHaveLength(2);
     expect(plans.every(plan => plan.pick)).toBe(true);
   });
 
   it('asks for a wash in time, and not at night', () => {
-    for (const task of washTasks(state)) {
+    for (const task of getWashTasks(state)) {
       expect(task.by).toBeLessThan(task.at);
       expect(new Date(task.by).getHours()).toBeGreaterThanOrEqual(8);
     }
   });
 
   it('packs an outfit for every day of a trip, and nothing that would be dirty by then', () => {
-    const packing = pack(state, { ...state.trips[0], temp: 15 });
+    const packing = planTripOutfits(state, { ...state.trips[0], temp: 15 });
 
     expect(packing.days.every(day => day.outfit)).toBe(true);
     for (const item of packing.list) {
-      const mostWears = after(item) === 'laundry' ? 1 : 9;
+      const mostWears = getStatusAfterWearing(item) === 'laundry' ? 1 : 9;
       expect(packing.worn[item.id]).toBeLessThanOrEqual(mostWears);
     }
   });
 
   it('knows what would go with a lot of the wardrobe', () => {
-    expect(gaps(state, ideas()).ideas[0].total).toBeGreaterThan(5);
+    expect(findGaps(state, getSampleIdeas()).ideas[0].total).toBeGreaterThan(5);
   });
 
   it('still answers fast with two hundred items', () => {
@@ -211,10 +211,10 @@ describe('looking ahead', () => {
         last: item.last! - copy * 1e8,
       })),
     ).flat();
-    const context = ctxOf(state, 'smartcasual', undefined, { temp: 6 });
+    const context = getOutfitContext(state, 'smartcasual', undefined, { temp: 6 });
 
     const start = performance.now();
-    answer(manyItems, context);
+    suggestOutfit(manyItems, context);
 
     expect(performance.now() - start).toBeLessThan(900);
   });
@@ -227,7 +227,7 @@ describe('where a piece goes after wearing', () => {
     ({ items } = await dresser.state());
   });
 
-  const firstOf = (...types: Item['type'][]) =>
+  const getFirst = (...types: Item['type'][]) =>
     items.find(item => types.includes(item.type) && !item.home)!;
   const makeClean = (id: string) =>
     dresser.patch(`/api/items/${id}`, { wears: 0, status: 'ready' });
@@ -239,21 +239,21 @@ describe('where a piece goes after wearing', () => {
     const item = await dresser.item(id);
     const { store } = dresser.server;
     store.change(() => {
-      store.put('item', { ...item, last: item.last! - DAY });
-      store.setKv('day', null);
+      store.save('item', { ...item, last: item.last! - DAY });
+      store.setValue('day', null);
     });
     return item;
   };
 
   it('is the laundry for a T-shirt', async () => {
-    const tee = firstOf('tee');
+    const tee = getFirst('tee');
     await makeClean(tee.id);
 
     expect((await wearForADay(tee.id)).status).toBe('basket');
   });
 
   it('is the worn pile for jeans, however often they were worn', async () => {
-    const jeans = firstOf('jeans');
+    const jeans = getFirst('jeans');
     await makeClean(jeans.id);
 
     for (let wears = 1; wears < 12; wears++) {
@@ -269,7 +269,7 @@ describe('where a piece goes after wearing', () => {
   ] as [string, Item['type'][]][])(
     'is the wardrobe for %s, however often worn',
     async (_name, types) => {
-      const item = firstOf(...types);
+      const item = getFirst(...types);
       await makeClean(item.id);
 
       for (let days = 1; days < 25; days++) {
@@ -281,7 +281,7 @@ describe('where a piece goes after wearing', () => {
   );
 
   it('is the laundry for a coat, too, when somebody says it needs cleaning', async () => {
-    const coat = firstOf('coat');
+    const coat = getFirst('coat');
     await makeClean(coat.id);
     await wearForADay(coat.id);
 
@@ -291,7 +291,7 @@ describe('where a piece goes after wearing', () => {
   });
 
   it('becomes the worn pile when a T-shirt is kept out of the laundry twice in a row', async () => {
-    const tee = firstOf('tee');
+    const tee = getFirst('tee');
     await makeClean(tee.id);
 
     expect((await wearForADay(tee.id, 'worn')).after).toBeUndefined();

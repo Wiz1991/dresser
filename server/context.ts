@@ -8,7 +8,7 @@ import type { Jobs } from './jobs/jobs.ts';
 import type { Media } from './storage/media.ts';
 
 /** What every route module receives. Modules register routes, job handlers and timers; they never import each other's internals. */
-export interface Dresser {
+export interface AppContext {
   app: FastifyInstance;
   store: Store;
   jobs: Jobs;
@@ -21,7 +21,7 @@ export interface Dresser {
   people: People;
   auth: Auth;
 }
-export type Module = (dresser: Dresser) => void | Promise<void>;
+export type FeatureModule = (context: AppContext) => void | Promise<void>;
 
 declare module 'fastify' {
   interface FastifyRequest {

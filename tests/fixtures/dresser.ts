@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { InjectOptions } from 'fastify';
 import type { State } from '../../domain/types.ts';
-import type { Dresser } from '../../server/context.ts';
+import type { AppContext } from '../../server/context.ts';
 import type { ModuleName } from '../../server/features/index.ts';
 import { signIn } from './session.ts';
 
@@ -40,10 +40,10 @@ export type TestDresser = Awaited<ReturnType<typeof startDresser>>;
 export async function startDresser(options: StartOptions = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'dresser-'));
   // loaded late, so that mocks and the environment of the test are in place
-  const { build } = await import('../../server/app.ts');
+  const { buildApp } = await import('../../server/app.ts');
   const { MODULES } = await import('../../server/features/index.ts');
-  const names: ModuleName[] = [...new Set<ModuleName>(['core', ...namesOf(options.modules)])];
-  const server: Dresser = await build({
+  const names: ModuleName[] = [...new Set<ModuleName>(['core', ...getNames(options.modules)])];
+  const server: AppContext = await buildApp({
     db: options.onDisk ? join(dir, 'dresser.db') : ':memory:',
     dir,
     quiet: true,
@@ -96,7 +96,7 @@ export async function startDresser(options: StartOptions = {}) {
       return call('POST', url, form.body, { 'content-type': form.type });
     },
     /** Waits until no background job is queued or running. */
-    jobsDone: () => server.jobs.idle(60_000),
+    jobsDone: () => server.jobs.waitUntilIdle(60_000),
     close: async () => {
       await server.app.close();
       if (!options.dir) {
@@ -114,7 +114,7 @@ export async function startDresser(options: StartOptions = {}) {
   return dresser;
 }
 
-const namesOf = (modules: StartOptions['modules']) => (Array.isArray(modules) ? modules : []);
+const getNames = (modules: StartOptions['modules']) => (Array.isArray(modules) ? modules : []);
 
 /** The body of a form with files, as a browser sends it. */
 function multipart(files: UploadFile[], fields: Record<string, string> = {}) {

@@ -1,7 +1,7 @@
 // Which addresses are on the public internet. Everything else is this server, the home network or cloud metadata.
 import { lookup as resolve } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-import { Fail } from '../../domain/fail.ts';
+import { AppError } from '../../domain/fail.ts';
 
 /** Refused, whatever else is said about them. */
 const reserved = new BlockList();
@@ -50,7 +50,8 @@ export function isPublic(ip: string) {
 }
 
 /** For tests. DRESSER_ALLOW_PRIVATE_FETCH=1 opens the home network too, =only opens nothing but this machine and the home network. */
-export const privateOk = () => /^(?:1|only)$/.test(process.env.DRESSER_ALLOW_PRIVATE_FETCH ?? '');
+export const isPrivateAllowed = () =>
+  /^(?:1|only)$/.test(process.env.DRESSER_ALLOW_PRIVATE_FETCH ?? '');
 const isPrivateOnly = () => process.env.DRESSER_ALLOW_PRIVATE_FETCH === 'only';
 
 const LOCAL_NAME = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|arpa)$/i;
@@ -58,28 +59,28 @@ const LOCAL_NAME = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|arpa)
 export const isLocalName = (name: string) =>
   LOCAL_NAME.test(name.replace(/\.$/, '')) || !name.includes('.');
 
-const notFound = (host: string) => new Fail(502, 'unreachable', `${host} could not be found.`);
+const notFound = (host: string) => new AppError(502, 'unreachable', `${host} could not be found.`);
 const isPrivate = () =>
-  new Fail(400, 'private_url', 'That address is on a private network, so it was not opened.');
+  new AppError(400, 'private_url', 'That address is on a private network, so it was not opened.');
 
 interface Address {
   address: string;
   family: number;
 }
 /** The addresses of a host, looked up now. Throws when it is not a public one. */
-export async function publicAddressesOf(hostname: string): Promise<Address[]> {
+export async function getPublicAddresses(hostname: string): Promise<Address[]> {
   const host = hostname.replace(/^\[|\]$/g, '');
   const family = isIP(host);
   if (isPrivateOnly() && host !== 'localhost' && (!family || isPublic(host))) {
     throw notFound(host);
   }
   if (family) {
-    if (!privateOk() && !isPublic(host)) {
+    if (!isPrivateAllowed() && !isPublic(host)) {
       throw isPrivate();
     }
     return [{ address: host, family }];
   }
-  if (!privateOk() && isLocalName(host)) {
+  if (!isPrivateAllowed() && isLocalName(host)) {
     throw isPrivate();
   }
 
@@ -90,7 +91,7 @@ export async function publicAddressesOf(hostname: string): Promise<Address[]> {
     throw notFound(host);
   }
   // one private answer is enough to refuse: a name that mixes both is being used to get inside
-  if (!found.length || (!privateOk() && found.some(one => !isPublic(one.address)))) {
+  if (!found.length || (!isPrivateAllowed() && found.some(one => !isPublic(one.address)))) {
     throw isPrivate();
   }
   return found;
@@ -106,6 +107,6 @@ function answerLookup(found: Address[], options: any, callback: LookupCallback) 
   }
 }
 /** For a library that opens its own connection: the name is looked up and checked at the moment of connecting. */
-export const publicLookup = (host: string, options: any, callback: LookupCallback) => {
-  publicAddressesOf(host).then(found => answerLookup(found, options, callback), callback);
+export const lookupPublicAddress = (host: string, options: any, callback: LookupCallback) => {
+  getPublicAddresses(host).then(found => answerLookup(found, options, callback), callback);
 };

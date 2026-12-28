@@ -20,7 +20,7 @@ export const setOwnVoice = (isThere: boolean) => {
 };
 export const usesOwnVoice = () => hasOwnVoice;
 export const canSpeak = () => hasOwnVoice || 'speechSynthesis' in window;
-export const speaksHere = () => canSpeak() && !useSilence.getState().isSilent;
+export const hasSpeech = () => canSpeak() && !useSilence.getState().isSilent;
 
 /** One for the whole conversation: a phone lets a page make a new one only within a tap. */
 let sound: AudioContext | null = null;

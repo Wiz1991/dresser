@@ -1,14 +1,14 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import type { Item, Slot, Trip } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { tryOn } from '../../lib/route.ts';
+import { openTryOn } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able, date } from '../../lib/words.ts';
+import { formatFullDate, hasAbility } from '../../lib/words.ts';
 import { nameInSentence } from './plan-words.ts';
 import { TripDayWeather } from './TripDayWeather.tsx';
 import { nameTripDay } from './trip-words.ts';
@@ -45,7 +45,7 @@ const TryOnLink = ({ items, dayDate }: { items: Item[]; dayDate: string }) => (
   <Button
     variant="outline"
     className="max-sm:size-11 max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
-    href={tryOn(items)}
+    href={openTryOn(items)}
     aria-label={`Try on, ${dayDate}`}
   >
     <Icon name="person" size={18} />
@@ -64,9 +64,9 @@ interface TripDayRowProps {
 }
 /** What a day is for and what to wear on it. Each picture opens the choice for that piece. */
 export function TripDayRow({ trip, day, canEdit, staleItems, onSwap }: TripDayRowProps) {
-  const { s: state } = useApp();
-  const dayDate = date(day.at);
-  const items = day.outfit ? pieces(day.outfit.o) : [];
+  const { state: state } = useApp();
+  const dayDate = formatFullDate(day.at);
+  const items = day.outfit ? getPieces(day.outfit.o) : [];
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[172px_minmax(0,1fr)_auto]">
       <div className="col-span-2 flex items-baseline justify-between gap-3 sm:col-span-1 sm:block">
@@ -82,14 +82,16 @@ export function TripDayRow({ trip, day, canEdit, staleItems, onSwap }: TripDayRo
             <OutfitPiece
               key={item.id}
               item={item}
-              onSwap={canEdit ? () => onSwap(slot(item)) : undefined}
+              onSwap={canEdit ? () => onSwap(getSlot(item)) : undefined}
             />
           ))}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">No outfit</p>
       )}
-      {items.length > 0 && able(state, 'tryon') && <TryOnLink items={items} dayDate={dayDate} />}
+      {items.length > 0 && hasAbility(state, 'tryon') && (
+        <TryOnLink items={items} dayDate={dayDate} />
+      )}
       {staleItems.length > 0 && (
         <p className="col-span-full text-[13px] text-warn sm:col-start-2">
           Not fresh: {staleItems.map(nameInSentence).join(', ')}

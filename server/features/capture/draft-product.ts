@@ -1,15 +1,15 @@
 // Looks a photographed garment up by its label, and adds what the shop says about it. The label is believed over the shop, and the shop over the photo.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Draft, Fibre, Item, ItemPhotos, ShopMatch } from '../../../domain/types.ts';
 import { hasSearch } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
-import { aloneElsewhere } from '../imports/other-shops.ts';
-import { garmentPicture } from '../imports/product/garment-pictures.ts';
+import type { AppContext } from '../../context.ts';
+import { findGarmentPictureElsewhere } from '../imports/other-shops.ts';
+import { getGarmentPicture } from '../imports/product/garment-pictures.ts';
 import type { Product } from '../imports/product/product-types.ts';
 import { toItem } from '../imports/product/to-item.ts';
 import { findByLabel, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
-import { isSameColour, shade } from './shade.ts';
+import { chooseShade, isSameColour } from './shade.ts';
 
 type DraftChange = (draft: Draft) => Partial<Draft>;
 
@@ -25,11 +25,11 @@ export const NOT_FOUND = 'Not found in shops';
 
 /** Returns what to change in the draft. The draft may have been edited in the meantime, so the change is worked out when it is made. */
 export async function searchProduct(
-  dresser: Dresser,
+  context: AppContext,
   draft: Draft,
   clues: LabelClues,
 ): Promise<DraftChange> {
-  const { exact, maybe, isMissing } = await productOnLabel(dresser, draft.item, clues);
+  const { exact, maybe, isMissing } = await getProductOnLabel(context, draft.item, clues);
   if (exact) {
     return now => addProduct(now, exact.product, exact.photos, exact.number);
   }
@@ -39,16 +39,16 @@ export async function searchProduct(
   return ({ notes = [] }) => (isMissing ? { notes: [...new Set([...notes, NOT_FOUND])] } : {});
 }
 
-export async function productOnLabel(
-  dresser: Dresser,
+export async function getProductOnLabel(
+  context: AppContext,
   item: Partial<Item>,
   clues: LabelClues,
 ): Promise<{ exact?: LabelledProduct; maybe: ShopMatch[]; isMissing: boolean }> {
-  const found = await findByLabel(dresser, clues).catch(error => {
-    if (!(error instanceof Fail)) {
+  const found = await findByLabel(context, clues).catch(error => {
+    if (!(error instanceof AppError)) {
       throw error;
     }
-    dresser.log.info({ code: error.code }, 'product not looked up');
+    context.log.info({ code: error.code }, 'product not looked up');
     return null;
   });
   if (!found?.exact) {
@@ -56,13 +56,13 @@ export async function productOnLabel(
     return { maybe: found?.maybe ?? [], isMissing: !!found && hasSearch() };
   }
   const { exact: product, others, number } = found;
-  const photos = await picturesOfIt(dresser, product, others, item);
+  const photos = await picturesOfIt(context, product, others, item);
   return { exact: { product, photos, number }, maybe: [], isMissing: false };
 }
 
 /** The shop's picture shows the garment better than a photo at home, as long as nobody is wearing it. */
 async function picturesOfIt(
-  dresser: Dresser,
+  context: AppContext,
   product: Product,
   others: Product[],
   item: Partial<Item>,
@@ -72,11 +72,11 @@ async function picturesOfIt(
   const picture =
     isOtherColour && !product.colours?.length
       ? null
-      : await garmentPicture(dresser, product, about).catch(() => null);
+      : await getGarmentPicture(context, product, about).catch(() => null);
   if (picture?.photos.shop && !picture.photos.worn) {
     return { shop: picture.photos.shop, shown: 'shop' };
   }
-  const elsewhere = await aloneElsewhere(dresser, others, about).catch(() => null);
+  const elsewhere = await findGarmentPictureElsewhere(context, others, about).catch(() => null);
   if (elsewhere) {
     return { shop: elsewhere, shown: 'shop' };
   }
@@ -96,19 +96,19 @@ function addProduct(
     item.src = { ...item.src, code: 'label' };
   }
   if (item.colour && item.hex) {
-    item.hex = shade(item.colour, { hex: item.hex, name: '' }).hex;
+    item.hex = chooseShade(item.colour, { hex: item.hex, name: '' }).hex;
   }
   const more = [...(draft.item.photos?.more ?? []), ...(photos.more ?? [])];
   item.photos = { ...draft.item.photos, ...photos, ...(more.length && { more }) };
   return {
     item,
-    ...labelDoubts(draft, item, product, unsure),
-    ...(product.sizes.length > 1 && sizesOf(product)),
+    ...getLabelDoubts(draft, item, product, unsure),
+    ...(product.sizes.length > 1 && getSizes(product)),
   };
 }
 
 /** What was hard to read on the label stays in doubt while the label is where it comes from, unless the shop says the same. `unsure`: what the shop leaves open. */
-export function labelDoubts(
+export function getLabelDoubts(
   draft: Draft,
   item: Partial<Item>,
   product: Product,
@@ -124,7 +124,7 @@ export function labelDoubts(
   return { unsure: [...doubts], notes };
 }
 
-const sizesOf = (product: Product) => ({
+const getSizes = (product: Product) => ({
   sizes: [...new Set(product.sizes.map(({ size }) => size))],
 });
 /** The label and the shop say the same, so the reading was right. */

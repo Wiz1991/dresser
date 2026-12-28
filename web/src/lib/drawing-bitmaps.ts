@@ -10,12 +10,12 @@ const bitmaps = new Map<string, string>();
 const waiting = new Map<string, Set<OnReady>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-const keyOf = (drawing: string, width: number) => width + drawing;
+const getKey = (drawing: string, width: number) => width + drawing;
 
 /** The bitmap of a drawing, as soon as there is one. An empty drawing asks for nothing. */
 export function useDrawingBitmap(drawing: string, width: number): string | undefined {
   const [bitmap, setBitmap] = useState(() => {
-    const url = drawing && bitmaps.get(keyOf(drawing, width));
+    const url = drawing && bitmaps.get(getKey(drawing, width));
     return url ? { drawing, url } : null;
   });
   useEffect(() => {
@@ -28,7 +28,7 @@ export function useDrawingBitmap(drawing: string, width: number): string | undef
 
 /** Calls back with the address, at once when it is known. Returns how to stop waiting. */
 function requestBitmap(drawing: string, width: number, onReady: OnReady): () => void {
-  const key = keyOf(drawing, width);
+  const key = getKey(drawing, width);
   const known = bitmaps.get(key);
   if (known) {
     onReady(known);

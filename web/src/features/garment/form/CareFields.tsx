@@ -1,5 +1,5 @@
-import { after } from '../../../../../domain/clothes/cloth.ts';
-import { care as getCare } from '../../../../../domain/laundry/care.ts';
+import { getStatusAfterWearing } from '../../../../../domain/clothes/cloth.ts';
+import { getCareRules as getCare } from '../../../../../domain/laundry/care.ts';
 import type { Care } from '../../../../../domain/types.ts';
 import { Field, ToggleRow } from '../../../components/ui/field.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
@@ -141,7 +141,7 @@ export function AfterWearingLine({ form: { item, change } }: { form: GarmentForm
     <FormLine label="After wearing">
       <SegmentedControl
         label="After wearing"
-        value={after(item)}
+        value={getStatusAfterWearing(item)}
         onChange={place => change({ after: place === usual ? undefined : place })}
         options={AFTER_WEARING}
       />

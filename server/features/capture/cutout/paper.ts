@@ -1,7 +1,7 @@
 // A white sheet of paper or a grey card lying beside the garment. It shows the colour of the light.
 import { type Lab } from '../../../../domain/clothes/lab.ts';
-import { palette } from '../colour-space.ts';
-import { type Blob, blobs, fillOf } from './shapes.ts';
+import { getPalette } from '../colour-space.ts';
+import { type Blob, findBlobs, getFillShare } from './shapes.ts';
 
 /** Flat and even: a sheet of paper or a grey card, not a white shoe. */
 export function isEven(
@@ -28,13 +28,13 @@ export function isEven(
 }
 
 /** A sheet on the background that was not marked as an object: a bright, even, straight-sided patch that differs from its surroundings. */
-export function strayPaper(
+export function findStrayPaper(
   lab: Float32Array,
   garment: Float32Array,
   width: number,
   height: number,
 ): Lab | undefined {
-  const ground = palette(lab, i => garment[i] < 0.1, 9, 3)[0]?.lab;
+  const ground = getPalette(lab, i => garment[i] < 0.1, 9, 3)[0]?.lab;
   if (!ground) {
     return;
   }
@@ -49,7 +49,7 @@ export function strayPaper(
       bright[i] = 1;
     }
   }
-  const { id, list } = blobs(bright, width, height);
+  const { id, list } = findBlobs(bright, width, height);
   let best = 0;
   for (let k = 1; k < list.length; k++) {
     const blob = list[k];
@@ -61,10 +61,10 @@ export function strayPaper(
       best = k;
     }
   }
-  return best ? palette(lab, i => id[i] === best, 14, 1)[0].lab : undefined;
+  return best ? getPalette(lab, i => id[i] === best, 14, 1)[0].lab : undefined;
 }
 
 function isSquarish(blob: Blob) {
   const proportion = (blob.x1 - blob.x0 + 1) / (blob.y1 - blob.y0 + 1);
-  return fillOf(blob) > 0.72 && proportion > 0.4 && proportion < 2.5;
+  return getFillShare(blob) > 0.72 && proportion > 0.4 && proportion < 2.5;
 }

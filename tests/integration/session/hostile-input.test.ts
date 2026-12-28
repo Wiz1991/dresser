@@ -10,17 +10,17 @@ import {
 import { ZipArchive } from 'archiver';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addLines } from '../../../server/features/imports/intake/order-drafts.ts';
-import { receiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
-import { linkIn } from '../../../server/features/imports/intake/shared-link.ts';
-import { orderId } from '../../../server/features/imports/order-number.ts';
+import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
+import { findLink } from '../../../server/features/imports/intake/shared-link.ts';
+import { findOrderNumber } from '../../../server/features/imports/order-number.ts';
 import { readOrder } from '../../../server/features/imports/orders.ts';
 import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
-import { shopOf } from '../../../server/features/imports/product/shops.ts';
+import { getShopByUrl } from '../../../server/features/imports/product/shops.ts';
 import { readChart } from '../../../server/features/imports/size-chart.ts';
 import { readCalendar } from '../../../server/features/planning/calendar-events.ts';
-import { publicLookup } from '../../../server/http/network-address.ts';
+import { lookupPublicAddress } from '../../../server/http/network-address.ts';
 import { safeFetch } from '../../../server/http/safe-fetch.ts';
-import { apart } from '../../../server/jobs/child-process.ts';
+import { runInChildProcess } from '../../../server/jobs/child-process.ts';
 import { type FakeImap, LETTERS, startFakeImap } from '../../fakes/imap.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -65,7 +65,7 @@ describe('text made to be slow', () => {
   const blanks = (count: number) => ' '.repeat(count);
 
   it.each<[what: string, read: () => unknown, limitMs: number]>([
-    ['an order number after long blanks', () => orderId(`order${blanks(40_000)}x`), 1500],
+    ['an order number after long blanks', () => findOrderNumber(`order${blanks(40_000)}x`), 1500],
     [
       'a letter with long blanks',
       () => readOrder(anEmail({ text: `order${blanks(39_000)}x` })),
@@ -76,9 +76,9 @@ describe('text made to be slow', () => {
       () => readOrder(anEmail({ html: '<p>you may also like</p>'.repeat(20_000) })),
       4000,
     ],
-    ['a link that starts again and again', () => linkIn('www.'.repeat(30) + '!'), 1500],
-    ['a receipt with long blanks', () => receiptLines(`1.00${blanks(100_000)}!`, 'GBP'), 1500],
-    ['a receipt of empty lines', () => receiptLines('\n'.repeat(200_000), 'GBP'), 1500],
+    ['a link that starts again and again', () => findLink('www.'.repeat(30) + '!'), 1500],
+    ['a receipt with long blanks', () => parseReceiptLines(`1.00${blanks(100_000)}!`, 'GBP'), 1500],
+    ['a receipt of empty lines', () => parseReceiptLines('\n'.repeat(200_000), 'GBP'), 1500],
     [
       'a page with endless brackets',
       () => parseProduct(`<script>${'var aa={'.repeat(400_000)}</script>`, 'https://x.example/a'),
@@ -120,7 +120,7 @@ describe('text made to be slow', () => {
 
 describe('a page made to hang the reader', () => {
   const ADDRESS = 'https://x.example/a';
-  const readPage = (html: string) => apart('page', html, ADDRESS, true, false);
+  const readPage = (html: string) => runInChildProcess('page', html, ADDRESS, true, false);
 
   it('is given up, and Komoda goes on answering', async () => {
     withEnv({ DRESSER_READ_LIMIT: '1500' });
@@ -260,7 +260,7 @@ describe('a shop', () => {
     'hm.phish.co.uk',
     'amazon.co.uk.login.example',
   ])("is not known by a word in front of someone else's address: %s", host => {
-    expect(shopOf(host).known).toBe(false);
+    expect(getShopByUrl(host).known).toBe(false);
   });
 
   it.each([
@@ -274,7 +274,7 @@ describe('a shop', () => {
     ['zalando-lounge.de', 'Zalando'],
     ['nike.com.br', 'Nike'],
   ])('is known by the address it owns: %s is %s', (host, name) => {
-    expect(shopOf(host).name).toBe(name);
+    expect(getShopByUrl(host).name).toBe(name);
   });
 });
 
@@ -304,7 +304,7 @@ describe('a key sent to one server', () => {
 describe('an address that leads into the home network', () => {
   it.each(['localhost', 'localhost.'])('is not looked up: %s', async host => {
     const result = await new Promise(done =>
-      publicLookup(host, { all: true }, (error, addresses) => done(error ?? addresses)),
+      lookupPublicAddress(host, { all: true }, (error, addresses) => done(error ?? addresses)),
     );
 
     expect(result).toMatchObject({ code: 'private_url' });
@@ -401,7 +401,7 @@ describe('a crafted backup', () => {
   it('cannot replace the addresses things are sent to', async () => {
     expect((await restore(EVIL_SETTINGS)).status).toBe(200);
 
-    expect(dresser.server.store.settings()).toMatchObject({
+    expect(dresser.server.store.getSettings()).toMatchObject({
       name: 'Sam',
       ntfy: 'https://ntfy.sh/mine',
       calendars: [],
@@ -413,7 +413,7 @@ describe('a crafted backup', () => {
 
     expect((await restore(EVIL_SETTINGS)).status).toBe(200);
 
-    expect(dresser.server.store.settings().ntfy).toBeUndefined();
+    expect(dresser.server.store.getSettings().ntfy).toBeUndefined();
   });
 
   it('is refused with a link that is a script', async () => {

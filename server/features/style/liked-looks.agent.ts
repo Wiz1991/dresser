@@ -2,14 +2,14 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../domain/fail.ts';
-import { profileInWords } from '../../../domain/stylist/profile.ts';
-import { ruleName } from '../../../domain/stylist/rules.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { describeProfile } from '../../../domain/stylist/profile.ts';
+import { getRuleName } from '../../../domain/stylist/rules.ts';
 import { TONES } from '../../../domain/stylist/tones.ts';
 import type { Advice, StyleRule } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import { quoted } from '../../ai/attachments.ts';
-import type { Dresser } from '../../context.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
+import type { AppContext } from '../../context.ts';
 import { contactSheet } from '../shop/finds/contact-sheet.ts';
 
 const READ_LOOKS = `You are a personal stylist. A client shows you numbered pictures of looks they like. Say what these have in common, and how this client can wear that.
@@ -40,7 +40,7 @@ const isFromPictures = (rule: StyleRule) => rule.from === 'pictures';
 
 /** Likes for the rules behind every outfit and find. What the person said themselves stays, and is never contradicted. */
 function rulesFrom(loves: Love[], own: StyleRule[]): StyleRule[] {
-  const known = new Set(own.map(ruleName));
+  const known = new Set(own.map(getRuleName));
   const rules: StyleRule[] = [];
   for (const { type, tone, cut, pattern } of loves) {
     const rule: StyleRule = {
@@ -53,7 +53,7 @@ function rulesFrom(loves: Love[], own: StyleRule[]): StyleRule[] {
       ...(cut && { cut }),
       ...(pattern && { pattern }),
     };
-    const name = ruleName(rule);
+    const name = getRuleName(rule);
     if (name && !known.has(name) && rules.length < MOST_LOVES) {
       known.add(name);
       rules.push(rule);
@@ -62,33 +62,33 @@ function rulesFrom(loves: Love[], own: StyleRule[]): StyleRule[] {
   return rules;
 }
 
-const sheetOf = (pictures: Buffer[]) =>
+const getSheet = (pictures: Buffer[]) =>
   contactSheet(pictures).catch(() => {
-    throw new Fail(
+    throw new AppError(
       415,
       'bad_image',
       'One of the files is not a picture this app can read. JPEG, PNG and WebP work.',
     );
   });
 
-export async function readLikedLooks(dresser: Dresser, pictures: Buffer[]) {
-  const { store } = dresser;
-  const settings = store.settings();
+export async function readLikedLooks(context: AppContext, pictures: Buffer[]) {
+  const { store } = context;
+  const settings = store.getSettings();
   const before = settings.look.liked;
-  const profile = profileInWords({
+  const profile = describeProfile({
     // what was read from earlier pictures is given below, not as a fact about the person
     settings: { ...settings, look: { ...settings.look, liked: undefined } },
-    items: store.all('item'),
-    advice: store.kv<Advice>('advice') ?? undefined,
+    items: store.getAll('item'),
+    advice: store.getValue<Advice>('advice') ?? undefined,
   });
-  const reply = await ask(dresser, {
+  const reply = await askAI(context, {
     what: 'style:liked',
     system: READ_LOOKS,
-    images: [await sheetOf(pictures)],
+    images: [await getSheet(pictures)],
     text: [
       `The numbered pictures are ${pictures.length} looks this client likes.`,
-      profile && `About the client:\n${quoted('client', profile)}`,
-      before && `Earlier pictures showed:\n${quoted('earlier', before.words)}`,
+      profile && `About the client:\n${quoteUntrustedText('client', profile)}`,
+      before && `Earlier pictures showed:\n${quoteUntrustedText('earlier', before.words)}`,
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -97,10 +97,10 @@ export async function readLikedLooks(dresser: Dresser, pictures: Buffer[]) {
   });
   const words = reply.words.trim().slice(0, 500);
   if (!words) {
-    throw new Fail(422, 'no_clothes', 'No clothes were found in these pictures.');
+    throw new AppError(422, 'no_clothes', 'No clothes were found in these pictures.');
   }
   return store.change(() => {
-    const { look } = store.settings();
+    const { look } = store.getSettings();
     const rules = look.rules ?? [];
     const own = rules.filter(rule => !isFromPictures(rule));
     const earlier = rules.filter(isFromPictures);
@@ -124,9 +124,9 @@ export async function readLikedLooks(dresser: Dresser, pictures: Buffer[]) {
 }
 
 /** Takes back what was read from pictures. Likes the person added by hand stay. */
-export const forgetLikedLooks = ({ store }: Dresser) =>
+export const clearLikedLooks = ({ store }: AppContext) =>
   store.change(() => {
-    const { liked: _, ...look } = store.settings().look;
+    const { liked: _, ...look } = store.getSettings().look;
     store.setSettings({
       look: { ...look, rules: (look.rules ?? []).filter(rule => !isFromPictures(rule)) },
     });

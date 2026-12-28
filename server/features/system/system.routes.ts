@@ -5,15 +5,15 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser, Module, Req } from '../../context.ts';
-import { me, OWNER } from '../../current-user.ts';
-import { limited } from '../../http/route-options.ts';
-import { mark } from '../../integrations.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext, FeatureModule, Req } from '../../context.ts';
+import { getCurrentUserId, OWNER } from '../../current-user.ts';
+import { rateLimit } from '../../http/route-options.ts';
+import { setIntegrationStatus } from '../../integrations.ts';
 import { PACKAGE_FILE } from '../../paths.ts';
-import { room, sweep, temp } from '../../storage/temp-folder.ts';
+import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
 import { hasGmail } from '../imports/gmail.ts';
-import { connected, hasGoogle } from '../session/google.ts';
+import { hasGoogle, isConnected } from '../session/google.ts';
 import { LIMITS } from './backup/common.ts';
 import { nightly } from './backup/database-copies.ts';
 import { exportZip } from './backup/export.ts';
@@ -23,30 +23,34 @@ import { CONNECTION_TESTS, CONNECTIONS } from './connection-tests.ts';
 const HOUR = 36e5;
 const MB = 2 ** 20;
 
-export const system: Module = dresser => {
-  const { app, store, jobs, media, log } = dresser;
+export const systemRoutes: FeatureModule = context => {
+  const { app, store, jobs, media, log } = context;
   const { files } = media;
 
-  app.get('/api/secrets', async () => ({ data: connectionsSet(dresser) }));
+  app.get('/api/secrets', async () => ({ data: connectionsSet(context) }));
 
-  app.post<{ Params: { id: string } }>('/api/integrations/:id/test', limited(20), async request => {
-    const id = z
-      .enum(CONNECTIONS, 'There is no connection with that name.')
-      .parse(request.params.id);
-    const result = await CONNECTION_TESTS[id](dresser);
-    mark(dresser, id, result.state, result.detail);
-    return { ok: true, rev: store.rev(), data: { id, ...result } };
-  });
+  app.post<{ Params: { id: string } }>(
+    '/api/integrations/:id/test',
+    rateLimit(20),
+    async request => {
+      const id = z
+        .enum(CONNECTIONS, 'There is no connection with that name.')
+        .parse(request.params.id);
+      const result = await CONNECTION_TESTS[id](context);
+      setIntegrationStatus(context, id, result.state, result.detail);
+      return { ok: true, rev: store.getRevision(), data: { id, ...result } };
+    },
+  );
 
   const version = readVersion();
   app.get('/api/system', async () => {
-    const rows = media.rows();
+    const rows = media.getRows();
     const pictures = { n: rows.length, bytes: rows.reduce((sum, row) => sum + row.bytes, 0) };
     return { data: { version: await version, url: process.env.DRESSER_URL || null, pictures } };
   });
 
   app.get('/api/export', async (_request, reply) => {
-    const { zip, name } = await exportZip(dresser);
+    const { zip, name } = await exportZip(context);
     return reply
       .header('content-type', 'application/zip')
       .header('content-disposition', `attachment; filename="${name}"`)
@@ -63,15 +67,15 @@ export const system: Module = dresser => {
     },
     async request => {
       if (isRestoring) {
-        throw new Fail(409, 'busy', 'A restore is already running.');
+        throw new AppError(409, 'busy', 'A restore is already running.');
       }
       isRestoring = true;
       try {
-        return await temp(async dir => {
-          const data = await restoreZip(dresser, await receiveBackup(request, dir));
-          app.server.emit('dresser:settings', store.settings());
+        return await getTempFolder(async dir => {
+          const data = await restoreZip(context, await receiveBackup(request, dir));
+          app.server.emit('dresser:settings', store.getSettings());
           log.info({ items: data.items, pictures: data.pictures }, 'restored');
-          return { ok: true, rev: store.rev(), data };
+          return { ok: true, rev: store.getRevision(), data };
         });
       } finally {
         isRestoring = false;
@@ -79,14 +83,14 @@ export const system: Module = dresser => {
     },
   );
 
-  void sweep();
+  void deleteOldTempFiles();
   // left over from a restart half way, now and in earlier versions
   void rm(join(files.root, 'restore-tmp'), { recursive: true, force: true });
-  jobs.every(
+  jobs.schedule(
     HOUR,
     () => {
-      if (me() === OWNER) {
-        return nightly(dresser);
+      if (getCurrentUserId() === OWNER) {
+        return nightly(context);
       }
     },
     20_000,
@@ -96,24 +100,24 @@ export const system: Module = dresser => {
 };
 
 /** Which personal connections are set. Never a key, a password or a whole address. */
-function connectionsSet(dresser: Dresser) {
-  const { store, secrets } = dresser;
+function connectionsSet(context: AppContext) {
+  const { store, secrets } = context;
   const mail = secrets.json<{ user?: string; host?: string }>('mail');
-  const { calendars, ntfy } = store.settings();
+  const { calendars, ntfy } = store.getSettings();
   return {
     mail: { set: !!mail, user: mail?.user, host: mail?.host },
     google: {
       ready: hasGoogle(),
-      mail: hasGmail(dresser),
-      calendar: connected(dresser, 'calendar'),
-      user: store.kv<string>('mail:address') ?? undefined,
+      mail: hasGmail(context),
+      calendar: isConnected(context, 'calendar'),
+      user: store.getValue<string>('mail:address') ?? undefined,
     },
-    calendar: { set: calendars.length > 0, hosts: calendars.map(hostOf) },
-    ntfy: { set: !!ntfy, host: ntfy ? hostOf(ntfy) : undefined },
+    calendar: { set: calendars.length > 0, hosts: calendars.map(getHost) },
+    ntfy: { set: !!ntfy, host: ntfy ? getHost(ntfy) : undefined },
   };
 }
 
-function hostOf(address: string) {
+function getHost(address: string) {
   try {
     return new URL(address).host;
   } catch {
@@ -130,19 +134,19 @@ const readVersion = (): Promise<string> =>
 /** Saves the upload and gives its path. The list of what is in a zip stands at its end, so the file has to lie somewhere whole. */
 async function receiveBackup(request: Req, dir: string): Promise<string> {
   const announced = +(request.headers['content-length'] ?? 0);
-  if (announced + 16 * MB > (await room())) {
+  if (announced + 16 * MB > (await getFreeSpace())) {
     throw noSpace();
   }
   const path = join(dir, 'backup.zip');
   const upload = await request.file({ limits: { fileSize: LIMITS.zip, files: 1 } });
   if (!upload) {
-    throw new Fail(400, 'no_file', 'Choose a backup first.');
+    throw new AppError(400, 'no_file', 'Choose a backup first.');
   }
   await pipeline(upload.file, createWriteStream(path, { mode: 0o600 })).catch(error => {
     throw error?.code === 'ENOSPC' ? noSpace() : error;
   });
   if (upload.file.truncated) {
-    throw new Fail(
+    throw new AppError(
       413,
       'too_big',
       'That file is larger than this server accepts. Nothing was changed.',
@@ -152,7 +156,7 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
 }
 
 const noSpace = () =>
-  new Fail(
+  new AppError(
     507,
     'no_space',
     'There is not enough free space on the server for this file. Nothing was changed.',

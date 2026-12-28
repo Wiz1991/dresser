@@ -1,6 +1,6 @@
 // Product codes as they stand on tags and labels: what kind each one is, whose it is, and the page it may lead to.
-import { validEan } from '../capture/codes.ts';
-import { shopNamed } from './product/shops.ts';
+import { isValidEan } from '../capture/codes.ts';
+import { findShopByName } from './product/shops.ts';
 
 export type Code = {
   kind: 'uniqlo' | 'zara' | 'hm' | 'nike' | 'adidas' | 'ean';
@@ -27,7 +27,7 @@ const LANG: Record<string, [uniqlo: string, hm: string]> = {
   PL: ['pl/en', 'pl_pl'],
 };
 /** What kind of code a tag shows, or null when it is just words. */
-export function codeOf(text: string, country = 'GB'): Code | null {
+export function getProductCode(text: string, country = 'GB'): Code | null {
   const whole = exact(text, country);
   if (whole || text.length > 90) {
     return whole;
@@ -37,17 +37,21 @@ export function codeOf(text: string, country = 'GB'): Code | null {
     /(?<![\d/-])(?:\d{4}\/\d{3}(?:\/\d{3})?|E?\d{6}(?:-\d{3})?|\d{10}|\d{7,8}|\d{12,14}|[A-Z]{2}\d{4}-?\d{3})(?![\d/-])/i.exec(
       text,
     )?.[0];
-  const c = token ? exact(token, country) : null;
-  const s = shopNamed(text);
-  if (!c) {
+  const code = token ? exact(token, country) : null;
+  const knownShop = findShopByName(text);
+  if (!code) {
     return null;
   }
-  return !s ||
-    !c.shop ||
-    s.name === c.shop ||
-    c.domains?.some(d => new RegExp(`^(?:${s.hosts})\\.`).test(d))
-    ? { ...c, ...(s && { shop: s.name }), ...(s && c.shop && s.name !== c.shop && { urls: [] }) }
-    : { kind: c.kind, code: c.code, shop: s.name, urls: [] };
+  return !knownShop ||
+    !code.shop ||
+    knownShop.name === code.shop ||
+    code.domains?.some(domain => new RegExp(`^(?:${knownShop.hosts})\\.`).test(domain))
+    ? {
+        ...code,
+        ...(knownShop && { shop: knownShop.name }),
+        ...(knownShop && code.shop && knownShop.name !== code.shop && { urls: [] }),
+      }
+    : { kind: code.kind, code: code.code, shop: knownShop.name, urls: [] };
 }
 function exact(text: string, country: string): Code | null {
   const t = text
@@ -59,11 +63,11 @@ function exact(text: string, country: string): Code | null {
     );
   const bare = t.replace(/[\s-]/g, '');
   const [uq, hm] = LANG[country] ?? LANG.GB;
-  let m: RegExpExecArray | null;
-  if ((m = /^(\d{4})\s?\/\s?(\d{3})(?:\s?\/\s?(\d{3}))?(?:\s?\/\s?\d{2})?$/.exec(t))) {
+  let match: RegExpExecArray | null;
+  if ((match = /^(\d{4})\s?\/\s?(\d{3})(?:\s?\/\s?(\d{3}))?(?:\s?\/\s?\d{2})?$/.exec(t))) {
     return {
       kind: 'zara',
-      code: [m[1], m[2], m[3]].filter(Boolean).join('/'),
+      code: [match[1], match[2], match[3]].filter(Boolean).join('/'),
       shop: 'Zara',
       domains: [
         'zara.com',
@@ -82,16 +86,16 @@ function exact(text: string, country: string): Code | null {
   if (/^\d{6}-\d{3}$/.test(t)) {
     return { kind: 'nike', code: t, shop: 'Nike', urls: [] };
   }
-  if ((m = /^(?:\d{2,3}[- ])?E?(\d{6})(?:-\d{3})?$/.exec(t))) {
+  if ((match = /^(?:\d{2,3}[- ])?E?(\d{6})(?:-\d{3})?$/.exec(t))) {
     return {
       kind: 'uniqlo',
-      code: m[1],
+      code: match[1],
       shop: 'Uniqlo',
       domains: ['uniqlo.com'],
-      urls: [`https://www.uniqlo.com/${uq}/products/E${m[1]}-000/00`],
+      urls: [`https://www.uniqlo.com/${uq}/products/E${match[1]}-000/00`],
     };
   }
-  if (validEan(bare)) {
+  if (isValidEan(bare)) {
     return { kind: 'ean', code: bare, urls: [] };
   }
   if (/^\d{7}(?:\d{3})?$/.test(bare)) {

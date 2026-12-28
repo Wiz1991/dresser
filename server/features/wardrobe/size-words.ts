@@ -26,12 +26,12 @@ export const isSize = (text: string) =>
   WHOLE_SIZE.test(text.trim()) || text.trim().toLowerCase() in LETTER_FOR_WORDS;
 
 /** A size after its label ("Size: M", "Größe 38", "Taille : 40"), or none. */
-export const sizeIn = (text: string) => {
+export const findSize = (text: string) => {
   const match = LABELLED_SIZE.exec(text);
-  return match ? tidySize(match[1]) : null;
+  return match ? cleanSize(match[1]) : null;
 };
 
-export const tidySize = (text: string) => {
+export const cleanSize = (text: string) => {
   const size = text.replace(/\s+/g, ' ').trim();
   const letter = LETTER_FOR_WORDS[size.toLowerCase()];
   if (letter !== undefined) {

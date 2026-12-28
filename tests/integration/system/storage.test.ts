@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import Fastify from 'fastify';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { as, OWNER } from '../../../server/current-user.ts';
+import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import type { Media } from '../../../server/storage/media.ts';
-import { bucketFrom } from '../../../server/storage/s3-settings.ts';
-import { serve } from '../../../server/storage/serve.ts';
-import { home } from '../../../server/storage/storage.ts';
+import { readBucketSettings } from '../../../server/storage/s3-settings.ts';
+import { sendFile } from '../../../server/storage/serve.ts';
+import { getUserFolder } from '../../../server/storage/storage.ts';
 import type { FakeS3 } from '../../fakes/s3.ts';
 import {
   ANN,
@@ -32,7 +32,7 @@ function pictureServer(media: Media) {
     '/media/:id',
     (request, reply) => {
       const width = request.query.w ? +request.query.w : undefined;
-      return serve(request, reply, media.show(request.params.id, width), {
+      return sendFile(request, reply, media.getPicture(request.params.id, width), {
         'cache-control': KEEP_FOR_A_YEAR,
       });
     },
@@ -41,7 +41,7 @@ function pictureServer(media: Media) {
     app.inject({ method, url: '/media/' + address, headers });
 }
 
-const keysOf = async ({ files }: TestStorage, prefix: string) =>
+const getKeys = async ({ files }: TestStorage, prefix: string) =>
   (await files.list(prefix)).map(file => file.key).sort();
 const storedSizes = (bucket: FakeS3) =>
   bucket.calls.filter(call => call.op === 'PUT' && call.key.includes('sized')).length;
@@ -69,7 +69,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     it('is kept once, below the person it belongs to', async () => {
       const { storage, dir, key, bucket } = await startWithPicture();
 
-      expect(await keysOf(storage, home(OWNER))).toEqual([key]);
+      expect(await getKeys(storage, getUserFolder(OWNER))).toEqual([key]);
       if (bucket) {
         expect(filesIn(dir)).toEqual([]);
       }
@@ -106,7 +106,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
       }
       expect((await sharp(first.rawPayload).metadata()).width).toBe(320);
       // it is stored after the answer has gone out
-      await expect.poll(() => keysOf(storage, home(OWNER))).toEqual([key, smallKey]);
+      await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
       if (bucket) {
         expect(storedSizes(bucket)).toBe(1);
       }
@@ -115,7 +115,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     it('comes from memory the second time', async () => {
       const { storage, bucket, picture, key, smallKey, get } = await startWithPicture();
       await get(picture.id + '?w=300');
-      await expect.poll(() => keysOf(storage, home(OWNER))).toEqual([key, smallKey]);
+      await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
       const callsBefore = bucket?.calls.length;
 
       await get(picture.id + '?w=300');
@@ -126,24 +126,24 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     it('is framed for a product box once, and that goes with it', async () => {
       const { storage, media, picture, key } = await startWithPicture();
       const frame = (original: Buffer, width: number) => sharp(original).resize(width).toBuffer();
-      const look = () => as(OWNER, () => media.showTile(picture.id, 300, frame).load());
+      const look = () => runAsUser(OWNER, () => media.showTile(picture.id, 300, frame).load());
       const tileKey = `u/${OWNER}/sized/${picture.id}-tile-320.webp`;
 
       await look();
 
-      await expect.poll(() => keysOf(storage, home(OWNER))).toEqual([key, tileKey]);
-      await as(OWNER, () => media.remove(picture.id));
-      expect(await keysOf(storage, home(OWNER))).toEqual([]);
+      await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, tileKey]);
+      await runAsUser(OWNER, () => media.remove(picture.id));
+      expect(await getKeys(storage, getUserFolder(OWNER))).toEqual([]);
     });
 
     it('is gone with all its sizes, and an error is not kept by the browser', async () => {
       const { storage, media, picture, key, smallKey, get } = await startWithPicture();
       await get(picture.id + '?w=300');
-      await expect.poll(() => keysOf(storage, home(OWNER))).toEqual([key, smallKey]);
+      await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
 
       await media.remove(picture.id);
 
-      expect(await keysOf(storage, home(OWNER))).toEqual([]);
+      expect(await getKeys(storage, getUserFolder(OWNER))).toEqual([]);
       const answer = await get(picture.id + '?w=300');
       expect(answer.statusCode).toBe(404);
       expect(answer.headers['cache-control']).toBeUndefined();
@@ -218,20 +218,20 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     async function startWithTwo() {
       const started = await start();
       const { media } = started;
-      const ofOwner = await as(OWNER, async () => media.save(await aPicture(), 'body'));
-      const ofAnn = await as(ANN, async () => media.save(await aPicture('#aa2200'), 'body'));
+      const ofOwner = await runAsUser(OWNER, async () => media.save(await aPicture(), 'body'));
+      const ofAnn = await runAsUser(ANN, async () => media.save(await aPicture('#aa2200'), 'body'));
       return { ...started, ofOwner, ofAnn, annsKey: `u/${ANN}/media/${ofAnn.id}.jpg` };
     }
 
     it('never see a picture of each other: neither files, nor sizes, nor memory', async () => {
       const { media, ofOwner, ofAnn } = await startWithTwo();
-      const annsSmall = await as(ANN, () => media.show(ofAnn.id, 160).load());
+      const annsSmall = await runAsUser(ANN, () => media.getPicture(ofAnn.id, 160).load());
       await annsSmall.open();
 
-      await as(OWNER, async () => {
-        const ownSmall = await media.show(ofOwner.id, 160).load();
+      await runAsUser(OWNER, async () => {
+        const ownSmall = await media.getPicture(ofOwner.id, 160).load();
         await ownSmall.open();
-        expect(() => media.show(ofAnn.id, 160)).toThrow('gone');
+        expect(() => media.getPicture(ofAnn.id, 160)).toThrow('gone');
         await expect(media.read(ofAnn.id)).rejects.toMatchObject({ status: 404 });
         expect(await media.exists(ofAnn.id)).toBe(false);
       });
@@ -240,17 +240,17 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     it('cannot delete a picture of each other', async () => {
       const { storage, media, ofAnn, annsKey } = await startWithTwo();
 
-      await as(OWNER, () => media.remove(ofAnn.id));
+      await runAsUser(OWNER, () => media.remove(ofAnn.id));
 
-      expect(await as(ANN, () => media.exists(ofAnn.id))).toBe(true);
-      expect(await keysOf(storage, home(ANN))).toEqual([annsKey]);
+      expect(await runAsUser(ANN, () => media.exists(ofAnn.id))).toBe(true);
+      expect(await getKeys(storage, getUserFolder(ANN))).toEqual([annsKey]);
     });
 
     it('cannot leave their folder with a crafted name', async () => {
       const { files } = await startWithTwo();
 
-      expect(() => home('../owner')).toThrow();
-      expect(() => home('')).toThrow();
+      expect(() => getUserFolder('../owner')).toThrow();
+      expect(() => getUserFolder('')).toThrow();
       await expect(files.get(`u/${ANN}/../owner/x`)).rejects.toThrow('Not a storage key');
     });
   });
@@ -260,7 +260,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 
     await files.check();
 
-    expect(await keysOf(storage, 'check/')).toEqual([]);
+    expect(await getKeys(storage, 'check/')).toEqual([]);
   });
 });
 
@@ -270,8 +270,8 @@ describe('a bucket', () => {
   /** Two servers with a folder each in one bucket. The first has 2300 files, the second one. */
   async function startWithTwoServers() {
     const bucket = await startBucket();
-    const first = bucketFrom({ ...bucket.env, S3_PREFIX: '/dresser/one/' })!;
-    const second = bucketFrom({ ...bucket.env, S3_PREFIX: 'dresser/two' })!;
+    const first = readBucketSettings({ ...bucket.env, S3_PREFIX: '/dresser/one/' })!;
+    const second = readBucketSettings({ ...bucket.env, S3_PREFIX: 'dresser/two' })!;
     for (let number = 0; number < 2300; number++) {
       bucket.objects.set(`dresser/one/u/x/media/m${number}`, {
         body: Buffer.from('x'),
@@ -309,7 +309,7 @@ describe('a bucket', () => {
     const content = randomBytes(30e6);
     writeFileSync(path, content);
 
-    const sent = await bucketFrom(bucket.env)!.put('backups/big', { file: path });
+    const sent = await readBucketSettings(bucket.env)!.put('backups/big', { file: path });
 
     const stored = bucket.objects.get('backups/big')!;
     expect(stored.body.equals(content)).toBe(true);

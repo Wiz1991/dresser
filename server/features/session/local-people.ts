@@ -2,11 +2,11 @@
 import { randomUUID } from 'node:crypto';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
-import { Fail } from '../../../domain/fail.ts';
-import { as, OWNER } from '../../current-user.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { OWNER, runAsUser } from '../../current-user.ts';
 import { accounts, users, values } from '../../database/schema/index.ts';
-import { mayEnter, REMOVED } from './access.ts';
-import { addressOf, NOBODY, plainName } from './local-names.ts';
+import { hasAccess, REMOVED } from './access.ts';
+import { getLocalEmail, NOBODY, normaliseName } from './local-names.ts';
 import type { People } from './people.ts';
 
 /** The name Better Auth has for a sign-in with a password. */
@@ -19,14 +19,14 @@ export class LocalPeople {
   }
 
   /** Everybody who may come in. */
-  all() {
+  getAll() {
     const { db } = this.people;
-    return this.people.all().filter(user => mayEnter(db, user));
+    return this.people.getAll().filter(user => hasAccess(db, user));
   }
 
   /** Nobody has used this server yet, so whoever opens it first makes it theirs. */
   isNew(): boolean {
-    const everybody = this.people.all();
+    const everybody = this.people.getAll();
     return everybody.length === 1 && everybody[0].email === NOBODY;
   }
 
@@ -35,15 +35,19 @@ export class LocalPeople {
     const hash = await hashPassword(password);
     // looked at after the wait: two may be doing this at once
     if (!this.isNew()) {
-      throw new Fail(409, 'set_up', 'Somebody has already set up this server. Sign in instead.');
+      throw new AppError(
+        409,
+        'set_up',
+        'Somebody has already set up this server. Sign in instead.',
+      );
     }
     this.nameOwner(name);
     this.#savePassword(OWNER, hash);
-    this.people.welcome(OWNER);
+    this.people.prepareWardrobe(OWNER);
   }
 
   nameOwner(name: string) {
-    const owner = { name: plainName(name), email: addressOf(name), updatedAt: new Date() };
+    const owner = { name: normaliseName(name), email: getLocalEmail(name), updatedAt: new Date() };
     this.people.db.update(users).set(owner).where(eq(users.id, OWNER)).run();
   }
 
@@ -51,10 +55,10 @@ export class LocalPeople {
   async add(name: string, password?: string): Promise<string> {
     const hash = password && (await hashPassword(password));
     const { db } = this.people;
-    const email = addressOf(name);
+    const email = getLocalEmail(name);
     const known = db.select().from(users).where(eq(users.email, email)).get();
-    if (known && mayEnter(db, known)) {
-      throw new Fail(409, 'name_taken', 'Somebody here already has that name.');
+    if (known && hasAccess(db, known)) {
+      throw new AppError(409, 'name_taken', 'Somebody here already has that name.');
     }
     const id = known?.id ?? randomUUID();
     if (known) {
@@ -63,11 +67,11 @@ export class LocalPeople {
         .run();
     } else {
       const now = new Date();
-      const user = { id, name: plainName(name), email, emailVerified: true };
+      const user = { id, name: normaliseName(name), email, emailVerified: true };
       db.insert(users)
         .values({ ...user, createdAt: now, updatedAt: now })
         .run();
-      this.people.welcome(id);
+      this.people.prepareWardrobe(id);
     }
     if (hash) {
       this.#savePassword(id, hash);
@@ -77,16 +81,16 @@ export class LocalPeople {
 
   /** Out everywhere, at once. The wardrobe stays. */
   remove(userId: string) {
-    this.need(userId);
+    this.getOrFail(userId);
     if (userId === OWNER) {
-      throw new Fail(400, 'owner', 'The owner of this server cannot be removed.');
+      throw new AppError(400, 'owner', 'The owner of this server cannot be removed.');
     }
     const { db, store } = this.people;
-    as(userId, () => store.setKv(REMOVED, true));
+    runAsUser(userId, () => store.setValue(REMOVED, true));
     db.delete(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.providerId, PASSWORD)))
       .run();
-    this.people.shutOut(userId);
+    this.people.signOutEverywhere(userId);
   }
 
   hasPassword(userId: string): boolean {
@@ -101,16 +105,16 @@ export class LocalPeople {
   /** A new password ends every sign-in made with the old one. */
   async changePassword(userId: string, password: string) {
     const hash = await hashPassword(password);
-    this.need(userId);
+    this.getOrFail(userId);
     this.#savePassword(userId, hash);
     this.people.endSessions(userId);
   }
 
   /** Somebody who may come in. */
-  need(userId: string) {
+  getOrFail(userId: string) {
     const user = this.#find(userId);
-    if (!user || !mayEnter(this.people.db, user)) {
-      throw new Fail(404, 'not_found', 'That person is not here.');
+    if (!user || !hasAccess(this.people.db, user)) {
+      throw new AppError(404, 'not_found', 'That person is not here.');
     }
     return user;
   }

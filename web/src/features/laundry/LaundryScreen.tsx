@@ -1,9 +1,9 @@
 // What to wash and by when, what is in the machine and what is worn. The first load is open: beside the list, or in it on a phone.
 
 import { useEffect, useMemo, useState } from 'react';
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { isWorn, where } from '../../../../domain/laundry/availability.ts';
-import { upcoming } from '../../../../domain/planning/timeline.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { getLocation, isWorn } from '../../../../domain/laundry/availability.ts';
+import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
@@ -15,10 +15,10 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
-import { pictureOf } from '../../lib/motion/shared-picture.ts';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { date, statusText } from '../../lib/words.ts';
+import { formatFullDate, getStatusText } from '../../lib/words.ts';
 import { useLiveState, useNow } from '../planning/use-live-state.ts';
 import { PickSheet } from '../wardrobe/PickSheet.tsx';
 import { LoadDetails } from './LoadDetails.tsx';
@@ -41,7 +41,7 @@ function useLaundry() {
   const now = Math.max(clock, live.now);
   const state = useMemo(() => ({ ...live, now }), [live, now]);
   const { due, neededAt } = useMemo(() => {
-    const coming = upcoming(state, PLAN_DAYS);
+    const coming = getUpcomingOutfits(state, PLAN_DAYS);
     const promised = coming.flatMap(planned =>
       planned.reserve.map(id => [id, planned.plan.at] as const),
     );
@@ -134,7 +134,7 @@ const WornItem = ({ item, note }: { item: Item; note: string }) => (
   <li className="min-w-0 text-[13px] leading-[18px]">
     <a href={`#item-${encodeURIComponent(item.id)}`} className="block press-picture no-underline">
       <span
-        {...pictureOf(item.id)}
+        {...getPictureName(item.id)}
         className="mb-2 block h-32 bg-tile p-2.5 has-[.photo]:p-0 lg:h-[150px] [&_.photo]:object-contain!"
       >
         <GarmentPicture item={item} width={480} alt="" className="size-full object-contain" />
@@ -188,7 +188,11 @@ function EntryDetails({
 function listWashable({ items, now, settings }: State) {
   const rankWorn = (item: Item) => Number(isWorn(item, now, settings));
   return items
-    .filter(item => where(item, now, settings).k === 'ready' && after(item) !== 'wardrobe')
+    .filter(
+      item =>
+        getLocation(item, now, settings).k === 'ready' &&
+        getStatusAfterWearing(item) !== 'wardrobe',
+    )
     .sort((a, b) => rankWorn(b) - rankWorn(a) || (b.last ?? 0) - (a.last ?? 0));
 }
 
@@ -201,14 +205,14 @@ function AddToLaundry({
   describe: (item: Item) => string;
   close: () => void;
 }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   return (
     <PickSheet
       title="Add to laundry"
       items={listWashable(state)}
       describe={item => ({ text: describe(item) })}
       close={close}
-      onSave={ids => act('POST', '/api/laundry/basket', { ids, on: true }, 'In laundry')}
+      onSave={ids => submitChange('POST', '/api/laundry/basket', { ids, on: true }, 'In laundry')}
     />
   );
 }
@@ -227,9 +231,9 @@ export function LaundryScreen({ id }: { id: string }) {
 function describeWorn(item: Item, { state, neededAt }: Laundry) {
   const plannedAt = neededAt.get(item.id);
   if (plannedAt !== undefined) {
-    return `Needed ${date(plannedAt)}`;
+    return `Needed ${formatFullDate(plannedAt)}`;
   }
-  return item.wears > 0 ? `Worn ${item.wears}×` : statusText(item, state.settings);
+  return item.wears > 0 ? `Worn ${item.wears}×` : getStatusText(item, state.settings);
 }
 
 /** Nothing is chosen at first, which opens the first one. An empty string: the person closed them all. */
@@ -298,7 +302,7 @@ function LoadsPage({ first }: { first: string }) {
           describe={item =>
             laundry.neededAt.has(item.id)
               ? describeWorn(item, laundry)
-              : statusText(item, state.settings)
+              : getStatusText(item, state.settings)
           }
           close={() => setIsAdding(false)}
         />

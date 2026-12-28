@@ -103,7 +103,7 @@ const HAND_WASH = /hand ?-?wash(?! cycle)|handwäsche|lavage à la main|lavar a 
 const NO_MACHINE =
   /\b(?:(?:do not|don['’]?t|never|not|no) machine ?-?wash(?:able|ing)?(?! (?:above|over|hotter|at more|with|together))|nicht (?:in der )?(?:wasch)?maschine(?:nwäsche|nwasche| waschen)|(?:ne )?pas (?:laver en|de lavage en|lavable en) machine|no lavar (?:a m[áa]quina|en lavadora)|non lavare in lavatrice|nie pra[ćc] (?:w pralce|mechanicznie)(?! (?:[wz] )?(?:temp\w*\.? )?(?:powy|wy[żz]sz)))/g;
 /** The words without the part that forbids the machine. */
-export function withoutNoMachine(lower: string): { rest: string; isForbidden: boolean } {
+export function removeNoMachineText(lower: string): { rest: string; isForbidden: boolean } {
   const rest = lower.replace(NO_MACHINE, ' ');
   return { rest, isForbidden: rest !== lower };
 }
@@ -122,8 +122,8 @@ const COOL_IRON = /cool iron|low iron|iron (?:at |on )?(?:a )?(?:low|cool)|110\s
 const NO_BLEACH = /(?:do not|don'?t|not|no) (?:use )?bleach/;
 
 /** Nothing when the text does not say how to wash it. */
-export function careIn(text: string): Care | undefined {
-  const { rest: lower, isForbidden } = withoutNoMachine(careInEnglish(text.toLowerCase()));
+export function parseCare(text: string): Care | undefined {
+  const { rest: lower, isForbidden } = removeNoMachineText(careInEnglish(text.toLowerCase()));
   const temperature = TEMPERATURE.exec(lower)?.[1];
   const wash = washIn(lower, temperature !== undefined, isForbidden);
   if (!wash) {

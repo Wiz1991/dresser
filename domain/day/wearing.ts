@@ -11,10 +11,10 @@ interface OutfitWorn {
   change?: boolean;
 }
 
-export function wearOutfit(day: Day, { ids, occ, planId, change }: OutfitWorn) {
+export function wearOutfit(day: Day, { ids, occ: occasion, planId, change }: OutfitWorn) {
   const isChanged = change && day.change(ids);
   if (!isChanged) {
-    day.wear(ids, occ, planId);
+    day.wear(ids, occasion, planId);
   }
 }
 

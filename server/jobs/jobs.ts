@@ -1,11 +1,11 @@
 // A small durable queue for everybody. Work survives restarts, is retried with a delay, never blocks a request, and runs for the person who asked for it.
 import { and, asc, count, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
-import { Fail } from '../../domain/fail.ts';
-import { as, me } from '../current-user.ts';
+import { AppError } from '../../domain/fail.ts';
+import { getCurrentUserId, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
-import { id } from '../database/store/id.ts';
+import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
-import { isAway } from '../storage/storage.ts';
+import { isStorageUnavailable } from '../storage/storage.ts';
 
 /** Heavy work on pictures shares its model and memory, so this lane is one for the whole server. In the others everybody has a line of their own. */
 const SHARED_LANE = 'cpu';
@@ -70,7 +70,7 @@ export class Jobs {
   }
   /** With a key there is only one such job at a time. */
   add(kind: string, payload: unknown = {}, options: { at?: number; key?: string } = {}) {
-    const jobId = options.key ?? id('j');
+    const jobId = options.key ?? createId('j');
     const now = Date.now();
     const fresh = {
       state: 'queued' as const,
@@ -81,7 +81,7 @@ export class Jobs {
     };
     this.store.db
       .insert(jobs)
-      .values({ userId: me(), id: jobId, kind, created: now, ...fresh })
+      .values({ userId: getCurrentUserId(), id: jobId, kind, created: now, ...fresh })
       .onConflictDoUpdate({
         target: [jobs.userId, jobs.id],
         set: fresh,
@@ -92,13 +92,13 @@ export class Jobs {
     return jobId;
   }
   /** Jobs of this person that wait or run now. */
-  open(...kinds: string[]) {
+  getOpenJobs(...kinds: string[]) {
     return this.store.db
       .select({ id: jobs.id, kind: jobs.kind, state: jobs.state, payload: jobs.payload })
       .from(jobs)
       .where(
         and(
-          eq(jobs.userId, me()),
+          eq(jobs.userId, getCurrentUserId()),
           inArray(jobs.state, ['queued', 'running']),
           kinds.length ? inArray(jobs.kind, kinds) : undefined,
         ),
@@ -111,7 +111,7 @@ export class Jobs {
       .delete(jobs)
       .where(
         and(
-          eq(jobs.userId, me()),
+          eq(jobs.userId, getCurrentUserId()),
           eq(jobs.state, 'queued'),
           or(inArray(jobs.kind, names), inArray(jobs.id, names)),
         ),
@@ -123,14 +123,17 @@ export class Jobs {
     this.store.db
       .delete(jobs)
       .where(
-        and(isJob({ userId: me(), id: key }), inArray(jobs.state, ['queued', 'done', 'failed'])),
+        and(
+          isJob({ userId: getCurrentUserId(), id: key }),
+          inArray(jobs.state, ['queued', 'done', 'failed']),
+        ),
       )
       .run();
   }
 
   /* ---- on the clock ---- */
   /** Again and again, for everybody in turn. */
-  every(ms: number, work: () => unknown, first = 5000) {
+  schedule(ms: number, work: () => unknown, first = 5000) {
     const round = () => this.#forEverybody(work);
     const start = setTimeout(() => {
       void round();
@@ -151,7 +154,7 @@ export class Jobs {
         return;
       }
       try {
-        await as(user.id, async () => work());
+        await runAsUser(user.id, async () => work());
       } catch (error) {
         this.log.error(error);
       }
@@ -221,7 +224,7 @@ export class Jobs {
       .set({ state: 'running', tries: sql`${jobs.tries} + 1` })
       .where(isJob(job))
       .run();
-    const running = as(job.userId, async () => {
+    const running = runAsUser(job.userId, async () => {
       try {
         await this.#perform(job, handler);
       } finally {
@@ -251,10 +254,10 @@ export class Jobs {
   }
   #afterFailure(job: Job, handler: Handler, error: any) {
     // while the bucket is away every job waits, for a day at most, and that is not counted as a try
-    const isWaiting = isAway(error) && Date.now() - job.created < DAY;
+    const isWaiting = isStorageUnavailable(error) && Date.now() - job.created < DAY;
     const isFinal =
       error?.final ||
-      (handler.retryOn && error instanceof Fail && !handler.retryOn.includes(error.code));
+      (handler.retryOn && error instanceof AppError && !handler.retryOn.includes(error.code));
     const willRetry = (isWaiting || job.tries + 1 < handler.tries) && !isFinal;
     const message = String(error?.message ?? error);
     this.log.error({ job: job.kind, err: message }, 'job failed');
@@ -284,7 +287,7 @@ export class Jobs {
   }
 
   /** For tests: wait until nothing is queued or running. */
-  async idle(ms = MINUTE) {
+  async waitUntilIdle(ms = MINUTE) {
     const end = Date.now() + ms;
     while (Date.now() < end) {
       if (!this.#hasWork()) {

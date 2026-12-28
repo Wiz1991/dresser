@@ -1,7 +1,7 @@
 // Prices in the chosen currency, with the rates of the bank.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { convert } from '../../../domain/prices.ts';
-import { forgetRates, readRates } from '../../../server/features/planning/rates.ts';
+import { convertPrice } from '../../../domain/prices.ts';
+import { clearRates, readRates } from '../../../server/features/planning/rates.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';
@@ -17,18 +17,18 @@ describe('the rates of the bank', () => {
   });
 
   it('convert from the euro, to the euro and between two others', () => {
-    expect(convert(39.9, 'EUR', 'GBP', rates)).toBe(33.36);
-    expect(convert(33.36, 'GBP', 'EUR', rates)).toBe(39.9);
-    expect(convert(10, 'USD', 'JPY', rates)).toBe(1617);
+    expect(convertPrice(39.9, 'EUR', 'GBP', rates)).toBe(33.36);
+    expect(convertPrice(33.36, 'GBP', 'EUR', rates)).toBe(39.9);
+    expect(convertPrice(10, 'USD', 'JPY', rates)).toBe(1617);
   });
 
   it('are not needed for the same currency', () => {
-    expect(convert(5, 'GBP', 'GBP')).toBe(5);
+    expect(convertPrice(5, 'GBP', 'GBP')).toBe(5);
   });
 
   it('give no price for an unknown currency, or when there are none', () => {
-    expect(convert(5, 'GBP', 'AED', rates)).toBeNull();
-    expect(convert(5, 'EUR', 'GBP')).toBeNull();
+    expect(convertPrice(5, 'GBP', 'AED', rates)).toBeNull();
+    expect(convertPrice(5, 'EUR', 'GBP')).toBeNull();
   });
 });
 
@@ -39,7 +39,7 @@ describe('prices in the wardrobe', () => {
   const AFTER_A_CHANGE = 900;
 
   beforeEach(async () => {
-    forgetRates();
+    clearRates();
     const server = await startHttpServer((_request, response) => {
       bank.requests++;
       response.writeHead(bank.isDown ? 503 : 200);
@@ -112,7 +112,7 @@ describe('prices in the wardrobe', () => {
     await dresser.patch('/api/settings', { budget: 100 });
     await dresser.patch('/api/settings', { currency: 'JPY' });
     bank.isDown = true;
-    forgetRates();
+    clearRates();
 
     await dresser.patch('/api/settings', { currency: 'AED' });
 

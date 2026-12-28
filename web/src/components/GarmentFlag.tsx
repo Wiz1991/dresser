@@ -1,8 +1,8 @@
-import { where } from '../../../domain/laundry/availability.ts';
+import { getLocation } from '../../../domain/laundry/availability.ts';
 import type { Item } from '../../../domain/types.ts';
 
 function describeObstacle(item: Item): string {
-  switch (where(item).k) {
+  switch (getLocation(item).k) {
     case 'basket':
       return 'Laundry';
     case 'washing':

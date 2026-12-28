@@ -157,7 +157,7 @@ const countPhotos = ({ bodyPhotos }: State) =>
   MAIN.filter(kind => bodyPhotos.some(photo => photo.kind === kind)).length;
 
 function PhotosStep() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const hasPhotos = countPhotos(state) > 0;
   return (
     <>
@@ -175,7 +175,7 @@ function PhotosStep() {
 const canLocate = () => isSecureContext && 'geolocation' in navigator;
 
 function LocationStep({ welcome }: { welcome: Welcome }) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { place } = state.settings;
   return (
     <>
@@ -229,7 +229,7 @@ function useStepFocus(step: number) {
 }
 
 export function WelcomeScreen() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const welcome = useWelcome();
   const { step } = welcome;
   const heading = useStepFocus(step);

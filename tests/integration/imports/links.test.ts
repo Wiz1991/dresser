@@ -1,7 +1,7 @@
 // Links, codes and words through the real routes, with every outside service faked.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Draft } from '../../../domain/types.ts';
-import { tidyMedia } from '../../../server/features/imports/intake/uploads.ts';
+import { deleteUnusedMedia } from '../../../server/features/imports/intake/uploads.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
@@ -14,7 +14,7 @@ beforeEach(async () => {
 });
 
 const at = (path: string) => dresser.shop.url + path;
-const media = (id?: string) => dresser.server.media.row(id!);
+const media = (id?: string) => dresser.server.media.getRow(id!);
 /** Sends a text the way the app does, and gives the draft once it is done. */
 const lookUp = async (text: string, draft?: string): Promise<Draft> => {
   const reply = await dresser.post('/api/lookup', { text, ...(draft && { draft }) });
@@ -64,7 +64,7 @@ describe('a shared link', () => {
     const { store } = dresser.server;
     const reply = await dresser.post('/api/lookup', { text: at('/boots') });
 
-    store.change(() => store.del('draft', reply.body.data.id));
+    store.change(() => store.delete('draft', reply.body.data.id));
 
     expect(await dresser.drafts()).toHaveLength(0);
   });
@@ -218,10 +218,10 @@ describe('pictures nobody uses any more', () => {
     const shop = (await lookUp(at('/boots'))).item.photos!.shop!;
     const stray = await server.media.save(await server.media.read(shop), 'receipt');
 
-    await tidyMedia(server);
+    await deleteUnusedMedia(server);
     expect(media(stray.id)).toBeTruthy();
 
-    await tidyMedia(server, Date.now() + 2 * DAY);
+    await deleteUnusedMedia(server, Date.now() + 2 * DAY);
     expect(media(stray.id)).toBeFalsy();
     expect(media(shop)).toBeTruthy();
   });

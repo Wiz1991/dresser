@@ -35,4 +35,4 @@ export type Language = (typeof LANGUAGES)[number];
 
 const NAMES = new Intl.DisplayNames('en-GB', { type: 'language' });
 /** "Polish" */
-export const languageName = (language: Language) => NAMES.of(language) ?? language;
+export const getLanguageName = (language: Language) => NAMES.of(language) ?? language;

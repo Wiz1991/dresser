@@ -1,6 +1,6 @@
 // What a piece is made of and what follows from it: how warm it is, how it is cleaned, where it goes after a day.
 import type { After, GarmentType, Item } from '../types.ts';
-import { info, isShoe, slot } from './kinds.ts';
+import { getSlot, getTypeInfo, isShoe } from './kinds.ts';
 
 type WithFabric = Pick<Item, 'comp'>;
 
@@ -18,7 +18,7 @@ export const isFine = (item: WithFabric) => isSilk(item) || isMostly(item, FINE)
 export const isSynth = (item: WithFabric) => isMostly(item, /polyester|nylon|polyamid|acrylic/i);
 export const isLeather = (item: Item) =>
   item.texture === 'leather' || isMostly(item, /leather|suede|nubuck|leder|cuir|cuero|pelle/i);
-export const stretchy = (item: { type: GarmentType; comp?: Item['comp'] }) =>
+export const isStretchy = (item: { type: GarmentType; comp?: Item['comp'] }) =>
   item.type === 'leggings' ||
   (item.comp ?? []).some(part => /elast|spandex|lycra/i.test(part.fibre) && part.pct >= 1);
 
@@ -28,16 +28,16 @@ export const isChunky = (item: Item) =>
 
 // asked a hundred thousand times per plan, so remembered per garment (a changed garment is a new object)
 const knownWarmths = new WeakMap<Item, number>();
-export const warmth = (item: Item) => {
+export const getWarmth = (item: Item) => {
   let value = knownWarmths.get(item);
   if (value === undefined) {
-    value = item.warm ?? info(item).clo * warmthFactor(item);
+    value = item.warm ?? getTypeInfo(item).clo * warmthFactor(item);
     knownWarmths.set(item, value);
   }
   return value;
 };
 function warmthFactor(item: Item) {
-  if (isWool(item) && slot(item) === 'mid') {
+  if (isWool(item) && getSlot(item) === 'mid') {
     return 1.1;
   }
   if (item.texture === 'fleece') {
@@ -47,18 +47,20 @@ function warmthFactor(item: Item) {
 }
 
 /** What happens to a piece after wearing: straight to the laundry, on the pile of things to wear again, or back in the wardrobe. No counting: when something from the pile is washed is up to the person. */
-export const after = (item: Item): After => item.after ?? usuallyAfter(item);
+export const getStatusAfterWearing = (item: Item): After => item.after ?? usuallyAfter(item);
 function usuallyAfter(item: Item): After {
-  const usual = info(item).after;
-  if (slot(item) === 'outer' || isShoe(item) || isLeather(item) || usual === 'wardrobe') {
+  const usual = getTypeInfo(item).after;
+  if (getSlot(item) === 'outer' || isShoe(item) || isLeather(item) || usual === 'wardrobe') {
     return 'wardrobe';
   }
   if (item.sport) {
     return 'laundry';
   }
-  const staysFresh = (item.home && slot(item) !== 'base') || (item.type === 'tee' && isWool(item));
+  const staysFresh =
+    (item.home && getSlot(item) !== 'base') || (item.type === 'tee' && isWool(item));
   return usual === 'laundry' && staysFresh ? 'worn' : usual;
 }
 
 /** Shoes, belts and bags are cleaned by hand, when somebody says so. */
-export const wipes = (item: Item) => isShoe(item) || item.type === 'belt' || item.type === 'bag';
+export const isWipedClean = (item: Item) =>
+  isShoe(item) || item.type === 'belt' || item.type === 'bag';

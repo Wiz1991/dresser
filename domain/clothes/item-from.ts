@@ -1,7 +1,7 @@
 import type { Item } from '../types.ts';
 
 /** A whole garment out of what is known about one, so that it can be drawn and judged. */
-export const itemFrom = (known: Partial<Item>, now = 0): Item => ({
+export const createItem = (known: Partial<Item>, now = 0): Item => ({
   id: '',
   type: 'tee',
   name: '',

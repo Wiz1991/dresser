@@ -29,7 +29,7 @@ function masterSecret(dir: string) {
 const deriveKey = (use: string, dir: string) =>
   createHash('sha256').update(`${use}:${masterSecret(dir)}`);
 /** What Better Auth signs cookies and encrypts tokens with. */
-export const authSecret = (dir: string) => deriveKey('dresser-auth', dir).digest('hex');
+export const getAuthSecret = (dir: string) => deriveKey('dresser-auth', dir).digest('hex');
 
 export class Secrets {
   #key: Buffer;
@@ -40,7 +40,7 @@ export class Secrets {
   }
   /** The secret, or null when there is none or it cannot be read with this key. */
   get(name: SecretName): string | null {
-    const stored = this.store.kv<string>('secret:' + name);
+    const stored = this.store.getValue<string>('secret:' + name);
     if (!stored) {
       return null;
     }
@@ -59,7 +59,7 @@ export class Secrets {
     }
   }
   set(name: SecretName, value: string | null) {
-    this.store.setKv('secret:' + name, value ? this.#encrypt(value) : null);
+    this.store.setValue('secret:' + name, value ? this.#encrypt(value) : null);
   }
   has(name: SecretName) {
     return !!this.get(name);

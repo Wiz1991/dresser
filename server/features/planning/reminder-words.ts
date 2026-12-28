@@ -4,7 +4,7 @@ import { listOf } from '../../../domain/text.ts';
 import { daysBetween } from '../../../domain/time.ts';
 import type { Item } from '../../../domain/types.ts';
 
-export const onDay = (time: number, now: number) => {
+export const formatDay = (time: number, now: number) => {
   const days = daysBetween(now, time);
   if (days <= 0) {
     return 'today';
@@ -22,13 +22,15 @@ const PROPER_NAME =
 const lowerFirst = (text: string) =>
   PROPER_NAME.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);
 /** "white Oxford shirt" */
-export const called = (item: Item) => {
+export const getItemName = (item: Item) => {
   const name = lowerFirst(item.name);
   const colour = lowerFirst(item.colour ?? '');
   return colour && !name.toLowerCase().includes(colour.toLowerCase()) ? `${colour} ${name}` : name;
 };
 /** "the white Oxford shirt and the jeans", or how many when that gets long. */
-export const theItems = (items: Item[]) =>
-  items.length > 2 ? `${items.length} things` : listOf(items.map(item => 'the ' + called(item)));
-export const itOrThem = (items: Item[]) =>
+export const formatItems = (items: Item[]) =>
+  items.length > 2
+    ? `${items.length} things`
+    : listOf(items.map(item => 'the ' + getItemName(item)));
+export const getPronoun = (items: Item[]) =>
   items.length === 1 && !/s$/.test(items[0].name) ? 'it' : 'them';

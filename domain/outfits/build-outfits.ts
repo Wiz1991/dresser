@@ -1,27 +1,34 @@
 // The best outfits for a question, from what somebody owns.
 
 import { isPatterned } from '../clothes/cloth.ts';
-import { clash } from '../clothes/colour-harmony.ts';
-import { dressy, isShoe } from '../clothes/kinds.ts';
+import { getClash } from '../clothes/colour-harmony.ts';
+import { getDressiness, isShoe } from '../clothes/kinds.ts';
 import type { Item } from '../types.ts';
 import {
   type Candidates,
   type Choices,
-  candidatesFor,
   forEachCombination,
+  getCandidates,
   type Lock,
-  type Opts,
+  type OutfitOptions,
 } from './candidates.ts';
-import { type Ctx, styleWanted } from './context.ts';
-import { idsOf, look, type Outfit, pieces, type Scored, upper } from './outfit.ts';
-import { likedValue } from './piece-value.ts';
-import { score } from './score.ts';
+import { getWantedStyle, type OutfitContext } from './context.ts';
+import {
+  getLookKey,
+  getOutfitIds,
+  getPieces,
+  getUpperPiece,
+  type Outfit,
+  type Scored,
+} from './outfit.ts';
+import { getLikedValue } from './piece-value.ts';
+import { scoreOutfit } from './score.ts';
 
 /** Someone who has not added any shoes yet still gets outfits, just without them. */
 const shoesFor = (items: Item[], own: Item[]): (Item | undefined)[] =>
   own.length || items.some(item => isShoe(item) && !item.home) ? own : [undefined];
 
-function outersFor(candidates: Item[], context: Ctx, lock: Lock): (Item | null)[] {
+function outersFor(candidates: Item[], context: OutfitContext, lock: Lock): (Item | null)[] {
   if (lock.outer !== undefined) {
     return candidates.length ? candidates : [null];
   }
@@ -30,14 +37,19 @@ function outersFor(candidates: Item[], context: Ctx, lock: Lock): (Item | null)[
   }
   return context.temp < 10 && candidates.length ? candidates : [null, ...candidates];
 }
-function midsFor(candidates: Item[], context: Ctx, lock: Lock): (Item | null)[] {
+function midsFor(candidates: Item[], context: OutfitContext, lock: Lock): (Item | null)[] {
   if (lock.mid !== undefined) {
     return candidates.length ? candidates : [null];
   }
-  const isTooWarm = context.temp >= 21 && styleWanted(context).f < 4;
+  const isTooWarm = context.temp >= 21 && getWantedStyle(context).f < 4;
   return isTooWarm ? [null] : [null, ...candidates];
 }
-function choicesFor(items: Item[], candidates: Candidates, context: Ctx, lock: Lock): Choices {
+function choicesFor(
+  items: Item[],
+  candidates: Candidates,
+  context: OutfitContext,
+  lock: Lock,
+): Choices {
   return {
     separates: lock.full ? [[], []] : [candidates.top, candidates.bottom],
     fulls: lock.top || lock.bottom ? [] : candidates.full,
@@ -48,12 +60,12 @@ function choicesFor(items: Item[], candidates: Candidates, context: Ctx, lock: L
 }
 
 /** Sensible combinations, best first, each visibly different from the ones before it. */
-export function outfits(
+export function buildOutfits(
   items: Item[],
-  context: Ctx,
-  { usable = () => true, lock = {}, n = 6, ban }: Opts = {},
+  context: OutfitContext,
+  { usable = () => true, lock = {}, n = 6, ban }: OutfitOptions = {},
 ): Scored[] {
-  const candidates = candidatesFor(items, context, usable, lock);
+  const candidates = getCandidates(items, context, usable, lock);
   // the best of each visibly different combination; sorting them all would take longer than scoring them
   const best = new Map<string, { score: number; outfit: Outfit }>();
   forEachCombination(choicesFor(items, candidates, context, lock), outfit => {
@@ -63,8 +75,8 @@ export function outfits(
     if (lock.extra) {
       outfit.extra = lock.extra;
     }
-    const value = score(outfit, context);
-    const seen = look(outfit);
+    const value = scoreOutfit(outfit, context);
+    const seen = getLookKey(outfit);
     const known = best.get(seen);
     if (!known || value > known.score) {
       best.set(seen, { score: value, outfit });
@@ -79,23 +91,23 @@ export function outfits(
       if (extra) {
         outfit.extra = extra;
       }
-      return { score: value, o: outfit, ids: idsOf(outfit) };
+      return { score: value, o: outfit, ids: getOutfitIds(outfit) };
     });
 }
 /** The hat, scarf or gloves that go best with it. */
-function warmExtraFor(outfit: Outfit, extras: Item[], context: Ctx): Item | undefined {
-  const main = upper(outfit);
-  const valueOf = (extra: Item) => {
+function warmExtraFor(outfit: Outfit, extras: Item[], context: OutfitContext): Item | undefined {
+  const main = getUpperPiece(outfit);
+  const getValue = (extra: Item) => {
     const isTwoPatterns = isPatterned(extra) && main && isPatterned(main);
     return (
-      -Math.abs(dressy(extra) - styleWanted(context).f) -
+      -Math.abs(getDressiness(extra) - getWantedStyle(context).f) -
       (isTwoPatterns ? 1 : 0) -
-      Math.max(0, ...pieces(outfit).map(piece => clash(piece, extra))) +
-      likedValue(extra, context)
+      Math.max(0, ...getPieces(outfit).map(piece => getClash(piece, extra))) +
+      getLikedValue(extra, context)
     );
   };
   return extras
     .filter(extra => ['beanie', 'scarf', 'gloves'].includes(extra.type))
-    .map(extra => ({ extra, value: valueOf(extra) }))
+    .map(extra => ({ extra, value: getValue(extra) }))
     .sort((one, other) => other.value - one.value)[0]?.extra;
 }

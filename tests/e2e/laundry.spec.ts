@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { loadOf } from '../../domain/laundry/loads.ts';
-import { dryHours } from '../../domain/laundry/wash-time.ts';
+import { getLoad } from '../../domain/laundry/loads.ts';
+import { getDryHours } from '../../domain/laundry/wash-time.ts';
 import type { Item, ItemStatus, State } from '../../domain/types.ts';
 import { button, mainView, toast, undo } from './support/controls.ts';
 import { itemIn } from './support/dresser.ts';
@@ -65,7 +65,7 @@ test('start a wash, and it moves on by the clock', async ({ page, dresser }) => 
 
   await test.step('long enough ago that everything is dry: clean without anyone ticking it off', async () => {
     const tee = darks.find(item => item.type === 'tee')!;
-    const minutesUntilDry = ((dryHours(tee) + 3) * HOUR) / MINUTE;
+    const minutesUntilDry = ((getDryHours(tee) + 3) * HOUR) / MINUTE;
     await dresser.call('POST', '/api/laundry/basket', { ids, on: true });
     await dresser.call('POST', '/api/laundry/start', {
       ids,
@@ -203,7 +203,7 @@ test('wash days: several, one tap each, and a load says on which one', async ({
   const chosen = [inDays(2), inDays(5)];
   const main = mainView(page);
   const days = washDays(page);
-  expect(loadOf(await dresser.item(LIGHT_PIECE))).toBe('light');
+  expect(getLoad(await dresser.item(LIGHT_PIECE))).toBe('light');
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   await test.step('no day is chosen at the start', async () => {

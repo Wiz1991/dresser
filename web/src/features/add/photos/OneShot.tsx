@@ -5,10 +5,10 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { able as canDo } from '../../../lib/words.ts';
+import { hasAbility as canDo } from '../../../lib/words.ts';
 import {
   findFreeSlot,
-  kindOf,
+  getShotKind,
   listSlots,
   type QueuedGarment,
   type ShotKind,
@@ -43,7 +43,7 @@ function useOneShot(garment: QueuedGarment | undefined, take: TakeFiles) {
   );
   const next = ASKED_FOR.find(kind => !shots[kind] && !(kind === 'label' && garment?.noLabel));
   const slot = selected ?? unfinished ?? next ?? 'front';
-  const kind = kindOf(slot);
+  const kind = getShotKind(slot);
   /** A label often has more parts, so that is offered before going on. */
   const canTakeMoreLabel = !!shots.label && !!findFreeSlot(garment, 'label');
 
@@ -145,7 +145,7 @@ function ShotPicture({ shot }: Pick<ShotProps, 'shot'>) {
 }
 
 function ShotStatus({ garment, shot }: ShotProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   if (shot.isDone) {
     return (
       <p className="flex items-center gap-2 text-sm" role="status">

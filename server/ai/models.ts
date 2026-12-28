@@ -1,7 +1,16 @@
 // Which model answers which question, and what each can do.
 import { googleModelCapabilities } from '@ai-sdk/google';
 import { openaiModelCapabilities } from '@ai-sdk/openai';
-import { access, env, keyOf, own, SERVICES, type Service, wanted, withKey } from './services.ts';
+import {
+  getApiKey,
+  getConfiguredServices,
+  getOwnServer,
+  getServiceAccess,
+  getServicesWithKey,
+  readEnv,
+  SERVICES,
+  type Service,
+} from './services.ts';
 
 /** What a model can do. Only what is known to be missing is ruled out, so that a model of tomorrow is tried. */
 export interface Can {
@@ -39,19 +48,19 @@ const SMALLER: Partial<Record<Service, Partial<Record<Job, string>>>> = {
 const FIRST: Partial<Record<Job, Service>> = { search: 'openrouter' };
 
 /** The models for one question, best first. There are several only when AI_PROVIDER names them: the next one is asked when an account turns this deployment down. A model named in AI_MODEL answers everything. */
-export function choices(need: Need = {}, job?: Job): Chosen[] {
-  const { named, bad } = wanted();
+export function getModelChoices(need: Need = {}, job?: Job): Chosen[] {
+  const { named, bad } = getConfiguredServices();
   if (bad) {
     return [];
   }
   const isNamed = named.length > 0;
   const kind = named[0]?.model ? undefined : job;
-  const candidates = (isNamed ? named : withKey().map(from => ({ from, model: undefined }))).map(
-    ({ from, model: own }) => {
-      const model = own ?? (kind && SMALLER[from]?.[kind]) ?? SERVICES[from].text!;
-      return { from, model, can: can(from, model, !!own) };
-    },
-  );
+  const candidates = (
+    isNamed ? named : getServicesWithKey().map(from => ({ from, model: undefined }))
+  ).map(({ from, model: own }) => {
+    const model = own ?? (kind && SMALLER[from]?.[kind]) ?? SERVICES[from].text!;
+    return { from, model, can: can(from, model, !!own) };
+  });
   const first = kind && FIRST[kind];
   const rank = (one: Chosen) =>
     (canDo(one, need) ? 0 : 4) +
@@ -65,17 +74,18 @@ export function choices(need: Need = {}, job?: Job): Chosen[] {
 export const canDo = ({ can }: Chosen, need: Need) =>
   (Object.keys(need) as (keyof Can)[]).every(ability => !need[ability] || can[ability]);
 /** To remember something about one model at one address. */
-export const idOf = ({ from, model }: Chosen) => `${from} ${own()?.url ?? ''} ${model}`;
+export const getModelKey = ({ from, model }: Chosen) =>
+  `${from} ${getOwnServer()?.url ?? ''} ${model}`;
 
 /* ---------- accounts that turned this deployment down ---------- */
 const HALF_AN_HOUR = 18e5;
 const until = new Map<string, number>();
 /** Another key is another account. */
-const accountOf = (from: Service) => `${from} ${keyOf(from) ?? ''}`;
-const isTurnedDown = (from: Service) => (until.get(accountOf(from)) ?? 0) > Date.now();
+const getAccount = (from: Service) => `${from} ${getApiKey(from) ?? ''}`;
+const isTurnedDown = (from: Service) => (until.get(getAccount(from)) ?? 0) > Date.now();
 /** No credit left, a limit of the account, a wrong key: for a while the others are asked first, so that not every question starts with a refusal. */
-export const rememberTurnedDown = (from: Service) =>
-  until.set(accountOf(from), Date.now() + HALF_AN_HOUR);
+export const markServiceRefused = (from: Service) =>
+  until.set(getAccount(from), Date.now() + HALF_AN_HOUR);
 
 /* ---------- what a model can do ---------- */
 const EVERYTHING: Can = { images: true, pdf: true, web: true, schema: true };
@@ -120,13 +130,13 @@ interface RouterEntry {
   supported_parameters?: string[];
 }
 /** Before a question: what is not known about a model of OpenRouter that AI_MODEL names. */
-export async function learnRouterModels() {
-  const isNeeded = env('AI_MODEL') && wanted().named[0]?.from === 'openrouter';
+export async function loadRouterModels() {
+  const isNeeded = readEnv('AI_MODEL') && getConfiguredServices().named[0]?.from === 'openrouter';
   if (!isNeeded || routerList.until > Date.now()) {
     return;
   }
   try {
-    const response = await fetch(`${access('openrouter').baseURL}/models`, {
+    const response = await fetch(`${getServiceAccess('openrouter').baseURL}/models`, {
       signal: AbortSignal.timeout(10_000),
       redirect: 'error',
     });

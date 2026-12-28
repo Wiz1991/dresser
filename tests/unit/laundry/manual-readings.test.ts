@@ -1,28 +1,28 @@
 // The manual of a washing machine: which pages are worth reading, and how two readings of them become one.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { names } from '../../../server/features/laundry/machine-job.ts';
+import { mentionsModel } from '../../../server/features/laundry/machine-job.ts';
 import { pagesFor } from '../../../server/features/laundry/manual-reader/manual-reader.agent.ts';
 import type { Read } from '../../../server/features/laundry/manual-reader/manual-reader.schema.ts';
 import { settle } from '../../../server/features/laundry/manual-reader/merge-readings.ts';
-import { apart } from '../../../server/jobs/child-process.ts';
+import { runInChildProcess } from '../../../server/jobs/child-process.ts';
 import { manualPdf, PROGRAMMES, READING } from '../../fakes/machine.ts';
 
 /** The words on each page of the manual. */
 let pages: string[];
-const pagesOf = (pdf: Buffer) => apart('pages', new Uint8Array(pdf));
+const getPages = (pdf: Buffer) => runInChildProcess('pages', new Uint8Array(pdf));
 
 beforeAll(async () => {
-  pages = await pagesOf(await manualPdf());
+  pages = await getPages(await manualPdf());
 });
 
 type ReadProgramme = Read['programmes'][number];
-const programmeOf = (reading: Read, name: string) =>
+const getProgramme = (reading: Read, name: string) =>
   reading.programmes.find(one => one.name === name)!;
 /** A reading that saw something else in some programmes. */
 const readingWith = (differences: Record<string, Partial<ReadProgramme>>): Read => {
   const reading = structuredClone(READING);
   for (const [name, details] of Object.entries(differences)) {
-    Object.assign(programmeOf(reading, name), details);
+    Object.assign(getProgramme(reading, name), details);
   }
   return reading;
 };
@@ -40,7 +40,7 @@ describe('The pages worth reading', () => {
   });
 
   it('are none when the PDF only holds pictures', async () => {
-    const scan = await pagesOf(await manualPdf({ scan: true }));
+    const scan = await getPages(await manualPdf({ scan: true }));
 
     expect(pagesFor(scan)).toEqual([]);
   });
@@ -48,22 +48,22 @@ describe('The pages worth reading', () => {
 
 describe('Whether a manual names the machine', () => {
   it('is yes for the model, however it is written', () => {
-    expect(names(pages, 'WX 840')).toBe('yes');
-    expect(names(pages, 'wx-840/02')).toBe('yes');
+    expect(mentionsModel(pages, 'WX 840')).toBe('yes');
+    expect(mentionsModel(pages, 'wx-840/02')).toBe('yes');
   });
 
   it('is no for another model', () => {
-    expect(names(pages, 'AB 1234')).toBe('no');
+    expect(mentionsModel(pages, 'AB 1234')).toBe('no');
   });
 
   it('is only the family when the model is one of several', () => {
     const forSeveral = [...pages, 'For models WGB2560.. and others'];
 
-    expect(names(forSeveral, 'WGB2560H0')).toBe('family');
+    expect(mentionsModel(forSeveral, 'WGB2560H0')).toBe('family');
   });
 
   it('is unknown when there are no words in it', () => {
-    expect(names([''], 'WX 840')).toBe('unknown');
+    expect(mentionsModel([''], 'WX 840')).toBe('unknown');
   });
 });
 

@@ -20,23 +20,23 @@ export interface Look {
   creases?: number;
 }
 /** A T-shirt with or without sleeves, 1000 x 1200, transparent unless a ground colour is given. */
-export async function shirt(o: Look = {}): Promise<Buffer> {
-  const w = 300 * (o.w ?? 1);
+export async function shirt(look: Look = {}): Promise<Buffer> {
+  const w = 300 * (look.w ?? 1);
   const l = 500 - w;
   const r = 500 + w;
-  const s = o.sleeves !== false;
-  const hem = o.hem ?? 1080;
+  const s = look.sleeves !== false;
+  const hem = look.hem ?? 1080;
   const body = s
     ? `M${500 - 90},130 Q500,190 ${500 + 90},130 L${r - 20},180 L${r + 120},420 L${r + 10},470 L${r},400 L${r},${hem} L${l},${hem} L${l},400 L${l - 10},470 L${l - 120},420 L${l + 20},180 Z`
     : `M${500 - 90},130 Q500,190 ${500 + 90},130 L${r - 40},180 L${r},330 L${r},${hem} L${l},${hem} L${l},330 L${l + 40},180 Z`;
-  const n = o.stripes ?? 0;
+  const n = look.stripes ?? 0;
   const bars = Array.from({ length: n }, (_, i) =>
-    o.vertical
+    look.vertical
       ? `<rect x="${l - 120 + ((i + 0.25) * (2 * w + 240)) / n}" y="0" width="${(2 * w + 240) / n / 2}" height="1200"/>`
       : `<rect x="0" y="${130 + ((i + 0.25) * (hem - 130)) / n}" width="1000" height="${(hem - 130) / n / 2}"/>`,
   ).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200"><defs><clipPath id="c"><path d="${body}"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${o.shade ?? 0}"/><stop offset="1" stop-color="#000" stop-opacity="${o.shade ?? 0}"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="9"/></filter></defs>${o.ground ? `<rect width="1000" height="1200" fill="${o.ground}"/>` : ''}<g ${o.turn ? `transform="rotate(${o.turn} 500 600)"` : ''}><path d="${body}" fill="${o.fill ?? '#2f4a78'}"/><g clip-path="url(#c)" fill="${o.stripe ?? '#f2f0e8'}">${bars}</g>${o.pocket ? `<path d="M${500 + 60},330 h130 v150 l-65,30 l-65,-30 Z" fill="none" stroke="#0a1020" stroke-opacity=".75" stroke-width="5"/>` : ''}${Array.from({ length: o.buttons ?? 0 }, (_, i) => `<circle cx="500" cy="${230 + i * 120}" r="11" fill="#fff" stroke="#555" stroke-width="3"/>`).join('')}${o.print ? `<text x="500" y="560" font-size="90" font-family="Helvetica, Arial, sans-serif" font-weight="700" text-anchor="middle" fill="#f4f1e6">${o.print}</text>` : ''}${
-    o.creases
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200"><defs><clipPath id="c"><path d="${body}"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${look.shade ?? 0}"/><stop offset="1" stop-color="#000" stop-opacity="${look.shade ?? 0}"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="9"/></filter></defs>${look.ground ? `<rect width="1000" height="1200" fill="${look.ground}"/>` : ''}<g ${look.turn ? `transform="rotate(${look.turn} 500 600)"` : ''}><path d="${body}" fill="${look.fill ?? '#2f4a78'}"/><g clip-path="url(#c)" fill="${look.stripe ?? '#f2f0e8'}">${bars}</g>${look.pocket ? `<path d="M${500 + 60},330 h130 v150 l-65,30 l-65,-30 Z" fill="none" stroke="#0a1020" stroke-opacity=".75" stroke-width="5"/>` : ''}${Array.from({ length: look.buttons ?? 0 }, (_, i) => `<circle cx="500" cy="${230 + i * 120}" r="11" fill="#fff" stroke="#555" stroke-width="3"/>`).join('')}${look.print ? `<text x="500" y="560" font-size="90" font-family="Helvetica, Arial, sans-serif" font-weight="700" text-anchor="middle" fill="#f4f1e6">${look.print}</text>` : ''}${
+    look.creases
       ? `<g clip-path="url(#c)" filter="url(#b)" fill="none" stroke-width="16">${[
           [330, 420, 520, 520],
           [640, 380, 480, 640],
@@ -46,23 +46,23 @@ export async function shirt(o: Look = {}): Promise<Buffer> {
         ]
           .map(
             ([a, b, c, d], i) =>
-              `<path d="M${a},${b} Q${(a + c) / 2 + 40},${(b + d) / 2 - 50} ${c},${d}" stroke="${i % 2 ? '#fff' : '#000'}" stroke-opacity="${o.creases}"/>`,
+              `<path d="M${a},${b} Q${(a + c) / 2 + 40},${(b + d) / 2 - 50} ${c},${d}" stroke="${i % 2 ? '#fff' : '#000'}" stroke-opacity="${look.creases}"/>`,
           )
           .join('')}</g>`
       : ''
   }<path d="${body}" fill="url(#g)"/></g></svg>`;
   let img = sharp(Buffer.from(svg));
-  if (o.blur) {
-    img = sharp(await img.png().toBuffer()).blur(o.blur);
+  if (look.blur) {
+    img = sharp(await img.png().toBuffer()).blur(look.blur);
   }
-  if (!o.noise) {
+  if (!look.noise) {
     return img.png().toBuffer();
   }
   const { data, info } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let z = 7;
   for (let i = 0; i < data.length; i += 4) {
     z = (z * 16807) % 2147483647;
-    const d = (z / 2147483647 - 0.5) * 2 * o.noise;
+    const d = (z / 2147483647 - 0.5) * 2 * look.noise;
     for (let c = 0; c < 3; c++) {
       data[i + c] = Math.max(0, Math.min(255, data[i + c] + d));
     }
@@ -95,9 +95,9 @@ export async function posed(
   const tall = Math.min(H, W * 1.5);
   const k = tall / 300;
   const top = (H - tall) / 2;
-  const p = kind && POSES[kind];
-  const body = p
-    ? `<g transform="translate(${W / 2 + (o.x ?? 0) * k} ${top + (276 + (o.y ?? 0)) * k}) scale(${k * (o.size ?? 1)}) translate(-100 -276)"><clipPath id="c"><path d="${p.edge}"/></clipPath><g clip-path="url(#c)"><rect width="200" height="300" fill="#b98463"/><rect width="200" height="40" fill="#33251d"/><rect x="50" y="64" width="100" height="84" fill="#5f7d70"/><path d="M73 146H127V262H60V200Z" fill="#2f3a4d"/><rect y="256" width="200" height="44" fill="#4a3a30"/></g></g>`
+  const pose = kind && POSES[kind];
+  const body = pose
+    ? `<g transform="translate(${W / 2 + (o.x ?? 0) * k} ${top + (276 + (o.y ?? 0)) * k}) scale(${k * (o.size ?? 1)}) translate(-100 -276)"><clipPath id="c"><path d="${pose.edge}"/></clipPath><g clip-path="url(#c)"><rect width="200" height="300" fill="#b98463"/><rect width="200" height="40" fill="#33251d"/><rect x="50" y="64" width="100" height="84" fill="#5f7d70"/><path d="M73 146H127V262H60V200Z" fill="#2f3a4d"/><rect y="256" width="200" height="44" fill="#4a3a30"/></g></g>`
     : '';
   return sharp(
     Buffer.from(

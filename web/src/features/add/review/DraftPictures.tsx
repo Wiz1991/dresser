@@ -52,12 +52,12 @@ interface DraftPicturesProps {
 /** The picture it will get, and small beside it what that was made from, so a mistake shows at a glance. All of them open larger. */
 export function DraftPictures({ draft, item, children }: DraftPicturesProps) {
   const [enlarged, setEnlarged] = useState<NamedPicture | null>(null);
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [main, ...others] = listPictures(item);
   /** The rest of the label is read again without it. */
   const deleteLabel = (id: string) => {
     setEnlarged(null);
-    act('DELETE', `/api/drafts/${draft.id}/label/${id}`, undefined, 'Photo deleted');
+    submitChange('DELETE', `/api/drafts/${draft.id}/label/${id}`, undefined, 'Photo deleted');
   };
   return (
     <div className="flex gap-4">
@@ -152,14 +152,14 @@ const SmallPicture = ({ item, picture, onClick }: PictureButtonProps) => (
 
 /** Changes which of the two stands for it, when there is a picture of the shop and one that was made. */
 function PictureSwitch({ draft, item }: Pick<DraftPicturesProps, 'draft' | 'item'>) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { flat, shop, shown } = item.photos ?? {};
   if (!flat || !shop) {
     return null;
   }
   const isShopShown = shown === 'shop';
   const change = () =>
-    act('PATCH', `/api/drafts/${draft.id}`, {
+    submitChange('PATCH', `/api/drafts/${draft.id}`, {
       item: { photos: { shown: isShopShown ? 'flat' : 'shop' } },
     });
   return (

@@ -1,7 +1,7 @@
 // An outfit comes off: every piece goes where the person says, or where it usually goes, and the app learns from the answers.
 
-import { after } from '../clothes/cloth.ts';
-import { Fail } from '../fail.ts';
+import { getStatusAfterWearing } from '../clothes/cloth.ts';
+import { AppError } from '../fail.ts';
 import type { Did, Outing, Settings } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
@@ -28,7 +28,7 @@ export function comeHome(store: DayStore, day: Day, answers: ComingHome) {
       comeHomeLate(store, day, answers);
       return;
     }
-    throw new Fail(409, 'not_out', 'Nothing is being worn right now.');
+    throw new AppError(409, 'not_out', 'Nothing is being worn right now.');
   }
   for (const itemId of outing.ids) {
     if (!outing.did[itemId]) {
@@ -67,7 +67,7 @@ function putAwayAsTold(
   }
   // a coat or a bag goes back into the wardrobe anyway, so "again" says nothing about it
   const item = store.get('item', itemId);
-  const isAlwaysAgain = told === 'again' && item && after(item) === 'wardrobe';
+  const isAlwaysAgain = told === 'again' && item && getStatusAfterWearing(item) === 'wardrobe';
   day.putAway(outing, itemId, isAlwaysAgain ? 'worn' : asDid(told), true);
 }
 
@@ -76,7 +76,7 @@ function learnFrom(
   ids: string[],
   { feel, like }: Pick<ComingHome, 'feel' | 'like'>,
 ) {
-  const { warm, likes } = store.settings();
+  const { warm, likes } = store.getSettings();
   const learned: Partial<Settings> = {};
   if (feel && feel !== 'right') {
     const step = feel === 'cold' ? WARMTH_STEP : -WARMTH_STEP;

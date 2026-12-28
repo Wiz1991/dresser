@@ -1,10 +1,10 @@
 // An idea for something to buy, in the colour and cut that suit the person best.
-import { slot } from '../clothes/kinds.ts';
+import { getSlot } from '../clothes/kinds.ts';
 import type { Cut, Item, Slot, Tone } from '../types.ts';
-import { judge } from './judge.ts';
+import { judgePiece } from './judge.ts';
 import type { Person } from './person.ts';
-import { cutOf } from './rules.ts';
-import { TONES, toneOf } from './tones.ts';
+import { getCut } from './rules.ts';
+import { getTone, TONES } from './tones.ts';
 
 const PALETTE: Partial<Record<Slot, Tone[]>> = {
   top: ['white', 'navy', 'black', 'charcoal', 'sky', 'cream', 'olive', 'burgundy', 'brown'],
@@ -43,18 +43,18 @@ const inTone = (item: Item, tone: Tone): Item => ({
   ...(item.art && { art: { ...item.art, color: TONES[tone].hex } }),
 });
 /** The same idea, in the colour and cut that suit best. Kept as it is unless something is clearly better. */
-export function tailored(item: Item, person: Person): Item {
+export function tailorIdea(item: Item, person: Person): Item {
   const own = recut(item, person);
   if (keepsColour(item)) {
     return own;
   }
   const isPossible = (tone: Tone) =>
-    tone !== toneOf(own.hex) && (item.texture !== 'oxford' || ['white', 'sky'].includes(tone));
+    tone !== getTone(own.hex) && (item.texture !== 'oxford' || ['white', 'sky'].includes(tone));
   let best = own;
-  let verdict = judge(own, person);
-  for (const tone of (PALETTE[slot(item)] ?? []).filter(isPossible)) {
+  let verdict = judgePiece(own, person);
+  for (const tone of (PALETTE[getSlot(item)] ?? []).filter(isPossible)) {
     const other = inTone(own, tone);
-    const otherVerdict = judge(other, person);
+    const otherVerdict = judgePiece(other, person);
     const isBetter = verdict.no || otherVerdict.v > verdict.v + CLEARLY;
     if (!otherVerdict.no && isBetter) {
       best = other;
@@ -71,15 +71,15 @@ const inCut = (item: Item, cut: Cut): Item => ({
   art: { ...item.art!, cut },
 });
 function recut(item: Item, person: Person): Item {
-  const own = cutOf(item);
-  if (slot(item) !== 'bottom' || !own || !item.art) {
+  const own = getCut(item);
+  if (getSlot(item) !== 'bottom' || !own || !item.art) {
     return item;
   }
   let best = item;
-  let value = judge(item, person).v;
+  let value = judgePiece(item, person).v;
   for (const cut of (['straight', 'slim', 'wide'] as Cut[]).filter(one => one !== own)) {
     const other = inCut(item, cut);
-    const otherValue = judge(other, person).v;
+    const otherValue = judgePiece(other, person).v;
     if (otherValue > value + CLEARLY) {
       best = other;
       value = otherValue;

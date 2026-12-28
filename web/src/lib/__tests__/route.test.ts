@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { moved, readRoute } from '../route.ts';
+import { getNewAddress, readRoute } from '../route.ts';
 
 test('an address of version 0.1 leads to the screen that took over', () => {
   for (const [from, to] of [
@@ -14,7 +14,7 @@ test('an address of version 0.1 leads to the screen that took over', () => {
     ['setup-weather', 'you-weather'],
     ['you-photos/s1,s2', 'tryon-s1,s2'],
   ]) {
-    expect(moved(from), from).toBe(to);
+    expect(getNewAddress(from), from).toBe(to);
   }
   for (const h of [
     'today',
@@ -30,7 +30,7 @@ test('an address of version 0.1 leads to the screen that took over', () => {
     'constructor',
     '',
   ]) {
-    expect(moved(h), h).toBe(h);
+    expect(getNewAddress(h), h).toBe(h);
   }
 });
 

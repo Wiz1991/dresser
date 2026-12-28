@@ -2,13 +2,18 @@
 // First every picture of the product is found (gallery-addresses.ts), then image maths looks for one garment on plain ground (gallery-look.ts). Only when that finds none for certain is a model asked, if there is one.
 import sharp from 'sharp';
 import { z } from 'zod';
-import { lab } from '../../../domain/clothes/lab.ts';
+import { rgbToLab } from '../../../domain/clothes/lab.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import { quoted } from '../../ai/attachments.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
 import { hasAI } from '../../ai/language.ts';
-import type { Dresser } from '../../context.ts';
-import { type Lab, type Look, look, medianColour } from './analyse-picture.ts';
+import type { AppContext } from '../../context.ts';
+import {
+  analysePicture,
+  getMedianColour,
+  type Lab,
+  type PictureAnalysis,
+} from './analyse-picture.ts';
 
 export interface About {
   name?: string;
@@ -80,19 +85,19 @@ const lookAtAll = (pictures: Buffer[], about: About) =>
   Promise.all(pictures.map(picture => lookOrNothing(picture, about.type)));
 
 /** A picture that the shop does not give for this colour has to share its colour with the first one. */
-const sharesColour = (looks: Look[], sure: number) => (i: number) => {
+const sharesColour = (looks: PictureAnalysis[], sure: number) => (i: number) => {
   const { tint } = looks[i];
   return i < sure || !tint || looks[0].near(tint) > 0.12;
 };
 
-const firstAlone = (looks: Look[], sure: number) => {
+const firstAlone = (looks: PictureAnalysis[], sure: number) => {
   const isThisColour = sharesColour(looks, sure);
   return looks.findIndex((shown, i) => shown.alone && isThisColour(i));
 };
 
 /** `sure`: how many of the first pictures the shop itself gives for this colour. The others may show another one. */
-export async function pick(
-  dresser: Dresser,
+export async function choosePicture(
+  context: AppContext,
   pictures: Buffer[],
   about: About,
   sure = 1,
@@ -108,9 +113,9 @@ export async function pick(
     return guess;
   }
   try {
-    return choiceFrom(await sortByModel(dresser, pictures, about), pictures.length) ?? guess;
+    return choiceFrom(await sortByModel(context, pictures, about), pictures.length) ?? guess;
   } catch (error) {
-    dresser.log.info(
+    context.log.info(
       { err: String((error as Error)?.message ?? error).slice(0, 120) },
       'shop pictures were not sorted',
     );
@@ -119,12 +124,12 @@ export async function pick(
 }
 
 const lookOrNothing = (picture: Buffer, type?: GarmentType) =>
-  look(picture, type).catch(
-    (): Look => ({ alone: false, skin: 0, near: () => 0, why: 'unreadable' }),
+  analysePicture(picture, type).catch(
+    (): PictureAnalysis => ({ alone: false, skin: 0, near: () => 0, why: 'unreadable' }),
   );
 
 /** Nothing is certain: of the shop's own pictures for this colour the one with the least skin. The others may show anything. */
-function leastSkin(looks: Look[], sure: number): Choice {
+function leastSkin(looks: PictureAnalysis[], sure: number): Choice {
   const isThisColour = sharesColour(looks, sure);
   const [least] = looks
     .slice(0, sure)
@@ -144,7 +149,7 @@ function leastSkin(looks: Look[], sure: number): Choice {
 type Sorted = z.infer<typeof SortedPictures>;
 type SortedPicture = Sorted['pictures'][number];
 
-async function sortByModel(dresser: Dresser, pictures: Buffer[], about: About): Promise<Sorted> {
+async function sortByModel(context: AppContext, pictures: Buffer[], about: About): Promise<Sorted> {
   const images = await Promise.all(
     pictures.map(picture =>
       sharp(picture)
@@ -158,12 +163,12 @@ async function sortByModel(dresser: Dresser, pictures: Buffer[], about: About): 
   const garment = [about.name, about.colour && `colour: ${about.colour}`]
     .filter(Boolean)
     .join(', ');
-  return ask(dresser, {
+  return askAI(context, {
     what: 'gallery',
     system: INSTRUCTIONS,
     images,
     schema: SortedPictures,
-    text: `${pictures.length} pictures, numbered from 1 in this order. ${quoted('garment', garment || 'the garment in picture 1')}`,
+    text: `${pictures.length} pictures, numbered from 1 in this order. ${quoteUntrustedText('garment', garment || 'the garment in picture 1')}`,
   });
 }
 
@@ -188,7 +193,7 @@ function choiceFrom({ pictures, cloth }: Sorted, count: number): Choice | null {
   if (!best) {
     return null;
   }
-  const part = partOf(best);
+  const part = getPart(best);
   const back = ofGarment.find(
     ({ n, side, shows }) => n !== best.n && side === 'back' && shows !== 'detail',
   );
@@ -208,7 +213,7 @@ const garmentArea = ({ garment }: SortedPicture) =>
   garment ? (garment.right - garment.left) * (garment.bottom - garment.top) : 0;
 
 /** The place of the garment, unless the box is too small to be true. */
-function partOf({ garment }: SortedPicture): Part | undefined {
+function getPart({ garment }: SortedPicture): Part | undefined {
   if (!garment) {
     return undefined;
   }
@@ -221,7 +226,7 @@ function partOf({ garment }: SortedPicture): Part | undefined {
 }
 
 /** The garment with a little room around it, so the person's face is left out where that is possible. */
-export async function cropTo(picture: Buffer, part: Part, room = 0.05): Promise<Buffer> {
+export async function cropToGarment(picture: Buffer, part: Part, room = 0.05): Promise<Buffer> {
   const turned = await sharp(picture).rotate().toBuffer();
   const { width, height } = await sharp(turned).metadata();
   const left = Math.max(0, Math.round((part.x - part.w * room) * width));
@@ -237,7 +242,7 @@ export async function cropTo(picture: Buffer, part: Part, room = 0.05): Promise<
 }
 
 /** The colour of the cloth itself, from small patches where it is plain to see. */
-export async function clothAt(picture: Buffer, points: Point[]): Promise<Lab | null> {
+export async function measureClothColour(picture: Buffer, points: Point[]): Promise<Lab | null> {
   if (points.length < 2) {
     return null;
   }
@@ -250,7 +255,7 @@ export async function clothAt(picture: Buffer, points: Point[]): Promise<Lab | n
   const patches = points
     .map(point => patchColour(data, info.width, info.height, point))
     .filter(colour => colour !== null);
-  return patches.length ? medianColour(patches) : null;
+  return patches.length ? getMedianColour(patches) : null;
 }
 
 /** The mean colour around a point, or null when that is outside the picture. */
@@ -272,6 +277,6 @@ function patchColour(rgb: Buffer, width: number, height: number, point: Point): 
     }
   }
   return count
-    ? lab(Math.round(red / count), Math.round(green / count), Math.round(blue / count))
+    ? rgbToLab(Math.round(red / count), Math.round(green / count), Math.round(blue / count))
     : null;
 }

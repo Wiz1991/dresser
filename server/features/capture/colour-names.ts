@@ -1,7 +1,7 @@
 // What people call a colour of cloth.
 
-import { hexLab, type Lab } from '../../../domain/clothes/lab.ts';
-import { deltaE } from './colour-space.ts';
+import { hexToLab, type Lab } from '../../../domain/clothes/lab.ts';
+import { getColourDifference } from './colour-space.ts';
 
 // Words people use for clothes. Greys, whites and blacks are decided by rule below, the rest by the nearest of these.
 const NAMES: Record<string, string> = {
@@ -60,10 +60,10 @@ const NAMES: Record<string, string> = {
   lavender: '#a9a0d2',
   plum: '#6a2f55',
 };
-const ANCHORS = Object.entries(NAMES).map(([name, hex]) => ({ name, lab: hexLab(hex) }));
+const ANCHORS = Object.entries(NAMES).map(([name, hex]) => ({ name, lab: hexToLab(hex) }));
 
-export function colourName(colour: string | Lab): string {
-  const lab = typeof colour === 'string' ? hexLab(colour) : colour;
+export function getColourName(colour: string | Lab): string {
+  const lab = typeof colour === 'string' ? hexToLab(colour) : colour;
   return neutralName(lab) ?? nearestName(lab);
 }
 
@@ -110,7 +110,7 @@ function nearestName(lab: Lab) {
   let nearest = ANCHORS[0];
   let nearestDistance = Infinity;
   for (const anchor of ANCHORS) {
-    const distance = deltaE(lab, anchor.lab);
+    const distance = getColourDifference(lab, anchor.lab);
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = anchor;

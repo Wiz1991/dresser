@@ -72,11 +72,11 @@ const ownAnOutfit = (shirt: 'clean' | 'dirty') => {
       f: 4,
     }),
   ];
-  store.change(() => items.forEach(item => store.put('item', item)));
+  store.change(() => items.forEach(item => store.save('item', item)));
 };
 const planDate = (at: number, details: { id?: string; title?: string } = {}) => {
   const { store } = dresser.server;
-  store.change(() => store.put('plan', aPlan({ title: 'Dinner date', at, ...details })));
+  store.change(() => store.save('plan', aPlan({ title: 'Dinner date', at, ...details })));
 };
 const setWashDays = (washDays: number[]) => {
   const { store } = dresser.server;
@@ -90,7 +90,7 @@ describe('the last clean T-shirt', () => {
     const { store } = dresser.server;
     store.change(() =>
       statuses.forEach((status, index) =>
-        store.put('item', anItem({ id: `tee${index}`, type: 'tee', status })),
+        store.save('item', anItem({ id: `tee${index}`, type: 'tee', status })),
       ),
     );
   };
@@ -180,7 +180,7 @@ describe('a dirty shirt that is needed on Friday evening', () => {
   it('comes with the programme to select when the machine is on file', async () => {
     const by = await deadline();
     const { store } = dresser.server;
-    store.change(() => store.setKv('machine', MACHINE));
+    store.change(() => store.setValue('machine', MACHINE));
 
     await remindAt(by - 1.9 * HOUR);
 
@@ -291,7 +291,7 @@ describe('Komoda keeps quiet', () => {
   it('about laundry while somebody is away', async () => {
     const { store } = dresser.server;
     const trip = aTrip({ place: 'Oslo', from: december(22, 8), days: 4, state: 'away' });
-    store.change(() => store.put('trip', trip));
+    store.change(() => store.save('trip', trip));
 
     await remindAt(december(23, 9));
 
@@ -311,10 +311,10 @@ describe('a trip that nobody finished', () => {
       packed: [shirt.id],
     });
     store.change(() => {
-      store.put('item', shirt);
-      store.put('trip', trip);
+      store.save('item', shirt);
+      store.save('trip', trip);
       for (let i = 0; i < 14; i++) {
-        store.put('item', anItem({ type: 'hoodie', hex: '#222222', status: 'basket', wears: 1 }));
+        store.save('item', anItem({ type: 'hoodie', hex: '#222222', status: 'basket', wears: 1 }));
       }
     });
 
@@ -340,7 +340,7 @@ describe('wash days', () => {
     store.change(() => {
       for (let i = 0; i < 14; i++) {
         const type = i % 2 ? 'hoodie' : 'tee';
-        store.put('item', anItem({ type, hex: '#222222', status: 'basket', wears: 1 }));
+        store.save('item', anItem({ type, hex: '#222222', status: 'basket', wears: 1 }));
       }
     });
     setWashDays([WEDNESDAY, SATURDAY]);
@@ -429,7 +429,7 @@ describe('packing for a trip', () => {
       temp: 14,
       rain: false,
     });
-    store.change(() => store.put('trip', trip));
+    store.change(() => store.save('trip', trip));
   });
 
   it('is not mentioned in the morning of the day before', async () => {

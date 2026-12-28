@@ -1,16 +1,16 @@
 // What a shared text and a web address give away before anything is opened.
 
-import { cap } from '../../../../domain/clothes/names.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
 import type { Item } from '../../../../domain/types.ts';
-import { decodeAddress } from '../../../http/decode-url.ts';
-import { describe } from '../../wardrobe/garment-words.ts';
-import { typeOf } from '../../wardrobe/kind-words.ts';
-import { codeIn, tidyUrl } from '../product/product-address.ts';
-import { shopOf } from '../product/shops.ts';
-import { guessesIn } from './drafts.ts';
+import { decodeUrl } from '../../../http/decode-url.ts';
+import { parseGarmentWords } from '../../wardrobe/garment-words.ts';
+import { findType } from '../../wardrobe/kind-words.ts';
+import { getCodeFromUrl, removeTrackingParameters } from '../product/product-address.ts';
+import { getShopByUrl } from '../product/shops.ts';
+import { getGuessedFields } from './drafts.ts';
 
 /** Finds the web address in what a phone shares: "Look at this shirt https://…". */
-export function linkIn(text: string): string | null {
+export function findLink(text: string): string | null {
   const address = /https?:\/\/[^\s<>"']+/i.exec(text)?.[0].replace(/[).,;!?]+$/, '');
   const isBareAddress = /^(?:[\w-]+\.)+[a-z]{2,}\/\S*$/i;
   const link = address ?? (isBareAddress.test(text.trim()) ? 'https://' + text.trim() : null);
@@ -18,15 +18,15 @@ export function linkIn(text: string): string | null {
     return null;
   }
   try {
-    return tidyUrl(link);
+    return removeTrackingParameters(link);
   } catch {
     return null;
   }
 }
 
 /** The words in the path of a web address. */
-export const wordsInPath = (url: string) =>
-  decodeAddress(new URL(url).pathname)
+export const getPathWords = (url: string) =>
+  decodeUrl(new URL(url).pathname)
     .split('/')
     .map(part =>
       part
@@ -37,14 +37,14 @@ export const wordsInPath = (url: string) =>
     );
 
 /** What a web address says by itself: the shop, the code, and often the name. */
-export function factsInAddress(url: string): Partial<Item> {
-  const shop = shopOf(new URL(url).hostname);
-  const code = codeIn(url);
-  const words = wordsInPath(url)
-    .filter(part => typeOf(part))
+export function getFactsFromUrl(url: string): Partial<Item> {
+  const shop = getShopByUrl(new URL(url).hostname);
+  const code = getCodeFromUrl(url);
+  const words = getPathWords(url)
+    .filter(part => findType(part))
     .sort((a, b) => b.length - a.length)[0];
-  const name = words && words.length < 90 ? cap(words) : undefined;
-  const described = name ? describe(name) : {};
+  const name = words && words.length < 90 ? capitalise(words) : undefined;
+  const described = name ? parseGarmentWords(name) : {};
   return {
     ...described,
     ...(name && { name }),
@@ -53,7 +53,7 @@ export function factsInAddress(url: string): Partial<Item> {
     ...(shop.own && { brand: shop.name }),
     ...(code && { code }),
     src: {
-      ...guessesIn({ ...described, name }),
+      ...getGuessedFields({ ...described, name }),
       ...(shop.own && { brand: 'shop' }),
       ...(code && { code: 'shop' }),
     },

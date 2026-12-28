@@ -2,7 +2,7 @@
 import { type AddressInfo, connect } from 'node:net';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneTime } from '../../../server/features/session/auth.ts';
+import { createOneTimeToken } from '../../../server/features/session/auth.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
@@ -264,29 +264,29 @@ describe('another website', () => {
 /* ---------- cookies ---------- */
 describe('the cookies', () => {
   const signIn = async (headers: Record<string, string> = {}) => {
-    const token = await oneTime(dresser.server.auth, OWNER_EMAIL);
+    const token = await createOneTimeToken(dresser.server.auth, OWNER_EMAIL);
     const url = `/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`;
     return stranger.get(url, { headers });
   };
   const pairTablet = async (headers: Record<string, string> = {}) =>
     tryCode(await newCode(), { headers });
-  const cookieOf = (reply: Reply) => String(reply.headers['set-cookie']);
+  const getCookie = (reply: Reply) => String(reply.headers['set-cookie']);
 
   it('of a person stays out of scripts and other sites', async () => {
     const answer = await signIn();
 
-    expect(cookieOf(answer)).toMatch(/HttpOnly/i);
-    expect(cookieOf(answer)).toMatch(/SameSite=Lax/i);
-    expect(cookieOf(answer)).not.toMatch(/Secure/i);
+    expect(getCookie(answer)).toMatch(/HttpOnly/i);
+    expect(getCookie(answer)).toMatch(/SameSite=Lax/i);
+    expect(getCookie(answer)).not.toMatch(/Secure/i);
     expect(answer.headers['strict-transport-security']).toBeUndefined();
   });
 
   it('of a tablet stays out of scripts and other sites', async () => {
     const answer = await pairTablet();
 
-    expect(cookieOf(answer)).toMatch(/HttpOnly/);
-    expect(cookieOf(answer)).toMatch(/SameSite=Strict/);
-    expect(cookieOf(answer)).not.toMatch(/Secure/);
+    expect(getCookie(answer)).toMatch(/HttpOnly/);
+    expect(getCookie(answer)).toMatch(/SameSite=Strict/);
+    expect(getCookie(answer)).not.toMatch(/Secure/);
   });
 
   it.each([
@@ -298,9 +298,9 @@ describe('the cookies', () => {
     await restartBehindProxy();
     const fromTrustedProxy = await enter({ 'x-forwarded-proto': 'https' });
 
-    expect(cookieOf(fromHttpsPage)).toMatch(/Secure/);
-    expect(cookieOf(fromUnknownProxy)).not.toMatch(/Secure/);
-    expect(cookieOf(fromTrustedProxy)).toMatch(/Secure/);
+    expect(getCookie(fromHttpsPage)).toMatch(/Secure/);
+    expect(getCookie(fromUnknownProxy)).not.toMatch(/Secure/);
+    expect(getCookie(fromTrustedProxy)).toMatch(/Secure/);
     expect(fromTrustedProxy.headers['strict-transport-security']).toContain('max-age');
   });
 });
@@ -392,8 +392,8 @@ describe('a tablet', () => {
       body: { height: 183.4, chest: 97 },
     });
     store.change(() =>
-      store.put('item', {
-        ...store.need('item', 's7'),
+      store.save('item', {
+        ...store.getOrFail('item', 's7'),
         price: 79.5,
         store: 'Secret Shop',
         url: 'https://secret.example/x',
@@ -440,7 +440,7 @@ describe('a tablet', () => {
   );
 
   it('is out when the owner removes it', async () => {
-    const [paired] = dresser.server.store.all('tablet');
+    const [paired] = dresser.server.store.getAll('tablet');
 
     await owner.delete('/api/tablets/' + paired.id);
 

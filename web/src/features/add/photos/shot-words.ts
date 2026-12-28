@@ -1,10 +1,10 @@
 // The four photos of a garment: what they are called, how to take them, and what a check says in a few words.
 import type { CheckResult } from '../../../../../domain/types.ts';
-import { dropFullStop } from '../../../lib/drop-full-stop.ts';
+import { removeFullStop } from '../../../lib/drop-full-stop.ts';
 import { findAdvice } from '../../../lib/photo/check.ts';
 import {
-  kindOf,
-  numberOf,
+  getShotKind,
+  getShotNumber,
   type QueuedPhoto,
   type ShotKind,
   type ShotSlot,
@@ -19,8 +19,8 @@ export const SHOT_WORDS: Record<ShotKind, { name: string; tip: string }> = {
 
 /** "Label", and then "Label 2". */
 export function nameShot(slot: ShotSlot) {
-  const number = numberOf(slot);
-  return SHOT_WORDS[kindOf(slot)].name + (number > 1 ? ` ${number}` : '');
+  const number = getShotNumber(slot);
+  return SHOT_WORDS[getShotKind(slot)].name + (number > 1 ? ` ${number}` : '');
 }
 
 type Advice = Pick<CheckResult, 'id' | 'state' | 'label'>;
@@ -65,7 +65,7 @@ export const describeAdvice = (advice?: Advice) => (advice ? DESCRIPTIONS[advice
 /** One line for one picture. Empty when it is good. */
 export const describePhoto = (photo: QueuedPhoto) =>
   photo.state === 'failed'
-    ? dropFullStop(photo.error ?? 'Photo could not be opened')
+    ? removeFullStop(photo.error ?? 'Photo could not be opened')
     : describeAdvice(findAdvice(photo.check));
 
 /** Waits for the person: the check found something, or it could not be opened or sent. */

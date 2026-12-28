@@ -3,36 +3,36 @@
 
 import sharp from 'sharp';
 import type { z } from 'zod';
-import { type Lab, lab } from '../../../domain/clothes/lab.ts';
-import { kindOf } from '../../../domain/clothes/names.ts';
+import { type Lab, rgbToLab } from '../../../domain/clothes/lab.ts';
+import { getKindName } from '../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
+import { askAI } from '../../ai/ask.ts';
 import { hasAI } from '../../ai/language.ts';
-import { type Book, hasPictures, make, productModel } from '../../ai/picture-models.ts';
-import type { Dresser } from '../../context.ts';
-import { clothDeltaE, rgb } from '../capture/colour-space.ts';
-import { rgbaOf } from '../capture/pixels.ts';
+import { type Book, createPicture, getProductModel, hasPictures } from '../../ai/picture-models.ts';
+import type { AppContext } from '../../context.ts';
+import { getClothColourDifference, labToRgb } from '../capture/colour-space.ts';
+import { readRgba } from '../capture/pixels.ts';
 import type { Check, Verdict } from './check.ts';
-import { ground } from './ground.ts';
+import { getBackgroundColour } from './ground.ts';
 import {
+  buildJudgePrompt,
+  buildLiftPrompt,
+  buildPartsPrompt,
   Judgement,
-  judgePrompt,
   type LiftedItem,
-  liftPrompt,
   PartsAnswer,
-  partsPrompt,
 } from './lift.prompt.ts';
-import { plainText } from './plain-text.ts';
-import { withSoftShadow } from './soft-shadow.ts';
-import { tile } from './tile.ts';
+import { toPlainText } from './plain-text.ts';
+import { addSoftShadow } from './soft-shadow.ts';
+import { createTile } from './tile.ts';
 
 // The colour of the cloth in a finished picture, and moving it to the colour in the shop.
 
 const FEWEST_PATCHES = 6;
 
 /** Measured the same way as on the shop's picture: small patches, the middle one of many. Null when too little cloth is seen. */
-async function clothOf(picture: Buffer): Promise<Lab | null> {
-  const { data, width, height } = await rgbaOf(sharp(picture).toColourspace('srgb'));
+async function getCloth(picture: Buffer): Promise<Lab | null> {
+  const { data, width, height } = await readRgba(sharp(picture).toColourspace('srgb'));
   const reach = Math.round(width * 0.015);
   const patches: Lab[] = [];
   for (let y = reach; y < height - reach; y += reach * 3) {
@@ -46,11 +46,11 @@ async function clothOf(picture: Buffer): Promise<Lab | null> {
   if (patches.length < FEWEST_PATCHES) {
     return null;
   }
-  const middleOf = (channel: number) => {
+  const getMiddle = (channel: number) => {
     const values = patches.map(patch => patch[channel]).sort((a, b) => a - b);
     return values[values.length >> 1];
   };
-  return [middleOf(0), middleOf(1), middleOf(2)];
+  return [getMiddle(0), getMiddle(1), getMiddle(2)];
 }
 
 /** The mean colour around a pixel. Null when a part of it is no cloth. */
@@ -71,16 +71,16 @@ function patchColour(rgba: Buffer, width: number, x: number, y: number, reach: n
       count++;
     }
   }
-  return lab(Math.round(red / count), Math.round(green / count), Math.round(blue / count));
+  return rgbToLab(Math.round(red / count), Math.round(green / count), Math.round(blue / count));
 }
 
 /** Moves the whole picture by an even step in colour, which takes out the usual warm or cool cast. */
 async function shiftColour(picture: Buffer, [byL, byA, byB]: Lab): Promise<Buffer> {
-  const { data, width, height } = await rgbaOf(sharp(picture));
+  const { data, width, height } = await readRgba(sharp(picture));
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3]) {
-      const [L, a, b] = lab(data[i], data[i + 1], data[i + 2]);
-      const moved = rgb([Math.max(0, Math.min(100, L + byL)), a + byA, b + byB]);
+      const [L, a, b] = rgbToLab(data[i], data[i + 1], data[i + 2]);
+      const moved = labToRgb([Math.max(0, Math.min(100, L + byL)), a + byA, b + byB]);
       data[i] = moved[0];
       data[i + 1] = moved[1];
       data[i + 2] = moved[2];
@@ -129,8 +129,8 @@ interface Try {
 }
 
 /** One picture of the garment alone, or null when no try came close enough. */
-export async function lift(
-  r: Dresser,
+export async function liftGarment(
+  context: AppContext,
   item: LiftedItem,
   shots: Buffer[],
   { book, key, tint, tell }: LiftOptions,
@@ -138,36 +138,41 @@ export async function lift(
   if (!hasPictures() || !shots.length) {
     return null;
   }
-  const model = productModel();
+  const model = getProductModel();
   const pictures = await Promise.all(
     shots.slice(0, MOST_PICTURES).map((shot, i) => asJpeg(shot, i ? 1024 : 1536)),
   );
-  const name = plainText(item.name ?? kindOf(item as Item), 60);
+  const name = toPlainText(item.name ?? getKindName(item as Item), 60);
   const canJudge = hasAI();
-  const parts = canJudge ? await listParts(r, name, pictures) : [];
+  const parts = canJudge ? await listParts(context, name, pictures) : [];
   const subject: Subject = { item, name, pictures, parts, canJudge };
   let best: Try | null = null;
   let wrong: string[] = [];
   for (let round = 0; round < MOST_TRIES; round++) {
     tell?.(round ? 'Extracting the clothing again' : 'Extracting the clothing');
-    const drawn = await make(
-      r,
+    const drawn = await createPicture(
+      context,
       model,
       {
         what: 'flatlay',
-        prompt: liftPrompt(item, { views: pictures.length - 1, parts, wrong }),
+        prompt: buildLiftPrompt(item, { views: pictures.length - 1, parts, wrong }),
         images: pictures,
         ratio: 5 / 6,
       },
       book,
       `${key}:${round}:`,
     );
-    const made = await checkTry(r, subject, await tile(await r.media.read(drawn)), tint);
+    const made = await checkTry(
+      context,
+      subject,
+      await createTile(await context.media.read(drawn)),
+      tint,
+    );
     // when nobody could judge this one, what was wrong before still stands
     wrong = made.wrong ?? wrong;
     const { score, checks } = made.verdict;
     const failed = checks.filter(check => !check.ok).map(check => check.name);
-    r.log.info({ model: model.id, score, failed }, 'extracted garment checked');
+    context.log.info({ model: model.id, score, failed }, 'extracted garment checked');
     if (!best || score > best.verdict.score) {
       best = made;
     }
@@ -178,7 +183,7 @@ export async function lift(
   if (!best || best.verdict.score < SAME_GARMENT) {
     return null;
   }
-  const { id } = await r.media.save(await withSoftShadow(best.image), 'flat');
+  const { id } = await context.media.save(await addSoftShadow(best.image), 'flat');
   return { media: id, model: model.id, score: best.verdict.score, checks: best.verdict.checks };
 }
 
@@ -190,13 +195,13 @@ const asJpeg = (picture: Buffer, longest: number) =>
     .jpeg({ quality: 93 })
     .toBuffer();
 
-async function listParts(r: Dresser, name: string, pictures: Buffer[]): Promise<string[]> {
+async function listParts(context: AppContext, name: string, pictures: Buffer[]): Promise<string[]> {
   try {
-    const { parts } = await ask(r, {
+    const { parts } = await askAI(context, {
       what: 'judge',
       images: pictures,
       schema: PartsAnswer,
-      text: partsPrompt(name),
+      text: buildPartsPrompt(name),
     });
     return parts.map(part => part.replace(/[^\p{L}\p{N} .,'"()°%/-]/gu, '').trim()).filter(Boolean);
   } catch {
@@ -205,13 +210,13 @@ async function listParts(r: Dresser, name: string, pictures: Buffer[]): Promise<
 }
 
 async function checkTry(
-  r: Dresser,
+  context: AppContext,
   subject: Subject,
   drawn: Buffer,
   tint: Lab | null | undefined,
 ): Promise<Try> {
   const { image, finding } = await matchTint(drawn, tint);
-  const judged = subject.canJudge ? await judge(r, subject, image) : null;
+  const judged = subject.canJudge ? await judge(context, subject, image) : null;
   const findings = [...(finding ? [finding] : []), ...(judged ? judgedFindings(judged) : [])];
   let score = 1;
   for (const { check, most } of findings) {
@@ -231,11 +236,11 @@ async function matchTint(
   image: Buffer,
   tint: Lab | null | undefined,
 ): Promise<{ image: Buffer; finding?: Finding }> {
-  const cloth = tint && (await clothOf(image));
+  const cloth = tint && (await getCloth(image));
   if (!tint || !cloth) {
     return { image };
   }
-  const distance = clothDeltaE(tint, cloth);
+  const distance = getClothColourDifference(tint, cloth);
   if (distance > MOST_CAST) {
     const note = 'The colour is not the one in the shop.';
     return { image, finding: { check: { name: 'Colour', ok: false, note }, most: 0.3 } };
@@ -253,20 +258,20 @@ async function matchTint(
 
 /** Null when it cannot be asked: the measured checks still count. */
 async function judge(
-  r: Dresser,
+  context: AppContext,
   { item, name, pictures, parts }: Subject,
   image: Buffer,
 ): Promise<Judged | null> {
   try {
     const onPlainGround = await sharp(image)
-      .flatten({ background: ground(item.hex ?? '#808080') })
+      .flatten({ background: getBackgroundColour(item.hex ?? '#808080') })
       .jpeg({ quality: 92 })
       .toBuffer();
-    return await ask(r, {
+    return await askAI(context, {
       what: 'judge',
       images: [...pictures, onPlainGround],
       schema: Judgement,
-      text: judgePrompt(name, pictures.length, parts),
+      text: buildJudgePrompt(name, pictures.length, parts),
     });
   } catch {
     return null;

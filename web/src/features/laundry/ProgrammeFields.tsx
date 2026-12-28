@@ -1,7 +1,7 @@
 // The fields of the form for one programme. What could not be read for certain is marked "Check".
 
 import type { ReactNode } from 'react';
-import { degrees } from '../../../../domain/laundry/wash-words.ts';
+import { formatTemperature } from '../../../../domain/laundry/wash-words.ts';
 import type { Action, Dryness, Fabric, Machine, Programme } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Field } from '../../components/ui/field.tsx';
@@ -149,7 +149,7 @@ export const TemperaturesField = ({ draft, change }: FieldProps) => (
         isOn={draft.temps.includes(temperature)}
         onClick={() => change({ temps: toggleIn(draft.temps, temperature) })}
       >
-        {degrees(temperature)}
+        {formatTemperature(temperature)}
       </Chip>
     ))}
   </ChipGroup>

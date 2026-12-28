@@ -1,13 +1,13 @@
 // Asking Channel3, a product search service, about a page that the shop does not let this server read. It gets the address of the product and nothing else. Only with a key on the server.
 import { z } from 'zod';
-import type { Dresser } from '../../../context.ts';
-import { colourIn, hexOf } from '../../wardrobe/colour-words.ts';
-import { tidySize } from '../../wardrobe/size-words.ts';
-import { tidyColour, tidyName } from './names.ts';
-import { fibresInText } from './page-text.ts';
-import { codeIn } from './product-address.ts';
+import type { AppContext } from '../../../context.ts';
+import { findColour, getColourHex } from '../../wardrobe/colour-words.ts';
+import { cleanSize } from '../../wardrobe/size-words.ts';
+import { cleanColourName, cleanProductName } from './names.ts';
+import { findFibres } from './page-text.ts';
+import { getCodeFromUrl } from './product-address.ts';
 import type { Product, Size } from './product-types.ts';
-import { shopOf } from './shops.ts';
+import { getShopByUrl } from './shops.ts';
 
 /** When this calendar month began, or one `add` months away. */
 const month = (add = 0) => {
@@ -69,20 +69,22 @@ interface Lookups {
   count: number;
 }
 const mostLookups = () => {
-  const wanted = Number(process.env.CHANNEL3_MONTHLY_LOOKUPS || FREE_LOOKUPS);
-  return Number.isFinite(wanted) && wanted >= 0 ? wanted : FREE_LOOKUPS;
+  const requested = Number(process.env.CHANNEL3_MONTHLY_LOOKUPS || FREE_LOOKUPS);
+  return Number.isFinite(requested) && requested >= 0 ? requested : FREE_LOOKUPS;
 };
 /** Counts one more, for everybody on this server together. False when this month has had its share. */
-function mayLookUp({ people, store, log }: Dresser): boolean {
+function mayLookUp({ people, store, log }: AppContext): boolean {
   const now = month();
-  const everybodys = people.stored<Lookups>(COUNT).filter(lookups => lookups.month === now);
+  const everybodys = people
+    .getStoredValues<Lookups>(COUNT)
+    .filter(lookups => lookups.month === now);
   if (everybodys.reduce((sum, { count }) => sum + count, 0) >= mostLookups()) {
     log.warn({ limit: mostLookups() }, 'CHANNEL3_MONTHLY_LOOKUPS is used up');
     return false;
   }
-  const mine = store.kv<Lookups>(COUNT);
+  const mine = store.getValue<Lookups>(COUNT);
   const count = mine?.month === now ? mine.count : 0;
-  store.setKv(COUNT, { month: now, count: count + 1 } satisfies Lookups);
+  store.setValue(COUNT, { month: now, count: count + 1 } satisfies Lookups);
   return true;
 }
 
@@ -94,9 +96,9 @@ const FOR_THE_OWNER: Record<number, string> = {
 
 /* ---------- the question ---------- */
 /** Null without a key, over the limit, or when nothing is known about this address. */
-export async function lookUpProduct(dresser: Dresser, url: string): Promise<Product | null> {
+export async function lookUpProduct(context: AppContext, url: string): Promise<Product | null> {
   const key = keyOnServer();
-  if (!key || !mayLookUp(dresser)) {
+  if (!key || !mayLookUp(context)) {
     return null;
   }
   try {
@@ -114,7 +116,7 @@ export async function lookUpProduct(dresser: Dresser, url: string): Promise<Prod
     if (!response.ok) {
       await response.body?.cancel();
       const forTheOwner = FOR_THE_OWNER[response.status];
-      dresser.log[forTheOwner ? 'warn' : 'info'](
+      context.log[forTheOwner ? 'warn' : 'info'](
         { status: response.status, shop: new URL(url).hostname },
         forTheOwner ?? 'Channel3 has no such product',
       );
@@ -123,7 +125,7 @@ export async function lookUpProduct(dresser: Dresser, url: string): Promise<Prod
     const answer = z.object({ product: Found }).safeParse(await response.json());
     return answer.success ? productFrom(answer.data.product, url) : null;
   } catch (error) {
-    dresser.log.info({ err: String(error).slice(0, 120) }, 'Channel3 did not answer');
+    context.log.info({ err: String(error).slice(0, 120) }, 'Channel3 did not answer');
     return null;
   }
 }
@@ -135,30 +137,30 @@ const isColour = optionNamed(/colou?r|kolor|farbe|couleur|colore|kleur/i);
 
 const inStock = (stock: z.infer<typeof Stock>) => (stock ? stock === 'InStock' : undefined);
 
-const sizesOf = ({ variants }: Found): Size[] =>
+const getSizes = ({ variants }: Found): Size[] =>
   (variants?.options.find(isSize)?.values ?? [])
     .filter(({ exists }) => exists !== false)
-    .map(({ label, available }) => ({ size: tidySize(label), inStock: inStock(available) }));
+    .map(({ label, available }) => ({ size: cleanSize(label), inStock: inStock(available) }));
 
 /** The one that is chosen, or the last part of "Bluza Regular Fit - Czarny" when that is a colour. */
-function colourOf({ title, variants }: Found): string | undefined {
+function getColour({ title, variants }: Found): string | undefined {
   const chosen = variants?.selected.find(isColour)?.label;
   if (chosen) {
-    return tidyColour(chosen);
+    return cleanColourName(chosen);
   }
   const lastPart = title.split(/\s[-–—]\s/).at(-1)!;
-  const isColourName = lastPart !== title && (hexOf(lastPart) || colourIn(lastPart));
-  return isColourName ? tidyColour(lastPart) : undefined;
+  const isColourName = lastPart !== title && (getColourHex(lastPart) || findColour(lastPart));
+  return isColourName ? cleanColourName(lastPart) : undefined;
 }
 
 /** The offer of this very shop. Others may sell it for another price. */
-const offerOf = ({ offers }: Found, host: string) =>
+const getOffer = ({ offers }: Found, host: string) =>
   offers.find(({ domain }) => host === domain || host.endsWith(`.${domain}`));
 
 function productFrom(found: Found, url: string): Product | null {
   const host = new URL(url).hostname;
-  const shop = shopOf(host);
-  const offer = offerOf(found, host);
+  const shop = getShopByUrl(host);
+  const offer = getOffer(found, host);
   if (!offer) {
     return null;
   }
@@ -166,21 +168,21 @@ function productFrom(found: Found, url: string): Product | null {
   const named = found.brands[0]?.name;
   // a shop with many brands is no brand
   const brand = named && (shop.own || named !== shop.name) ? named : undefined;
-  const colour = colourOf(found);
+  const colour = getColour(found);
   const isPlain = ({ shot_type }: Found['images'][number]) => PLAIN_VIEWS.includes(shot_type ?? '');
   const images = [...found.images.filter(isPlain), ...found.images.filter(x => !isPlain(x))];
   const was = price?.compare_at_price;
   return {
-    name: tidyName(found.title.replace(/^[\s–—-]+/, ''), brand, shop.name, colour),
+    name: cleanProductName(found.title.replace(/^[\s–—-]+/, ''), brand, shop.name, colour),
     brand: brand ?? (shop.own ? shop.name : undefined),
     colour,
     ...(price && { price: price.price, currency: price.currency.toUpperCase() }),
     ...(price && was && was > price.price && { was }),
-    sizes: sizesOf(found),
+    sizes: getSizes(found),
     inStock: inStock(offer.availability),
-    comp: fibresInText((found.materials ?? []).join(', ')),
+    comp: findFibres((found.materials ?? []).join(', ')),
     images: images.map(image => image.url),
-    code: codeIn(url),
+    code: getCodeFromUrl(url),
     url,
     shop: shop.name,
     how: 'lookup',

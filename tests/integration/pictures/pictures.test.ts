@@ -4,15 +4,15 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { FlatLay, Item, PictureCall, State, TryOn } from '../../../domain/types.ts';
-import type { Dresser } from '../../../server/context.ts';
+import type { AppContext } from '../../../server/context.ts';
 import { drawIfNeeded } from '../../../server/features/capture/order-product-picture.ts';
-import { tidyPictures } from '../../../server/features/pictures/pictures.routes.ts';
+import { deleteUnusedOrders } from '../../../server/features/pictures/pictures.routes.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, type Look, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, type Odd, startFakePictures } from '../../fakes/pictures.ts';
 import { signIn } from '../../fixtures/session.ts';
 
-let r: Dresser;
+let r: AppContext;
 let dir: string;
 let cookie = '';
 let f: FakePictures;
@@ -29,10 +29,10 @@ const VARS = [
   'ANTHROPIC_API_KEY',
 ];
 const start = async (db: string) => {
-  const { build } = await import('../../../server/app.ts');
-  const { core } = await import('../../../server/features/wardrobe/wardrobe.routes.ts');
-  const { images } = await import('../../../server/features/pictures/pictures.routes.ts');
-  r = await build({ db, dir, quiet: true, modules: [core, images] });
+  const { buildApp } = await import('../../../server/app.ts');
+  const { wardrobeRoutes } = await import('../../../server/features/wardrobe/wardrobe.routes.ts');
+  const { pictureRoutes } = await import('../../../server/features/pictures/pictures.routes.ts');
+  r = await buildApp({ db, dir, quiet: true, modules: [wardrobeRoutes, pictureRoutes] });
 };
 const call = async (method: any, url: string, body?: unknown, c = cookie) => {
   const x = await r.app.inject({
@@ -52,8 +52,8 @@ const call = async (method: any, url: string, body?: unknown, c = cookie) => {
 const state = async () => (await call('GET', '/api/state')).body as State;
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'dresser-'));
-  for (const v of VARS) {
-    delete process.env[v];
+  for (const value of VARS) {
+    delete process.env[value];
   }
   f = await startFakePictures();
   Object.assign(process.env, f.env);
@@ -67,8 +67,8 @@ afterEach(async () => {
   await f.close();
   await claude?.close();
   claude = undefined;
-  for (const v of VARS) {
-    delete process.env[v];
+  for (const value of VARS) {
+    delete process.env[value];
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -76,7 +76,7 @@ const add = async (type: Item['type'], look: Look = {}, more: Partial<Item> = {}
   const cut = await r.media.save(await shirt({ noise: 6, shade: 0.08, ...look }), 'cut');
   const front = await r.media.save(await shirt({ ground: '#b9b2a4', ...look }), 'photo');
   const it = {
-    id: r.store.all('item').length + type,
+    id: r.store.getAll('item').length + type,
     type,
     name: type,
     brand: '',
@@ -96,7 +96,7 @@ const add = async (type: Item['type'], look: Look = {}, more: Partial<Item> = {}
     updated: 1,
     ...more,
   } as Item;
-  r.store.change(() => r.store.put('item', it));
+  r.store.change(() => r.store.save('item', it));
   return it;
 };
 const upload = (
@@ -106,11 +106,13 @@ const upload = (
   url = '/api/body/photos',
 ) => {
   const b = '----x';
-  const part = (n: string, v: string) =>
-    `--${b}\r\ncontent-disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`;
+  const part = (n: string, value: string) =>
+    `--${b}\r\ncontent-disposition: form-data; name="${n}"\r\n\r\n${value}\r\n`;
   const payload = Buffer.concat([
     Buffer.from(
-      [part('kind', kind), ...Object.entries(extra).map(([k, v]) => part(k, v))].join('') +
+      [part('kind', kind), ...Object.entries(extra).map(([key, value]) => part(key, value))].join(
+        '',
+      ) +
         `--${b}\r\ncontent-disposition: form-data; name="file"; filename="a.jpg"\r\ncontent-type: image/jpeg\r\n\r\n`,
     ),
     buf,
@@ -134,13 +136,13 @@ const me = async () => {
 const flat = async (it: Item) => {
   const x = await call('POST', `/api/items/${it.id}/flatlay`);
   expect(x.status, JSON.stringify(x.body)).toBe(200);
-  await r.jobs.idle();
-  return r.store.all('flatlay').find(l => l.itemId === it.id) as FlatLay;
+  await r.jobs.waitUntilIdle();
+  return r.store.getAll('flatlay').find(flatLay => flatLay.itemId === it.id) as FlatLay;
 };
 const wear = async (ids: string[]) => {
   const x = await call('POST', '/api/tryon', { ids });
   expect(x.status, JSON.stringify(x.body)).toBe(200);
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
   return r.store.get('tryon', x.body.data.id) as TryOn;
 };
 const queued = () =>
@@ -180,8 +182,8 @@ test('a faithful product picture is shown at once, and the photo stays and can c
   });
   const picture = await sharp(await r.media.read(made.media)).metadata();
   expect([picture.width, picture.height, picture.hasAlpha]).toEqual([1000, 1200, true]);
-  const kept = await call('POST', `/api/flatlays/${flatLay.id}/choose`, { media: null });
-  expect(kept.body.data.photos).toEqual({ ...tee.photos, shown: 'front' });
+  const stored = await call('POST', `/api/flatlays/${flatLay.id}/choose`, { media: null });
+  expect(stored.body.data.photos).toEqual({ ...tee.photos, shown: 'front' });
 });
 test('one picture is ordered, and the photo goes along in the request itself', async () => {
   await flat(await add('tee'));
@@ -203,7 +205,7 @@ test('a doubtful picture is only offered, and choosing it can be undone', async 
   expect((await choose('mother')).status).toBe(404);
   const chosen = await choose(candidates[0].media);
   expect(chosen.body.data.photos).toMatchObject({ flat: candidates[0].media, shown: 'flat' });
-  expect(r.store.all('flatlay')).toHaveLength(0);
+  expect(r.store.getAll('flatlay')).toHaveLength(0);
   await call('POST', '/api/undo/' + chosen.body.undo);
   expect(r.store.get('item', tee.id)!.photos).toEqual(tee.photos);
 });
@@ -222,7 +224,7 @@ test('close-up and back go along with the photo', async () => {
   const tee = await add('tee');
   const { cut, front } = tee.photos;
   r.store.change(() =>
-    r.store.put('item', { ...tee, photos: { ...tee.photos, texture: cut, back: front } }),
+    r.store.save('item', { ...tee, photos: { ...tee.photos, texture: cut, back: front } }),
   );
 
   await flat(tee);
@@ -260,11 +262,11 @@ test('when the better one has to wait, the first pictures are not judged or orde
   const tee = await add('tee');
 
   await call('POST', `/api/items/${tee.id}/flatlay`);
-  await expect.poll(() => r.store.all('flatlay')[0].step, { timeout: 30000 }).toMatch(/^Busy/);
+  await expect.poll(() => r.store.getAll('flatlay')[0].step, { timeout: 30000 }).toMatch(/^Busy/);
   queued();
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
-  const [flatLay] = r.store.all('flatlay');
+  const [flatLay] = r.store.getAll('flatlay');
   expect(flatLay).toMatchObject({ state: 'ready', candidates: [{ score: 1 }] });
   expect(looks).toBe(2);
   expect(f.orders).toHaveLength(2);
@@ -285,21 +287,21 @@ test('a better one that was paid for and lost is not ordered again', async () =>
 test('a garment with a shop picture is never redrawn', async () => {
   const tee = await add('tee');
   const shop = tee.photos.front;
-  r.store.change(() => r.store.put('item', { ...tee, photos: { ...tee.photos, shop } }));
+  r.store.change(() => r.store.save('item', { ...tee, photos: { ...tee.photos, shop } }));
 
   const asked = await call('POST', `/api/items/${tee.id}/flatlay`);
   r.jobs.add('flatlay', { itemId: tee.id }); // as when it is asked for by another part of the app
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   expect(asked.status).toBe(409);
   expect(f.orders).toHaveLength(0);
-  expect(r.store.all('flatlay')).toHaveLength(0);
+  expect(r.store.getAll('flatlay')).toHaveLength(0);
 });
 test('a garment the shop only shows on a model can still be drawn from your photo', async () => {
   const tee = await add('tee');
   const shop = tee.photos.front;
   const photos = { ...tee.photos, shop, worn: 'done' as const };
-  r.store.change(() => r.store.put('item', { ...tee, photos }));
+  r.store.change(() => r.store.save('item', { ...tee, photos }));
 
   expect((await flat(tee)).state).toBe('ready');
 });
@@ -307,10 +309,10 @@ test('no product picture is ordered by itself until that is switched on', async 
   const tee = await add('tee');
 
   drawIfNeeded(r, tee);
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(0);
-  expect(r.store.all('flatlay')).toHaveLength(0);
+  expect(r.store.getAll('flatlay')).toHaveLength(0);
 });
 test('once switched on, a new garment gets its product picture by itself', async () => {
   await judgedAs(SAME);
@@ -318,7 +320,7 @@ test('once switched on, a new garment gets its product picture by itself', async
   r.store.change(() => r.store.setSettings({ flatAuto: true }));
 
   drawIfNeeded(r, tee);
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(1);
   expect(r.store.get('item', tee.id)!.photos.shown).toBe('flat');
@@ -375,9 +377,9 @@ test('a refused second try does not lose the first pictures', async () => {
 test('pictures of a different garment are never offered or kept', async () => {
   await judgedAs({ ...NO_POCKET, differences: [] });
 
-  const l = await flat(await add('tee'));
+  const flatLay = await flat(await add('tee'));
 
-  expect(l).toMatchObject({ state: 'failed', candidates: [] });
+  expect(flatLay).toMatchObject({ state: 'failed', candidates: [] });
   expect(
     r.store.db.$client.prepare("select count(*) n from media where kind='flat'").get(),
   ).toEqual({ n: 0 });
@@ -387,24 +389,24 @@ test('a picture that is ready is not ordered again after a restart', async () =>
 
   // the server stopped before the queue knew
   r.store.db.$client.prepare("update jobs set state='queued', tries=1, run_at=1").run();
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(1);
-  expect(r.store.all('flatlay')).toEqual([flatLay]);
+  expect(r.store.getAll('flatlay')).toEqual([flatLay]);
 });
 test('an order that broke off half way is not sent twice', async () => {
   f.odd.push('cut');
-  const l = await flat(await add('tee'));
-  expect(l.state).toBe('failed');
-  expect(l.error).toMatch(/not ordered again/);
-  expect(l.error).not.toMatch(/openrouter|pay/i);
+  const flatLay = await flat(await add('tee'));
+  expect(flatLay.state).toBe('failed');
+  expect(flatLay.error).toMatch(/not ordered again/);
+  expect(flatLay.error).not.toMatch(/openrouter|pay/i);
   expect(f.orders).toHaveLength(1);
 });
 test('an order from before 0.9.0 that still waits is given up, and not paid for again', async () => {
   const it = await add('tee');
   const call = { key: 'flat0', model: 'fal:some/model', at: Date.now(), id: 'fal-9' };
   r.store.change(() =>
-    r.store.put('flatlay', {
+    r.store.save('flatlay', {
       id: 'f1',
       itemId: it.id,
       state: 'working',
@@ -415,7 +417,7 @@ test('an order from before 0.9.0 that still waits is given up, and not paid for 
   );
 
   r.jobs.add('flatlay', { itemId: it.id });
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   const given = r.store.get('flatlay', 'f1');
   expect(given).toMatchObject({ state: 'failed', error: expect.stringMatching(/not ordered/) });
@@ -456,13 +458,13 @@ test.each<[string, () => void, RegExp]>([
     const tee = await add('tee');
     breakIt();
     await call('POST', `/api/items/${tee.id}/flatlay`);
-    await expect.poll(() => r.store.all('flatlay')[0].step, { timeout: 30000 }).toMatch(said);
+    await expect.poll(() => r.store.getAll('flatlay')[0].step, { timeout: 30000 }).toMatch(said);
     Object.assign(process.env, f.env);
 
     queued();
-    await r.jobs.idle();
+    await r.jobs.waitUntilIdle();
 
-    expect(r.store.all('flatlay')[0].state).toBe('ready');
+    expect(r.store.getAll('flatlay')[0].state).toBe('ready');
     expect(f.orders).toHaveLength(1);
   },
   60000,
@@ -473,7 +475,7 @@ test('no key or no photo is said before anything is ordered', async () => {
   expect((await call('POST', `/api/items/${bare.id}/flatlay`)).body.code).toBe('no_picture');
   delete process.env.OPENROUTER_API_KEY;
   expect((await call('POST', `/api/items/${it.id}/flatlay`)).body.code).toBe('no_images');
-  r.store.change(() => r.store.put('item', it));
+  r.store.change(() => r.store.save('item', it));
   expect((await state()).can).toEqual({
     read: false,
     search: false,
@@ -492,10 +494,10 @@ test('asking twice orders one picture, and one that is thrown away stays away', 
   await expect.poll(() => f.seen.length, { timeout: 30000 }).toBe(1);
 
   await call('DELETE', '/api/flatlays/' + x.body.data.id);
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(1);
-  expect(r.store.all('flatlay')).toHaveLength(0);
+  expect(r.store.getAll('flatlay')).toHaveLength(0);
   expect(r.store.get('item', it.id)!.photos).toEqual(it.photos);
 });
 test('try-on asks for confirmation first, and refuses what it should', async () => {
@@ -556,8 +558,8 @@ test('one garment goes to a try-on model, and the result says what changed besid
     sharp(await figure({ face: 'b', wall: '#7f9db5', top: '#2f4a78' }))
       .png()
       .toBuffer();
-  const u = await wear([(await add('tee')).id]);
-  expect(u.checks!.filter(c => !c.ok).map(c => c.name)).toEqual(
+  const tryOn = await wear([(await add('tee')).id]);
+  expect(tryOn.checks!.filter(c => !c.ok).map(c => c.name)).toEqual(
     expect.arrayContaining(['Face', 'Background']),
   );
   expect((await call('PATCH', '/api/tryon/' + t.id, { keep: true })).body.data.keep).toBe(true);
@@ -588,18 +590,18 @@ test('an outfit goes in layers, inside out, with the calculated fit in words', a
   const tee = await add('tee');
   const jeans = await add('jeans', { sleeves: false });
   const shoes = await add('sneaker', { w: 0.5 });
-  const t = await wear([coat.id, shoes.id, tee.id, jeans.id]);
-  expect(t.state, t.error).toBe('ready');
-  expect(t.ids).toEqual([jeans.id, tee.id, coat.id, shoes.id]);
-  const o = f.orders[0];
-  expect(o.images).toHaveLength(6);
-  expect(o.prompt).toMatch(
+  const tryOn = await wear([coat.id, shoes.id, tee.id, jeans.id]);
+  expect(tryOn.state, tryOn.error).toBe('ready');
+  expect(tryOn.ids).toEqual([jeans.id, tee.id, coat.id, shoes.id]);
+  const order = f.orders[0];
+  expect(order.images).toHaveLength(6);
+  expect(order.prompt).toMatch(
     /navy jeans \(picture 2\), navy t-shirt \(picture 3\), brown coat \(picture 4\), navy trainers \(picture 5\)/i,
   );
-  expect(o.prompt).toMatch(/hem ends mid-thigh, 14 cm looser than the chest/);
-  expect(o.prompt).toMatch(/worn open/);
-  expect(o.prompt).toMatch(/Picture 6 is a close-up of the same person/);
-  expect(o.body).toMatchObject({ size: '1360x2416', quality: 'high' });
+  expect(order.prompt).toMatch(/hem ends mid-thigh, 14 cm looser than the chest/);
+  expect(order.prompt).toMatch(/worn open/);
+  expect(order.prompt).toMatch(/Picture 6 is a close-up of the same person/);
+  expect(order.body).toMatchObject({ size: '1360x2416', quality: 'high' });
 });
 const addFace = async () => {
   const face = await sharp(await figure())
@@ -612,7 +614,7 @@ const addFace = async () => {
 const makeStudio = async (pose?: string) => {
   const x = await call('POST', '/api/body/studio', { pose });
   expect(x.status, JSON.stringify(x.body)).toBe(200);
-  await r.jobs.idle();
+  await r.jobs.waitUntilIdle();
   return r.store.get('tryon', x.body.data.id) as TryOn;
 };
 test('a studio photo is made from the front and the face, and try-ons start from it once it is chosen', async () => {
@@ -635,7 +637,7 @@ test('a studio photo is made from the front and the face, and try-ons start from
 
   // the order can go, the picture in use stays
   await call('DELETE', '/api/tryon/' + made.id);
-  await tidyPictures(r, Date.now() + 60 * 60_000);
+  await deleteUnusedOrders(r, Date.now() + 60 * 60_000);
   expect(await r.media.exists(made.media!)).toBe(true);
 });
 test('only one studio photo is in use, and it is never made without a face', async () => {
@@ -647,7 +649,7 @@ test('only one studio photo is in use, and it is never made without a face', asy
   await call('POST', `/api/body/studio/${one.id}/choose`, {});
   await call('POST', `/api/body/studio/${other.id}/choose`, {});
 
-  const inUse = r.store.all('bodyphoto').filter(({ kind }) => kind === 'studio');
+  const inUse = r.store.getAll('bodyphoto').filter(({ kind }) => kind === 'studio');
   expect(inUse.map(({ id }) => id)).toEqual([other.media]);
   const tryOn = await wear([(await add('tee')).id]);
   expect((await call('POST', `/api/body/studio/${tryOn.id}/choose`, {})).status).toBe(409);
@@ -657,7 +659,7 @@ test('an own close-up of the cloth goes along, after the clothes and before the 
   await addFace();
   const tee = await add('tee', {}, { name: 'Oversized T-shirt' });
   r.store.change(() =>
-    r.store.put('item', { ...tee, photos: { ...tee.photos, texture: tee.photos.front } }),
+    r.store.save('item', { ...tee, photos: { ...tee.photos, texture: tee.photos.front } }),
   );
 
   const tryOn = await wear([tee.id]);
@@ -678,7 +680,7 @@ test('pictures of the person are private and really go after deletion', async ()
   expect((await call('GET', '/media/' + photo, undefined, tablet)).status).toBe(403);
   expect((await call('GET', '/media/' + photo, undefined, '')).status).toBe(401);
   await call('DELETE', '/api/body/photos/' + photo);
-  const tidy = (now?: number) => tidyPictures(r, now);
+  const tidy = (now?: number) => deleteUnusedOrders(r, now);
   await tidy();
   expect(await r.media.exists(photo)).toBe(true);
   await tidy(Date.now() + 25 * 6e4);

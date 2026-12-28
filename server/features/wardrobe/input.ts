@@ -1,17 +1,17 @@
 // What the checks of request bodies in this folder are built from.
 import { z } from 'zod';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { asStyle, OCCASIONS } from '../../../domain/clothes/occasions.ts';
+import { OCCASIONS, toStyle } from '../../../domain/clothes/occasions.ts';
 import type { Occasion } from '../../../domain/types.ts';
 
 export type ById = { Params: { id: string } };
 
 /** Also understands the names that occasions had in earlier versions. */
 export const occasion = z.preprocess(
-  value => (typeof value === 'string' ? asStyle(value) : value),
+  value => (typeof value === 'string' ? toStyle(value) : value),
   z.enum(OCCASIONS as [Occasion, ...Occasion[]]),
 );
-export const text = (longest: number) => z.string().trim().max(longest);
+export const textField = (longest: number) => z.string().trim().max(longest);
 export const number = z.number().finite();
 export const centimetres = number.min(1).max(300);
 export const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);

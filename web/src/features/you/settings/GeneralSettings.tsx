@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { LANGUAGES, type Language, languageName } from '../../../../../domain/languages.ts';
+import { getLanguageName, LANGUAGES, type Language } from '../../../../../domain/languages.ts';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../../lib/store.tsx';
 import { writeStored } from '../../../lib/stored.ts';
-import { able } from '../../../lib/words.ts';
-import { countries, currencies, currencyOf } from '../../../lib/world.ts';
+import { hasAbility } from '../../../lib/words.ts';
+import { getCountries, getCurrencies, getCurrency } from '../../../lib/world.ts';
 import { SettingInput, SettingSelect, SettingSwitch } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { useSaveSettings } from './use-save-settings.ts';
@@ -43,12 +43,13 @@ function ThemeRow() {
   );
 }
 
-const LANGUAGE_NAMES = LANGUAGES.map((code): [string, string] => [code, languageName(code)]).sort(
-  ([, one], [, other]) => one.localeCompare(other),
-);
+const LANGUAGE_NAMES = LANGUAGES.map((code): [string, string] => [
+  code,
+  getLanguageName(code),
+]).sort(([, one], [, other]) => one.localeCompare(other));
 
 export function GeneralSettings() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const save = useSaveSettings();
   const { name, country, currency, language, flatAuto } = state.settings;
   return (
@@ -75,8 +76,8 @@ export function GeneralSettings() {
         <SettingSelect
           label="Country"
           value={country}
-          onChange={code => save({ country: code, currency: currencyOf(code) ?? currency })}
-          options={countries(country)}
+          onChange={code => save({ country: code, currency: getCurrency(code) ?? currency })}
+          options={getCountries(country)}
         />
       </SettingRow>
       <SettingRow title="Currency">
@@ -84,10 +85,10 @@ export function GeneralSettings() {
           label="Currency"
           value={currency}
           onChange={code => save({ currency: code })}
-          options={currencies(currency)}
+          options={getCurrencies(currency)}
         />
       </SettingRow>
-      {able(state, 'pictures') && (
+      {hasAbility(state, 'pictures') && (
         <SettingRow title="Product pictures" note="Made for new clothes when the shop has none">
           <SettingSwitch
             label="Product pictures"

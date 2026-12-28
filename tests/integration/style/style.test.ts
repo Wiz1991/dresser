@@ -1,9 +1,9 @@
 // The person's own colours, the advice that is made from them, and who gets to see what.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { outfits } from '../../../domain/outfits/build-outfits.ts';
-import { ctxOf } from '../../../domain/planning/weather.ts';
+import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
+import { getOutfitContext } from '../../../domain/planning/weather.ts';
 import type { State } from '../../../domain/types.ts';
-import { advise } from '../../../server/features/style/advise.ts';
+import { createAdvice } from '../../../server/features/style/advise.ts';
 import { describePerson } from '../../../server/features/style/describe-person.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -26,12 +26,12 @@ beforeEach(async () => {
 afterEach(() => dresser.close());
 
 const useModel = () => withEnv({ ANTHROPIC_API_KEY: 'fake' });
-const lookOf = async () => (await dresser.state()).settings.look;
+const getLook = async () => (await dresser.state()).settings.look;
 const setLook = (look: object) => dresser.patch('/api/settings', { look });
 async function addPhotoOfFace() {
   const { media, store } = dresser.server;
   const { id } = await media.save(await aHead(), 'body');
-  store.change(() => store.put('bodyphoto', { id, kind: 'face', at: Date.now() }));
+  store.change(() => store.save('bodyphoto', { id, kind: 'face', at: Date.now() }));
   return id;
 }
 
@@ -69,7 +69,7 @@ describe('The colours in a photo of the person', () => {
     expect(colourDistance(body.data.skin, SKIN)).toBeLessThan(3);
     expect(colourDistance(body.data.hair, HAIR)).toBeLessThan(3);
     expect(ai.calls[0].images).toBe(1);
-    expect(await lookOf()).toEqual({});
+    expect(await getLook()).toEqual({});
   });
 
   it('are not to be had from a photo without a face', async () => {
@@ -156,10 +156,10 @@ describe('Advice', () => {
     });
 
     it('sends pictures only when asked to, and keeps what was seen in them for the next time', async () => {
-      await advise(dresser.server, { photos: true });
+      await createAdvice(dresser.server, { photos: true });
       expect(ai.calls.at(-1)!.images).toBe(1);
 
-      await advise(dresser.server);
+      await createAdvice(dresser.server);
       expect(ai.calls.at(-1)!.images).toBe(0);
       expect(ai.calls.at(-1)!.text).toContain(SUMMARY);
     });
@@ -167,7 +167,7 @@ describe('Advice', () => {
 
   it('can be deleted', async () => {
     ai.answers.style = { sum: 'One', suits: null, avoid: null, pieces: null, ideas: [] };
-    await advise(dresser.server);
+    await createAdvice(dresser.server);
     expect((await adviceNow())!.sum).toBe('One');
 
     expect((await dresser.delete('/api/style/advice')).status).toBe(200);
@@ -183,7 +183,7 @@ describe('The profile', () => {
     await setLook(EYES_AND_TONES);
     await setLook({ born: 2001 });
 
-    expect(await lookOf()).toEqual({ ...EYES_AND_TONES, born: 2001 });
+    expect(await getLook()).toEqual({ ...EYES_AND_TONES, born: 2001 });
   });
 
   it('can be emptied again, and is still described in plain words', async () => {
@@ -191,7 +191,7 @@ describe('The profile', () => {
 
     await setLook({ eyes: null });
 
-    expect((await lookOf()).eyes).toBeUndefined();
+    expect((await getLook()).eyes).toBeUndefined();
     expect(describePerson(dresser.server)).not.toMatch(/undefined|NaN|null/);
   });
 
@@ -242,9 +242,11 @@ describe('A tablet on the wall', () => {
     const mine = await dresser.state();
     const { body: theirs } = await loadOnTablet();
     const outfitsFrom = (state: State) =>
-      outfits(state.items, { ...ctxOf(state, occasion), now: mine.now }, { n: 4 }).map(one =>
-        one.ids.join(),
-      );
+      buildOutfits(
+        state.items,
+        { ...getOutfitContext(state, occasion), now: mine.now },
+        { n: 4 },
+      ).map(one => one.ids.join());
 
     expect(outfitsFrom(theirs)).toEqual(outfitsFrom(mine));
   });

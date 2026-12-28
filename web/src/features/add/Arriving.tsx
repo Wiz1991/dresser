@@ -1,12 +1,12 @@
-import { cap } from '../../../../domain/clothes/names.ts';
+import { capitalise } from '../../../../domain/clothes/names.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { type Draft } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { DraftPicture } from './DraftPicture.tsx';
-import { linkToReview, listWaiting, SOURCE_ICONS } from './drafts/draft-words.ts';
+import { getReviewLink, listWaiting, SOURCE_ICONS } from './drafts/draft-words.ts';
 import type { Drafts } from './drafts/use-drafts.ts';
 import { listSlots, type QueuedGarment } from './photo-queue/queue-types.ts';
 import { ReviewList } from './review/ReviewList.tsx';
@@ -51,7 +51,7 @@ function InProgress({ progress }: { progress: Progress }) {
             {problem}
           </p>
         ) : (
-          <Spinner label={cap(describeProgress(progress))} />
+          <Spinner label={capitalise(describeProgress(progress))} />
         )}
         <div className="flex flex-wrap gap-1">
           {[...going, ...justSent].map(garment => (
@@ -79,7 +79,7 @@ function SentPicture({ garment }: { garment: QueuedGarment }) {
 
 const ReadingPicture = ({ draft }: { draft: Draft }) => (
   <a
-    href={linkToReview(draft.id)}
+    href={getReviewLink(draft.id)}
     className={PICTURE_BOX}
     title={draft.step}
     aria-label={draft.step ?? 'Reading'}
@@ -106,7 +106,7 @@ export function Arriving({ drafts, selectedId }: ArrivingProps) {
       !progress.going.length &&
       !progress.open;
     if (saved.length && isAllDone) {
-      go(saved.length > 1 ? 'wardrobe' : `item-${encodeURIComponent(saved[0].id)}`);
+      navigate(saved.length > 1 ? 'wardrobe' : `item-${encodeURIComponent(saved[0].id)}`);
     }
   };
   return (

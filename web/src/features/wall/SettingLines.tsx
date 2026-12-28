@@ -1,10 +1,10 @@
 import { clsx } from 'clsx';
-import { selectOf } from '../../../../domain/laundry/wash-words.ts';
+import { getMachineSteps } from '../../../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 
 /** What to select on the machine: the programme largest, then the rest of it. With three or more of them the last gets a line of its own. */
 export function SettingLines({ wash, firstClassName }: { wash: Wash; firstClassName: string }) {
-  const [programme, ...rest] = selectOf(wash);
+  const [programme, ...rest] = getMachineSteps(wash);
   const last = rest.length > 2 ? rest.pop() : undefined;
   return (
     <>

@@ -2,13 +2,13 @@
 import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { modelsDir } from '../../../paths.ts';
+import { getModelsDir } from '../../../paths.ts';
 
 /** The model takes and gives a square of this many pixels a side. */
 export const MODEL_SIDE = 1024;
 const PIXELS = MODEL_SIDE * MODEL_SIDE;
 
-const modelFile = () => join(modelsDir(), 'birefnet-lite.onnx');
+const modelFile = () => join(getModelsDir(), 'birefnet-lite.onnx');
 export const hasModel = () => existsSync(modelFile());
 
 /** RGB bytes in; for each pixel how likely it is garment out, 0 to 1. */
@@ -46,8 +46,8 @@ async function load(): Promise<Infer | null> {
       const result = await session.run({ [session.inputNames[0]]: input });
       return toLikelihood(result[session.outputNames[0]].data as Float32Array);
     };
-  } catch (e) {
-    console.error('cut-out model could not be loaded:', String(e).slice(0, 200));
+  } catch (error) {
+    console.error('cut-out model could not be loaded:', String(error).slice(0, 200));
     return null;
   }
 }

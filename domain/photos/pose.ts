@@ -7,7 +7,7 @@ export interface Bounds {
   area: number;
 }
 /** Box around the subject, ignoring stray specks. */
-export function boundsOf(m: Uint8Array, w: number, h: number): Bounds | null {
+export function getBounds(m: Uint8Array, w: number, h: number): Bounds | null {
   const cols = new Int32Array(w);
   const rows = new Int32Array(h);
   let area = 0;
@@ -22,9 +22,9 @@ export function boundsOf(m: Uint8Array, w: number, h: number): Bounds | null {
   }
   const cx = Math.max(1, h * 0.004);
   const cy = Math.max(1, w * 0.004);
-  const x0 = cols.findIndex(v => v > cx);
+  const x0 = cols.findIndex(col => col > cx);
   const x1 = cols.findLastIndex(v => v > cx);
-  const y0 = rows.findIndex(v => v > cy);
+  const y0 = rows.findIndex(row => row > cy);
   const y1 = rows.findLastIndex(v => v > cy);
   return x0 < 0 || y0 < 0 || area < w * h * 0.004
     ? null
@@ -33,7 +33,7 @@ export function boundsOf(m: Uint8Array, w: number, h: number): Bounds | null {
 /** `nobody`: a calm picture with nothing of a person's size in it. `busy`: the background is too lively to say anything, which is no fault. */
 type Seen = { k: 'person'; m: Uint8Array; b: Bounds } | { k: 'nobody' | 'busy' };
 /** The person against a calm background: each row is compared with its own two ends, so a floor or a shaded wall does not count, and with those of the rows next to it, so the edge of a skirting board does not either when the phone is a little crooked. Takes RGBA, about 320 high. */
-export function standing(d: ArrayLike<number>, w: number, h: number): Seen {
+export function measurePose(d: ArrayLike<number>, w: number, h: number): Seen {
   const m = new Uint8Array(w * h);
   const e = Math.max(2, Math.round(w * 0.03));
   const L = new Float32Array(h * 3);
@@ -65,7 +65,7 @@ export function standing(d: ArrayLike<number>, w: number, h: number): Seen {
       m[y * w + x] = same ? 0 : 1;
     }
   }
-  const b = boundsOf(m, w, h);
+  const b = getBounds(m, w, h);
   const share = b ? b.area / (w * h) : 0;
   if (!b || share < 0.04) {
     return { k: 'nobody' };

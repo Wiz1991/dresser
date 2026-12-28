@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import type { State } from '../../../domain/types.ts';
-import { as, me, OWNER } from '../../current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import {
   accounts,
@@ -15,13 +15,13 @@ import {
   walls,
 } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
-import { mayEnter } from './access.ts';
-import { ownerMail, plainMail } from './addresses.ts';
+import { hasAccess } from './access.ts';
+import { getOwnerEmail, normaliseEmail } from './addresses.ts';
 import { sha256 } from './hash.ts';
 import { isLocal, NOBODY } from './local-names.ts';
 import { LocalPeople } from './local-people.ts';
 import { PairingCodes } from './pairing-codes.ts';
-import { type SignInWay, signInWay } from './sign-in-way.ts';
+import { getSignInWay, type SignInWay } from './sign-in-way.ts';
 import { Tablets } from './tablets.ts';
 
 // The key that lets the Shortcut on an iPhone add things. It opens one route, which can only add (modules/share), so whoever finds it sees nothing.
@@ -45,14 +45,14 @@ class ShareKeys {
   }
 
   /** Whose key it is. Nobody's once they may no longer come in. */
-  ownerOf(key: string): string | null {
+  getOwner(key: string): string | null {
     const found = this.db
       .select({ userId: shareKeys.userId, email: users.email })
       .from(shareKeys)
       .innerJoin(users, eq(users.id, shareKeys.userId))
       .where(eq(shareKeys.hash, sha256(key)))
       .get();
-    return found && mayEnter(this.db, { id: found.userId, email: found.email })
+    return found && hasAccess(this.db, { id: found.userId, email: found.email })
       ? found.userId
       : null;
   }
@@ -62,7 +62,7 @@ class ShareKeys {
   }
 
   /** What a person may see of theirs: that there is one, and when it was last used. */
-  view(userId: string) {
+  getInfo(userId: string) {
     const row = this.db
       .select({ created: shareKeys.created, used: shareKeys.used })
       .from(shareKeys)
@@ -105,7 +105,7 @@ export class People {
     const now = new Date();
     const owner = this.db.select().from(users).where(eq(users.id, OWNER)).get();
     // the address in the settings is for Google. Without Google the owner makes themselves known in the app
-    const listed = signInWay() === 'google' ? ownerMail() : '';
+    const listed = getSignInWay() === 'google' ? getOwnerEmail() : '';
     const email = listed || owner?.email || NOBODY;
     if (owner?.email === email) {
       return;
@@ -134,8 +134,8 @@ export class People {
 
   /** Without a sign-in anybody could enter as anybody. Once there is one again, whoever came in that way has to show who they are. */
   #closeOpenDoor() {
-    const way = signInWay();
-    const before = as(OWNER, () => this.store.kv<SignInWay>(LAST_WAY)) ?? 'google';
+    const way = getSignInWay();
+    const before = runAsUser(OWNER, () => this.store.getValue<SignInWay>(LAST_WAY)) ?? 'google';
     if (before === way) {
       return;
     }
@@ -144,14 +144,14 @@ export class People {
         this.db.delete(table).run();
       }
     }
-    as(OWNER, () => this.store.setKv(LAST_WAY, way));
+    runAsUser(OWNER, () => this.store.setValue(LAST_WAY, way));
   }
 
   /** Whoever was taken off the list since the last start. Their wardrobe stays, for when they are let in again. */
   #signOutUnlisted() {
-    for (const user of this.all()) {
-      if (user.id !== OWNER && !mayEnter(this.db, user)) {
-        this.shutOut(user.id);
+    for (const user of this.getAll()) {
+      if (user.id !== OWNER && !hasAccess(this.db, user)) {
+        this.signOutEverywhere(user.id);
       }
     }
   }
@@ -161,15 +161,15 @@ export class People {
   }
 
   /** Signed out everywhere, also on tablets. */
-  shutOut(userId: string) {
+  signOutEverywhere(userId: string) {
     this.endSessions(userId);
     this.shareKeys.remove(userId);
-    for (const hash of this.tablets.hashesOf(userId)) {
+    for (const hash of this.tablets.getHashes(userId)) {
       this.tablets.removePerson(hash, userId);
     }
   }
 
-  all() {
+  getAll() {
     return this.db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
@@ -178,17 +178,17 @@ export class People {
   }
 
   /** Does something for everybody, now and whenever somebody new comes in. For what each wardrobe needs at the start. */
-  forAll(step: () => unknown) {
+  runForAll(step: () => unknown) {
     this.#startSteps.push(step);
-    for (const user of this.all()) {
-      as(user.id, step);
+    for (const user of this.getAll()) {
+      runAsUser(user.id, step);
     }
   }
 
   /** Prepares the wardrobe of somebody who signed in for the first time. */
-  welcome(userId: string) {
+  prepareWardrobe(userId: string) {
     this.#fillInSettingsName(userId);
-    as(userId, () => {
+    runAsUser(userId, () => {
       for (const step of this.#startSteps) {
         step();
       }
@@ -200,7 +200,7 @@ export class People {
     const user = this.db
       .select({ id: users.id, name: users.name })
       .from(users)
-      .where(eq(users.email, plainMail(email)))
+      .where(eq(users.email, normaliseEmail(email)))
       .get();
     if (!user || user.name || !name) {
       return;
@@ -210,26 +210,26 @@ export class People {
   }
 
   #fillInSettingsName(userId: string) {
-    const name = this.all().find(user => user.id === userId)?.name;
+    const name = this.getAll().find(user => user.id === userId)?.name;
     if (!name) {
       return;
     }
-    as(userId, () => {
-      if (!this.store.settings().name) {
+    runAsUser(userId, () => {
+      if (!this.store.getSettings().name) {
         this.store.change(() => this.store.setSettings({ name: firstName(name) }));
       }
     });
   }
 
   /** What a button calls somebody: the name from their settings, else the one they came with, else the start of their address. */
-  shortName(userId: string): string {
+  getShortName(userId: string): string {
     const user = this.db
       .select({ name: users.name, email: users.email })
       .from(users)
       .where(eq(users.id, userId))
       .get();
     return (
-      as(userId, () => this.store.settings().name) ||
+      runAsUser(userId, () => this.store.getSettings().name) ||
       firstName(user?.name) ||
       user?.email.split('@')[0] ||
       '?'
@@ -237,14 +237,14 @@ export class People {
   }
 
   /** What a screen may know: who it belongs to, and on a tablet (given by its hash) whose walls it can show. */
-  view(tabletHash?: string): Pick<State, 'who' | 'me' | 'wall'> {
+  getProfile(tabletHash?: string): Pick<State, 'who' | 'me' | 'wall'> {
     return tabletHash ? this.#tabletView(tabletHash) : this.#personView();
   }
 
   #tabletView(hash: string): Pick<State, 'who' | 'wall'> {
-    const who = me();
-    const onTablet = this.tablets.peopleOn(hash);
-    const canSomebodyBeAdded = this.all().length > 1;
+    const who = getCurrentUserId();
+    const onTablet = this.tablets.getPeople(hash);
+    const canSomebodyBeAdded = this.getAll().length > 1;
     if (onTablet.length <= 1 && !canSomebodyBeAdded) {
       return { who };
     }
@@ -252,21 +252,21 @@ export class People {
       who,
       wall: onTablet.map(({ userId }) => ({
         id: userId,
-        name: this.shortName(userId),
+        name: this.getShortName(userId),
         on: userId === who,
       })),
     };
   }
 
   #personView(): Pick<State, 'who' | 'me'> {
-    const who = me();
+    const who = getCurrentUserId();
     const user = this.db
       .select({ name: users.name, email: users.email })
       .from(users)
       .where(eq(users.id, who))
       .get();
     const email = user?.email ?? '';
-    const way = signInWay();
+    const way = getSignInWay();
     return {
       who,
       me: {
@@ -279,7 +279,7 @@ export class People {
   }
 
   /** What is kept under this key, of everybody who has it. */
-  stored<T>(key: string): T[] {
+  getStoredValues<T>(key: string): T[] {
     return this.db
       .select({ value: values.value })
       .from(values)

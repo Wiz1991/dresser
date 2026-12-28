@@ -13,7 +13,7 @@ interface SaveOutfitButtonProps {
 
 /** Says so when it is saved already. */
 export function SaveOutfitButton({ items, className }: SaveOutfitButtonProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const [isNaming, setIsNaming] = useState(false);
   const ids = items.map(item => item.id);
   const isSaved = state.outfits.some(outfit => isSameLook(outfit.ids, ids));

@@ -1,6 +1,6 @@
 // What was typed in Check, and what the shop said about it.
 
-import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentFit, GarmentType, ShopPage, State } from '../../../../domain/types.ts';
 import { type Sized } from '../../lib/fitcheck/best-size.ts';
 import { FIT_SLOTS } from '../../lib/fitcheck/reference.ts';
@@ -44,7 +44,7 @@ export function findUsualSize({ items, settings }: State, type: GarmentType): st
   const part = TYPES[type].slot;
   const votes = new Map<string, number>();
   for (const item of items) {
-    if (item.size && slot(item) === part) {
+    if (item.size && getSlot(item) === part) {
       votes.set(item.size, (votes.get(item.size) ?? 0) + (item.type === type ? 3 : 1));
     }
   }
@@ -70,11 +70,11 @@ let keptDraft: CheckDraft | null = null;
 
 export const getKeptDraft = () => keptDraft;
 
-export function keepDraft(draft: CheckDraft) {
+export function saveDraft(draft: CheckDraft) {
   keptDraft = draft;
   return draft;
 }
 
-export function forgetDraft() {
+export function deleteDraft() {
   keptDraft = null;
 }

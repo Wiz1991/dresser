@@ -7,13 +7,13 @@ const LONGEST_NOTE = 400;
 
 /** What somebody likes to wear, in their own words. Saved when they leave the field. */
 export function LikeToWear() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const saved = state.settings.look.note ?? '';
   const [words, setWords] = useState(saved);
   const save = () => {
     const note = words.trim();
     if (note !== saved) {
-      act('PATCH', '/api/settings', { look: { note: note || null } }, 'Saved');
+      submitChange('PATCH', '/api/settings', { look: { note: note || null } }, 'Saved');
     }
   };
   return (

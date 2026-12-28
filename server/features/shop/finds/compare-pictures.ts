@@ -1,9 +1,9 @@
 // Does a piece from a shop look as if it belongs to this wardrobe? A model with eyes decides, from two sheets of pictures.
 
-import { Fail } from '../../../../domain/fail.ts';
-import { ask } from '../../../ai/ask.ts';
-import { quoted } from '../../../ai/attachments.ts';
-import type { Dresser } from '../../../context.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { askAI } from '../../../ai/ask.ts';
+import { quoteUntrustedText } from '../../../ai/attachments.ts';
+import type { AppContext } from '../../../context.ts';
 import { contactSheet } from './contact-sheet.ts';
 import { COMPARE_PICTURES } from './finds.prompt.ts';
 import { CompareReply, type Verdict } from './finds.schema.ts';
@@ -15,7 +15,7 @@ export interface Comparison {
 
 /** One answer for each picture, in the same order. Undefined where the model gave none, and everywhere when it did not answer: the search is paid for, so its finds are shown without a comparison. */
 export async function comparePictures(
-  dresser: Dresser,
+  context: AppContext,
   wardrobe: Buffer,
   found: Buffer[],
   styleWords = '',
@@ -26,12 +26,12 @@ export async function comparePictures(
     return [];
   }
   try {
-    const { pieces } = await ask(dresser, {
+    const { pieces } = await askAI(context, {
       what: 'finds:compare',
       job: 'look',
       system: COMPARE_PICTURES,
       images: [wardrobe, await contactSheet(found)],
-      text: `First picture: what the person owns. Second picture: ${found.length} pieces from shops, numbered from 1.${styleWords && ` Their style: ${styleWords}`}${profile && `\n${quoted('person', profile)}`}\nJudge every shop piece.`,
+      text: `First picture: what the person owns. Second picture: ${found.length} pieces from shops, numbered from 1.${styleWords && ` Their style: ${styleWords}`}${profile && `\n${quoteUntrustedText('person', profile)}`}\nJudge every shop piece.`,
       schema: CompareReply,
       maxTokens: 6000,
     });
@@ -40,8 +40,8 @@ export async function comparePictures(
       return answer && { verdict: answer.verdict, reason: answer.reason.trim().slice(0, 120) };
     });
   } catch (error) {
-    if (error instanceof Fail) {
-      dresser.log.warn({ code: error.code }, 'finds are not compared with the wardrobe');
+    if (error instanceof AppError) {
+      context.log.warn({ code: error.code }, 'finds are not compared with the wardrobe');
       return found.map(() => undefined);
     }
     throw error;

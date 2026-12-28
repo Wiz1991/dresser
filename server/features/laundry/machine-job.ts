@@ -1,12 +1,18 @@
 // Setting up a machine in the background: its manual is found and read, and its programmes are put on file.
 
 import { load } from 'cheerio';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Machine } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
-import { apart } from '../../jobs/child-process.ts';
-import { machine, manualFile, manualNew, patchMachine, type Which } from './machine.ts';
+import { runInChildProcess } from '../../jobs/child-process.ts';
+import {
+  getMachine,
+  getManualFile,
+  getNewManualFile,
+  type MachineKind,
+  updateMachine,
+} from './machine.ts';
 import { findManuals } from './manual-finder.agent.ts';
 import { readManual } from './manual-reader/manual-reader.agent.ts';
 import { same } from './manual-reader/merge-readings.ts';
@@ -14,8 +20,8 @@ import { same } from './manual-reader/merge-readings.ts';
 // Gets the PDF behind an address, and says whether it is the manual of this model.
 
 const BIG = 60 * 1024 * 1024;
-const flat = (s: string) =>
-  s
+const flat = (text: string) =>
+  text
     .toUpperCase()
     .normalize('NFKD')
     .replace(/[^A-Z0-9]/g, '');
@@ -25,13 +31,13 @@ async function fetchManual(url: string, model: string): Promise<{ pdf: Buffer; u
   const o = { max: BIG, timeout: 60_000, accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' };
   const first = await safeFetch(url, o);
   if (first.status >= 400) {
-    throw new Fail(502, 'gone', 'That manual is not there any more');
+    throw new AppError(502, 'gone', 'That manual is not there any more');
   }
   if (isPdf(first.body)) {
     return { pdf: first.body, url: first.url };
   }
   if (!/html/i.test(first.type)) {
-    throw new Fail(415, 'no_pdf', 'That address is not a PDF');
+    throw new AppError(415, 'no_pdf', 'That address is not a PDF');
   }
   const $ = load(first.body.toString('utf8'));
   const want = flat(model).slice(0, 6);
@@ -76,10 +82,10 @@ async function fetchManual(url: string, model: string): Promise<{ pdf: Buffer; u
       /* the next one */
     }
   }
-  throw new Fail(415, 'no_pdf', 'No PDF on that page');
+  throw new AppError(415, 'no_pdf', 'No PDF on that page');
 }
 /** Whether a manual is for this model: the number itself, or its first characters when versions differ only at the end. */
-export function names(pages: string[], model: string): 'yes' | 'family' | 'no' | 'unknown' {
+export function mentionsModel(pages: string[], model: string): 'yes' | 'family' | 'no' | 'unknown' {
   const all = flat(pages.join(' '));
   const m = flat(model.split('/')[0]);
   if (all.length < 400) {
@@ -100,7 +106,7 @@ export function names(pages: string[], model: string): 'yes' | 'family' | 'no' |
 export interface ReadingJob {
   /** The same as on the machine for as long as this is the reading it waits for. */
   at: number;
-  of?: Which;
+  of?: MachineKind;
   /** find: search the web. url: this address. file: the PDF that was sent. photos: pictures of pages. */
   from: 'find' | 'url' | 'file' | 'photos';
   url?: string;
@@ -109,9 +115,9 @@ export interface ReadingJob {
 }
 /** Everything the steps of one reading need. */
 interface Reading {
-  dresser: Dresser;
+  dresser: AppContext;
   job: ReadingJob;
-  which: Which;
+  which: MachineKind;
   machine: Machine;
   /** Says on the screen what is being done. */
   step: (text: string) => void;
@@ -126,37 +132,37 @@ interface Manual {
   isOther?: boolean;
 }
 
-export async function setUpMachine(dresser: Dresser, job: ReadingJob) {
+export async function setUpMachine(context: AppContext, job: ReadingJob) {
   const which = job.of ?? 'machine';
-  const isCurrent = () => machine(dresser, which)?.at === job.at;
-  const before = machine(dresser, which);
+  const isCurrent = () => getMachine(context, which)?.at === job.at;
+  const before = getMachine(context, which);
   if (!before || !isCurrent()) {
     return;
   }
   const step = (text: string) => {
     if (isCurrent()) {
-      patchMachine(dresser, which, { step: text });
+      updateMachine(context, which, { step: text });
     }
   };
-  const reading: Reading = { dresser, job, which, machine: before, step };
+  const reading: Reading = { dresser: context, job, which, machine: before, step };
   const manual = await getManual(reading);
   step('Reading');
   const { pdf, photos } = manual;
   const { brand, model } = before;
   const { count: pages, ...read } = await readManual(
-    dresser,
+    context,
     { pdf, photos, brand, model, of: which },
     step,
   );
   if (!isCurrent()) {
     return;
   }
-  const isKept = !!pdf && (await keepManual(dresser, which, pdf));
-  patchMachine(dresser, which, {
+  const isKept = !!pdf && (await keepManual(context, which, pdf));
+  updateMachine(context, which, {
     ...read,
     kg: read.kg ?? before.kg,
     sample: undefined,
-    programmes: [...read.programmes, ...typedIn(machine(dresser, which), read.programmes)],
+    programmes: [...read.programmes, ...typedIn(getMachine(context, which), read.programmes)],
     manual: {
       title: manual.title,
       ...(manual.url && { url: manual.url }),
@@ -172,12 +178,12 @@ export async function setUpMachine(dresser: Dresser, job: ReadingJob) {
   });
 }
 /** What was read and paid for counts, also when the PDF cannot be kept. */
-async function keepManual(dresser: Dresser, which: Which, pdf: Buffer): Promise<boolean> {
+async function keepManual(context: AppContext, which: MachineKind, pdf: Buffer): Promise<boolean> {
   try {
-    await dresser.media.files.put(manualFile(dresser, which), pdf);
+    await context.media.files.put(getManualFile(context, which), pdf);
     return true;
   } catch (error) {
-    dresser.log.error(error);
+    context.log.error(error);
     return false;
   }
 }
@@ -190,13 +196,13 @@ const typedIn = (now: Machine | null, read: Machine['programmes']) =>
 
 /* ---------- getting the manual ---------- */
 async function getManual(reading: Reading): Promise<Manual> {
-  const { dresser, job, which, machine: known, step } = reading;
+  const { dresser: context, job, which, machine: known, step } = reading;
   const title = job.title ?? `${known.brand} ${known.model}`.trim();
   if (job.from === 'find') {
     return findManual(reading);
   }
   if (job.from === 'photos') {
-    const photos = await Promise.all((job.media ?? []).map(id => dresser.media.read(id)));
+    const photos = await Promise.all((job.media ?? []).map(id => context.media.read(id)));
     return { photos, title };
   }
   if (job.from === 'url') {
@@ -204,25 +210,30 @@ async function getManual(reading: Reading): Promise<Manual> {
     const { pdf, url } = await fetchManual(job.url!, known.model);
     return { pdf, url, title, isOther: (await namesModel(pdf, known.model)) === 'no' };
   }
-  const pdf = await dresser.media.files.get(manualNew(dresser, which));
+  const pdf = await context.media.files.get(getNewManualFile(context, which));
   if (!pdf) {
-    throw new Fail(404, 'no_manual', 'The manual is gone. Send it again');
+    throw new AppError(404, 'no_manual', 'The manual is gone. Send it again');
   }
   return { pdf, title, isOther: (await namesModel(pdf, known.model)) === 'no' };
 }
 /** Whether the manual is for this model. */
 const namesModel = async (pdf: Buffer, model: string) =>
-  names(await apart('pages', new Uint8Array(pdf)), model);
+  mentionsModel(await runInChildProcess('pages', new Uint8Array(pdf)), model);
 
-async function findManual({ dresser, which, machine: known, step }: Reading): Promise<Manual> {
+async function findManual({
+  dresser: context,
+  which,
+  machine: known,
+  step,
+}: Reading): Promise<Manual> {
   step('Looking for the manual');
-  const { manuals, models } = await findManuals(dresser, known.brand, known.model, which);
-  patchMachine(dresser, which, {
+  const { manuals, models } = await findManuals(context, known.brand, known.model, which);
+  updateMachine(context, which, {
     found: models.length ? [] : manuals,
     models: models.length ? models : undefined,
   });
   if (models.length) {
-    throw new Fail(409, 'series', `${known.model} is a series. Which one is yours?`);
+    throw new AppError(409, 'series', `${known.model} is a series. Which one is yours?`);
   }
   let problem = '';
   for (const found of manuals.slice(0, 5)) {
@@ -236,13 +247,13 @@ async function findManual({ dresser, which, machine: known, step }: Reading): Pr
       }
       return { pdf, url, title: found.title };
     } catch (error) {
-      if (!(error instanceof Fail)) {
+      if (!(error instanceof AppError)) {
         throw error;
       }
       problem ||= error.code;
     }
   }
-  throw new Fail(404, 'no_manual', whyNone(manuals.length, problem));
+  throw new AppError(404, 'no_manual', whyNone(manuals.length, problem));
 }
 function whyNone(found: number, problem: string): string {
   if (!found) {

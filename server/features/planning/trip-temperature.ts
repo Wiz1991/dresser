@@ -1,10 +1,10 @@
 // One figure for the weather of a whole trip: from the forecast when it reaches that far, else what those dates usually are like.
 
-import { Fail } from '../../../domain/fail.ts';
-import { DAY, dayKey, HOUR } from '../../../domain/time.ts';
+import { AppError } from '../../../domain/fail.ts';
+import { DAY, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Trip } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
-import { clockIn, isDaytime } from './dates.ts';
+import type { AppContext } from '../../context.ts';
+import { getLocalTime, isDaytime } from './dates.ts';
 import { FORECAST_DAYS, fetchForecast, fetchPast, roundCoordinate } from './open-meteo.ts';
 
 const YEARS_AVERAGED = 5;
@@ -36,8 +36,8 @@ const stayKey = ({ lat, lon, from, days }: Stay) =>
 /** What was shown lately, by place and dates. */
 const shown = new Map<string, TripWeather>();
 /** What it will be like, or what it usually is like on those dates when the forecast does not reach that far. `temp` is how a day outside feels. */
-export async function tripWeather(
-  dresser: Dresser | null,
+export async function getTripWeather(
+  context: AppContext | null,
   lat: number,
   lon: number,
   from: number,
@@ -45,15 +45,15 @@ export async function tripWeather(
   now = Date.now(),
 ): Promise<TripWeather> {
   const stay = { lat, lon, from, days };
-  const weather = await lookUp(dresser, stay, now);
+  const weather = await lookUp(context, stay, now);
   shown.set(stayKey(stay), weather);
   if (shown.size > 200) {
     shown.delete(shown.keys().next().value!);
   }
   return weather;
 }
-const lookUp = async (dresser: Dresser | null, stay: Stay, now = Date.now()) =>
-  (await forecastFor(stay, now)) ?? (await usualFor(dresser, stay, now));
+const lookUp = async (context: AppContext | null, stay: Stay, now = Date.now()) =>
+  (await forecastFor(stay, now)) ?? (await usualFor(context, stay, now));
 
 /** Null when the forecast covers less than half of the days that are left. */
 async function forecastFor(stay: Stay, now: number): Promise<TripWeather | null> {
@@ -68,7 +68,7 @@ async function forecastFor(stay: Stay, now: number): Promise<TripWeather | null>
     return null;
   }
   const forecast = await fetchForecast(stay.lat, stay.lon, '', FORECAST_DAYS, now);
-  const { dateOf, hourOf } = clockIn(forecast.tz);
+  const { dateOf, hourOf } = getLocalTime(forecast.tz);
   const firstDate = dateOf(start);
   const firstIndex = forecast.days.findIndex(day => day.date === firstDate);
   const days = firstIndex < 0 ? [] : forecast.days.slice(firstIndex, firstIndex + daysLeft);
@@ -88,12 +88,13 @@ async function forecastFor(stay: Stay, now: number): Promise<TripWeather | null>
   };
 }
 
-async function usualFor(dresser: Dresser | null, stay: Stay, now: number): Promise<TripWeather> {
+async function usualFor(context: AppContext | null, stay: Stay, now: number): Promise<TripWeather> {
   const { lat, lon, days } = stay;
   const start = new Date(stay.from);
   const key = `${roundCoordinate(lat)},${roundCoordinate(lon)},${start.getMonth() + 1}-${start.getDate()},${days}`;
-  const kept = dresser?.store.kv<Record<string, TripWeather & { at: number }>>('usual') ?? {};
-  const known = kept[key];
+  const stored =
+    context?.store.getValue<Record<string, TripWeather & { at: number }>>('usual') ?? {};
+  const known = stored[key];
   if (known && now - known.at < 60 * DAY) {
     const { at: _, ...weather } = known;
     return weather;
@@ -102,7 +103,7 @@ async function usualFor(dresser: Dresser | null, stay: Stay, now: number): Promi
   const highs = past.temperature_2m_max;
   const lows = past.temperature_2m_min;
   if (!highs.length || !lows.length) {
-    throw new Fail(
+    throw new AppError(
       502,
       'weather_down',
       'The weather service did not answer. Try again in a moment, or set the temperature yourself.',
@@ -121,16 +122,16 @@ async function usualFor(dresser: Dresser | null, stay: Stay, now: number): Promi
     rain: isRainy(past.precipitation_sum),
     kind: 'usual',
   };
-  dresser?.store.setKv(
+  context?.store.setValue(
     'usual',
-    Object.fromEntries([...Object.entries(kept).slice(-40), [key, { ...weather, at: now }]]),
+    Object.fromEntries([...Object.entries(stored).slice(-40), [key, { ...weather, at: now }]]),
   );
   return weather;
 }
 
 /** Three days either side of the dates, over the last years, so one odd storm does not decide the suitcase. */
 function sameDatesInPastYears(start: Date, days: number, now: number) {
-  const noonOf = (yearsBack: number, dayOffset: number) =>
+  const getNoon = (yearsBack: number, dayOffset: number) =>
     new Date(
       start.getFullYear() - yearsBack,
       start.getMonth(),
@@ -139,17 +140,17 @@ function sameDatesInPastYears(start: Date, days: number, now: number) {
     ).getTime();
   const spans: [start: string, end: string][] = [];
   for (let yearsBack = 1; spans.length < YEARS_AVERAGED; yearsBack++) {
-    const end = noonOf(yearsBack, days + 2);
+    const end = getNoon(yearsBack, days + 2);
     if (end < now - 7 * DAY) {
-      spans.push([dayKey(noonOf(yearsBack, -3)), dayKey(end)]);
+      spans.push([toDayKey(getNoon(yearsBack, -3)), toDayKey(end)]);
     }
   }
   return spans;
 }
 
 /** A trip can be saved with numbers that were looked up here. Those are still ours, so they keep following the forecast. */
-export function adopt({ store }: Dresser) {
-  for (const trip of store.all('trip')) {
+export function keepLookedUpWeather({ store }: AppContext) {
+  for (const trip of store.getAll('trip')) {
     if (!hasCoordinates(trip)) {
       continue;
     }
@@ -160,7 +161,7 @@ export function adopt({ store }: Dresser) {
     const weather = shown.get(key);
     if (weather && trip.temp === weather.temp && !!trip.rain === weather.rain) {
       store.change(() =>
-        store.put('trip', {
+        store.save('trip', {
           ...trip,
           rain: weather.rain,
           weather: { ...weather, key, at: Date.now() },
@@ -175,9 +176,9 @@ const typedByPerson = ({ temp, rain, weather }: Trip) => ({
   temp: temp !== undefined && (!!weather?.set?.temp || temp !== weather?.temp),
   rain: rain !== undefined && (!!weather?.set?.rain || rain !== weather?.rain),
 });
-const tripsToFill = ({ store }: Dresser, now = Date.now()) =>
+const tripsToFill = ({ store }: AppContext, now = Date.now()) =>
   store
-    .all('trip')
+    .getAll('trip')
     .filter(hasCoordinates)
     .filter(trip => {
       if (trip.state === 'done' || trip.from + trip.days * DAY <= now) {
@@ -188,31 +189,32 @@ const tripsToFill = ({ store }: Dresser, now = Date.now()) =>
     });
 const isFilled = (trip: LocatedTrip) =>
   trip.temp !== undefined && trip.rain !== undefined && trip.weather?.key === stayKey(trip);
-export const needsFill = (dresser: Dresser) => tripsToFill(dresser).some(trip => !isFilled(trip));
+export const needsFill = (context: AppContext) =>
+  tripsToFill(context).some(trip => !isFilled(trip));
 
 /** Give trips a temperature. What the person set is left alone; ours is brought up to date as the dates come closer. */
-export async function fillTrips(dresser: Dresser, onlyNew = false) {
-  adopt(dresser);
-  for (const trip of tripsToFill(dresser)) {
+export async function updateTripTemperatures(context: AppContext, onlyNew = false) {
+  keepLookedUpWeather(context);
+  for (const trip of tripsToFill(context)) {
     if (isFilled(trip) && (onlyNew || Date.now() - trip.weather!.at < 3 * HOUR)) {
       continue;
     }
     let weather: TripWeather;
     try {
-      weather = await lookUp(dresser, trip);
+      weather = await lookUp(context, trip);
     } catch (error) {
-      dresser.log.warn({ err: (error as Error).message }, 'trip weather');
+      context.log.warn({ err: (error as Error).message }, 'trip weather');
       continue;
     }
-    const tripNow = dresser.store.get('trip', trip.id);
+    const tripNow = context.store.get('trip', trip.id);
     if (!tripNow || !hasCoordinates(tripNow) || stayKey(tripNow) !== stayKey(trip)) {
       continue; // changed while we waited
     }
-    saveWeather(dresser, tripNow, weather);
+    saveWeather(context, tripNow, weather);
   }
 }
 
-function saveWeather({ store }: Dresser, trip: LocatedTrip, weather: TripWeather) {
+function saveWeather({ store }: AppContext, trip: LocatedTrip, weather: TripWeather) {
   const key = stayKey(trip);
   const typed = typedByPerson(trip);
   const next: Trip = {
@@ -235,8 +237,8 @@ function saveWeather({ store }: Dresser, trip: LocatedTrip, weather: TripWeather
     trip.weather.max === weather.max;
   // only wake the screens when something is different
   if (isSame) {
-    store.put('trip', next);
+    store.save('trip', next);
   } else {
-    store.change(() => store.put('trip', next));
+    store.change(() => store.save('trip', next));
   }
 }

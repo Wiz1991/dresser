@@ -1,5 +1,5 @@
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { kindOf } from '../../../../domain/clothes/names.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { getKindName } from '../../../../domain/clothes/names.ts';
 import { listOf } from '../../../../domain/text.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
 import { formatDifference, type Unit } from '../figure/units.ts';
@@ -17,14 +17,14 @@ export function describeDifference(row: { part: string; d: number }, unit: Unit)
 
 /** What to ask a shop that gives no garment measurements. The name of the product, when known, says which one is meant. */
 export function writeQuestion(type: GarmentType, sizes: string[], name?: string): string {
-  const kind = kindOf({ type });
+  const kind = getKindName({ type });
   const verb = /[^s]s$/.test(kind) ? 'measure' : 'measures';
   const inSizes = sizes.length ? ` in ${sizes.length > 1 ? 'sizes' : 'size'} ${listOf(sizes)}` : '';
   return `Hello, could you tell me what the ${name?.trim() || kind} ${verb} laid flat${inSizes}? I need ${listMeasurements(type)}, in centimetres. I mean the garment itself, not the body size it is made for. Thank you.`;
 }
 
 function listMeasurements(type: GarmentType): string {
-  const part = slot({ type });
+  const part = getSlot({ type });
   if (type === 'skirt') {
     return 'the waist, the hips and the length';
   }

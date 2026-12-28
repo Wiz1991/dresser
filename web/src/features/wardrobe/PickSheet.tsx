@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { GarmentBox } from './GarmentChoices.tsx';
@@ -40,9 +40,9 @@ export function PickSheet({
   const [kind, setKind] = useState<Slot | ''>('');
   const isFound = createSearch(query);
   const shown = items
-    .filter(isFound ?? (item => !kind || slot(item) === kind))
+    .filter(isFound ?? (item => !kind || getSlot(item) === kind))
     .sort((one, other) => Number(first.has(other.id)) - Number(first.has(one.id)));
-  const kinds = KIND_ORDER.filter(other => items.some(item => slot(item) === other));
+  const kinds = KIND_ORDER.filter(other => items.some(item => getSlot(item) === other));
   const toggle = (id: string) =>
     setIds(ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]);
   return (

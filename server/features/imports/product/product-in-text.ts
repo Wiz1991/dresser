@@ -1,35 +1,37 @@
 // The product in page text that somebody copied by hand, because the shop keeps servers out.
 
-import { Fail } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/fail.ts';
 import { hasAI } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { colourIn } from '../../wardrobe/colour-words.ts';
-import { typeOf, unkept } from '../../wardrobe/kind-words.ts';
-import { moneyIn } from '../../wardrobe/price-words.ts';
+import type { AppContext } from '../../../context.ts';
+import { findColour } from '../../wardrobe/colour-words.ts';
+import { findType, isUntracked } from '../../wardrobe/kind-words.ts';
+import { findPrices } from '../../wardrobe/price-words.ts';
 import { askAboutText } from './ask-product.ts';
-import { tidyColour, tidyName } from './names.ts';
-import { careInText, fibresInText } from './page-text.ts';
-import { codeIn } from './product-address.ts';
+import { cleanColourName, cleanProductName } from './names.ts';
+import { findCare, findFibres } from './page-text.ts';
+import { getCodeFromUrl } from './product-address.ts';
 import type { Product } from './product-types.ts';
-import { type Shop, shopNamed, shopOf } from './shops.ts';
+import { findShopByName, getShopByUrl, type Shop } from './shops.ts';
 
 const LONGEST_NAME = 90;
 
 /** `sure`: a model has read it. The rules alone may be wrong about more. */
-export async function productFromText(
-  dresser: Dresser,
+export async function parseProductText(
+  context: AppContext,
   text: string,
   url?: string,
 ): Promise<{ product: Product | null; sure: boolean }> {
-  const shop = url ? shopOf(new URL(url).hostname) : (shopNamed(text) ?? { name: '', own: false });
+  const shop = url
+    ? getShopByUrl(new URL(url).hostname)
+    : (findShopByName(text) ?? { name: '', own: false });
   if (hasAI()) {
     try {
-      const product = await askAboutText(dresser, text, url ?? '', shop);
+      const product = await askAboutText(context, text, url ?? '', shop);
       if (product) {
         return { product, sure: true };
       }
     } catch (error) {
-      if (!(error instanceof Fail)) {
+      if (!(error instanceof AppError)) {
         throw error;
       }
     }
@@ -43,17 +45,17 @@ function productByRules(text: string, url: string | undefined, shop: Shop): Prod
     return null;
   }
   const fromName = text.slice(Math.max(0, text.indexOf(name)));
-  const money = moneyIn(fromName)[0] ?? moneyIn(text)[0];
-  const colour = colourInText(text) ?? colourIn(name) ?? undefined;
-  const care = careInText(text);
-  const code = (url && codeIn(url)) || codeInText(text);
+  const money = findPrices(fromName)[0] ?? findPrices(text)[0];
+  const colour = colourInText(text) ?? findColour(name) ?? undefined;
+  const care = findCare(text);
+  const code = (url && getCodeFromUrl(url)) || codeInText(text);
   return {
-    name: tidyName(name, undefined, shop.name, colour),
+    name: cleanProductName(name, undefined, shop.name, colour),
     ...(shop.own && { brand: shop.name }),
-    ...(colour && { colour: tidyColour(colour) }),
+    ...(colour && { colour: cleanColourName(colour) }),
     ...(money && { price: money.price, currency: money.currency }),
     sizes: [],
-    comp: fibresInText(text),
+    comp: findFibres(text),
     ...(care && { care }),
     images: [],
     ...(code && { code }),
@@ -72,12 +74,12 @@ function nameIn(text: string) {
   const short = lines.filter(line => line.length < LONGEST_NAME);
   const top = lines
     .slice(0, 3)
-    .find(line => line.length < LONGEST_NAME && (typeOf(line) || unkept(line)));
-  if (top && unkept(top)) {
+    .find(line => line.length < LONGEST_NAME && (findType(line) || isUntracked(line)));
+  if (top && isUntracked(top)) {
     return top;
   }
   const isPlain = (line: string) => line.length > 4 && !/[:?]|%|\.$/.test(line);
-  return short.find(line => typeOf(line) && isPlain(line)) ?? short.find(line => typeOf(line));
+  return short.find(line => findType(line) && isPlain(line)) ?? short.find(line => findType(line));
 }
 const colourInText = (text: string) =>
   /(?:colou?r|farbe|couleur|kolor)\s*:?\s*\n?\s*([\p{L}][\p{L} /-]{2,30})/iu.exec(text)?.[1];

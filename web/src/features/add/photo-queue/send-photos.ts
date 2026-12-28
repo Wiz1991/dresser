@@ -1,7 +1,7 @@
 // Sending the photos, and then asking for a draft of the garment.
 
 import type { Changed, Draft, State } from '../../../../../domain/types.ts';
-import { ApiFail, api } from '../../../lib/api.ts';
+import { api, RequestError } from '../../../lib/api.ts';
 import { BadPicture, prepareUpload } from '../../../lib/photo/files.ts';
 import { uploadMedia } from '../../../lib/upload-media.ts';
 import { deleteOriginal } from './browser-store.ts';
@@ -14,7 +14,7 @@ import {
   updatePhoto,
 } from './garment-list.ts';
 import {
-  kindOf,
+  getShotKind,
   listPhotos,
   listSlots,
   type QueuedGarment,
@@ -39,19 +39,19 @@ let retryTimer = 0;
 const sendingIds = new Set<string>();
 
 /** So that the next try comes soon again. */
-export function forgetFailures() {
+export function clearFailures() {
   failureCount = 0;
 }
 
 /** A refusal that trying again will not change: wrong file, too big. Everything else is worth another try. */
 const isFinalRefusal = (error: unknown) =>
-  error instanceof ApiFail &&
+  error instanceof RequestError &&
   error.status >= 400 &&
   error.status < 500 &&
   !PASSING_REFUSALS.includes(error.status);
 
 function retryLater(garmentId: string, error: unknown) {
-  const isOffline = (error as ApiFail).status === 0;
+  const isOffline = (error as RequestError).status === 0;
   updateGarment(garmentId, {
     error: isOffline ? 'Offline, will retry' : 'Server busy, will retry',
   });
@@ -85,7 +85,7 @@ export function sendWaiting() {
       const photo = garment.shots[slot];
       const isWaiting = photo?.state === 'ready' && !sendingIds.has(photo.id);
       if (requestCount < MOST_REQUESTS && isWaiting) {
-        sendPhoto(garment.id, kindOf(slot), photo);
+        sendPhoto(garment.id, getShotKind(slot), photo);
       }
     }
     if (isReadyForDraft(garment)) {
@@ -110,7 +110,7 @@ async function sendPhoto(garmentId: string, kind: ShotKind, photo: QueuedPhoto) 
   updatePhoto(garmentId, photo.id, { state: 'sending' });
   try {
     const media = await uploadPhoto(kind, photo);
-    forgetFailures();
+    clearFailures();
     updatePhoto(garmentId, photo.id, {
       state: 'sent',
       media,
@@ -140,13 +140,13 @@ type SentPhotos = Partial<Record<ShotKind, string>> & { labelMore?: string[]; mo
 
 /** The first of each kind, and the others: more of the label is read with it, more of the rest is kept beside it. */
 function listSent(garment: QueuedGarment): SentPhotos {
-  const idsOf = (kinds: ShotKind[]) =>
+  const getIds = (kinds: ShotKind[]) =>
     listSlots(garment, kinds)
-      .filter(slot => slot !== kindOf(slot))
+      .filter(slot => slot !== getShotKind(slot))
       .map(slot => garment.shots[slot]!.media!);
   const firsts = SHOTS.filter(kind => garment.shots[kind]);
-  const labelMore = idsOf(['label']);
-  const more = idsOf(['front', 'texture', 'back']);
+  const labelMore = getIds(['label']);
+  const more = getIds(['front', 'texture', 'back']);
   return {
     ...Object.fromEntries(firsts.map(kind => [kind, garment.shots[kind]!.media])),
     ...(labelMore.length && { labelMore }),
@@ -173,7 +173,7 @@ async function sendGarment(garment: QueuedGarment) {
   try {
     const existing = garment.error ? await findExistingDraft(photos) : undefined;
     const draft = existing ?? (await requestDraft(photos));
-    forgetFailures();
+    clearFailures();
     updateGarment(garment.id, { draft: draft.id, error: undefined });
     setTimeout(() => removeGarment(garment.id), SENT_LIFETIME);
   } catch (error) {
@@ -189,7 +189,7 @@ async function sendGarment(garment: QueuedGarment) {
 }
 
 /** Once the server lists the draft, the local copy is no longer needed. */
-export function dropListed(drafts: Draft[]) {
+export function removeSentGarments(drafts: Draft[]) {
   for (const garment of listGarments()) {
     if (garment.draft && drafts.some(draft => draft.id === garment.draft)) {
       removeGarment(garment.id);

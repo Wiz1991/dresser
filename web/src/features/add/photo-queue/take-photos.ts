@@ -16,18 +16,18 @@ import {
 import {
   createId,
   findFreeSlot,
-  kindOf,
+  getShotKind,
   listPhotos,
   listSlots,
   MOST_AT_ONCE,
   mapPhotos,
   type QueuedGarment,
   type QueuedPhoto,
+  removeQueuedShot,
   type ShotKind,
   type ShotSlot,
-  withoutShot,
 } from './queue-types.ts';
-import { forgetFailures, sendWaiting } from './send-photos.ts';
+import { clearFailures, sendWaiting } from './send-photos.ts';
 
 const URL_LIFETIME = 2000;
 
@@ -50,7 +50,7 @@ function startGarment(): QueuedGarment {
 
 /** Add or replace one shot. It is checked at once and starts uploading as soon as it is good, or the person says so. */
 export function addShot(slot: ShotSlot, file: Blob, garmentId = findOpenGarment()?.id): string {
-  const kind = kindOf(slot);
+  const kind = getShotKind(slot);
   const garment = (garmentId && findGarment(garmentId)) || startGarment();
   const photo = createPhoto(file);
   const replaced = garment.shots[slot];
@@ -161,7 +161,7 @@ export function removeShot(garmentId: string, slot: ShotSlot) {
     return;
   }
   const removed = garment.shots[slot];
-  const rest = withoutShot(garment, slot);
+  const rest = removeQueuedShot(garment, slot);
   deletePictures(removed ? [removed.id] : []);
   if (Object.keys(rest).length) {
     updateGarment(garmentId, { shots: rest });
@@ -191,7 +191,7 @@ export function finishGarment(id: string) {
   // from the last to the first, because the ones after it move up
   const usable = unusable
     .reverse()
-    .reduce((left, slot) => ({ ...left, shots: withoutShot(left, slot) }), garment);
+    .reduce((left, slot) => ({ ...left, shots: removeQueuedShot(left, slot) }), garment);
   const shots = mapPhotos(usable, photo => ({
     ...photo,
     use: true,
@@ -213,6 +213,6 @@ export function retryGarment(id: string) {
       : photo,
   );
   updateGarment(id, { error: undefined, stuck: undefined, shots });
-  forgetFailures();
+  clearFailures();
   sendWaiting();
 }

@@ -2,8 +2,8 @@
 import type { Action, Dryness, Machine, Programme } from '../../../../domain/types.ts';
 import type { Read } from './manual-reader.schema.ts';
 
-export const same = (s: string) =>
-  s
+export const same = (text: string) =>
+  text
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -16,7 +16,7 @@ const list = (a: number[], lo: number, hi: number) =>
     (x, y) => x - y,
   );
 /** What a programme does, from both readings. When they do not agree that it only washes, it is never used as a wash; when they do not agree that it dries, it is not used at all. */
-function useOf(
+function getUse(
   p: Read['programmes'][number],
   q: Read['programmes'][number] | undefined,
   whole: unknown,
@@ -46,8 +46,8 @@ export function settle(
   const all = list(
     [
       ...both(a.temps, b.temps),
-      ...a.programmes.flatMap(p =>
-        p.temps.filter(t => b.programmes.some(q => q.temps.includes(t))),
+      ...a.programmes.flatMap(programme =>
+        programme.temps.filter(temp => b.programmes.some(q => q.temps.includes(temp))),
       ),
     ],
     15,
@@ -61,7 +61,7 @@ export function settle(
   // tables print a range by its ends and the setting in the middle: whatever the machine has in between can be selected as well, and is cooler than what is allowed
   const between = (t: number[]) =>
     t.length > 1 ? list([...t, ...all.filter(x => x > t[0] && x < t.at(-1)!)], 15, 95) : t;
-  const tempsOf = (p: Read['programmes'][number]) => {
+  const getTemps = (p: Read['programmes'][number]) => {
     const t = between(list(p.temps, 15, 95));
     if (!t.length && !p.maxTemp && p.washes && /\b40\s?[-–/]\s?60\b/.test(p.name)) {
       return [
@@ -78,8 +78,8 @@ export function settle(
           : [p.maxTemp]
         : [];
   };
-  for (const p of a.programmes) {
-    const key = same(p.name);
+  for (const programme of a.programmes) {
+    const key = same(programme.name);
     if (!key || out.some(o => same(o.name) === key)) {
       continue;
     }
@@ -88,11 +88,11 @@ export function settle(
       b.programmes.find(
         x =>
           !a.programmes.some(y => same(y.name) === same(x.name)) &&
-          x.page === p.page &&
+          x.page === programme.page &&
           Math.min(same(x.name).length, key.length) > 3 &&
           (same(x.name).includes(key) || key.includes(same(x.name))),
       );
-    const text = near(p.page);
+    const text = near(programme.page);
     const flatText = same(text);
     const unsure = new Set<Programme['unsure'][number]>();
     const printed = !text || flatText.includes(key);
@@ -110,59 +110,61 @@ export function settle(
       n === undefined ||
       (new RegExp(`(?<![\\d.,])${String(n).replace('.', '[.,]')}(?![\\d])`).test(text) &&
         unit.test(text));
-    const ta = tempsOf(p);
-    const tb = q ? tempsOf(q) : ta;
+    const ta = getTemps(programme);
+    const tb = q ? getTemps(q) : ta;
     const temps = tb.length ? ta.filter(t => tb.includes(t)) : ta;
     const hot = temps.length ? Math.max(...temps) : undefined;
     if ((q && !eq(ta, tb)) || (hot && !has(hot, /°|cold|kalt/i))) {
       unsure.add('temps');
     }
-    const spin = low(p.maxSpin, q?.maxSpin);
-    const kgs = low(p.maxKg, q?.maxKg);
-    if ((q && (p.maxSpin ?? 0) !== (q.maxSpin ?? 0)) || !has(spin, /./)) {
+    const spin = low(programme.maxSpin, q?.maxSpin);
+    const kgs = low(programme.maxKg, q?.maxKg);
+    if ((q && (programme.maxSpin ?? 0) !== (q.maxSpin ?? 0)) || !has(spin, /./)) {
       unsure.add('spin');
     }
-    if ((q && (p.maxKg ?? 0) !== (q.maxKg ?? 0)) || !has(kgs, /kg/i)) {
+    if ((q && (programme.maxKg ?? 0) !== (q.maxKg ?? 0)) || !has(kgs, /kg/i)) {
       unsure.add('kg');
     }
     // what decides over fine things needs both readings
-    const fabrics = q ? p.fabrics.filter(f => q.fabrics.includes(f)) : p.fabrics;
-    const action = RANK[Math.min(RANK.indexOf(p.action), q ? RANK.indexOf(q.action) : 2)];
+    const fabrics = q
+      ? programme.fabrics.filter(fabric => q.fabrics.includes(fabric))
+      : programme.fabrics;
+    const action = RANK[Math.min(RANK.indexOf(programme.action), q ? RANK.indexOf(q.action) : 2)];
     const fine = (x: Read['programmes'][number]) =>
       x.fabrics
-        .filter(f => ['wool', 'silk', 'delicate', 'hand', 'down', 'outdoor'].includes(f))
+        .filter(fabric => ['wool', 'silk', 'delicate', 'hand', 'down', 'outdoor'].includes(fabric))
         .sort()
         .join();
-    if (q && (fine(p) !== fine(q) || p.action !== q.action)) {
+    if (q && (fine(programme) !== fine(q) || programme.action !== q.action)) {
       unsure.add('fabrics');
     }
-    const special = p.special ?? q?.special ?? undefined;
-    if (q && (p.special ?? null) !== (q.special ?? null)) {
+    const special = programme.special ?? q?.special ?? undefined;
+    if (q && (programme.special ?? null) !== (q.special ?? null)) {
       unsure.add('fabrics');
     }
     // drying needs both readings. One that only one of them says dries must not be taken for a plain wash
-    const use = useOf(p, q, temps.length || fabrics.length);
+    const use = getUse(programme, q, temps.length || fabrics.length);
     const dries = use === 'dry' || use === 'washdry';
     const level =
-      p.dryness && q?.dryness
-        ? DAMP[Math.min(DAMP.indexOf(p.dryness), DAMP.indexOf(q.dryness))]
-        : (p.dryness ?? q?.dryness ?? undefined);
-    if (q && (p.dries !== q.dries || p.washes !== q.washes)) {
+      programme.dryness && q?.dryness
+        ? DAMP[Math.min(DAMP.indexOf(programme.dryness), DAMP.indexOf(q.dryness))]
+        : (programme.dryness ?? q?.dryness ?? undefined);
+    if (q && (programme.dries !== q.dries || programme.washes !== q.washes)) {
       unsure.add('fabrics');
     }
     if (use === 'dry' && !fabrics.length) {
       unsure.add('fabrics');
     }
-    if (dries && ((q && p.dryness !== q.dryness) || !level)) {
+    if (dries && ((q && programme.dryness !== q.dryness) || !level)) {
       unsure.add('level');
     }
     const minutes =
-      p.minutes && q?.minutes
-        ? Math.max(p.minutes, q.minutes)
-        : (p.minutes ?? q?.minutes ?? undefined);
+      programme.minutes && q?.minutes
+        ? Math.max(programme.minutes, q.minutes)
+        : (programme.minutes ?? q?.minutes ?? undefined);
     out.push({
       id: `${key.slice(0, 30)}-${out.length + 1}`,
-      name: p.name.trim(),
+      name: programme.name.trim(),
       use,
       fabrics,
       ...(special && { special }),
@@ -172,18 +174,18 @@ export function settle(
       ...(dries && level && { level }),
       ...(kgs && { kg: kgs }),
       ...(minutes && minutes > 4 && minutes < 600 && { minutes: Math.round(minutes) }),
-      ...((p.quick || q?.quick) && { quick: true }),
-      ...((p.softener === false || q?.softener === false) && { softener: false }),
-      ...(p.about && { about: p.about }),
-      ...(p.page && { page: p.page }),
+      ...((programme.quick || q?.quick) && { quick: true }),
+      ...((programme.softener === false || q?.softener === false) && { softener: false }),
+      ...(programme.about && { about: programme.about }),
+      ...(programme.page && { page: programme.page }),
       unsure: [...unsure],
       by: 'manual',
     });
   }
   // seen only the second time: kept when the name is on its page, to be checked
-  for (const q of b.programmes) {
-    const key = same(q.name);
-    const text = near(q.page);
+  for (const programme of b.programmes) {
+    const key = same(programme.name);
+    const text = near(programme.page);
     if (
       !key ||
       used.has(key) ||
@@ -193,25 +195,26 @@ export function settle(
     ) {
       continue;
     }
-    const t = tempsOf(q);
+    const t = getTemps(programme);
     out.push({
       id: `${key.slice(0, 30)}-${out.length + 1}`,
-      name: q.name.trim(),
-      use: useOf(q, q, true),
-      fabrics: q.fabrics,
-      ...(q.special && { special: q.special }),
-      action: q.action,
+      name: programme.name.trim(),
+      use: getUse(programme, programme, true),
+      fabrics: programme.fabrics,
+      ...(programme.special && { special: programme.special }),
+      action: programme.action,
       temps: t,
-      ...(q.maxSpin && !(q.dries && !q.washes) && { spin: q.maxSpin }),
-      ...(q.dries && q.dryness && { level: q.dryness }),
-      ...(q.maxKg && { kg: q.maxKg }),
-      ...(q.minutes && { minutes: q.minutes }),
-      ...(q.quick && { quick: true }),
-      ...(q.softener === false && { softener: false }),
-      ...(q.about && { about: q.about }),
-      ...(q.page && { page: q.page }),
+      ...(programme.maxSpin &&
+        !(programme.dries && !programme.washes) && { spin: programme.maxSpin }),
+      ...(programme.dries && programme.dryness && { level: programme.dryness }),
+      ...(programme.maxKg && { kg: programme.maxKg }),
+      ...(programme.minutes && { minutes: programme.minutes }),
+      ...(programme.quick && { quick: true }),
+      ...(programme.softener === false && { softener: false }),
+      ...(programme.about && { about: programme.about }),
+      ...(programme.page && { page: programme.page }),
       unsure:
-        q.dries && !q.washes
+        programme.dries && !programme.washes
           ? ['name', 'kg', 'fabrics', 'level']
           : ['name', 'temps', 'spin', 'kg', 'fabrics'],
       by: 'manual',
@@ -228,6 +231,6 @@ export function settle(
       ...(agree('drawerSoftener') && { softener: agree('drawerSoftener') }),
     },
     programmes: out,
-    notes: a.notes.map(n => ({ text: n.text, ...(n.page && { page: n.page }) })),
+    notes: a.notes.map(note => ({ text: note.text, ...(note.page && { page: note.page }) })),
   };
 }

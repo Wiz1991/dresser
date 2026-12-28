@@ -1,7 +1,7 @@
 // Changes to several items at once, copies, and the colour families behind the wardrobe filter.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { family, hexOf } from '../../../web/src/lib/colour.ts';
+import { getColourFamily, getColourHex } from '../../../web/src/lib/colour.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES } from '../../fixtures/nothing-on.ts';
 
@@ -135,7 +135,7 @@ describe('colours', () => {
     ['#e3a3b1', 'Pink'],
     ['#2d4a4a', 'Green'],
   ])('finds %s under %s, where a person would look', (hex, expected) => {
-    expect(family(hex)).toBe(expected);
+    expect(getColourFamily(hex)).toBe(expected);
   });
 
   it.each([
@@ -144,6 +144,6 @@ describe('colours', () => {
     ['Dark blue', '#26375e'],
     ['Zebra', null],
   ])('reads the name "%s" as %s', (name, expected) => {
-    expect(hexOf(name)).toBe(expected);
+    expect(getColourHex(name)).toBe(expected);
   });
 });

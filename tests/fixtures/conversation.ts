@@ -25,5 +25,5 @@ export async function say(
   };
 }
 
-export const messagesOf = async (dresser: TestDresser): Promise<ChatMessage[]> =>
+export const getMessages = async (dresser: TestDresser): Promise<ChatMessage[]> =>
   (await dresser.get('/api/chat')).body.data.messages;

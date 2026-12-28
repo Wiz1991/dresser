@@ -1,12 +1,12 @@
 // A garment without its background, on the same canvas as every other tile.
 import sharp from 'sharp';
-import { plainCut } from './plain-ground.ts';
+import { cutFromPlainBackground } from './plain-ground.ts';
 
 /** The proper cut-out first, the simple one when that is not sure. */
-export async function tile(picture: Buffer): Promise<Buffer> {
+export async function createTile(picture: Buffer): Promise<Buffer> {
   try {
-    const { cutout } = await import('../capture/cutout.ts');
-    const { image, confident } = await cutout(picture);
+    const { createCutout } = await import('../capture/cutout.ts');
+    const { image, confident } = await createCutout(picture);
     if (confident) {
       return await sharp(image)
         .resize(1000, 1200, { fit: 'contain', background: '#0000' })
@@ -16,5 +16,5 @@ export async function tile(picture: Buffer): Promise<Buffer> {
   } catch {
     /* not available: the ground is plain, so the simple way works */
   }
-  return plainCut(picture);
+  return cutFromPlainBackground(picture);
 }

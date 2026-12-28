@@ -1,8 +1,8 @@
 // What to look for and what to leave, in a few words each.
 import type { Item, Tone } from '../types.ts';
-import { colourNotes } from './colour-notes.ts';
-import { valueOf } from './judge.ts';
-import { dressAge, type Person } from './person.ts';
+import { getColourNotes } from './colour-notes.ts';
+import { getNotesValue } from './judge.ts';
+import { getDressAge, type Person } from './person.ts';
 import type { Shape } from './shape.ts';
 import { TONES } from './tones.ts';
 
@@ -36,7 +36,7 @@ function forHeight({ tall, legs }: Shape): Advice {
   return tall === 'tall' ? { yes: ['Long coats'], no: [] } : NOTHING;
 }
 function forAge(person: Person): Advice {
-  const age = dressAge(person);
+  const age = getDressAge(person);
   if (age === undefined || age >= 33) {
     return NOTHING;
   }
@@ -55,24 +55,24 @@ function rankTones(person: Person) {
   return (Object.keys(TONES) as Tone[])
     .map(tone => {
       const jumper = { type: 'knit', hex: TONES[tone].hex, name: '', texture: 'knit' } as Item;
-      const value = valueOf(colourNotes(jumper, person)) + (isRefused(tone) ? -2 : 0);
+      const value = getNotesValue(getColourNotes(jumper, person)) + (isRefused(tone) ? -2 : 0);
       return { tone, value };
     })
     .sort((one, other) => other.value - one.value);
 }
 
 /** What to look for and what to leave, in a few words each. For the profile, so a wrong conclusion can be seen and corrected. */
-export function guide(person: Person): Advice & { best: Tone[]; worst: Tone[] } {
+export function getStyleGuide(person: Person): Advice & { best: Tone[]; worst: Tone[] } {
   const advice = [forBuild(person.shape), forHeight(person.shape), forAge(person)];
   const yes = advice.flatMap(one => one.yes);
   const no = advice.flatMap(one => one.no).filter(text => !yes.includes(text));
   const firstFew = (texts: string[]) => [...new Set(texts)].slice(0, 5);
   const ranked = rankTones(person);
-  const tonesOf = (some: typeof ranked) => some.map(({ tone }) => tone);
+  const getTones = (some: typeof ranked) => some.map(({ tone }) => tone);
   return {
     yes: firstFew(yes),
     no: firstFew(no),
-    best: tonesOf(ranked.filter(({ value }) => value > 0.2).slice(0, 6)),
-    worst: tonesOf(ranked.filter(({ value }) => value < -0.22).slice(-5)),
+    best: getTones(ranked.filter(({ value }) => value > 0.2).slice(0, 6)),
+    worst: getTones(ranked.filter(({ value }) => value < -0.22).slice(-5)),
   };
 }

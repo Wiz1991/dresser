@@ -29,7 +29,7 @@ let crashes = 0;
 const waiting = new Map<number, Waiting>();
 
 /** The garment on a clear 1000 x 1200 canvas. Throws when nothing in the picture can be told apart. */
-export async function cutout(photo: Buffer): Promise<Cutout> {
+export async function createCutout(photo: Buffer): Promise<Cutout> {
   const made = await send(photo);
   return { ...made, image: Buffer.from(made.image) };
 }

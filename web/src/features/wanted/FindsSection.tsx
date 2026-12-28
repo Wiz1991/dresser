@@ -14,7 +14,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useFindsInfo } from '../../lib/finds.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able, when } from '../../lib/words.ts';
+import { formatDayAndTime, hasAbility } from '../../lib/words.ts';
 import { FindCard } from './FindCard.tsx';
 import { sortNewestFirst } from './sort-deals.ts';
 
@@ -57,14 +57,14 @@ interface SearchPreferencesProps {
 }
 
 function SearchPreferences({ settings, close }: SearchPreferencesProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [budget, setBudget] = useState(settings.budget);
   const list = useShopList(settings.shops);
   const save = async () => {
     const shops = list.add();
     // null clears the budget on the server
     const changes = { budget: budget || null, shops };
-    return act('PATCH', '/api/settings', changes, 'Saved');
+    return submitChange('PATCH', '/api/settings', changes, 'Saved');
   };
   return (
     <Sheet title="Budget and shops" close={close} onDo={save}>
@@ -132,11 +132,11 @@ const ShopChip = ({ shop, onRemove }: { shop: string; onRemove: () => void }) =>
 );
 
 export function FindsSection() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const info = useFindsInfo();
   const search = useShopSearch();
   const [hasPreferences, setHasPreferences] = useState(false);
-  const canSearch = able(state, 'search');
+  const canSearch = hasAbility(state, 'search');
   const finds = sortNewestFirst(state.deals.filter(deal => deal.state === 'new'));
   if (!canSearch && !finds.length) {
     return null;
@@ -176,18 +176,18 @@ export function FindsSection() {
 
 /** The search runs on the server and goes on when this page is left. */
 function useShopSearch() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [isAsked, setIsAsked] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const isSearching = isAsked || state.notices.some(notice => notice.key === 'deals:running');
   const start = async () => {
     setIsAsked(true);
-    await act('POST', '/api/deals/run');
+    await submitChange('POST', '/api/deals/run');
     setIsAsked(false);
   };
   const stop = async () => {
     setIsStopping(true);
-    await act('POST', '/api/deals/stop');
+    await submitChange('POST', '/api/deals/stop');
     setIsStopping(false);
   };
   return { isSearching, isStopping, start, stop };
@@ -224,7 +224,8 @@ const SearchButtons = ({ search, canSearch, hasSearched }: SearchButtonsProps) =
   </>
 );
 
-const describeLast = (info: FindsInfo | null) => info?.last && `Last search ${when(info.last.at)}`;
+const describeLast = (info: FindsInfo | null) =>
+  info?.last && `Last search ${formatDayAndTime(info.last.at)}`;
 
 function describeEmpty(info: FindsInfo | null) {
   const last = describeLast(info);

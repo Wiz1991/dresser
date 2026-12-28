@@ -1,13 +1,13 @@
 // What the assistant is told with every message: where the person is in the app and how things stand, in a few lines. Everything else it looks up when it needs it.
 
-import { upcoming } from '../../../domain/planning/timeline.ts';
-import { clock, DAY } from '../../../domain/time.ts';
+import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { DAY, formatClock } from '../../../domain/time.ts';
 import type { ChatMessage, Item, Plan, State, Trip } from '../../../domain/types.ts';
-import { findOpenAsk, openGroupOf } from './answer-tools.ts';
-import { weatherToday, wornNow } from './garment-facts.ts';
-import { runningLoads, washDeadlines } from './laundry-facts.ts';
+import { findOpenAsk, getOpenGroup } from './answer-tools.ts';
+import { getWeatherToday, getWornNow } from './garment-facts.ts';
+import { describeRunningLoads, describeWashDeadlines } from './laundry-facts.ts';
 import { listMemories } from './memory.ts';
-import { long, short, state, type Turn } from './turn.ts';
+import { formatLongDate, formatShortDate, getCurrentState, type Turn } from './turn.ts';
 
 /** The page that is open: "laundry". A word, so that nothing else can come in this way. */
 export const PAGE = /^[a-z][a-z-]{0,29}$/;
@@ -18,19 +18,19 @@ const sayItems = (items: Item[]) =>
   items.map(item => `${say(item.name)} (${item.id})`).join(', ') || 'nothing';
 /** Anybody who can send an invitation writes the title of a calendar event. It is only read when the assistant looks the plans up. */
 const sayPlan = (plan: Plan) =>
-  `${plan.source === 'calendar' ? 'an event from the calendar' : say(plan.title)} (${plan.id}) ${short(plan.at)} ${clock(plan.at)}`;
-const endOf = (trip: Trip) => trip.from + (trip.days - 1) * DAY;
-const daysOf = (trip: Trip) => `${short(trip.from)} to ${short(endOf(trip))}`;
+  `${plan.source === 'calendar' ? 'an event from the calendar' : say(plan.title)} (${plan.id}) ${formatShortDate(plan.at)} ${formatClock(plan.at)}`;
+const getEnd = (trip: Trip) => trip.from + (trip.days - 1) * DAY;
+const getDays = (trip: Trip) => `${formatShortDate(trip.from)} to ${formatShortDate(getEnd(trip))}`;
 
 /** The trip, event or garment that is open or was talked about last. */
 function sayTopic(now: State, about?: string): string {
   const trip = now.trips.find(known => known.id === about);
   if (trip) {
-    return `the trip ${trip.id}: ${say(trip.place)}, ${daysOf(trip)}`;
+    return `the trip ${trip.id}: ${say(trip.place)}, ${getDays(trip)}`;
   }
   const plan = now.plans.find(known => known.id === about);
   if (plan) {
-    return `the event ${plan.id}: ${say(plan.title)}, ${short(plan.at)} ${clock(plan.at)}`;
+    return `the event ${plan.id}: ${say(plan.title)}, ${formatShortDate(plan.at)} ${formatClock(plan.at)}`;
   }
   const item = now.items.find(known => known.id === about);
   return item ? `the garment ${item.id}: ${say(item.name)}` : '';
@@ -59,15 +59,15 @@ function sayOpenQuestion(turn: Turn, messages: ChatMessage[]): string {
   if (!ask) {
     return '';
   }
-  const { words, ids } = ask.groups[openGroupOf(ask)];
+  const { words, ids } = ask.groups[getOpenGroup(ask)];
   const items = ids.flatMap(id => turn.r.store.get('item', id) ?? []);
   return `Still waiting to hear which one is meant with ${say(words)}: ${sayItems(items)}. When they say it, use answer_which_one.`;
 }
 
 function sayLaundry(now: State): string {
   const waiting = now.items.filter(item => item.status === 'basket').length;
-  const deadline = washDeadlines(now)[0];
-  const running = runningLoads(now);
+  const deadline = describeWashDeadlines(now)[0];
+  const running = describeRunningLoads(now);
   return [
     `Laundry: ${waiting} waiting`,
     ...running.map(
@@ -90,38 +90,38 @@ function sayMachines(now: State): string {
 }
 
 function sayComing(now: State): string {
-  const plan = upcoming(now, 14)[0]?.plan;
+  const plan = getUpcomingOutfits(now, 14)[0]?.plan;
   const trip = now.trips
-    .filter(known => known.state !== 'done' && endOf(known) + DAY > now.now)
+    .filter(known => known.state !== 'done' && getEnd(known) + DAY > now.now)
     .sort((a, b) => a.from - b.from)[0];
   const lines = [
     plan && sayPlan(plan),
-    trip && `trip to ${say(trip.place)} ${daysOf(trip)}`,
+    trip && `trip to ${say(trip.place)} ${getDays(trip)}`,
   ].filter(Boolean);
   return `Next: ${lines.join('; ') || 'nothing planned'}`;
 }
 
 function sayWeather(now: State): string {
-  const weather = weatherToday(now);
+  const weather = getWeatherToday(now);
   return weather
     ? `Weather: ${weather.now}° now, ${weather.low}° to ${weather.high}° today, rain ${weather.rain}`
     : '';
 }
 
 function sayWorn(now: State): string {
-  const worn = wornNow(now);
+  const worn = getWornNow(now);
   return worn ? `Wearing (${worn.at}): ${sayItems(worn.items)}` : 'Wearing: not noted';
 }
 
 /** The snapshot. It stands beside the message as data, never among the instructions. */
 export function describeNow(turn: Turn, messages: ChatMessage[]): string {
-  const now = state(turn);
+  const now = getCurrentState(turn);
   const topic = sayTopic(now, turn.about);
   const lately = sayDoneLately(turn, messages);
   const memories = listMemories(turn.r);
   return [
     // here and not in the instructions: those stay the same from message to message, so the service reads them once and charges a tenth afterwards
-    `Now it is ${long(now.now)}, ${clock(now.now)}.`,
+    `Now it is ${formatLongDate(now.now)}, ${formatClock(now.now)}.`,
     turn.page && `The page they are looking at: ${turn.page}.`,
     turn.spoken && 'They said this out loud and hear your answer. They may not see the screen.',
     topic && `Unless they say otherwise they mean ${topic}.`,

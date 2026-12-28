@@ -1,11 +1,11 @@
 import { type ReactNode, useState } from 'react';
-import { shapeOf } from '../../../../domain/stylist/shape.ts';
+import { getBodyShape } from '../../../../domain/stylist/shape.ts';
 import { type Look, type State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { type Kind } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility as canDo } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 import { BUILDS, EYE_COLOURS, HAIR_COLOURS, nameColour, SKIN_COLOURS } from './look-colours.ts';
 import { useLook } from './use-look.ts';
@@ -27,7 +27,7 @@ function describeHair({ bald, hair }: Look): KnownPart {
 function listKnownParts(settings: State['settings']): KnownPart[] {
   const { look } = settings;
   const { skin, eyes } = look;
-  const { build } = shapeOf(settings);
+  const { build } = getBodyShape(settings);
   const parts: KnownPart[] = [
     { label: 'Skin', words: skin && nameColour(skin, SKIN_COLOURS), hex: skin },
     describeHair(look),
@@ -39,7 +39,7 @@ function listKnownParts(settings: State['settings']): KnownPart[] {
 
 /** Skin, hair, eyes and build, as far as they are known. */
 function LookFound() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const parts = listKnownParts(state.settings);
   if (!parts.length) {
     return null;
@@ -80,13 +80,18 @@ function describeReading(hasFace: boolean, hasFront: boolean) {
 }
 
 function useReadPhotos() {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [isReading, setIsReading] = useState(false);
   const [problem, setProblem] = useState('');
   const read = async () => {
     setIsReading(true);
     setProblem('');
-    const answer = await act<{ problem?: string }>('POST', '/api/style/read', undefined, 'Read');
+    const answer = await submitChange<{ problem?: string }>(
+      'POST',
+      '/api/style/read',
+      undefined,
+      'Read',
+    );
     setProblem(answer?.data?.problem ?? '');
     setIsReading(false);
   };
@@ -95,7 +100,7 @@ function useReadPhotos() {
 
 /** What was found, the button that reads the photos, and who gets them. */
 export function LookReading() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { look } = useLook();
   const { isReading, problem, read } = useReadPhotos();
   const hasPhoto = (kind: Kind) => state.bodyPhotos.some(photo => photo.kind === kind);

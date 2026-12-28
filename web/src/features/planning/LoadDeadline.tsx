@@ -1,8 +1,8 @@
-import { washOn } from '../../../../domain/laundry/wash-time.ts';
+import { getWashStart } from '../../../../domain/laundry/wash-time.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
-import { date, soon } from '../../lib/words.ts';
+import { formatFullDate, formatSoon } from '../../lib/words.ts';
 import { isDueSoon } from './plan-words.ts';
 
 interface LoadDeadlineProps {
@@ -17,16 +17,17 @@ interface LoadDeadlineProps {
 const nameWashDay = (day: string) => `Wash ${/^To/.test(day) ? day.toLowerCase() : day}`;
 
 /** By when a load has to start, or the wash day for it: "By Thu 16:00", "Wash tomorrow". Red when it is time. */
-export function LoadDeadline({ load, by, reason, isBig }: LoadDeadlineProps) {
-  const { s: state } = useApp();
+export function LoadDeadline({ load, by: deadline, reason, isBig }: LoadDeadlineProps) {
+  const { state: state } = useApp();
   const now = Date.now();
-  if (by === undefined || by === Infinity) {
+  if (deadline === undefined || deadline === Infinity) {
     return null;
   }
   const isWashed = load.k !== 'clean' && load.k !== 'wipe';
-  const washDay = isWashed ? washOn(by, now, state.settings.washDays) : undefined;
-  const isEarlierDay = washDay !== undefined && date(washDay) !== date(by);
-  const isUrgent = isDueSoon(by, now) || (washDay !== undefined && washDay <= now);
+  const washDay = isWashed ? getWashStart(deadline, now, state.settings.washDays) : undefined;
+  const isEarlierDay =
+    washDay !== undefined && formatFullDate(washDay) !== formatFullDate(deadline);
+  const isUrgent = isDueSoon(deadline, now) || (washDay !== undefined && washDay <= now);
   return (
     <span
       className={cn(
@@ -35,7 +36,7 @@ export function LoadDeadline({ load, by, reason, isBig }: LoadDeadlineProps) {
         isUrgent ? 'text-destructive' : 'text-muted-foreground',
       )}
     >
-      {isEarlierDay ? nameWashDay(date(washDay)) : `By ${soon(by)}`}
+      {isEarlierDay ? nameWashDay(formatFullDate(washDay)) : `By ${formatSoon(deadline)}`}
       {reason && ` for ${reason}`}
     </span>
   );

@@ -44,7 +44,7 @@ async function readBarcode(file: File) {
 }
 
 function useProductSearch(kind: CodeKind) {
-  const { act, say } = useApp();
+  const { submitChange, showToast } = useApp();
   const [text, setText] = useState(typedText[kind]);
   /** What is happening to the photo of a barcode. */
   const [scanning, setScanning] = useState('');
@@ -59,7 +59,7 @@ function useProductSearch(kind: CodeKind) {
     if (!asked) {
       return;
     }
-    if (await run(() => act('POST', '/api/lookup', { text: asked }))) {
+    if (await run(() => submitChange('POST', '/api/lookup', { text: asked }))) {
       keepText('');
     }
   };
@@ -68,14 +68,14 @@ function useProductSearch(kind: CodeKind) {
     try {
       const code = await readBarcode(file);
       if (code === undefined) {
-        say('No barcode found, move closer', { bad: true });
+        showToast('No barcode found, move closer', { bad: true });
       } else {
         keepText(code);
         setScanning('');
         await find(code);
       }
     } catch (error) {
-      say((error as Error).message, { bad: true });
+      showToast((error as Error).message, { bad: true });
     }
     setScanning('');
   };

@@ -38,7 +38,7 @@ export interface Files {
 }
 
 /** The bucket is out of reach or turns this server away. On purpose not a Fail: a job that meets this tries again later. `why` is for the log. */
-export class Away extends Error {
+export class StorageUnavailable extends Error {
   status = 503;
   code = 'storage';
   why: string;
@@ -47,7 +47,8 @@ export class Away extends Error {
     this.why = why;
   }
 }
-export const isAway = (error: unknown): error is Away => error instanceof Away;
+export const isStorageUnavailable = (error: unknown): error is StorageUnavailable =>
+  error instanceof StorageUnavailable;
 
 const TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -56,7 +57,7 @@ const TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   eml: 'message/rfc822',
 };
-export function typeOf(key: string) {
+export function getContentType(key: string) {
   const extension = /\.(\w+)$/.exec(key)?.[1] ?? '';
   return TYPES[extension] ?? 'application/octet-stream';
 }
@@ -64,16 +65,16 @@ export function typeOf(key: string) {
 /** No part of a key may start with a dot, so none can climb out of its folder. */
 export const isSafeKey = (key: string) =>
   key.length <= 900 && /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(key);
-export function safeKey(key: string) {
+export function checkKey(key: string) {
   if (!isSafeKey(key)) {
     throw new Error(`Not a storage key: ${key.slice(0, 80)}`);
   }
   return key;
 }
-export const byKey = (a: StoredFile, b: StoredFile) => (a.key < b.key ? -1 : 1);
+export const compareKeys = (a: StoredFile, b: StoredFile) => (a.key < b.key ? -1 : 1);
 
 /** Everything of one person is below this, and nothing of anybody else. */
-export function home(user: string) {
+export function getUserFolder(user: string) {
   if (!/^[\w-]{1,80}$/.test(user)) {
     throw new Error('Not a user id');
   }

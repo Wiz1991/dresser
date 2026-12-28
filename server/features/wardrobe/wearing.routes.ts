@@ -1,11 +1,11 @@
 // Today: one or more outfits, and what happens to each piece afterwards. How a day works is in shared/day/.
 
 import { z } from 'zod';
-import { DID, dayOf } from '../../../domain/day/day.ts';
+import { DID, getDay } from '../../../domain/day/day.ts';
 import { comeHome } from '../../../domain/day/return-home.ts';
 import { wearAtHome, wearOutfit } from '../../../domain/day/wearing.ts';
 import type { Did } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { itemIds, occasion } from './input.ts';
 
@@ -42,8 +42,8 @@ const homeOutfit = z.object({
   add: z.string().optional(),
 });
 
-export function addWearingRoutes({ app, store, jobs }: Dresser) {
-  const day = dayOf(store);
+export function addWearingRoutes({ app, store, jobs }: AppContext) {
+  const day = getDay(store);
 
   app.post('/api/wear', ALSO_TABLETS, async request => {
     const outfit = outfitWorn.parse(request.body);
@@ -65,5 +65,5 @@ export function addWearingRoutes({ app, store, jobs }: Dresser) {
     const outfit = homeOutfit.parse(request.body);
     return store.change(() => wearAtHome(store, day, outfit), outfit.on ? 'At home' : 'Put away');
   });
-  jobs.every(5 * MINUTE, () => day.turn(), 3000);
+  jobs.schedule(5 * MINUTE, () => day.turn(), 3000);
 }

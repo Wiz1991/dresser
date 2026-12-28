@@ -1,11 +1,11 @@
 // Wearing things again on a trip: what lasts, what sweat does, washing on the way, and outfits a model or a person chose.
 import { describe, expect, it } from 'vitest';
-import { slot } from '../../../domain/clothes/kinds.ts';
-import { pieces } from '../../../domain/outfits/outfit.ts';
-import { basicText } from '../../../domain/planning/basics.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { getPieces } from '../../../domain/outfits/outfit.ts';
+import { formatBasic } from '../../../domain/planning/basics.ts';
 import type { Packing } from '../../../domain/planning/packing.ts';
-import { skyKey, sweatOn, tripWashes } from '../../../domain/planning/trip-rules.ts';
-import { mend, pack } from '../../../domain/planning/trips.ts';
+import { getSkyKey, getSweatLevel, getTripWashDays } from '../../../domain/planning/trip-rules.ts';
+import { planTripOutfits, repairTripOutfits } from '../../../domain/planning/trips.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { GarmentType, Item, Slot, Trip } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
@@ -51,13 +51,14 @@ const fourDaysInLisbon = (details: Partial<Trip> = {}): Trip =>
     ...details,
   });
 
-const packFrom = (items: Item[], trip: Trip) => pack(aState({ items }), trip);
-const mendFrom = (items: Item[], trip: Trip) => mend(aState({ items }), trip);
+const packFrom = (items: Item[], trip: Trip) => planTripOutfits(aState({ items }), trip);
+const mendFrom = (items: Item[], trip: Trip) => repairTripOutfits(aState({ items }), trip);
 
 const pieceWorn = (packing: Packing, day: number, part: Slot) =>
-  pieces(packing.days[day].outfit!.o).find(piece => slot(piece) === part)?.id;
+  getPieces(packing.days[day].outfit!.o).find(piece => getSlot(piece) === part)?.id;
 const timesWorn = (packing: Packing, id: string) => packing.worn[id] ?? 0;
-const inList = (packing: Packing, part: Slot) => packing.list.filter(piece => slot(piece) === part);
+const inList = (packing: Packing, part: Slot) =>
+  packing.list.filter(piece => getSlot(piece) === part);
 /** The days on which a piece is worn although it should be washed first. */
 const staleDays = (packing: Packing, id: string) =>
   packing.stale.filter(stale => stale.item.id === id).map(stale => stale.d);
@@ -126,14 +127,14 @@ describe('what lasts how long', () => {
 
 describe('whether somebody sweats', () => {
   it('is assumed for sport and not for other days', () => {
-    expect(sweatOn(fourDaysInLisbon({ acts: ['sporty'] }), 0)).toBe(1);
-    expect(sweatOn(fourDaysInLisbon(), 1)).toBe(0);
+    expect(getSweatLevel(fourDaysInLisbon({ acts: ['sporty'] }), 0)).toBe(1);
+    expect(getSweatLevel(fourDaysInLisbon(), 1)).toBe(0);
   });
 
   it('is what the person says, when they say so', () => {
     const easySport = fourDaysInLisbon({ acts: ['sporty'], how: { sweat: { 0: 0 } } });
 
-    expect(sweatOn(easySport, 0)).toBe(0);
+    expect(getSweatLevel(easySport, 0)).toBe(0);
   });
 });
 
@@ -191,16 +192,16 @@ describe('after a lot of sweat', () => {
 
 describe('the evenings on which clothes are washed on the way', () => {
   it('are the ones the person chose', () => {
-    expect(tripWashes(fourDaysInLisbon({ how: { wash: [1] } }))).toEqual([1]);
+    expect(getTripWashDays(fourDaysInLisbon({ how: { wash: [1] } }))).toEqual([1]);
   });
 
   it('are never the last one or later, which would not help', () => {
-    expect(tripWashes(fourDaysInLisbon({ how: { wash: [3, 9] } }))).toEqual([]);
+    expect(getTripWashDays(fourDaysInLisbon({ how: { wash: [3, 9] } }))).toEqual([]);
   });
 
   it('are once a week on a long trip with a laundry', () => {
-    expect(tripWashes(fourDaysInLisbon({ days: 15, laundry: true }))).toEqual([6, 13]);
-    expect(tripWashes(fourDaysInLisbon({ days: 7, laundry: true }))).toEqual([]);
+    expect(getTripWashDays(fourDaysInLisbon({ days: 15, laundry: true }))).toEqual([6, 13]);
+    expect(getTripWashDays(fourDaysInLisbon({ days: 7, laundry: true }))).toEqual([]);
   });
 });
 
@@ -255,7 +256,7 @@ describe('washing on the way', () => {
 describe('underwear and socks', () => {
   const basicsFor = (trip: Partial<Trip>) =>
     packFrom([...someTees(9), ...everythingButTops], fourDaysInLisbon(trip)).basics;
-  const underwearFor = (trip: Partial<Trip>) => basicText(basicsFor(trip)[0]);
+  const underwearFor = (trip: Partial<Trip>) => formatBasic(basicsFor(trip)[0]);
   const swimwearFor = (trip: Partial<Trip>) =>
     basicsFor(trip).find(basic => basic.what === 'Swimwear')?.n;
 
@@ -397,7 +398,7 @@ describe('hand luggage', () => {
     const suitcase = packFrom(clothes, fourDaysInLisbon({ days: 6, how: {} }));
 
     const countBulky = (packing: Packing) =>
-      packing.list.filter(item => slot(item) !== 'top').length;
+      packing.list.filter(item => getSlot(item) !== 'top').length;
     expect(countBulky(handLuggage)).toBeLessThanOrEqual(countBulky(suitcase));
   });
 
@@ -410,7 +411,7 @@ describe('the forecast day by day', () => {
   const clothes = [...someTees(4), ...everythingButTops];
   const trip = fourDaysInLisbon({ days: 2, lat: 38.7, lon: -9.1, temp: 23 });
   const sky = {
-    key: skyKey(trip),
+    key: getSkyKey(trip),
     at: NOW,
     days: [
       { temp: 24, min: 18, max: 27, rain: false },

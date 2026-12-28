@@ -12,7 +12,7 @@ const MOVED: Record<string, string> = {
 };
 
 /** Where an address of version 0.1 leads now. Alerts that were sent, bookmarks and the way back from Google still use them. */
-export const moved = (address: string): string =>
+export const getNewAddress = (address: string): string =>
   Object.hasOwn(MOVED, address)
     ? MOVED[address]
     : address
@@ -27,7 +27,7 @@ type Turn = (from: string, to: string, show: () => void) => void;
 
 let turn: Turn = (_from, _to, show) => show();
 /** How one page gives way to the next. Without it the next one is just there. */
-export const turnPagesWith = (chosen: Turn) => {
+export const setPageTransition = (chosen: Turn) => {
   turn = chosen;
 };
 
@@ -84,7 +84,7 @@ function decode(text: string) {
 
 /** What an address stands for. An empty one is Today. */
 export function readRoute(written: string): Route {
-  const address = moved(written || 'today');
+  const address = getNewAddress(written || 'today');
   const dash = address.indexOf('-');
   if (dash < 0) {
     return { name: address, id: '', part: '' };
@@ -96,9 +96,9 @@ export function readRoute(written: string): Route {
 export const useRoute = () => readRoute(useSyncExternalStore(watchAddress, getShownAddress));
 
 /** These pieces, ready to be tried on. */
-export const tryOn = (items: { id: string }[]) =>
+export const openTryOn = (items: { id: string }[]) =>
   `#tryon-${items.map(item => encodeURIComponent(item.id)).join()}`;
 
-export function go(address: string) {
+export function navigate(address: string) {
   location.hash = address;
 }

@@ -1,7 +1,7 @@
 // The sizes somebody usually buys. The shop search and new clothes start from them.
 
 import { useMemo, useRef, useState } from 'react';
-import { SLOT_NAMES, slot, TYPES } from '../../../../domain/clothes/kinds.ts';
+import { getSlot, SLOT_NAMES, TYPES } from '../../../../domain/clothes/kinds.ts';
 import { type GarmentType, type Item, type State } from '../../../../domain/types.ts';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
@@ -44,7 +44,7 @@ function listOddKinds(items: Item[], common: string | undefined): SizeRow[] {
 function listSizeRows({ items, settings }: State): SizeRow[] {
   const rows: SizeRow[] = [];
   for (const part of PARTS) {
-    const owned = items.filter(item => slot(item) === part);
+    const owned = items.filter(item => getSlot(item) === part);
     const hasNoDresses = !owned.length && !settings.sizes.full && settings.dept === 'men';
     if (part === 'full' && hasNoDresses) {
       continue;
@@ -62,7 +62,7 @@ function listSizeRows({ items, settings }: State): SizeRow[] {
 
 /** The only place for them, saved on leaving a field. An empty one shows the size of most pieces owned, which is what counts then. */
 export function UsualSizes() {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   // worked out once, so that no field moves away while they are being filled in
   const rows = useMemo(() => listSizeRows(state), []);
   // all of them are sent each time, so one that is still on its way must not be lost by the next
@@ -70,7 +70,7 @@ export function UsualSizes() {
   const save = (key: string, size: string) => {
     const changed = Object.entries({ ...sizes.current, [key]: size });
     sizes.current = Object.fromEntries(changed.filter(([, value]) => value));
-    return act('PATCH', '/api/settings', { sizes: sizes.current }, 'Saved');
+    return submitChange('PATCH', '/api/settings', { sizes: sizes.current }, 'Saved');
   };
   return (
     <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-3">

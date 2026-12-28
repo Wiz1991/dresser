@@ -1,5 +1,5 @@
 // Which clothes come first when somebody chooses what to wear at home.
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentType, Item } from '../../../../domain/types.ts';
 
 /** The softest first. */
@@ -29,7 +29,7 @@ export function listHomeChoices(items: Item[], homeIds: string[], current?: Item
     if (item.id === current?.id) {
       return true;
     }
-    const isRightKind = current ? slot(item) === slot(current) : slot(item) !== 'extra';
+    const isRightKind = current ? getSlot(item) === getSlot(current) : getSlot(item) !== 'extra';
     return isRightKind && !homeIds.includes(item.id);
   };
   const isCurrent = (item: Item) => +(item.id === current?.id);
@@ -56,6 +56,6 @@ export function listHomeClothes(items: Item[], homeIds: string[]): Item[] {
     return SOFT.includes(item.type) ? 2 + SOFT.indexOf(item.type) : 99;
   };
   return items
-    .filter(item => slot(item) !== 'extra' && isHere(item))
+    .filter(item => getSlot(item) !== 'extra' && isHere(item))
     .sort((one, other) => rank(one) - rank(other));
 }

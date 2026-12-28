@@ -1,12 +1,12 @@
 // Which week Plan shows, everything in it, and which outfit of it is open.
 import { useEffect, useMemo, useState } from 'react';
-import { pieces } from '../../../../domain/outfits/outfit.ts';
-import { upcoming } from '../../../../domain/planning/timeline.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
+import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
 import { DAY } from '../../../../domain/time.ts';
 import type { State, Trip } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from '../today/home-outfit.ts';
-import { fillSuitcase } from './suitcase.ts';
+import { getSuitcase } from './suitcase.ts';
 import { nameTripDay } from './trip-words.ts';
 import { useLiveState, useNow } from './use-live-state.ts';
 import {
@@ -33,10 +33,10 @@ interface OpenOutfit {
 }
 
 const listTripDays = (state: State, trip: Trip): ReturnType<WeekSource['tripDays']> =>
-  fillSuitcase(state, trip).packing.days.map(day => ({
+  getSuitcase(state, trip).packing.days.map(day => ({
     at: day.at,
     occ: day.occ,
-    items: day.outfit ? pieces(day.outfit.o) : [],
+    items: day.outfit ? getPieces(day.outfit.o) : [],
     what: nameTripDay(trip, day),
   }));
 
@@ -49,7 +49,7 @@ function useWeekDays(offset: number): { state: State; days: WeekDay[] } {
     const daysAhead = Math.ceil((days[6] - state.now) / DAY) + 1;
     const source: WeekSource = {
       state,
-      upcoming: upcoming(state, Math.max(14, daysAhead)),
+      upcoming: getUpcomingOutfits(state, Math.max(14, daysAhead)),
       home: findHomeOutfit(state).items,
       tripDays: trip => listTripDays(state, trip),
     };
@@ -59,7 +59,7 @@ function useWeekDays(offset: number): { state: State; days: WeekDay[] } {
 
 /** `planId`: the plan the address asks for. */
 export function useWeek(planId: string) {
-  const { s: saved } = useApp();
+  const { state: saved } = useApp();
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<OpenOutfit | null>(null);
   const { state, days } = useWeekDays(offset);

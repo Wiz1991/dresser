@@ -35,7 +35,7 @@ const send = ({ method, url, body, key, at }: SentChange) =>
     'x-dresser-change': key,
     'x-dresser-ago': String(Date.now() - at),
   });
-const statusOf = async (id: string) => (await dresser.item(id)).status;
+const getStatus = async (id: string) => (await dresser.item(id)).status;
 
 /** The clock runs on between the two, so moments are compared by the minute. */
 function withoutMoments(state: State) {
@@ -154,7 +154,7 @@ describe('a change that waited', () => {
 
     await dresser.post(`/api/undo/${body.undo}`);
 
-    expect(await statusOf(whiteTee)).toBe('ready');
+    expect(await getStatus(whiteTee)).toBe('ready');
   });
 
   it('is taken back by its key when nobody knows whether it arrived', async () => {
@@ -163,7 +163,7 @@ describe('a change that waited', () => {
 
     const takeBack = change('POST', `/api/undo/change/${basket.key}`);
     expect((await send(takeBack)).status).toBe(200);
-    expect(await statusOf(whiteTee)).toBe('ready');
+    expect(await getStatus(whiteTee)).toBe('ready');
     expect((await send(takeBack)).status, 'sent twice').toBe(200);
   });
 
@@ -173,7 +173,7 @@ describe('a change that waited', () => {
     await send(change('POST', `/api/undo/change/${basket.key}`));
     await send(basket);
 
-    expect(await statusOf(whiteTee)).toBe('ready');
+    expect(await getStatus(whiteTee)).toBe('ready');
   });
 
   it('can be sent again after it failed', async () => {
@@ -198,7 +198,7 @@ describe('a change that waited', () => {
     );
 
     const { day, wearing, log } = await dresser.state();
-    expect(day.map(({ occ }) => occ)).toEqual(['smart', 'casual']);
+    expect(day.map(({ occ: occasion }) => occasion)).toEqual(['smart', 'casual']);
     expect(wearing!.ids).toEqual([stripedTee, trainers]);
     expect(day[0].did).toEqual({ [trainers]: 'worn' });
     expect(log).toHaveLength(1);
@@ -221,8 +221,8 @@ describe('a change that waited', () => {
     expect(day).toHaveLength(1);
     expect(day[0].home).toBe(true);
     expect(log.map(({ ids }) => ids)).toEqual([[whiteTee, indigoJeans]]);
-    expect(await statusOf(whiteTee)).toBe('basket');
-    expect(await statusOf(indigoJeans)).toBe('basket');
+    expect(await getStatus(whiteTee)).toBe('basket');
+    expect(await getStatus(indigoJeans)).toBe('basket');
   });
 
   it('does not put a piece back in the laundry that was washed since', async () => {
@@ -232,6 +232,6 @@ describe('a change that waited', () => {
     await send(change('POST', '/api/piece', { id: whiteTee, to: 'basket' }, HOUR));
     await send(change('POST', '/api/laundry/basket', { ids: [whiteTee], on: true }, HOUR));
 
-    expect(await statusOf(whiteTee)).toBe('washing');
+    expect(await getStatus(whiteTee)).toBe('washing');
   });
 });

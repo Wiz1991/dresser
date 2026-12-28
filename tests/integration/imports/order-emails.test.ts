@@ -1,11 +1,11 @@
 // What the rules read from invented order emails, without any model.
 import { describe, expect, it } from 'vitest';
 import { parseMail, toMessage } from '../../../server/features/imports/intake/mail-message.ts';
-import { receiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
-import { believe, type Said } from '../../../server/features/imports/order-model.ts';
-import { dateIn, orderId } from '../../../server/features/imports/order-number.ts';
+import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
+import { checkAnswer, type Said } from '../../../server/features/imports/order-model.ts';
+import { findOrderNumber, parseDate } from '../../../server/features/imports/order-number.ts';
 import { type Line, type OrderKind } from '../../../server/features/imports/order-types.ts';
-import { kindOf } from '../../../server/features/imports/order-words.ts';
+import { getMessageKind } from '../../../server/features/imports/order-words.ts';
 import { readOrder } from '../../../server/features/imports/orders.ts';
 import { eml, LETTERS, type Letter } from '../../fakes/imap.ts';
 
@@ -109,7 +109,7 @@ describe('what a message is about', () => {
     ['20% off everything', 'other'],
     ['How was your order?', 'other'],
   ])('takes the subject "%s" for: %s', (subject, kind) => {
-    expect(kindOf(subject)).toBe(kind);
+    expect(getMessageKind(subject)).toBe(kind);
   });
 });
 
@@ -150,11 +150,11 @@ describe('a message that tries to give orders', () => {
       ],
     };
 
-    const kept = believe(obedient, text, { name: 'ASOS', own: false });
+    const stored = checkAnswer(obedient, text, { name: 'ASOS', own: false });
 
-    expect(kept.map(line => line.name.toLowerCase())).toEqual(['corduroy overshirt']);
-    expect(kept[0].price).toBeUndefined();
-    expect(kept[0].size).toBeUndefined();
+    expect(stored.map(line => line.name.toLowerCase())).toEqual(['corduroy overshirt']);
+    expect(stored[0].price).toBeUndefined();
+    expect(stored[0].size).toBeUndefined();
   });
 });
 
@@ -164,16 +164,16 @@ describe('dates on receipts', () => {
   it('are read with the day first', () => {
     const NOVEMBER = 10;
 
-    expect(new Date(dateIn('Date 03/11/2026 14:22', NOW)!).getMonth()).toBe(NOVEMBER);
+    expect(new Date(parseDate('Date 03/11/2026 14:22', NOW)!).getMonth()).toBe(NOVEMBER);
   });
 
   it('are read with the month as a word', () => {
-    expect(new Date(dateIn('le 5 février 2026', NOW)!).getDate()).toBe(5);
-    expect(new Date(dateIn('12 października 2026', NOW)!).getMonth()).toBe(9);
+    expect(new Date(parseDate('le 5 février 2026', NOW)!).getDate()).toBe(5);
+    expect(new Date(parseDate('12 października 2026', NOW)!).getMonth()).toBe(9);
   });
 
   it('are not believed when they lie in the future', () => {
-    expect(dateIn('12/12/2031', NOW)).toBeUndefined();
+    expect(parseDate('12/12/2031', NOW)).toBeUndefined();
   });
 });
 
@@ -255,7 +255,7 @@ describe('how shops lay out their emails', () => {
 
 describe('till receipts', () => {
   const readReceipt = (...lines: string[]) =>
-    only(receiptLines(lines.join('\n'), 'GBP'), 'name', 'code', 'size', 'qty', 'price');
+    only(parseReceiptLines(lines.join('\n'), 'GBP'), 'name', 'code', 'size', 'qty', 'price');
 
   it('are read with the article on a line of its own', () => {
     const lines = readReceipt(
@@ -305,9 +305,9 @@ describe('till receipts', () => {
       'Zapłacono kartą',
     ].join('\n');
 
-    const lines = receiptLines(text, 'PLN');
+    const lines = parseReceiptLines(text, 'PLN');
 
-    expect(orderId(text)).toBe('40218833');
+    expect(findOrderNumber(text)).toBe('40218833');
     expect(only(lines, 'name', 'colour', 'size', 'qty', 'price')).toEqual([
       { name: 'Regular-fit merino jumper', colour: 'Navy', size: 'M', qty: 1, price: 350 },
       { name: 'Spodnie jeansowe', colour: 'Czarny', size: '32/32', qty: 2, price: 390 },

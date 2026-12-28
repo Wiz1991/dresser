@@ -1,6 +1,6 @@
 // The files and the text of receipts. What was chosen stays here until the server has it.
 import { create } from 'zustand';
-import { forThisTab, readStored, writeStored } from '../../../lib/stored.ts';
+import { createTabStorage, readStored, writeStored } from '../../../lib/stored.ts';
 
 interface Papers {
   files: File[];
@@ -15,12 +15,12 @@ export const PAPER_TYPES =
 
 export const usePapers = create<Papers>(() => ({
   files: [],
-  text: readStored(STORAGE_KEY, forThisTab) ?? '',
+  text: readStored(STORAGE_KEY, createTabStorage) ?? '',
 }));
 
 export function changePapers(changes: Partial<Papers>) {
   usePapers.setState(changes);
-  writeStored(STORAGE_KEY, usePapers.getState().text, forThisTab);
+  writeStored(STORAGE_KEY, usePapers.getState().text, createTabStorage);
 }
 
 /** A PDF or a saved email. A picture may be one of a receipt too, but nobody can tell from the file. */

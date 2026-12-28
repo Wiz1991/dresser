@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sample } from '../../../domain/sample.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import type { Settings } from '../../../domain/types.ts';
 import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
 import { searchText } from '../../../server/features/shop/finds/finds.prompt.ts';
@@ -32,7 +32,7 @@ const style: SeenStyle = {
   avoids: ['big prints'],
   pieces: [],
 };
-const items = sample(NOW).items;
+const items = createSampleWardrobe(NOW).items;
 const text = (more = {}) =>
   searchText(whatToLookFor(items, settings, { turn: 1, feels: 5 }), { settings, items, ...more });
 

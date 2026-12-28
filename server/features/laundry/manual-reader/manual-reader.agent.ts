@@ -1,12 +1,12 @@
 // Reads the programmes out of a manual.
 // A wrong figure can ruin clothes, so the manual is read twice on its own, both readings are compared, and every figure is looked up on the page it is said to come from.
 
-import { Fail } from '../../../../domain/fail.ts';
-import { ask } from '../../../ai/ask.ts';
-import { quoted } from '../../../ai/attachments.ts';
-import type { Dresser } from '../../../context.ts';
-import { apart } from '../../../jobs/child-process.ts';
-import { CALLED, type Which } from '../machine.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { askAI } from '../../../ai/ask.ts';
+import { quoteUntrustedText } from '../../../ai/attachments.ts';
+import type { AppContext } from '../../../context.ts';
+import { runInChildProcess } from '../../../jobs/child-process.ts';
+import { CALLED, type MachineKind } from '../machine.ts';
 import { Reading } from './manual-reader.schema.ts';
 import { settle } from './merge-readings.ts';
 
@@ -37,9 +37,9 @@ const whatIsSent = (src: {
   pages?: number[];
   brand: string;
   model: string;
-  of?: Which;
+  of?: MachineKind;
 }) =>
-  `This is ${src.pdf ? 'part of the manual' : 'a set of photos of the manual'} of a ${CALLED[src.of ?? 'machine']}. ${quoted('machine', `${src.brand} ${src.model}`)}\n${src.pages ? `The file holds pages ${src.pages.join(', ')} of the manual in this order. Give pages by these numbers.` : src.pdf ? 'Give pages as counted from the first page of the file.' : 'Give the number of the photo as page.'} If the manual covers several models, use what applies to this one.`;
+  `This is ${src.pdf ? 'part of the manual' : 'a set of photos of the manual'} of a ${CALLED[src.of ?? 'machine']}. ${quoteUntrustedText('machine', `${src.brand} ${src.model}`)}\n${src.pages ? `The file holds pages ${src.pages.join(', ')} of the manual in this order. Give pages by these numbers.` : src.pdf ? 'Give pages as counted from the first page of the file.' : 'Give the number of the photo as page.'} If the manual covers several models, use what applies to this one.`;
 
 // Which pages of a manual are worth reading. A whole one has a hundred, and the programmes stand on a few.
 const WORDS =
@@ -52,19 +52,19 @@ const LANG: Record<string, RegExp> = {
   it: /\b(gli|con|per|della|bucato|sono|una)\b/gi,
   nl: /\b(het|een|met|voor|wasgoed|niet|van)\b/gi,
 };
-const langOf = (t: string) => {
+const getLang = (text: string) => {
   const n = Object.entries(LANG)
-    .map(([k, re]) => [k, (t.match(re) ?? []).length] as const)
+    .map(([key, re]) => [key, (text.match(re) ?? []).length] as const)
     .sort((a, b) => b[1] - a[1])[0];
   return n[1] >= 6 ? n[0] : '';
 };
-const figures = (t: string) => {
-  const c = (re: RegExp, most: number) => Math.min(most, (t.match(re) ?? []).length);
+const figures = (text: string) => {
+  const c = (re: RegExp, most: number) => Math.min(most, (text.match(re) ?? []).length);
   return (
     c(/\b(?:20|30|40|60|90|95)\s?°/g, 10) +
     c(/\d(?:[.,]\d)?\s?kg\b/gi, 8) * 1.5 +
     c(/\b\d{3,4}\s?(?:rpm|r\.p\.m|min-1|min⁻¹|u\/min|tr\/min|giri|t\/min)/gi, 8) * 1.5 +
-    Math.min(10, new Set((t.match(WORDS) ?? []).map(w => w.toLowerCase())).size)
+    Math.min(10, new Set((text.match(WORDS) ?? []).map(w => w.toLowerCase())).size)
   );
 };
 /** The pages worth reading: programme tables first, then the drawer and how to prepare laundry. Counted from 1. Empty when the PDF holds pictures of pages instead of words. */
@@ -72,7 +72,7 @@ export function pagesFor(texts: string[], most = 18): number[] {
   if (texts.join('').length < texts.length * 80) {
     return [];
   }
-  const langs = texts.map(langOf);
+  const langs = texts.map(getLang);
   const count = (l: string) => langs.filter(x => x === l).length;
   const lang =
     count('en') >= Math.min(6, texts.length / 4)
@@ -89,7 +89,7 @@ export function pagesFor(texts: string[], most = 18): number[] {
     }
     return true;
   });
-  const score = texts.map((t, i) => (mine[i] ? figures(t) : 0));
+  const score = texts.map((text, i) => (mine[i] ? figures(text) : 0));
   const top = Math.max(...score);
   const pick = new Set<number>();
   if (top < 8) {
@@ -114,12 +114,12 @@ export function pagesFor(texts: string[], most = 18): number[] {
   const also = (re: RegExp, n: number, least = 2) =>
     texts
       .map(
-        (t, i) =>
+        (text, i) =>
           [
             i,
-            mine[i] && !TROUBLE.test(t)
-              ? new Set((t.match(re) ?? []).map(x => x.toLowerCase())).size +
-                (t.match(re) ?? []).length / 20
+            mine[i] && !TROUBLE.test(text)
+              ? new Set((text.match(re) ?? []).map(x => x.toLowerCase())).size +
+                (text.match(re) ?? []).length / 20
               : 0,
           ] as const,
       )
@@ -150,15 +150,15 @@ interface Source {
   photos?: Buffer[];
   brand: string;
   model: string;
-  of?: Which;
+  of?: MachineKind;
 }
 interface OneReading extends Source {
   /** The pages of the manual that are in the file, when it is not all of them. */
   pages?: number[];
   isSecond: boolean;
 }
-const readOnce = (r: Dresser, source: OneReading) =>
-  ask(r, {
+const readOnce = (context: AppContext, source: OneReading) =>
+  askAI(context, {
     what: 'read-manual',
     job: 'think',
     effort: source.isSecond ? 'medium' : 'high',
@@ -170,12 +170,12 @@ const readOnce = (r: Dresser, source: OneReading) =>
   });
 
 /** The whole reading: pages picked, read twice, compared. */
-export async function readManual(r: Dresser, src: Source, step: (t: string) => void) {
+export async function readManual(context: AppContext, src: Source, step: (text: string) => void) {
   let texts: string[] | undefined;
   let pages: number[] | undefined;
   let pdf = src.pdf;
   if (pdf) {
-    texts = await apart('pages', new Uint8Array(pdf));
+    texts = await runInChildProcess('pages', new Uint8Array(pdf));
     const found = pagesFor(texts);
     const isTooLong = texts.length > 90 || pdf.length > 20 * MB;
     if (found.length) {
@@ -184,9 +184,9 @@ export async function readManual(r: Dresser, src: Source, step: (t: string) => v
       pages = Array.from({ length: Math.min(texts.length, 60) }, (_, index) => index + 1);
     }
     if (pages) {
-      pdf = Buffer.from(await apart('cut', new Uint8Array(pdf), pages));
+      pdf = Buffer.from(await runInChildProcess('cut', new Uint8Array(pdf), pages));
       if (pdf.length > 20 * MB) {
-        throw new Fail(413, 'too_big', 'This manual is too big to read');
+        throw new AppError(413, 'too_big', 'This manual is too big to read');
       }
     }
     if (!found.length && texts.join('').length < texts.length * 80) {
@@ -195,11 +195,11 @@ export async function readManual(r: Dresser, src: Source, step: (t: string) => v
     step(pages ? `Reading ${pages.length} pages` : 'Reading');
   }
   const [a, b] = await Promise.all(
-    [false, true].map(isSecond => readOnce(r, { ...src, pdf, pages, isSecond })),
+    [false, true].map(isSecond => readOnce(context, { ...src, pdf, pages, isSecond })),
   );
   const got = settle(a, b, texts);
-  if (!got.programmes.some(p => p.use === (src.of === 'dryer' ? 'dry' : 'wash'))) {
-    throw new Fail(422, 'no_programmes', 'No programmes found in this manual');
+  if (!got.programmes.some(programme => programme.use === (src.of === 'dryer' ? 'dry' : 'wash'))) {
+    throw new AppError(422, 'no_programmes', 'No programmes found in this manual');
   }
   return { ...got, count: texts?.length ?? src.photos?.length };
 }

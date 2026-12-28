@@ -1,5 +1,5 @@
 // How far somebody is with the first steps. It stays in the tab, so a look at something else or a reload loses nothing.
-import { forThisTab, readStored, writeStored } from '../../lib/stored.ts';
+import { createTabStorage, readStored, writeStored } from '../../lib/stored.ts';
 import type { FitDraft } from './fit-draft.ts';
 
 export const STEP_COUNT = 5;
@@ -14,7 +14,7 @@ export interface WelcomeProgress {
 
 export function readProgress(who: string): WelcomeProgress {
   try {
-    const stored = readStored(STORAGE_KEY, forThisTab) ?? 'null';
+    const stored = readStored(STORAGE_KEY, createTabStorage) ?? 'null';
     const progress = JSON.parse(stored) as WelcomeProgress | null;
     if (progress?.who === who && progress.step >= 1 && progress.step <= STEP_COUNT) {
       return progress;
@@ -25,7 +25,7 @@ export function readProgress(who: string): WelcomeProgress {
   return { who, step: 1 };
 }
 
-export const keepProgress = (progress: WelcomeProgress) =>
-  writeStored(STORAGE_KEY, JSON.stringify(progress), forThisTab);
+export const saveProgress = (progress: WelcomeProgress) =>
+  writeStored(STORAGE_KEY, JSON.stringify(progress), createTabStorage);
 
-export const forgetProgress = () => writeStored(STORAGE_KEY, null, forThisTab);
+export const deleteProgress = () => writeStored(STORAGE_KEY, null, createTabStorage);

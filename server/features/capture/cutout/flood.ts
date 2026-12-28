@@ -1,5 +1,12 @@
 // Finding the garment without the model: grow inwards from the photo's edges through similar colour. Good on a plain sheet or floor, poor on patterns.
-import { blobs, fillOf, grow, shrink, sidesTouched, solid } from './shapes.ts';
+import {
+  countTouchedSides,
+  findBlobs,
+  getFillShare,
+  growShape,
+  shrinkShape,
+  toMask,
+} from './shapes.ts';
 
 export interface Flooded {
   /** 1 on the garment, 0 on the background */
@@ -8,7 +15,7 @@ export interface Flooded {
   why?: string;
 }
 
-export function flood(lab: Float32Array, width: number, height: number): Flooded {
+export function floodBackground(lab: Float32Array, width: number, height: number): Flooded {
   const background = floodFromEdges(lab, width, height);
   const garment = withoutSpecks(background, width, height);
   const ok = looksLikeOneGarment(garment, width, height);
@@ -35,11 +42,11 @@ function rimPixels(width: number, height: number) {
 /** The colour in the middle of the rim, and how far a pixel may be from it and from its neighbour. */
 function measureRim(lab: Float32Array, width: number, height: number) {
   const rim = rimPixels(width, height);
-  const middleOf = (channel: number) => {
+  const getMiddle = (channel: number) => {
     const values = rim.map(pixel => lab[pixel * 3 + channel]).sort((a, b) => a - b);
     return values[values.length >> 1];
   };
-  const [L, a, b] = [middleOf(0), middleOf(1), middleOf(2)];
+  const [L, a, b] = [getMiddle(0), getMiddle(1), getMiddle(2)];
   const distance = (pixel: number) =>
     Math.hypot((lab[pixel * 3] - L) * 0.7, lab[pixel * 3 + 1] - a, lab[pixel * 3 + 2] - b);
   const distances = rim.map(distance).sort((one, other) => one - other);
@@ -97,7 +104,7 @@ function floodFromEdges(lab: Float32Array, width: number, height: number): Uint8
 function withoutSpecks(background: Uint8Array, width: number, height: number): Float32Array {
   const rest = background.map(isBackground => (isBackground ? 0 : 1));
   const reach = Math.max(1, Math.round(Math.min(width, height) / 400));
-  const opened = grow(shrink(rest, width, height, reach), width, height, reach);
+  const opened = growShape(shrinkShape(rest, width, height, reach), width, height, reach);
   const garment = new Float32Array(rest.length);
   for (let i = 0; i < garment.length; i++) {
     garment[i] = opened[i] & rest[i];
@@ -106,7 +113,7 @@ function withoutSpecks(background: Uint8Array, width: number, height: number): F
 }
 
 function looksLikeOneGarment(garment: Float32Array, width: number, height: number): boolean {
-  const { list } = blobs(solid(garment), width, height);
+  const { list } = findBlobs(toMask(garment), width, height);
   const biggest = list.slice(1).sort((a, b) => b.n - a.n)[0];
   if (!biggest) {
     return false;
@@ -115,7 +122,7 @@ function looksLikeOneGarment(garment: Float32Array, width: number, height: numbe
   return (
     share > 0.05 &&
     share < 0.88 &&
-    fillOf(biggest) > 0.28 &&
-    sidesTouched(biggest, width, height) < 3
+    getFillShare(biggest) > 0.28 &&
+    countTouchedSides(biggest, width, height) < 3
   );
 }

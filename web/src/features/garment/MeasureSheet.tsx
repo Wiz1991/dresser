@@ -1,7 +1,7 @@
 // Flat measurements of one garment, with a drawing that shows where the tape goes.
 
 import { useState } from 'react';
-import { kindOf } from '../../../../domain/clothes/names.ts';
+import { getKindName } from '../../../../domain/clothes/names.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { type GarmentFit, type GarmentType } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
@@ -66,7 +66,7 @@ function MeasureDiagram({ type, measures, active, onPick }: MeasureDiagramProps)
       className="block w-full bg-tile"
       viewBox="0 0 300 300"
       role="img"
-      aria-label={`Where to measure ${kindOf({ type })}`}
+      aria-label={`Where to measure ${getKindName({ type })}`}
     >
       <path d={outline.path} fill="#fff" stroke="#111" strokeWidth="1.6" strokeLinejoin="round" />
       {measures.map((measure, index) => {
@@ -112,7 +112,7 @@ const findMeasuredTwin = (item: Item, items: Item[]) =>
 
 /** The measurements while they are being filled in: by hand, from a twin, or from the size chart of the shop. */
 function useMeasurements(item: Item) {
-  const { s: state, act } = useApp();
+  const { state: state, submitChange } = useApp();
   const [fit, setFit] = useState<GarmentFit>(item.fit ?? {});
   const [source, setSource] = useState<'you' | 'shop'>('you');
   const [isReading, setIsReading] = useState(false);
@@ -132,11 +132,15 @@ function useMeasurements(item: Item) {
   const readSizeChart = async () => {
     setIsReading(true);
     const { url, type, size } = item;
-    const answer = await act<{ fit: GarmentFit; note?: string }>('POST', '/api/fit/sizechart', {
-      url,
-      type,
-      size,
-    });
+    const answer = await submitChange<{ fit: GarmentFit; note?: string }>(
+      'POST',
+      '/api/fit/sizechart',
+      {
+        url,
+        type,
+        size,
+      },
+    );
     setIsReading(false);
     if (!answer?.data) {
       return;
@@ -151,7 +155,7 @@ function useMeasurements(item: Item) {
   const save = async () => {
     const filledIn = keepFilledIn(fit);
     const change = { fit: Object.keys(filledIn).length ? filledIn : null, src: { fit: source } };
-    return act('PATCH', `/api/items/${item.id}`, change, 'Measurements saved');
+    return submitChange('PATCH', `/api/items/${item.id}`, change, 'Measurements saved');
   };
   return { fit, note, twin, isReading, setMeasure, typeMeasure, copyTwin, readSizeChart, save };
 }
@@ -231,8 +235,8 @@ interface MeasureFieldProps {
 
 function MeasureField({ measure, letter, form, onActive }: MeasureFieldProps) {
   const guide = MEASURE_GUIDES[measure];
-  const kept = form.fit[measure];
-  const half = suggestHalf(measure, kept);
+  const stored = form.fit[measure];
+  const half = suggestHalf(measure, stored);
   const hint = half ? (
     <button
       type="button"
@@ -250,7 +254,7 @@ function MeasureField({ measure, letter, form, onActive }: MeasureFieldProps) {
         <NumberInput
           id={getFieldId(measure)}
           className="pr-10"
-          value={toTape(measure, kept)}
+          value={toTape(measure, stored)}
           onFocusCapture={() => onActive(true)}
           onBlurCapture={() => onActive(false)}
           onChange={onTape => form.typeMeasure(measure, fromTape(measure, onTape))}

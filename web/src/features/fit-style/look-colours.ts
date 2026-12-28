@@ -1,5 +1,5 @@
 import { EYES, HAIRS, SKINS } from '../../../../domain/stylist/colouring.ts';
-import { nearest } from '../../../../domain/stylist/tones.ts';
+import { getNearestTone } from '../../../../domain/stylist/tones.ts';
 import type { Build } from '../../../../domain/types.ts';
 
 type NamedColour = [name: string, hex: string];
@@ -29,4 +29,4 @@ export const EYE_COLOURS: NamedColour[] = EYES;
 
 /** The name of the closest colour in the list. */
 export const nameColour = (hex: string, colours: NamedColour[]) =>
-  nearest(hex, colours, ([, colour]) => colour)[0];
+  getNearestTone(hex, colours, ([, colour]) => colour)[0];

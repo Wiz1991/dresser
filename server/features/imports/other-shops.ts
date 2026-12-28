@@ -1,16 +1,16 @@
 // A picture of only the garment from another shop that sells the same product. A real picture is better than a drawn one, so this comes before anything is made by AI.
-import { asWritten } from '../../../domain/clothes/wording.ts';
+import { getOriginalWording } from '../../../domain/clothes/wording.ts';
 import type { Item } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { isSameColour } from '../capture/shade.ts';
 import { type About, findAlone } from './gallery.ts';
-import { picturesFor } from './product/garment-pictures.ts';
+import { downloadPictures } from './product/garment-pictures.ts';
 import type { Product } from './product/product-types.ts';
 import { findByLabel } from './product-finder/product-finder.agent.ts';
 
 /** The first picture of only the garment, in its colour, stored here. Costs nothing: no model is asked. */
-export async function aloneElsewhere(
-  dresser: Dresser,
+export async function findGarmentPictureElsewhere(
+  context: AppContext,
   products: Product[],
   about: About,
 ): Promise<string | null> {
@@ -19,29 +19,31 @@ export async function aloneElsewhere(
     if (about.colour && !isListed && !isSameColour(about.colour, product.colour)) {
       continue; // one style number often stands for every colour
     }
-    const { all, sure } = await picturesFor(product, about.colour);
+    const { all, sure } = await downloadPictures(product, about.colour);
     const alone = await findAlone(all, about, sure);
     if (sure && alone >= 0) {
-      return (await dresser.media.save(all[alone], 'shop', { max: 2000 })).id;
+      return (await context.media.save(all[alone], 'shop', { max: 2000 })).id;
     }
   }
   return null;
 }
 
 /** Searches the web for the same product at other shops, which costs money. None without a product number, because a name alone fits other garments too. */
-export async function findElsewhere(dresser: Dresser, item: Partial<Item>): Promise<Product[]> {
-  const name = asWritten(item, 'name');
-  const colour = asWritten(item, 'colour');
+export async function findElsewhere(context: AppContext, item: Partial<Item>): Promise<Product[]> {
+  const name = getOriginalWording(item, 'name');
+  const colour = getOriginalWording(item, 'colour');
   if (!item.code || !colour) {
     return [];
   }
-  const { exact, others } = await findByLabel(dresser, {
+  const { exact, others } = await findByLabel(context, {
     style: item.code,
     colour,
     ...(item.brand && { brand: item.brand }),
     ...(name && { product: name }),
   });
-  const known = hostOf(item.url);
-  return [exact, ...others].filter(p => !!p && hostOf(p.url) !== known) as Product[];
+  const known = getHost(item.url);
+  return [exact, ...others].filter(
+    product => !!product && getHost(product.url) !== known,
+  ) as Product[];
 }
-const hostOf = (url?: string) => (url && URL.canParse(url) ? new URL(url).host : undefined);
+const getHost = (url?: string) => (url && URL.canParse(url) ? new URL(url).host : undefined);

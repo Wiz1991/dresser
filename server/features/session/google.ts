@@ -1,8 +1,8 @@
 // What somebody lets Dresser read at Google besides who they are: order emails and their calendar. Each is asked for on Google's own page, read-only, and can be taken back on its own.
 import { and, eq } from 'drizzle-orm';
-import { Fail } from '../../../domain/fail.ts';
-import type { Dresser } from '../../context.ts';
-import { me } from '../../current-user.ts';
+import { AppError } from '../../../domain/fail.ts';
+import type { AppContext } from '../../context.ts';
+import { getCurrentUserId } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import { accounts } from '../../database/schema/index.ts';
 
@@ -23,7 +23,7 @@ export const hasGoogle = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GO
 /* ---------- which permissions there are ---------- */
 const splitScopes = (scope?: string | null) => (scope ?? '').split(/[\s,]+/).filter(Boolean);
 
-export const partsIn = (scope?: string | null): Part[] => {
+export const getGoogleParts = (scope?: string | null): Part[] => {
   const granted = splitScopes(scope);
   return PARTS.filter(part => granted.includes(SCOPES[part]));
 };
@@ -33,21 +33,22 @@ const accountWith = (db: Db, part: Part) =>
   db
     .select({ id: accounts.id, scope: accounts.scope })
     .from(accounts)
-    .where(and(eq(accounts.userId, me()), eq(accounts.providerId, 'google')))
+    .where(and(eq(accounts.userId, getCurrentUserId()), eq(accounts.providerId, 'google')))
     .all()
-    .find(account => partsIn(account.scope).includes(part));
+    .find(account => getGoogleParts(account.scope).includes(part));
 
-export const connected = (dresser: Dresser, part: Part) => !!accountWith(dresser.store.db, part);
+export const isConnected = (context: AppContext, part: Part) =>
+  !!accountWith(context.store.db, part);
 
 /** Everything to ask for when one more is connected, so that the ones in use go on working and one that was taken back does not return. */
-export function scopesToAskFor(db: Db, part: Part): string[] {
+export function getRequiredScopes(db: Db, part: Part): string[] {
   const inUse = PARTS.filter(other => accountWith(db, other));
   return [...new Set([...inUse, part])].map(one => SCOPES[one]);
 }
 
 /* ---------- asking Google ---------- */
 const connectAgain = (part: Part) =>
-  new Fail(
+  new AppError(
     409,
     `${part}_login`,
     `Google no longer lets Komoda read this. Connect ${NAMES[part].service} again.`,
@@ -64,7 +65,7 @@ async function fetchWithToken(part: Part, url: string, token?: string): Promise<
       redirect: 'error',
     });
   } catch {
-    throw new Fail(
+    throw new AppError(
       502,
       `${part}_down`,
       `${NAMES[part].service} did not answer. It will be tried again.`,
@@ -73,7 +74,7 @@ async function fetchWithToken(part: Part, url: string, token?: string): Promise<
 }
 
 /** Google's refusal in words that say what to do about it. */
-function refusal(part: Part, status: number, text: string): Fail {
+function refusal(part: Part, status: number, text: string): AppError {
   const { service, api } = NAMES[part];
   if (
     status === 401 ||
@@ -82,30 +83,30 @@ function refusal(part: Part, status: number, text: string): Fail {
     return connectAgain(part);
   }
   if (/accessNotConfigured|SERVICE_DISABLED|has not been used in project/i.test(text)) {
-    return new Fail(
+    return new AppError(
       409,
       `${part}_off`,
       `The ${api} is switched off in the Google Cloud project of this server.`,
     );
   }
   if (status === 404) {
-    return new Fail(404, 'gone', 'That is not there any more.');
+    return new AppError(404, 'gone', 'That is not there any more.');
   }
   if (status === 429 || status >= 500 || /rateLimitExceeded/i.test(text)) {
-    return new Fail(502, `${part}_down`, `${service} is busy. It will be tried again.`);
+    return new AppError(502, `${part}_down`, `${service} is busy. It will be tried again.`);
   }
-  return new Fail(502, `${part}_search`, `${service} did not accept the question.`);
+  return new AppError(502, `${part}_search`, `${service} did not accept the question.`);
 }
 
 /** One question to a Google service with the permission of the current person. */
-export async function googleGet<T>(dresser: Dresser, part: Part, url: string): Promise<T> {
-  const account = accountWith(dresser.store.db, part);
+export async function fetchGoogle<T>(context: AppContext, part: Part, url: string): Promise<T> {
+  const account = accountWith(context.store.db, part);
   if (!account) {
-    throw new Fail(409, `no_${part}`, `Connect ${NAMES[part].service} in Settings first.`);
+    throw new AppError(409, `no_${part}`, `Connect ${NAMES[part].service} in Settings first.`);
   }
   // Better Auth renews a token that has run out. One that Google refuses before its time is renewed once as well
-  const { api } = dresser.auth;
-  const body = { accountId: account.id, userId: me() };
+  const { api } = context.auth;
+  const body = { accountId: account.id, userId: getCurrentUserId() };
   const current = await api.getAccessToken({ body }).catch(() => null);
   let response = await fetchWithToken(part, url, current?.accessToken);
   if (response.status === 401) {
@@ -120,9 +121,9 @@ export async function googleGet<T>(dresser: Dresser, part: Part, url: string): P
 }
 
 /* ---------- taking it back ---------- */
-async function revokeAtGoogle(dresser: Dresser, accountId: string) {
-  const token = await dresser.auth.api
-    .getAccessToken({ body: { accountId, userId: me() } })
+async function revokeAtGoogle(context: AppContext, accountId: string) {
+  const token = await context.auth.api
+    .getAccessToken({ body: { accountId, userId: getCurrentUserId() } })
     .catch(() => null);
   if (!token?.accessToken) {
     return;
@@ -135,8 +136,8 @@ async function revokeAtGoogle(dresser: Dresser, accountId: string) {
 }
 
 /** Stops reading one of them. When it was the last one, the permission is given back at Google as well. Signing in goes on working. */
-export async function leaveGoogle(dresser: Dresser, part: Part) {
-  const { db } = dresser.store;
+export async function disconnectGoogle(context: AppContext, part: Part) {
+  const { db } = context.store;
   const account = accountWith(db, part);
   if (!account) {
     return;
@@ -144,9 +145,9 @@ export async function leaveGoogle(dresser: Dresser, part: Part) {
   const scope = splitScopes(account.scope)
     .filter(one => one !== SCOPES[part])
     .join(',');
-  const isLast = partsIn(scope).length === 0;
+  const isLast = getGoogleParts(scope).length === 0;
   if (isLast) {
-    await revokeAtGoogle(dresser, account.id);
+    await revokeAtGoogle(context, account.id);
   }
   const noTokens = {
     accessToken: null,
@@ -156,7 +157,7 @@ export async function leaveGoogle(dresser: Dresser, part: Part) {
   };
   db.update(accounts)
     .set({ scope, ...(isLast && noTokens) })
-    .where(and(eq(accounts.id, account.id), eq(accounts.userId, me())))
+    .where(and(eq(accounts.id, account.id), eq(accounts.userId, getCurrentUserId())))
     .run();
 }
 
@@ -183,8 +184,8 @@ interface EventsPage {
 }
 
 /** The events of the main calendar between two moments, every repeat on its own. */
-export async function googleEvents(
-  dresser: Dresser,
+export async function getGoogleEvents(
+  context: AppContext,
   from: number,
   to: number,
 ): Promise<GoogleEvent[]> {
@@ -202,8 +203,8 @@ export async function googleEvents(
         'nextPageToken,items(id,status,summary,location,eventType,recurringEventId,originalStartTime,start,end,attendees(self,responseStatus))',
       ...(pageToken && { pageToken }),
     });
-    const page = await googleGet<EventsPage>(
-      dresser,
+    const page = await fetchGoogle<EventsPage>(
+      context,
       'calendar',
       `${base}/calendar/v3/calendars/primary/events?${query}`,
     );

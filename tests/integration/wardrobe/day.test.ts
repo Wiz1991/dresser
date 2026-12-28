@@ -1,8 +1,8 @@
 // Today: several outfits in one day, and one tap per piece.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dayOf } from '../../../domain/day/day.ts';
-import { wday } from '../../../domain/time.ts';
+import { getDay } from '../../../domain/day/day.ts';
+import { getWardrobeDay } from '../../../domain/time.ts';
 import type { Did, Item, Outing, Trip } from '../../../domain/types.ts';
 import { type Answer, startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
@@ -37,10 +37,10 @@ const wornNow = async () => (await dresser.state()).wearing?.ids;
 /* Time, and what happens behind the back of the page. */
 const changeDay = (change: (outfit: Outing) => Outing) => {
   const { store } = dresser.server;
-  store.change(() => store.setKv('day', (store.kv<Outing[]>('day') ?? []).map(change)));
+  store.change(() => store.setValue('day', (store.getValue<Outing[]>('day') ?? []).map(change)));
 };
 const aDayPasses = () => changeDay(outfit => ({ ...outfit, at: outfit.at - DAY }));
-const turnTheDay = () => dayOf(dresser.server.store).turn();
+const turnTheDay = () => getDay(dresser.server.store).turn();
 const aNightPasses = () => {
   aDayPasses();
   turnTheDay();
@@ -48,7 +48,7 @@ const aNightPasses = () => {
 /** In the laundry without anybody having said so on the page, where a clean one would go on. */
 const becomesDirtyAtHome = (id: string) => {
   const { store } = dresser.server;
-  store.change(() => store.put('item', { ...store.need('item', id), status: 'basket' }));
+  store.change(() => store.save('item', { ...store.getOrFail('item', id), status: 'basket' }));
   changeDay(outfit =>
     outfit.home && outfit.ids.includes(id)
       ? { ...outfit, did: { ...outfit.did, [id]: 'basket' } }
@@ -347,7 +347,7 @@ describe('on a trip', () => {
     await changeTrip({ state: 'away', packed: [whiteTee] });
     expect(await homeOutfit()).toBeUndefined();
 
-    dresser.server.store.setKv('day', null);
+    dresser.server.store.setValue('day', null);
     turnTheDay();
     expect(await outfitsToday(), 'a new day does not put them on').toEqual([]);
 
@@ -370,7 +370,7 @@ describe('on a trip', () => {
   it('that is long over, the day starts at home again', async () => {
     await changeTrip({ state: 'away', packed: [whiteTee], from: Date.now() - DAY });
     await changeTrip({ from: Date.now() - 20 * DAY });
-    dresser.server.store.setKv('day', null);
+    dresser.server.store.setValue('day', null);
 
     turnTheDay();
 
@@ -446,6 +446,6 @@ describe('the clock', () => {
     const lateAtNight = new Date(2026, 5, 2, 3, 59).getTime();
     const noonBefore = new Date(2026, 5, 1, 12).getTime();
 
-    expect(wday(lateAtNight)).toBe(wday(noonBefore));
+    expect(getWardrobeDay(lateAtNight)).toBe(getWardrobeDay(noonBefore));
   });
 });

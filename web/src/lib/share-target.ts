@@ -7,7 +7,7 @@ interface Shared {
 }
 
 /** Reads it once: it is gone afterwards. */
-export async function takeShared(): Promise<Shared | null> {
+export async function takeSharedFiles(): Promise<Shared | null> {
   if (!('caches' in window) || !(await caches.has(CACHE))) {
     return null;
   }

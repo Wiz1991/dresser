@@ -20,7 +20,7 @@ const pictureKey = ({ hostname, pathname }: URL) =>
     .replace(/([_-])(?:\d{2,4}x\d{0,4}|\d{2,4}w|small|medium|large|xl|zoom)(?=[_.-]|$)/gi, '')
     .replace(/\/(?:w|h|t)_?\/?\d{2,4}(?=\/)/gi, '')
     .toLowerCase();
-function pictureKeyOf(address: string) {
+function getPictureKey(address: string) {
   try {
     return pictureKey(new URL(address));
   } catch {
@@ -29,16 +29,16 @@ function pictureKeyOf(address: string) {
 }
 
 /** Other pictures on the page that belong to the same product, in the order of the page. `named`: pictures whose description is the product's name. */
-export function siblings(
+export function findSiblingPictures(
   html: string,
   images: string[],
   named: string[] = [],
   code?: string,
 ): string[] {
-  const known = new Set(images.map(pictureKeyOf).filter(key => key !== null));
+  const known = new Set(images.map(getPictureKey).filter(key => key !== null));
   const found: string[] = [];
   const add = (address: string) => {
-    const key = pictureKeyOf(address);
+    const key = getPictureKey(address);
     if (key === null || known.has(key)) {
       return;
     }
@@ -90,7 +90,7 @@ function* addressesIn(html: string) {
 }
 
 /** Pictures that carry the number of the colour in the address beside the product's own, as in goods_12_450535. */
-export function inColour(url: string, images: string[], code?: string): string[] {
+export function filterByColourCode(url: string, images: string[], code?: string): string[] {
   const product = code?.match(/\d{5,}/)?.[0];
   if (!product) {
     return [];

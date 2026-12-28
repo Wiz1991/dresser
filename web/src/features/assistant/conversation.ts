@@ -2,7 +2,7 @@
 import { Chat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../../../domain/types.ts';
-import { ApiFail, api, whose } from '../../lib/api.ts';
+import { api, getPersonHeader, RequestError } from '../../lib/api.ts';
 import { getAssistant, updateAssistant } from './assistant-store.ts';
 
 export type Message = UIMessage<
@@ -28,7 +28,7 @@ async function reachServer(...request: Parameters<typeof fetch>) {
     if ((error as Error).name === 'AbortError') {
       throw error;
     }
-    throw new ApiFail(OFFLINE, 0);
+    throw new RequestError(OFFLINE, 0);
   }
 }
 
@@ -39,14 +39,17 @@ const fetchAnswer: typeof fetch = async (...request) => {
     return response;
   }
   const problem = await response.json().catch(() => null);
-  const failure = new ApiFail(problem ?? SERVER_FAILED, response.status);
+  const failure = new RequestError(problem ?? SERVER_FAILED, response.status);
   if (failure.code === 'signed_out' || failure.code === 'other_person') {
     window.dispatchEvent(new Event('dresser:signed-out'));
   }
   throw failure;
 };
 
-const getHeaders = () => ({ 'x-dresser': '1', ...(whose() && { 'x-dresser-who': whose() }) });
+const getHeaders = () => ({
+  'x-dresser': '1',
+  ...(getPersonHeader() && { 'x-dresser-who': getPersonHeader() }),
+});
 const refreshPage = () => {
   window.dispatchEvent(new Event('dresser:fresh'));
 };
@@ -135,7 +138,7 @@ export async function loadConversation() {
 }
 
 /** False while an answer is still being made. `item`: the garment it is about, when a button said so. */
-export async function say(text: string, item?: string) {
+export async function askAssistant(text: string, item?: string) {
   const current = getChat();
   if (!isIdle(current)) {
     return false;

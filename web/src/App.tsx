@@ -16,7 +16,7 @@ import { cn } from './lib/cn.ts';
 import { InstallBar, offerInstall } from './lib/install.tsx';
 import { Reveal } from './lib/motion/moving.tsx';
 import { UpdateBar } from './lib/pwa.tsx';
-import { moved, useRoute } from './lib/route.ts';
+import { getNewAddress, useRoute } from './lib/route.ts';
 import { AppProvider, toasts, useApp } from './lib/store.tsx';
 import { useWide } from './lib/use-is-wide.ts';
 
@@ -119,7 +119,7 @@ const LoadingPage = () => (
 
 /** One line under the bar at the top while there is no connection, or while something did not get to the server. */
 function OfflineLine() {
-  const { offline: isOffline, waiting } = useApp();
+  const { isOffline: isOffline, waiting } = useApp();
   const parts = [isOffline && 'Offline', waiting > 0 && `${waiting} to send`].filter(Boolean);
   return (
     <Reveal>
@@ -136,15 +136,15 @@ function OfflineLine() {
   );
 }
 
-function chooseScreen(wanted: string, state: State) {
+function chooseScreen(requested: string, state: State) {
   if (state.role === 'tablet') {
     return 'wall';
   }
-  if (!Object.hasOwn(SCREENS, wanted)) {
+  if (!Object.hasOwn(SCREENS, requested)) {
     return 'today';
   }
   const isNew = !state.settings.onboarded && !state.items.length;
-  return isNew && wanted === 'today' ? 'welcome' : wanted;
+  return isNew && requested === 'today' ? 'welcome' : requested;
 }
 
 /** A link to an event opens it in the list that is already there, and the views of one screen stay in place. */
@@ -173,7 +173,7 @@ function usePlaceStart(screen: string, id: string) {
 function useCurrentAddress() {
   useEffect(() => {
     const address = location.hash.slice(1);
-    const current = moved(address);
+    const current = getNewAddress(address);
     if (current !== address) {
       history.replaceState(history.state, '', `#${current}`);
     }
@@ -181,7 +181,7 @@ function useCurrentAddress() {
 }
 
 function Shell() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const isTold = Toast.useToastManager().toasts.length > 0;
   const route = useRoute();
   const isTablet = state.role === 'tablet';

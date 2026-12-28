@@ -10,7 +10,7 @@ import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';
 import { drawGarment, getMediaUrl } from '../../lib/garment.ts';
-import { pictureOf } from '../../lib/motion/shared-picture.ts';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import type { GarmentView } from './garment-views.ts';
 import type { GarmentPictures } from './use-garment-views.ts';
 import { labelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
@@ -188,7 +188,7 @@ export function GarmentViews({ item, pictures }: GarmentViewsProps) {
       {views.length > 0 ? (
         <PictureTrack item={item} pictures={pictures} onOpen={openZoom} />
       ) : (
-        <div {...pictureOf(item.id)} className={FRAME}>
+        <div {...getPictureName(item.id)} className={FRAME}>
           <img
             src={drawGarment(item)}
             className="size-full object-contain p-[9%] max-md:p-4"
@@ -227,7 +227,7 @@ interface PictureTrackProps {
 }
 
 const PictureTrack = ({ item, pictures, onOpen }: PictureTrackProps) => (
-  <div {...pictureOf(item.id)} className={FRAME}>
+  <div {...getPictureName(item.id)} className={FRAME}>
     <div
       className="flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
       ref={pictures.track}

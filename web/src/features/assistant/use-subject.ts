@@ -9,11 +9,11 @@ export interface Subject {
 
 /** The garment, trip or event with this id, if it is still there. */
 export function useSubject(id?: string): Subject | null {
-  const { s: state, byId } = useApp();
+  const { state: state, getItem } = useApp();
   if (!id) {
     return null;
   }
-  const item = byId(id);
+  const item = getItem(id);
   const name =
     item?.name ??
     state.trips.find(trip => trip.id === id)?.place ??

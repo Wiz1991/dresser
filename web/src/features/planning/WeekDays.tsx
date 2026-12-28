@@ -1,6 +1,6 @@
 // The seven days of a week: columns on a laptop, rows on a phone.
 
-import { weatherAt } from '../../../../domain/planning/weather.ts';
+import { getWeatherAt } from '../../../../domain/planning/weather.ts';
 import type { State } from '../../../../domain/types.ts';
 import { type Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
@@ -184,7 +184,7 @@ interface DayColumnProps extends DayProps {
 function DayColumn({ weekDay, state, onOpen, isShown, chosen }: DayColumnProps) {
   const { day, outfits } = weekDay;
   const isNow = isToday(day, state.now);
-  const weather = weatherAt(state, day);
+  const weather = getWeatherAt(state, day);
   const hasWeather = weather.known && (isNow || day >= state.now);
   return (
     <li

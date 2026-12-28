@@ -12,17 +12,18 @@ export interface Kept {
 }
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const md5 = (b: Buffer) => createHash('md5').update(b).digest('hex');
-const mac = (k: Buffer | string, t: string) => createHmac('sha256', k).update(t, 'utf8').digest();
-const quote = (s: string) =>
-  [...Buffer.from(s)]
+const mac = (k: Buffer | string, text: string) =>
+  createHmac('sha256', k).update(text, 'utf8').digest();
+const quote = (text: string) =>
+  [...Buffer.from(text)]
     .map(b =>
       /[A-Za-z0-9._~-]/.test(String.fromCharCode(b))
         ? String.fromCharCode(b)
         : '%' + b.toString(16).toUpperCase().padStart(2, '0'),
     )
     .join('');
-const xml = (s: string) =>
-  s
+const xml = (text: string) =>
+  text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -66,18 +67,18 @@ export async function startS3(
   };
   let turn = 0;
   /** The signature as the service works it out from the request it received, not from anything the client says about it. */
-  function verify(q: http.IncomingMessage, u: URL, body: Buffer) {
-    const m =
+  function verify(q: http.IncomingMessage, url: URL, body: Buffer) {
+    const match =
       /^AWS4-HMAC-SHA256 Credential=([^/]+)\/(\d{8})\/([^/]*)\/s3\/aws4_request, ?SignedHeaders=([a-z0-9;-]+), ?Signature=([0-9a-f]{64})$/.exec(
         q.headers.authorization ?? '',
       );
     if (!q.headers.authorization) {
       throw new No(403, 'AccessDenied', 'Anonymous access is not allowed');
     }
-    if (!m) {
+    if (!match) {
       throw new No(400, 'AuthorizationHeaderMalformed');
     }
-    const [, who, day, region, names, sig] = m;
+    const [, who, day, region, names, sig] = match;
     const time = String(q.headers['x-amz-date'] ?? '');
     const said = String(q.headers['x-amz-content-sha256'] ?? '');
     const signed = names.split(';');
@@ -129,12 +130,12 @@ export async function startS3(
     if (signed.includes('accept-encoding')) {
       throw new No(403, 'SignatureDoesNotMatch', 'accept-encoding is rewritten on the way');
     }
-    const path = u.pathname
+    const path = url.pathname
       .split('/')
       .map(x => quote(decodeURIComponent(x)))
       .join('/');
-    const query = [...new URLSearchParams(u.search.slice(1).replaceAll('+', '%2B'))]
-      .map(([k, v]) => [quote(k), quote(v)])
+    const query = [...new URLSearchParams(url.search.slice(1).replaceAll('+', '%2B'))]
+      .map(([k, value]) => [quote(k), quote(value)])
       .sort((a, b) => (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? -1 : 1))
       .map(p => p.join('='))
       .join('&');
@@ -160,14 +161,14 @@ export async function startS3(
     }
   }
   const need = (key: string) => {
-    const f = objects.get(key);
-    if (!f) {
+    const kept = objects.get(key);
+    if (!kept) {
       throw new No(404, 'NoSuchKey', 'The specified key does not exist.');
     }
-    return f;
+    return kept;
   };
   function answer(q: http.IncomingMessage, a: http.ServerResponse, body: Buffer) {
-    const u = new URL(q.url!, 'http://x');
+    const url = new URL(q.url!, 'http://x');
     const sent = q.headers['content-md5'];
     const send = (status: number, text = '', h: http.OutgoingHttpHeaders = {}) =>
       a
@@ -177,11 +178,11 @@ export async function startS3(
           ...h,
         })
         .end(text);
-    verify(q, u, body);
+    verify(q, url, body);
     if (s.mode === 'denied') {
       throw new No(403, 'AccessDenied', 'Access Denied');
     }
-    const [, b, ...rest] = u.pathname.split('/').map(decodeURIComponent);
+    const [, b, ...rest] = url.pathname.split('/').map(decodeURIComponent);
     const key = rest.join('/');
     if (b !== bucket) {
       throw new No(404, 'NoSuchBucket', 'The specified bucket does not exist.');
@@ -192,21 +193,21 @@ export async function startS3(
     const op = `${q.method}${!key ? ' bucket' : q.headers['x-amz-copy-source'] ? ' copy' : ''}`;
     calls.push({ op, key, ...(q.headers.range && { range: q.headers.range }) });
     if (op === 'GET bucket') {
-      if (u.searchParams.get('list-type') !== '2') {
+      if (url.searchParams.get('list-type') !== '2') {
         throw new No(501, 'NotImplemented');
       }
-      const pre = u.searchParams.get('prefix') ?? '';
-      const from = u.searchParams.get('continuation-token');
+      const pre = url.searchParams.get('prefix') ?? '';
+      const from = url.searchParams.get('continuation-token');
       const after = from ? Buffer.from(from, 'base64').toString() : '';
       const all = [...objects.keys()].filter(k => k.startsWith(pre) && k > after).sort();
-      const some = all.slice(0, Math.min(s.page, +(u.searchParams.get('max-keys') ?? 1000)));
+      const some = all.slice(0, Math.min(s.page, +(url.searchParams.get('max-keys') ?? 1000)));
       const more = all.length > some.length;
       return send(
         200,
         `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>${bucket}</Name>${some
           .map(k => {
-            const f = objects.get(k)!;
-            return `<Contents><Key>${xml(k)}</Key><Size>${f.body.length}</Size><LastModified>${f.at.toISOString()}</LastModified><ETag>&quot;${f.md5}&quot;</ETag><StorageClass>STANDARD</StorageClass></Contents>`;
+            const kept = objects.get(k)!;
+            return `<Contents><Key>${xml(k)}</Key><Size>${kept.body.length}</Size><LastModified>${kept.at.toISOString()}</LastModified><ETag>&quot;${kept.md5}&quot;</ETag><StorageClass>STANDARD</StorageClass></Contents>`;
           })
           .join(
             '',
@@ -214,7 +215,7 @@ export async function startS3(
       );
     }
     if (op === 'POST bucket') {
-      if (!u.searchParams.has('delete')) {
+      if (!url.searchParams.has('delete')) {
         throw new No(501, 'NotImplemented');
       }
       if (!sent) {
@@ -225,7 +226,7 @@ export async function startS3(
         );
       }
       const keys = [...body.toString().matchAll(/<Object><Key>([^<]+)<\/Key><\/Object>/g)].map(
-        m => m[1],
+        match => match[1],
       );
       if (!keys.length || keys.length > 1000) {
         throw new No(400, 'MalformedXML');
@@ -244,25 +245,25 @@ export async function startS3(
       if (fb !== bucket) {
         throw new No(404, 'NoSuchBucket');
       }
-      const f = need(fk.join('/'));
-      objects.set(key, { ...f, at: new Date() });
-      return send(200, `<CopyObjectResult><ETag>&quot;${f.md5}&quot;</ETag></CopyObjectResult>`);
+      const kept = need(fk.join('/'));
+      objects.set(key, { ...kept, at: new Date() });
+      return send(200, `<CopyObjectResult><ETag>&quot;${kept.md5}&quot;</ETag></CopyObjectResult>`);
     }
     if (op === 'PUT') {
       if (q.headers['content-length'] === undefined) {
         throw new No(411, 'MissingContentLength');
       }
-      const kept =
+      const stored =
         s.mode === 'rot' && body.length
           ? Buffer.concat([body.subarray(0, -1), Buffer.from([body.at(-1)! ^ 1])])
           : body;
       objects.set(key, {
-        body: kept,
+        body: stored,
         type: q.headers['content-type'] ?? 'application/octet-stream',
-        md5: md5(kept),
+        md5: md5(stored),
         at: new Date(),
       });
-      return send(200, '', { etag: `"${md5(kept)}"` });
+      return send(200, '', { etag: `"${md5(stored)}"` });
     }
     if (op === 'DELETE') {
       objects.delete(key);
@@ -270,18 +271,18 @@ export async function startS3(
       return;
     }
     if (op === 'GET' || op === 'HEAD') {
-      const f = need(key);
-      const n = f.body.length;
+      const kept = need(key);
+      const n = kept.body.length;
       const h = {
-        'content-type': f.type,
-        etag: `"${f.md5}"`,
-        'last-modified': f.at.toUTCString(),
+        'content-type': kept.type,
+        etag: `"${kept.md5}"`,
+        'last-modified': kept.at.toUTCString(),
         'accept-ranges': 'bytes',
       };
-      const m = op === 'GET' ? /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? '') : null;
-      if (m) {
-        const from = +m[1];
-        const to = m[2] ? Math.min(+m[2], n - 1) : n - 1;
+      const match = op === 'GET' ? /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? '') : null;
+      if (match) {
+        const from = +match[1];
+        const to = match[2] ? Math.min(+match[2], n - 1) : n - 1;
         if (from >= n) {
           throw new No(416, 'InvalidRange');
         }
@@ -289,10 +290,10 @@ export async function startS3(
           ...h,
           'content-length': to - from + 1,
           'content-range': `bytes ${from}-${to}/${n}`,
-        }).end(f.body.subarray(from, to + 1));
+        }).end(kept.body.subarray(from, to + 1));
         return;
       }
-      a.writeHead(200, { ...h, 'content-length': n }).end(op === 'HEAD' ? undefined : f.body);
+      a.writeHead(200, { ...h, 'content-length': n }).end(op === 'HEAD' ? undefined : kept.body);
       return;
     }
     throw new No(405, 'MethodNotAllowed');
@@ -321,16 +322,16 @@ export async function startS3(
           );
         }
         answer(q, a, Buffer.concat(parts));
-      } catch (e) {
-        const n = e instanceof No ? e : new No(500, 'InternalError', String(e));
-        const t =
+      } catch (error) {
+        const no = error instanceof No ? error : new No(500, 'InternalError', String(error));
+        const text =
           q.method === 'HEAD'
             ? ''
-            : `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${n.code}</Code><Message>${xml(n.message)}</Message>${n.more}</Error>`;
-        a.writeHead(n.status, {
+            : `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${no.code}</Code><Message>${xml(no.message)}</Message>${no.more}</Error>`;
+        a.writeHead(no.status, {
           'content-type': 'application/xml',
-          'content-length': Buffer.byteLength(t),
-        }).end(t);
+          'content-length': Buffer.byteLength(text),
+        }).end(text);
       }
     });
   });

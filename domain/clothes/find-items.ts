@@ -1,20 +1,20 @@
 // Which garment somebody means: "the green shirt", "that old Uniqlo tee with the band on it". It says how sure it is, and is only sure when one piece clearly fits all the words.
 
-import { toneOf } from '../stylist/tones.ts';
+import { getTone } from '../stylist/tones.ts';
 import type { GarmentType, Item } from '../types.ts';
-import { hsl } from './colour.ts';
+import { getHsl } from './colour.ts';
 import {
+  getPlainWords,
   isOneOf,
   isWeak,
   KIND_WORDS,
   type Kinds,
-  looksLike,
-  namesKind,
-  padded,
-  plainly,
+  matchesPatternOrCloth,
+  mentionsKind,
+  padWords,
   TONE_WORDS,
 } from './garment-words.ts';
-import { lookOf } from './names.ts';
+import { describeLook } from './names.ts';
 
 // How well a word fits what is written about a piece.
 
@@ -69,7 +69,7 @@ const textsAbout = (item: Item): [string | undefined, number][] => [
   ...labelTexts(item),
   [item.name, 1],
   [(item.tags ?? []).join(' '), 1],
-  [lookOf(item), 0.95],
+  [describeLook(item), 0.95],
   [item.notes, 0.9],
   [item.colour, 0.9],
   [(item.comp ?? []).map(part => part.fibre).join(' '), 0.8],
@@ -79,7 +79,7 @@ const known = new WeakMap<Item, { words: string[]; weight: number }[]>();
 function wordsAbout(item: Item) {
   let all = known.get(item);
   if (!all) {
-    all = textsAbout(item).map(([text, weight]) => ({ words: plainly(text ?? ''), weight }));
+    all = textsAbout(item).map(([text, weight]) => ({ words: getPlainWords(text ?? ''), weight }));
     known.set(item, all);
   }
   return all;
@@ -87,12 +87,12 @@ function wordsAbout(item: Item) {
 
 /** From 0, not at all, to 1. */
 function wordFit(word: string, item: Item): number {
-  if (looksLike(word, item)) {
+  if (matchesPatternOrCloth(word, item)) {
     return 0.9;
   }
-  const wanted = singular(word);
+  const requested = singular(word);
   const isIt = (other: string) =>
-    singular(other) === wanted || (wanted.length > 3 && other.startsWith(wanted));
+    singular(other) === requested || (requested.length > 3 && other.startsWith(requested));
   let best = 0;
   for (const { words, weight } of wordsAbout(item)) {
     if (weight <= best) {
@@ -100,31 +100,31 @@ function wordFit(word: string, item: Item): number {
     }
     if (words.some(isIt)) {
       best = weight;
-    } else if (weight * 0.8 > best && words.some(other => isAlmost(singular(other), wanted))) {
+    } else if (weight * 0.8 > best && words.some(other => isAlmost(singular(other), requested))) {
       best = weight * 0.8;
     }
   }
-  if (best || wanted.length <= 4) {
+  if (best || requested.length <= 4) {
     return best;
   }
   // "uni qlo" written in one word, or the other way round
-  return wordsAbout(item).some(({ words }) => words.join('').includes(wanted)) ? 0.7 : 0;
+  return wordsAbout(item).some(({ words }) => words.join('').includes(requested)) ? 0.7 : 0;
 }
 
 /** They used the name they gave it: "my concert shirt". A name that is only a kind, "my shirt", points at nothing. */
 const isCalled = (item: Item, said: string[]) =>
   (item.calls ?? []).some(call => {
-    const words = plainly(call);
-    return words.some(word => !namesKind(word)) && words.every(word => said.includes(word));
+    const words = getPlainWords(call);
+    return words.some(word => !mentionsKind(word)) && words.every(word => said.includes(word));
   });
 
-interface Hit {
+interface Match {
   item: Item;
   /** 0 to 1 */
   score: number;
 }
 interface Found {
-  hits: Hit[];
+  hits: Match[];
   /** one piece is meant, beyond doubt */
   sure: boolean;
   /** words that fit none of the hits */
@@ -132,7 +132,7 @@ interface Found {
 }
 
 /** What somebody said, sorted. */
-interface Wanted {
+interface Query {
   said: string[];
   /** Of several kinds the one that stands first in KIND_WORDS. */
   kind?: { says: Kinds; oftenMeans: GarmentType[] };
@@ -147,9 +147,9 @@ interface Wanted {
 /** Not a plain look-up: "constructor" is in every object. */
 const isTone = (word: string) => Object.hasOwn(TONE_WORDS, word);
 
-function wantedIn(words: string): Wanted {
-  let rest = padded(words);
-  let kind: Wanted['kind'];
+function wantedIn(words: string): Query {
+  let rest = padWords(words);
+  let kind: Query['kind'];
   for (const [known, says, oftenMeans = []] of KIND_WORDS) {
     rest = rest.replace(new RegExp(` (?:${known.source})(?= )`, 'g'), () => {
       kind ??= { says, oftenMeans };
@@ -159,7 +159,7 @@ function wantedIn(words: string): Wanted {
   const left = rest.trim().split(' ').filter(Boolean);
   const others = left.filter(word => !isTone(word) && word !== 'dark' && word !== 'light');
   return {
-    said: plainly(words),
+    said: getPlainWords(words),
     kind,
     tones: left.filter(isTone),
     isDark: left.includes('dark'),
@@ -192,35 +192,35 @@ class Tally {
 }
 function toneFit(word: string, item: Item) {
   const [says, maybe] = TONE_WORDS[word];
-  const written = plainly(item.colour);
+  const written = getPlainWords(item.colour);
   if (written.includes(word)) {
     return 1;
   }
-  const tone = toneOf(item.hex);
+  const tone = getTone(item.hex);
   if (written.some(part => part.split('-').includes(word)) || says.includes(tone)) {
     return 0.95;
   }
   return maybe.includes(tone) ? 0.5 : 0;
 }
-function addShade(tally: Tally, item: Item, { isDark, isLight, tones }: Wanted) {
+function addShade(tally: Tally, item: Item, { isDark, isLight, tones }: Query) {
   if (!isDark && !isLight) {
     return;
   }
-  const { l } = hsl(item.hex);
+  const { l } = getHsl(item.hex);
   const fits = isDark ? l < 0.42 : l > 0.6;
   tally.add(tones.length ? 0.6 : 1.5, Number(fits));
 }
 /** How well one piece fits what they said. `isLoose`: they may call it by another kind. Null when it is of another kind altogether. */
 function tallyFor(
   item: Item,
-  wanted: Wanted,
+  requested: Query,
   isLoose: boolean,
   isHome?: boolean,
-): (Hit & { met: string[] }) | null {
+): (Match & { met: string[] }) | null {
   const tally = new Tally();
   const met: string[] = [];
-  if (wanted.kind) {
-    const { says, oftenMeans } = wanted.kind;
+  if (requested.kind) {
+    const { says, oftenMeans } = requested.kind;
     if (isOneOf(says, item.type)) {
       tally.add(3, 1);
     } else if (oftenMeans.includes(item.type)) {
@@ -229,15 +229,15 @@ function tallyFor(
       return null;
     }
   }
-  addShade(tally, item, wanted);
-  for (const word of wanted.tones) {
+  addShade(tally, item, requested);
+  for (const word of requested.tones) {
     const fit = toneFit(word, item);
     tally.add(2, fit);
     if (fit) {
       met.push(word);
     }
   }
-  for (const word of wanted.others) {
+  for (const word of requested.others) {
     const fit = wordFit(word, item);
     if (fit) {
       met.push(word);
@@ -265,9 +265,9 @@ const isSameThing = (one: Item, other: Item) =>
 const usage = (item: Item) => (item.status === 'away' ? -1e4 : 0) + (item.total || 0);
 
 /** `home`: they said it is what they wear at home, which speaks for the clothes for there (the ids of the usual ones). */
-export function find(words: string, items: Item[], { home }: { home?: string[] } = {}): Found {
-  const wanted = wantedIn(words);
-  const { said, kind, tones, telling } = wanted;
+export function findItems(words: string, items: Item[], { home }: { home?: string[] } = {}): Found {
+  const requested = wantedIn(words);
+  const { said, kind, tones, telling } = requested;
   if (!kind && !tones.length && !telling.length) {
     return { hits: [], sure: false, missed: [] };
   }
@@ -278,7 +278,7 @@ export function find(words: string, items: Item[], { home }: { home?: string[] }
   // people say shirt for a tee. That counts as right when the other words fit it, unless a real shirt fits them as well
   const hasExactFit = !!kind && items.some(item => isOneOf(kind.says, item.type) && explains(item));
 
-  const possible: Hit[] = [];
+  const possible: Match[] = [];
   const met = new Set<string>();
   for (const item of items) {
     if (called.has(item)) {
@@ -287,7 +287,7 @@ export function find(words: string, items: Item[], { home }: { home?: string[] }
       continue;
     }
     const isHome = home && (!!item.home || home.includes(item.id));
-    const fit = tallyFor(item, wanted, !hasExactFit && explains(item), isHome);
+    const fit = tallyFor(item, requested, !hasExactFit && explains(item), isHome);
     fit?.met.forEach(word => met.add(word));
     if (fit && fit.score >= LEAST) {
       possible.push({ item, score: fit.score });
@@ -306,7 +306,7 @@ export function find(words: string, items: Item[], { home }: { home?: string[] }
   };
 }
 /** "The Google shirt": a shirt without Google on it is no equal of the tee that has it. */
-function lowerUnexplained(hits: Hit[], explains: (item: Item) => boolean) {
+function lowerUnexplained(hits: Match[], explains: (item: Item) => boolean) {
   const unexplained = hits.filter(hit => !explains(hit.item));
   if (unexplained.length < hits.length) {
     for (const hit of unexplained) {

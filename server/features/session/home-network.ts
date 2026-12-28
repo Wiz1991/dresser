@@ -38,7 +38,7 @@ function isOwnName(host: string): boolean {
 }
 
 /** Why this request is refused on a server without a sign-in, or nothing. */
-export function refusedWithoutSignIn(request: Req): string | undefined {
+export function getRefusalReason(request: Req): string | undefined {
   if (isFromOutside(request)) {
     return 'This Komoda has no sign-in, so it only opens on the home network.';
   }

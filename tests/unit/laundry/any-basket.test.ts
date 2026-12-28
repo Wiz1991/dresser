@@ -1,18 +1,18 @@
 // Whatever is in the basket, no label is ever broken: every rule is checked for every piece of 400 random baskets.
 import { describe, expect, it } from 'vitest';
-import { hsl } from '../../../domain/clothes/colour.ts';
-import { care } from '../../../domain/laundry/care.ts';
-import { clothOf } from '../../../domain/laundry/cloths.ts';
-import { heatOf } from '../../../domain/laundry/dryer.ts';
-import { type Wash, washes } from '../../../domain/laundry/washes.ts';
-import { weigh } from '../../../domain/laundry/weight.ts';
+import { getHsl } from '../../../domain/clothes/colour.ts';
+import { getCareRules } from '../../../domain/laundry/care.ts';
+import { getCloth } from '../../../domain/laundry/cloths.ts';
+import { getMaxDryerHeat } from '../../../domain/laundry/dryer.ts';
+import { sortIntoWashes, type Wash } from '../../../domain/laundry/washes.ts';
+import { weighItem } from '../../../domain/laundry/weight.ts';
 import type { Care, GarmentType, Item, Machine } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
-  idsOf,
+  getIds,
+  getMade,
   inBasket,
   machineWithout,
-  madeOf,
   several,
   WITH_DRYER,
 } from '../../fixtures/laundry.ts';
@@ -53,23 +53,23 @@ function randomFrom(seed: number) {
   };
 }
 const random = randomFrom(7);
-const oneOf = <T>(choices: readonly T[]) => choices[Math.floor(random() * choices.length)];
+const getOne = <T>(choices: readonly T[]) => choices[Math.floor(random() * choices.length)];
 
 const aRandomLabel = () =>
   aCareLabel({
-    wash: oneOf<Care['wash']>(['machine', 'machine', 'machine', 'wool', 'hand', 'dryclean']),
-    temp: oneOf([20, 30, 30, 40, 60]),
+    wash: getOne<Care['wash']>(['machine', 'machine', 'machine', 'wool', 'hand', 'dryclean']),
+    temp: getOne([20, 30, 30, 40, 60]),
     ...(random() < 0.6 && { mild: random() < 0.5 }),
-    tumble: oneOf([undefined, false, true, true]),
-    heat: oneOf([undefined, 1, 2] as const),
+    tumble: getOne([undefined, false, true, true]),
+    heat: getOne([undefined, 1, 2] as const),
   });
 const aRandomPiece = () =>
   inBasket({
-    type: oneOf(TYPES),
+    type: getOne(TYPES),
     hex: `#${Math.floor(random() * 0xffffff)
       .toString(16)
       .padStart(6, '0')}`,
-    comp: madeOf(random() < 0.12 ? null : oneOf(FIBRES)),
+    comp: getMade(random() < 0.12 ? null : getOne(FIBRES)),
     total: Math.floor(random() * 9),
     ...(random() < 0.7 && { care: aRandomLabel() }),
   });
@@ -83,9 +83,16 @@ interface Laundry {
 function aRandomLaundry(): Laundry {
   const items = several(1 + Math.floor(random() * 24), aRandomPiece);
   const machine =
-    random() < 0.3 ? machineWithout(oneOf(['Wool', 'Delicates', 'Easy Care', 'Outdoor'])) : MACHINE;
+    random() < 0.3
+      ? machineWithout(getOne(['Wool', 'Delicates', 'Easy Care', 'Outdoor']))
+      : MACHINE;
   const settings = random() < 0.5 ? WITH_DRYER : { dryer: random() < 0.5 };
-  return { items, machine, dryer: settings.dryer, sorted: washes(items, machine, settings) };
+  return {
+    items,
+    machine,
+    dryer: settings.dryer,
+    sorted: sortIntoWashes(items, machine, settings),
+  };
 }
 const LAUNDRIES = Array.from({ length: 400 }, aRandomLaundry);
 const WASHES = LAUNDRIES.flatMap(laundry => laundry.sorted.map(wash => ({ ...laundry, wash })));
@@ -99,7 +106,7 @@ const DRYER_TURNS = WASHES.flatMap(({ wash, dryer }) =>
 describe('the washes of a basket', () => {
   it('have every piece once', () => {
     for (const { items, sorted } of LAUNDRIES) {
-      expect(sorted.flatMap(wash => idsOf(wash.items)).sort()).toEqual(idsOf(items).sort());
+      expect(sorted.flatMap(wash => getIds(wash.items)).sort()).toEqual(getIds(items).sort());
     }
   });
 
@@ -113,7 +120,7 @@ describe('the washes of a basket', () => {
 
   it('never have dark and very light things together', () => {
     for (const { wash } of IN_THE_MACHINE) {
-      const lightness = wash.items.map(item => hsl(item.hex).l);
+      const lightness = wash.items.map(item => getHsl(item.hex).l);
       if (Math.min(...lightness) < 0.35) {
         expect(Math.max(...lightness)).toBeLessThanOrEqual(0.72);
       }
@@ -141,7 +148,7 @@ describe('the setting of the machine', () => {
   it('has room for the load', () => {
     for (const { wash, setting } of IN_THE_MACHINE) {
       if (wash.items.length > 1) {
-        expect(weigh(wash.items)).toBeLessThanOrEqual(setting.max! + ROUNDING);
+        expect(weighItem(wash.items)).toBeLessThanOrEqual(setting.max! + ROUNDING);
       }
     }
   });
@@ -168,14 +175,14 @@ describe('the setting of the machine', () => {
   it('is no hotter than the usual care of a piece without a label', () => {
     for (const { wash, setting } of IN_THE_MACHINE) {
       for (const item of wash.items.filter(piece => !piece.care)) {
-        expect(setting.temp).toBeLessThanOrEqual(care(item).temp ?? 30);
+        expect(setting.temp).toBeLessThanOrEqual(getCareRules(item).temp ?? 30);
       }
     }
   });
 
   it('is made for wool and silk when there is any', () => {
     for (const { wash, setting } of IN_THE_MACHINE) {
-      const cloths = wash.items.map(clothOf);
+      const cloths = wash.items.map(getCloth);
       if (cloths.includes('wool')) {
         expect(setting.programme.fabrics).toContain('wool');
       }
@@ -192,7 +199,7 @@ describe('another way that is offered', () => {
     for (const { wash } of WASHES) {
       if (wash.both) {
         expect(wash.both.programme.use).toBe('washdry');
-        expect(wash.items.every(item => heatOf(item) === 2)).toBe(true);
+        expect(wash.items.every(item => getMaxDryerHeat(item) === 2)).toBe(true);
         expect(wash.kg).toBeLessThanOrEqual(1);
       }
     }
@@ -211,7 +218,7 @@ describe('drying', () => {
   it('has one way for every piece that is washed', () => {
     for (const { wash } of WASHES.filter(({ wash: { k } }) => !/clean|wipe/.test(k))) {
       const dried = [...wash.tumble.flatMap(turn => turn.items), ...wash.hang, ...wash.flat];
-      expect(idsOf(dried).sort()).toEqual(idsOf(wash.items).sort());
+      expect(getIds(dried).sort()).toEqual(getIds(wash.items).sort());
     }
   });
 
@@ -219,7 +226,7 @@ describe('drying', () => {
     for (const { dryer, programme, items } of DRYER_TURNS) {
       expect(dryer).toBe(true);
       if (programme && items.length > 1) {
-        expect(weigh(items)).toBeLessThanOrEqual(programme.kg! + ROUNDING);
+        expect(weighItem(items)).toBeLessThanOrEqual(programme.kg! + ROUNDING);
       }
     }
   });
@@ -235,9 +242,9 @@ describe('drying', () => {
   it('is never hotter than the label of any piece allows', () => {
     for (const { heat, items } of DRYER_TURNS) {
       for (const item of items) {
-        expect(care(item).tumble).toBe(true);
-        expect(['machine', 'wool']).toContain(care(item).wash);
-        expect(['wool', 'silk']).not.toContain(clothOf(item));
+        expect(getCareRules(item).tumble).toBe(true);
+        expect(['machine', 'wool']).toContain(getCareRules(item).wash);
+        expect(['wool', 'silk']).not.toContain(getCloth(item));
         if (item.care && item.care.heat !== 2) {
           expect(heat).toBe(1);
         }

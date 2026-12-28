@@ -2,14 +2,14 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../database/db.ts';
 import { values } from '../../database/schema/index.ts';
 import { isAllowed } from './addresses.ts';
-import { signInWay } from './sign-in-way.ts';
+import { getSignInWay } from './sign-in-way.ts';
 
 /** Kept with somebody who was removed in the app. Their wardrobe stays, for when they are added again. */
 export const REMOVED = 'sign-in:removed';
 
 /** Whether somebody who has a wardrobe here may use it. With Google the list in the settings of the server decides, else whether they were removed in the app. */
-export function mayEnter(db: Db, user: { id: string; email: string }): boolean {
-  if (signInWay() === 'google') {
+export function hasAccess(db: Db, user: { id: string; email: string }): boolean {
+  if (getSignInWay() === 'google') {
     return isAllowed(user.email);
   }
   const removed = db

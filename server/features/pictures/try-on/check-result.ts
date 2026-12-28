@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 import { type Lab } from '../../../../domain/clothes/lab.ts';
 import type { BodyPhoto } from '../../../../domain/types.ts';
-import { clothDeltaE } from '../../capture/colour-space.ts';
+import { getClothColourDifference } from '../../capture/colour-space.ts';
 import type { Check } from '../check.ts';
 import {
   colourAt,
@@ -41,7 +41,7 @@ function checkFace(
   });
   const skinBefore = skinTone(before, head);
   const skinAfter = skinTone(after, head);
-  const hasOtherSkin = clothDeltaE(skinBefore, skinAfter) > OTHER_SKIN;
+  const hasOtherSkin = getClothColourDifference(skinBefore, skinAfter) > OTHER_SKIN;
   if (alike >= SAME_FACE && !hasOtherSkin) {
     return { name: 'Face', ok: true };
   }
@@ -268,7 +268,7 @@ function nearestColour(before: SmallPicture, after: SmallPicture, x: number, y: 
   for (const [moveX, moveY] of NEIGHBOURS) {
     const toX = Math.max(0, Math.min(width - 1, x + moveX));
     const toY = Math.max(0, Math.min(height - 1, y + moveY));
-    nearest = Math.min(nearest, clothDeltaE(colour, colourAt(after, toX, toY)));
+    nearest = Math.min(nearest, getClothColourDifference(colour, colourAt(after, toX, toY)));
   }
   return nearest;
 }

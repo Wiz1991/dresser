@@ -2,7 +2,7 @@
 // All shapes are in centimetres with y going up from the floor; one group flips them for the screen.
 // The markup only ever contains numbers, checked #rrggbb colours and the fixed words below, never text from an item.
 import type { FitRow } from '../../../../domain/clothes/fit.ts';
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Body, Item } from '../../../../domain/types.ts';
 import { type GarmentType, type Slot } from '../../../../domain/types.ts';
 import { lightness, shadeColour } from '../art/colour.ts';
@@ -58,24 +58,26 @@ const SHOWS_THE_WAIST: GarmentType[] = ['blazer', 'cardigan', 'overshirt'];
 
 /** One piece for each part of the body, tops first drawn below the waistband when they are tucked in. */
 function arrangeOutfit(items: Item[], focusId?: string): Item[] {
-  const worn = DRAWING_ORDER.map(part => items.find(item => slot(item) === part)).filter(
+  const worn = DRAWING_ORDER.map(part => items.find(item => getSlot(item) === part)).filter(
     item => item !== undefined,
   );
   if (!isTuckedIn(worn, focusId)) {
     return worn;
   }
-  const shoes = worn.filter(item => slot(item) === 'shoes');
-  const tops = worn.filter(item => slot(item) === 'top');
+  const shoes = worn.filter(item => getSlot(item) === 'shoes');
+  const tops = worn.filter(item => getSlot(item) === 'top');
   return [...shoes, ...tops, ...worn.filter(item => !shoes.includes(item) && !tops.includes(item))];
 }
 
 /** Shirts and roll necks go into anything but jeans. The piece that is looked at stays out, so its length can be seen. */
 function isTuckedIn(worn: Item[], focusId?: string): boolean {
-  const hasSmartBottom = worn.some(item => slot(item) === 'bottom' && item.type !== 'jeans');
-  const isCovered = worn.some(item => slot(item) === 'mid' && !SHOWS_THE_WAIST.includes(item.type));
+  const hasSmartBottom = worn.some(item => getSlot(item) === 'bottom' && item.type !== 'jeans');
+  const isCovered = worn.some(
+    item => getSlot(item) === 'mid' && !SHOWS_THE_WAIST.includes(item.type),
+  );
   const hasTuckableTop = worn.some(
     item =>
-      slot(item) === 'top' &&
+      getSlot(item) === 'top' &&
       item.id !== focusId &&
       (item.type === 'roll' || item.type === 'shirt'),
   );
@@ -85,11 +87,11 @@ function isTuckedIn(worn: Item[], focusId?: string): boolean {
 /** The measurements of a piece as it is worn: whatever is over it holds it in. */
 function findWornFit(item: Item, worn: Item[], body: FullBody): FullFit {
   const fit = completeFit(item, body);
-  const layer = UPPER_LAYERS.indexOf(slot(item));
+  const layer = UPPER_LAYERS.indexOf(getSlot(item));
   if (layer < 0) {
     return fit;
   }
-  for (const over of worn.filter(other => UPPER_LAYERS.indexOf(slot(other)) > layer)) {
+  for (const over of worn.filter(other => UPPER_LAYERS.indexOf(getSlot(other)) > layer)) {
     const overFit = completeFit(over, body);
     fit.chest = Math.min(fit.chest, overFit.chest - 1.5);
     fit.shoulder = Math.min(fit.shoulder, overFit.shoulder - 0.6);
@@ -106,7 +108,7 @@ const completeFit = (item: Item, body: FullBody) =>
 /** A coat over something is worn open, so both can be seen. */
 const isWornOpen = (item: Item, worn: Item[]) =>
   OPENS_AT_THE_FRONT.includes(item.type) &&
-  worn.some(other => other !== item && ['top', 'full', 'mid'].includes(slot(other)));
+  worn.some(other => other !== item && ['top', 'full', 'mid'].includes(getSlot(other)));
 
 function drawSkirt({ fit, body, marks, colour }: GarmentInput): DrawnGarment {
   const top = marks.waist - 1;
@@ -154,7 +156,7 @@ function drawSkirt({ fit, body, marks, colour }: GarmentInput): DrawnGarment {
 
 function drawGarment(input: GarmentInput): DrawnGarment {
   const { type } = input.item;
-  const worn = slot(input.item);
+  const worn = getSlot(input.item);
   if (worn === 'shoes') {
     return drawShoes(input);
   }
@@ -268,7 +270,7 @@ function drawPiece(item: Item, outfit: Item[], context: PieceContext): Piece {
   });
   const weaveId = `${prefix}-t${index}`;
   const weave = drawWeave(item, colour, weaveId);
-  const isGuessed = !item.fit && slot(item) !== 'shoes' && item.id === context.focus;
+  const isGuessed = !item.fit && getSlot(item) !== 'shoes' && item.id === context.focus;
   const cloth = drawn.cloth
     .map(path => drawCloth(path, colour, prefix, weave ? weaveId : null))
     .join('');
@@ -295,7 +297,7 @@ function drawWeave(item: Item, colour: string, id: string): string {
   const tile = drawWeaveTile(
     {
       ...item.art,
-      tex: slot(item) === 'shoes' ? 'leather' : weave,
+      tex: getSlot(item) === 'shoes' ? 'leather' : weave,
       color: colour,
       color2: cleanHex(
         item.art?.color2,

@@ -1,7 +1,7 @@
 // A public Pinterest board, read the way Pinterest's own button for websites reads it: no account, no key, the newest 50 pins.
 import { z } from 'zod';
-import { Fail } from '../../../../domain/fail.ts';
-import { type Fetched, safeFetch, webUrl } from '../../../http/safe-fetch.ts';
+import { AppError } from '../../../../domain/fail.ts';
+import { type Fetched, parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
 
 const LIVE = 'https://widgets.pinterest.com';
 const PICTURES = 'https://i.pinimg.com';
@@ -44,20 +44,21 @@ export interface BoardPage {
 }
 
 const notABoard = () =>
-  new Fail(
+  new AppError(
     400,
     'not_a_board',
     'This is not the link of a board. Open the board and copy its link.',
   );
 const boardGone = () =>
-  new Fail(404, 'board_gone', 'No board was found there. It has to be public.');
-const boardAway = () => new Fail(502, 'board_away', 'Pinterest did not answer. Try again later.');
+  new AppError(404, 'board_gone', 'No board was found there. It has to be public.');
+const boardAway = () =>
+  new AppError(502, 'board_away', 'Pinterest did not answer. Try again later.');
 
 /* ---------- which board ---------- */
 /** The link in what somebody pasted, which can have words around it. */
 function linkIn(text: string): URL {
   const [link] = /https?:\/\/\S+/i.exec(text) ?? [];
-  return webUrl(link ?? `https://${text.trim()}`);
+  return parseWebUrl(link ?? `https://${text.trim()}`);
 }
 
 function boardIn({ hostname, origin, pathname }: URL): string | null {
@@ -141,7 +142,8 @@ export async function readBoardPage(board: string): Promise<BoardPage> {
 
 /** A picture of a pin. Nothing of it is kept here. */
 export async function fetchPinPicture(address: string): Promise<{ type: string; body: Buffer }> {
-  const gone = () => new Fail(404, 'no_picture', 'Pinterest does not have this picture any more.');
+  const gone = () =>
+    new AppError(404, 'no_picture', 'Pinterest does not have this picture any more.');
   if (!isPicture(address)) {
     throw gone();
   }
@@ -149,7 +151,7 @@ export async function fetchPinPicture(address: string): Promise<{ type: string; 
     accept: 'image/*',
     max: MOST_BYTES,
   }).catch(error => {
-    throw error instanceof Fail && error.code === 'too_big' ? gone() : boardAway();
+    throw error instanceof AppError && error.code === 'too_big' ? gone() : boardAway();
   });
   if (status >= 500 || status === 429) {
     throw boardAway();

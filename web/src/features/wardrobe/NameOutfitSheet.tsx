@@ -14,12 +14,12 @@ interface NameOutfitSheetProps {
 
 /** The name of a saved outfit, new or changed. */
 export function NameOutfitSheet({ items, saved, close }: NameOutfitSheetProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [name, setName] = useState(saved?.name ?? suggestName(items));
   const save = () =>
     saved
-      ? act('PATCH', `/api/outfits/${encodeURIComponent(saved.id)}`, { name }, 'Saved')
-      : act('POST', '/api/outfits', { name, ids: items.map(item => item.id) }, 'Saved');
+      ? submitChange('PATCH', `/api/outfits/${encodeURIComponent(saved.id)}`, { name }, 'Saved')
+      : submitChange('POST', '/api/outfits', { name, ids: items.map(item => item.id) }, 'Saved');
   return (
     <Sheet
       title={saved ? 'Rename' : 'Save outfit'}

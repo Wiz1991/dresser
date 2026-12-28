@@ -1,11 +1,11 @@
 // A made picture while it is under way: a flat lay or a try-on, its orders at the picture service, and what is said about it.
 
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { FlatLay, TryOn } from '../../../domain/types.ts';
 import type { Book } from '../../ai/picture-models.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { Retry } from '../../jobs/jobs.ts';
-import { isAway } from '../../storage/storage.ts';
+import { isStorageUnavailable } from '../../storage/storage.ts';
 
 type Kind = 'flatlay' | 'tryon';
 export interface PictureOrders {
@@ -23,12 +23,12 @@ export interface PictureOrders {
 const TRIES_FOR_OUR_FAULTS = 3;
 
 /** An error of a job, without the promise to go on that no longer holds once it has given up. */
-export const finalWords = (error: string) =>
+export const getFinalError = (error: string) =>
   error.replace(/\s*Trying again soon\.$/, ' Try again later.');
 
-export function pictureOrders({ store, log }: Dresser, kind: Kind): PictureOrders {
+export function createPictureOrders({ store, log }: AppContext, kind: Kind): PictureOrders {
   // both kinds have the fields that are changed here
-  const put = (record: FlatLay | TryOn) => store.put(kind as 'flatlay', record as FlatLay);
+  const put = (record: FlatLay | TryOn) => store.save(kind as 'flatlay', record as FlatLay);
 
   /** Orders are written into the record they belong to, so they survive a restart. */
   const book = (key: string): Book => ({
@@ -72,18 +72,18 @@ export function pictureOrders({ store, log }: Dresser, kind: Kind): PictureOrder
     }
     try {
       await run(key, payload);
-    } catch (e: any) {
-      if (e instanceof Retry || isAway(e)) {
-        step(key, e.message);
-        throw e;
+    } catch (error: any) {
+      if (error instanceof Retry || isStorageUnavailable(error)) {
+        step(key, error.message);
+        throw error;
       }
-      if (e instanceof Fail) {
-        throw Object.assign(e, { final: true });
+      if (error instanceof AppError) {
+        throw Object.assign(error, { final: true });
       }
-      if (e?.final) {
-        throw e;
+      if (error?.final) {
+        throw error;
       }
-      log.error({ kind, err: String(e?.message ?? e) }, 'picture job');
+      log.error({ kind, err: String(error?.message ?? error) }, 'picture job');
       throw Object.assign(
         new Error('Something went wrong while making the picture. Nothing of yours was changed.'),
         { final: job.tries >= TRIES_FOR_OUR_FAULTS },

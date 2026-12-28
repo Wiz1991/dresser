@@ -5,8 +5,8 @@ import {
   listSlots,
   MOST_OF_A_KIND,
   type QueuedGarment,
+  removeQueuedShot,
   type ShotSlot,
-  withoutShot,
 } from '../photo-queue/queue-types.ts';
 
 const garmentWith = (...slots: ShotSlot[]): QueuedGarment => ({
@@ -23,7 +23,7 @@ describe('photos of one kind', () => {
     expect(listSlots(garment)).toEqual(['front', 'label', 'label-2', 'back']);
   });
   it('move up when one before them is removed', () => {
-    const shots = withoutShot(garmentWith('front', 'label', 'label-2', 'label-3'), 'label');
+    const shots = removeQueuedShot(garmentWith('front', 'label', 'label-2', 'label-3'), 'label');
 
     expect(shots.label?.id).toBe('label-2');
     expect(shots['label-2']?.id).toBe('label-3');

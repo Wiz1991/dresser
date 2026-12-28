@@ -1,16 +1,16 @@
 import { SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
-import type { Ctx } from '../../../../domain/outfits/context.ts';
+import type { OutfitContext } from '../../../../domain/outfits/context.ts';
 import type { Outfit } from '../../../../domain/outfits/outfit.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
-import { date, statusText } from '../../lib/words.ts';
+import { formatFullDate, getStatusText } from '../../lib/words.ts';
 import { PieceSheet } from './GarmentChoices.tsx';
 import { OPTIONAL_SLOTS, useSlotChoices } from './use-slot-choices.ts';
 
 interface SwapSheetProps {
   place: Slot;
   outfit: Outfit;
-  context: Ctx;
+  context: OutfitContext;
   items: Item[];
   /** Pieces promised to a plan, by id. */
   planned?: Map<string, { title: string; at: number }>;
@@ -29,7 +29,7 @@ export function SwapSheet({
   onPick,
   close,
 }: SwapSheetProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const current = outfit[place];
   const { ready, unavailable, used } = useSlotChoices(place, outfit, context, items);
   const pick = (id: string | null) => {
@@ -40,7 +40,7 @@ export function SwapSheet({
   };
   const describe = (item: Item) => {
     const plan = planned?.get(item.id);
-    return plan ? `Planned ${date(plan.at)}` : statusText(item, state.settings);
+    return plan ? `Planned ${formatFullDate(plan.at)}` : getStatusText(item, state.settings);
   };
   return (
     <PieceSheet
@@ -49,7 +49,9 @@ export function SwapSheet({
       ready={ready}
       unavailable={unavailable}
       describe={describe}
-      describeUnavailable={item => (used.has(item.id) ? 'Worn' : statusText(item, state.settings))}
+      describeUnavailable={item =>
+        used.has(item.id) ? 'Worn' : getStatusText(item, state.settings)
+      }
       onPick={item => pick(item.id)}
       onTakeOff={OPTIONAL_SLOTS.includes(place) ? () => pick(null) : undefined}
       close={close}

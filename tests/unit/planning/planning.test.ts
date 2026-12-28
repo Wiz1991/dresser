@@ -1,13 +1,13 @@
 // Two weeks of plans, suitcases and "dinner on friday at 8".
 import { describe, expect, it } from 'vitest';
-import { after } from '../../../domain/clothes/cloth.ts';
-import { civil, turnaround } from '../../../domain/laundry/wash-time.ts';
-import { upper } from '../../../domain/outfits/outfit.ts';
-import { tripAt } from '../../../domain/planning/planned-use.ts';
-import { availFor, upcoming } from '../../../domain/planning/timeline.ts';
-import { pack } from '../../../domain/planning/trips.ts';
-import { washTasks } from '../../../domain/planning/wash-tasks.ts';
-import { sample } from '../../../domain/sample.ts';
+import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
+import { avoidNight, getTurnaroundHours } from '../../../domain/laundry/wash-time.ts';
+import { getUpperPiece } from '../../../domain/outfits/outfit.ts';
+import { getTripAt } from '../../../domain/planning/planned-use.ts';
+import { getAvailabilityAt, getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { planTripOutfits } from '../../../domain/planning/trips.ts';
+import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
+import { createSampleWardrobe } from '../../../domain/sample.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { Item, Outing, Plan, State, Trip } from '../../../domain/types.ts';
 import {
@@ -27,7 +27,7 @@ const TUESDAY_MORNING = onDay(TUESDAY, 10);
 const NEXT_WEEK = 7;
 
 /** The sample wardrobe, all of it clean and not worn for a while. */
-const cleanClothes = sample(TUESDAY_MORNING).items.map(
+const cleanClothes = createSampleWardrobe(TUESDAY_MORNING).items.map(
   (item): Item => ({
     ...item,
     status: 'ready',
@@ -62,7 +62,7 @@ const saturdayInLisbon = (details: Partial<Trip> = {}) =>
     ...details,
   });
 
-const idsOf = (items: Item[]) => items.map(item => item.id);
+const getIds = (items: Item[]) => items.map(item => item.id);
 
 describe('outfits for the plans of two weeks', () => {
   it('stay the same for two things of one kind on a day', () => {
@@ -70,7 +70,7 @@ describe('outfits for the plans of two weeks', () => {
       plans: [planAt(onDay(WEDNESDAY, 9), 'desk'), planAt(onDay(WEDNESDAY, 12), 'lunch')],
     });
 
-    const [desk, lunch] = upcoming(state);
+    const [desk, lunch] = getUpcomingOutfits(state);
 
     expect(lunch.same?.id).toBe('desk');
     expect(lunch.pick?.ids).toEqual(desk.pick?.ids);
@@ -81,9 +81,9 @@ describe('outfits for the plans of two weeks', () => {
       plans: [planAt(onDay(WEDNESDAY, 9), 'first'), planAt(onDay(THURSDAY, 9), 'second')],
     });
 
-    const [first, second] = upcoming(state);
+    const [first, second] = getUpcomingOutfits(state);
 
-    expect(upper(first.pick!.o)!.id).not.toBe(upper(second.pick!.o)!.id);
+    expect(getUpperPiece(first.pick!.o)!.id).not.toBe(getUpperPiece(second.pick!.o)!.id);
   });
 
   it('are still found when the wardrobe is tiny, and marked when they clash', () => {
@@ -91,7 +91,7 @@ describe('outfits for the plans of two weeks', () => {
       planAt(onDay(day, 9), `day ${day}`, { temp: 21, rain: false }),
     );
 
-    const planned = upcoming(aWeek({ items: onlyOneOutfit, plans }));
+    const planned = getUpcomingOutfits(aWeek({ items: onlyOneOutfit, plans }));
 
     expect(planned.every(({ pick }) => pick)).toBe(true);
     expect(planned.some(({ clash }) => clash)).toBe(true);
@@ -105,10 +105,10 @@ describe('outfits for the plans of two weeks', () => {
       ],
     });
 
-    const nextThreeDays = upcoming(state, 3);
+    const nextThreeDays = getUpcomingOutfits(state, 3);
 
     expect(nextThreeDays).toHaveLength(1);
-    expect(upcoming(state)[0]).toBe(nextThreeDays[0]);
+    expect(getUpcomingOutfits(state)[0]).toBe(nextThreeDays[0]);
   });
 
   it('are quick with four hundred pieces', () => {
@@ -123,7 +123,7 @@ describe('outfits for the plans of two weeks', () => {
     const state = aWeek({ items: manyClothes, plans });
 
     const start = performance.now();
-    upcoming(state);
+    getUpcomingOutfits(state);
 
     expect(performance.now() - start).toBeLessThan(3000);
   });
@@ -136,9 +136,9 @@ describe('plans during a trip', () => {
       plans: [planAt(onDay(SUNDAY, 20), 'talk')],
     });
 
-    const [talk] = upcoming(state);
+    const [talk] = getUpcomingOutfits(state);
 
-    const secondDay = pack(state, state.trips[0]).days[1];
+    const secondDay = planTripOutfits(state, state.trips[0]).days[1];
     expect(talk.away?.day).toBe(1);
     expect(talk.pick?.ids).toEqual(secondDay.outfit?.ids);
     expect(talk.reserve).toEqual([]);
@@ -153,7 +153,7 @@ describe('plans during a trip', () => {
       ],
     });
 
-    const [, backHome] = upcoming(state);
+    const [, backHome] = getUpcomingOutfits(state);
 
     expect(backHome.away).toBeUndefined();
   });
@@ -165,7 +165,7 @@ describe('plans during a trip', () => {
     { time: 'in the evening of the last day', at: onDay(NEXT_WEEK + TUESDAY, 19), day: undefined },
     { time: 'two days later', at: onDay(NEXT_WEEK + THURSDAY, 9), day: undefined },
   ])('know the day of the trip $time: $day', ({ at, day }) => {
-    const found = tripAt(aWeek({ trips: [saturdayInLisbon()] }), at);
+    const found = getTripAt(aWeek({ trips: [saturdayInLisbon()] }), at);
 
     if (day === undefined) {
       expect(found).toBeNull();
@@ -179,7 +179,7 @@ describe('what a plan wears is in the laundry after it', () => {
   const WARM_AND_DRY = { temp: 21, rain: false };
   const wednesday = planAt(onDay(WEDNESDAY, 9), 'wednesday', WARM_AND_DRY);
   const saturday = planAt(onDay(SATURDAY, 9), 'saturday', WARM_AND_DRY);
-  const washShirtBefore = (at: number) => civil(at - turnaround(blueShirt));
+  const washShirtBefore = (at: number) => avoidNight(at - getTurnaroundHours(blueShirt));
 
   it('so no shirt is worn twice while there are others, in plans and in the suitcase', () => {
     const state = aWeek({
@@ -191,11 +191,11 @@ describe('what a plan wears is in the laundry after it', () => {
       trips: [saturdayInLisbon({ from: onDay(NEXT_WEEK - 1, 8), days: 3 })],
     });
 
-    const planned = upcoming(state);
-    const packing = pack(state, state.trips[0]);
+    const planned = getUpcomingOutfits(state);
+    const packing = planTripOutfits(state, state.trips[0]);
 
-    const wornOnce = [...planned.flatMap(({ pick }) => pick!.ids), ...idsOf(packing.list)].filter(
-      id => after(sampleItem(id)) === 'laundry',
+    const wornOnce = [...planned.flatMap(({ pick }) => pick!.ids), ...getIds(packing.list)].filter(
+      id => getStatusAfterWearing(sampleItem(id)) === 'laundry',
     );
     expect(wornOnce.length).toBeGreaterThan(3);
     expect(new Set(wornOnce).size).toBe(wornOnce.length);
@@ -206,14 +206,14 @@ describe('what a plan wears is in the laundry after it', () => {
   it('so it says by when to wash a shirt when there is nothing else', () => {
     const state = aWeek({ items: onlyOneOutfit, plans: [wednesday, saturday] });
 
-    const [first, second] = upcoming(state);
+    const [first, second] = getUpcomingOutfits(state);
 
     expect(first.pick!.ids).toContain(SAMPLE.blueShirt);
     expect(first.answer.wash).toBeNull();
     expect(second.pick!.ids).toContain(SAMPLE.blueShirt);
     expect(second.answer.ready).toEqual([]);
     expect(second.clash).toBeUndefined();
-    expect(idsOf(second.answer.wash!.need)).toEqual([SAMPLE.blueShirt]);
+    expect(getIds(second.answer.wash!.need)).toEqual([SAMPLE.blueShirt]);
     expect(second.answer.wash!.by).toBe(washShirtBefore(saturday.at));
     expect(second.answer.wash!.by).toBeGreaterThan(onDay(THURSDAY, 4));
   });
@@ -227,7 +227,7 @@ describe('what a plan wears is in the laundry after it', () => {
         planAt(onDay(SATURDAY, 9), 'saturday', chosen),
       ],
     });
-    const [, onThursday, onSaturday] = upcoming(state);
+    const [, onThursday, onSaturday] = getUpcomingOutfits(state);
 
     it('keeps it, and marks the plan that leaves no time to wash', () => {
       expect(onThursday.pick!.ids.toSorted()).toEqual(SHIRT_TROUSERS_LOAFERS.toSorted());
@@ -240,12 +240,12 @@ describe('what a plan wears is in the laundry after it', () => {
     it('keeps it, and asks for a wash where there is time', () => {
       expect(onSaturday.pick!.ids.toSorted()).toEqual(SHIRT_TROUSERS_LOAFERS.toSorted());
       expect(onSaturday.clash).toBeUndefined();
-      expect(idsOf(onSaturday.answer.wash!.need)).toEqual([SAMPLE.blueShirt]);
+      expect(getIds(onSaturday.answer.wash!.need)).toEqual([SAMPLE.blueShirt]);
     });
 
     it('knows for each plan whether the shirt is clean, not counting the plan itself', () => {
-      expect(availFor(state, onDay(WEDNESDAY, 9), 'wednesday')(blueShirt).k).toBe('yes');
-      expect(availFor(state, onDay(SATURDAY, 9), 'saturday')(blueShirt).k).toBe('wash');
+      expect(getAvailabilityAt(state, onDay(WEDNESDAY, 9), 'wednesday')(blueShirt).k).toBe('yes');
+      expect(getAvailabilityAt(state, onDay(SATURDAY, 9), 'saturday')(blueShirt).k).toBe('wash');
     });
   });
 
@@ -255,7 +255,7 @@ describe('what a plan wears is in the laundry after it', () => {
     });
 
     it('so everything but the shirt can be worn the next morning', () => {
-      const availableOnThursday = availFor(state, onDay(THURSDAY, 9));
+      const availableOnThursday = getAvailabilityAt(state, onDay(THURSDAY, 9));
 
       for (const item of cleanClothes) {
         const expected = item.id === SAMPLE.blueShirt ? 'no' : 'yes';
@@ -264,7 +264,7 @@ describe('what a plan wears is in the laundry after it', () => {
     });
 
     it('so everything can be worn again the same evening', () => {
-      const availableThatEvening = availFor(state, onDay(WEDNESDAY, 20));
+      const availableThatEvening = getAvailabilityAt(state, onDay(WEDNESDAY, 20));
 
       for (const item of cleanClothes) {
         expect(availableThatEvening(item).k, item.name).toBe('yes');
@@ -288,10 +288,11 @@ describe('what is on now', () => {
       plans: [planAt(onDay(WEDNESDAY, 9), 'wednesday')],
       ...details,
     });
-  const shirtTomorrow = (state: State) => availFor(state, onDay(WEDNESDAY, 9))(blueShirt).k;
+  const shirtTomorrow = (state: State) =>
+    getAvailabilityAt(state, onDay(WEDNESDAY, 9))(blueShirt).k;
 
   it('is not suggested for tomorrow', () => {
-    const [tomorrow] = upcoming(wearingTheShirt());
+    const [tomorrow] = getUpcomingOutfits(wearingTheShirt());
 
     expect(tomorrow.pick!.ids).not.toContain(SAMPLE.blueShirt);
     expect(shirtTomorrow(wearingTheShirt())).toBe('no');
@@ -322,7 +323,7 @@ describe('a wash for a plan', () => {
   ];
 
   it('is not asked for before the piece has been worn', () => {
-    expect(washTasks(aWeek({ items: onlyOneOutfit, plans }))).toEqual([]);
+    expect(getWashTasks(aWeek({ items: onlyOneOutfit, plans }))).toEqual([]);
   });
 
   it('is asked for once the piece has been worn', () => {
@@ -336,7 +337,7 @@ describe('a wash for a plan', () => {
       did: {},
     };
 
-    const [task] = washTasks(
+    const [task] = getWashTasks(
       aWeek({
         now: onDay(WEDNESDAY, 19),
         items: onlyOneOutfit,
@@ -346,21 +347,24 @@ describe('a wash for a plan', () => {
     );
 
     expect(task).toMatchObject({ title: 'saturday', must: true });
-    expect(idsOf(task.items)).toEqual([SAMPLE.blueShirt]);
-    expect(task.by).toBe(civil(onDay(SATURDAY, 9) - turnaround(blueShirt)));
+    expect(getIds(task.items)).toEqual([SAMPLE.blueShirt]);
+    expect(task.by).toBe(avoidNight(onDay(SATURDAY, 9) - getTurnaroundHours(blueShirt)));
   });
 });
 
 describe('a suitcase', () => {
   it('only counts what was packed once you are away', () => {
-    const packedIds = idsOf(pack(aWeek(), saturdayInLisbon()).list);
+    const packedIds = getIds(planTripOutfits(aWeek(), saturdayInLisbon()).list);
     const items = cleanClothes.map(
       (item): Item => (packedIds.includes(item.id) ? { ...item, status: 'packed' } : item),
     );
 
-    const away = pack(aWeek({ items }), saturdayInLisbon({ state: 'away', packed: packedIds }));
+    const away = planTripOutfits(
+      aWeek({ items }),
+      saturdayInLisbon({ state: 'away', packed: packedIds }),
+    );
 
     expect(away.list.length).toBeGreaterThan(0);
-    expect(idsOf(away.list).every(id => packedIds.includes(id))).toBe(true);
+    expect(getIds(away.list).every(id => packedIds.includes(id))).toBe(true);
   });
 });

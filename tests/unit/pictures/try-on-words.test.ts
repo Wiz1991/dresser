@@ -4,17 +4,17 @@ import { STUDIO_POSES } from '../../../domain/photos/studio.ts';
 import type { Item } from '../../../domain/types.ts';
 import { studioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
 import {
-  cutOf,
   cutWords,
+  getCut,
   sizeWords,
   tryPrompt,
 } from '../../../server/features/pictures/try-on/try-on.prompt.ts';
-import { clothCloseup } from '../../../server/features/pictures/try-ons.ts';
-import { blank } from '../../../server/features/wardrobe/garment-fields.ts';
+import { getClothCloseup } from '../../../server/features/pictures/try-ons.ts';
+import { optionalField } from '../../../server/features/wardrobe/garment-fields.ts';
 import type { Media } from '../../../server/storage/media.ts';
-import { photoForAnother } from '../../../web/src/features/try-on/try-ons.ts';
+import { getPhotoForNextTryOn } from '../../../web/src/features/try-on/try-ons.ts';
 
-const garment = (more: Partial<Item>): Item => ({ ...blank(1), name: 'T-shirt', ...more });
+const garment = (more: Partial<Item>): Item => ({ ...optionalField(1), name: 'T-shirt', ...more });
 
 describe('the cut of a garment', () => {
   it.each([
@@ -27,17 +27,17 @@ describe('the cut of a garment', () => {
     ['Tight weave shirt', undefined],
     ['Wide stripe shirt', undefined],
   ])('is read from the name: %s', (name, cut) => {
-    expect(cutOf(garment({ name }))).toBe(cut);
+    expect(getCut(garment({ name }))).toBe(cut);
   });
 
   it('is taken from the tags of the person before what was seen in a photo', () => {
     const tee = garment({ tags: ['slim'], labels: { kinds: ['oversized tee'] } });
 
-    expect(cutOf(tee)).toBe('slim');
+    expect(getCut(tee)).toBe('slim');
   });
 
   it('is taken from the description when nobody named it', () => {
-    expect(cutOf(garment({ labels: { kinds: ['oversized tee'] } }))).toBe('oversized');
+    expect(getCut(garment({ labels: { kinds: ['oversized tee'] } }))).toBe('oversized');
   });
 
   it('is described for legs in another way than for a shirt', () => {
@@ -113,7 +113,7 @@ describe('the close-up of the cloth', () => {
   it('is cut out of the picture of a ribbed garment', async () => {
     const buf = await draw(1000);
 
-    const piece = await clothCloseup(noFiles, garment({ texture: 'rib' }), { buf, plain: true });
+    const piece = await getClothCloseup(noFiles, garment({ texture: 'rib' }), { buf, plain: true });
 
     const { width, height } = await sharp(piece!).metadata();
     expect([width, height]).toEqual([400, 400]);
@@ -126,7 +126,7 @@ describe('the close-up of the cloth', () => {
   ] as const)('is left out for %s', async (_, texture, width, plain) => {
     const buf = await draw(width);
 
-    expect(await clothCloseup(noFiles, garment({ texture }), { buf, plain })).toBeNull();
+    expect(await getClothCloseup(noFiles, garment({ texture }), { buf, plain })).toBeNull();
   });
 });
 
@@ -135,7 +135,8 @@ describe('the photo for another picture of the same clothes', () => {
     { id: 'f', kind: 'front' as const, at: 1 },
     { id: 's', kind: 'side' as const, at: 1 },
   ];
-  const after = (photo: string) => photoForAnother({ bodyPhotos } as never, { photo } as never);
+  const after = (photo: string) =>
+    getPhotoForNextTryOn({ bodyPhotos } as never, { photo } as never);
 
   it('stays the same for another side', () => {
     expect(after('s')).toBe('s');

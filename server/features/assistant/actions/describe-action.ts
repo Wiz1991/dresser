@@ -1,21 +1,21 @@
-import { OCC, styleIn } from '../../../../domain/clothes/occasions.ts';
+import { findStyle, OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import { STAINS } from '../../../../domain/laundry/stains.ts';
-import type { Deed } from './action.ts';
-import { type DeedOf } from './action.ts';
+import type { AssistantAction } from './action.ts';
+import { type ActionOfKind } from './action.ts';
 
-const PUT: Record<DeedOf<'put'>['to'], string> = {
+const PUT: Record<ActionOfKind<'put'>['to'], string> = {
   again: 'Wear again',
   worn: 'Worn',
   basket: 'Laundry',
   washing: 'Washing',
   clean: 'Clean',
 };
-const AWAY: Record<DeedOf<'away'>['to'], string> = {
+const AWAY: Record<ActionOfKind<'away'>['to'], string> = {
   away: 'Lent or stored',
   repair: 'In repair',
   ready: 'Back',
 };
-const FITS: Record<NonNullable<DeedOf<'set'>['fits']>, string> = {
+const FITS: Record<NonNullable<ActionOfKind<'set'>['fits']>, string> = {
   good: 'Fits',
   snug: 'Snug',
   small: 'Too small',
@@ -24,23 +24,23 @@ const FITS: Record<NonNullable<DeedOf<'set'>['fits']>, string> = {
 };
 
 /** What a card says under the garment. */
-export function nameDeed(deed: Deed): string {
-  switch (deed.do) {
+export function nameDeed(action: AssistantAction): string {
+  switch (action.do) {
     case 'wear':
-      return deed.home ? 'At home' : 'Wearing';
+      return action.home ? 'At home' : 'Wearing';
     case 'put':
-      return PUT[deed.to];
+      return PUT[action.to];
     case 'away':
-      return AWAY[deed.to];
+      return AWAY[action.to];
     case 'delete':
       return 'Deleted';
     case 'with':
       return 'Outfits';
     case 'set':
-      return nameChange(deed);
+      return nameChange(action);
   }
 }
-function nameChange({ home, fits, style, stain }: DeedOf<'set'>): string {
+function nameChange({ home, fits, style, stain }: ActionOfKind<'set'>): string {
   if (home) {
     return 'Only at home';
   }
@@ -50,6 +50,6 @@ function nameChange({ home, fits, style, stain }: DeedOf<'set'>): string {
   if (stain) {
     return stain === 'none' ? 'Stain gone' : `Stain: ${STAINS[stain].label.toLowerCase()}`;
   }
-  const occasion = style && styleIn(style);
-  return occasion ? OCC[occasion].label : 'Saved';
+  const occasion = style && findStyle(style);
+  return occasion ? OCCASION_INFO[occasion].label : 'Saved';
 }

@@ -3,11 +3,11 @@ import type { Deal, Refusal } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 
 import { Button } from '../../components/ui/button.tsx';
-import { dropFullStop } from '../../lib/drop-full-stop.ts';
+import { removeFullStop } from '../../lib/drop-full-stop.ts';
 import { usePrice } from '../../lib/price.ts';
 import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
-import { cap } from '../../lib/words.ts';
+import { capitalise } from '../../lib/words.ts';
 
 const REASONS: [Refusal, string][] = [
   ['style', 'Style'],
@@ -19,13 +19,13 @@ const REASONS: [Refusal, string][] = [
 
 /** One find: a card on a wide screen, a row on a phone. */
 export function FindCard({ deal }: { deal: Deal }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [isAsking, setIsAsking] = useState(false);
   const link = getShopLink(deal.url);
   const address = `/api/deals/${deal.id}`;
-  const save = () => act('PATCH', address, { state: 'saved' }, 'Saved');
+  const save = () => submitChange('PATCH', address, { state: 'saved' }, 'Saved');
   const refuse = (refused?: Refusal) =>
-    act('PATCH', address, { state: 'hidden', refused }, 'Removed');
+    submitChange('PATCH', address, { state: 'hidden', refused }, 'Removed');
   return (
     <li className="flex min-w-0 flex-col gap-2.5 text-sm max-sm:py-3.5">
       <div className="flex flex-1 gap-3.5 sm:flex-col sm:gap-2">
@@ -100,7 +100,9 @@ function FindFacts({ deal, link }: { deal: Deal; link?: string }) {
       ) : (
         <UnknownFact>Size not confirmed</UnknownFact>
       )}
-      <p className="text-muted-foreground">{dropFullStop(cap(deal.reasons?.[0] ?? deal.why))}</p>
+      <p className="text-muted-foreground">
+        {removeFullStop(capitalise(deal.reasons?.[0] ?? deal.why))}
+      </p>
     </div>
   );
 }

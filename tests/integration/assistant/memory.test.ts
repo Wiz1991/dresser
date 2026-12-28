@@ -1,6 +1,6 @@
 // What the assistant keeps in mind: only what the person said, always visible, and gone when they want it gone.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/current-user.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import { addMemory, MOST_MEMORIES } from '../../../server/features/assistant/memory.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
@@ -96,7 +96,7 @@ describe('Remembering', () => {
   });
 
   it('stops when the list is full', async () => {
-    as('owner', () => {
+    runAsUser('owner', () => {
       for (let count = 0; count < MOST_MEMORIES; count++) {
         addMemory(dresser.server, `Likes number ${count}`);
       }

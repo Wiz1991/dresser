@@ -1,14 +1,14 @@
 import { clsx } from 'clsx';
 import { useMemo } from 'react';
-import { after } from '../../../../domain/clothes/cloth.ts';
-import { SLOT_NAMES, slot } from '../../../../domain/clothes/kinds.ts';
-import { OCC } from '../../../../domain/clothes/occasions.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { getSlot, SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import type { Item, Outing } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { date, wornNote } from '../../lib/words.ts';
+import { formatFullDate, getWornNote } from '../../lib/words.ts';
 import { showWhatIsOn } from '../today/suggestion-session.ts';
 import { useSorting } from '../today/use-sorting.ts';
 import { useHomeChoices } from '../wardrobe/use-home-choices.ts';
@@ -39,7 +39,7 @@ function ComingHome({ outing, isFit, close, onSaved }: ComingHomeProps) {
   );
   return (
     <WallPanel
-      title={outing.end ? OCC[outing.occ].label : 'Back home'}
+      title={outing.end ? OCCASION_INFO[outing.occ].label : 'Back home'}
       tools={
         <SegmentedControl
           isBig
@@ -57,7 +57,7 @@ function ComingHome({ outing, isFit, close, onSaved }: ComingHomeProps) {
       <WallTiles isFit={isFit}>
         {items.map((item, index) => {
           const isWashed = getDestination(item) === 'basket';
-          const isFixed = after(item) === 'wardrobe';
+          const isFixed = getStatusAfterWearing(item) === 'wardrobe';
           return (
             <GarmentTile
               key={item.id}
@@ -137,8 +137,8 @@ function PiecePanel({ title, current, ready, onTakeOff, close, ...choice }: Piec
 
 /** Another piece for one part of the outfit. */
 function SwapPanel({ wall, tapped, isFit }: { wall: Wall; tapped: Item; isFit: boolean }) {
-  const place = slot(tapped);
-  const { s: state } = useApp();
+  const place = getSlot(tapped);
+  const { state: state } = useApp();
   const { suggestion, view, close, pickPiece } = wall;
   // two accessories share a place: the one that was tapped is the one to change
   const worn = view.items.find(item => item.id === tapped.id);
@@ -152,7 +152,7 @@ function SwapPanel({ wall, tapped, isFit }: { wall: Wall; tapped: Item; isFit: b
   const current = outfit[place];
   const describe = (item: Item) => {
     const plan = wornFor ? undefined : suggestion.kept.get(item.id);
-    return plan ? `Planned ${date(plan.at)}` : wornNote(item, state);
+    return plan ? `Planned ${formatFullDate(plan.at)}` : getWornNote(item, state);
   };
   const canTakeOff = !!current && OPTIONAL_SLOTS.includes(place);
   return (
@@ -178,15 +178,15 @@ interface HomePiecePanelProps {
 
 /** Another piece for at home, or one more. */
 function HomePiecePanel({ current, isFit, close }: HomePiecePanelProps) {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { ready, pick, takeOff } = useHomeChoices(current, close);
   return (
     <PiecePanel
-      title={current ? SLOT_NAMES[slot(current)] : 'Add'}
+      title={current ? SLOT_NAMES[getSlot(current)] : 'Add'}
       current={current}
       ready={ready}
       isFit={isFit}
-      describe={item => wornNote(item, state)}
+      describe={item => getWornNote(item, state)}
       onPick={pick}
       onTakeOff={takeOff}
       close={close}

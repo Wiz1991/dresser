@@ -1,5 +1,5 @@
 // The daily loop: garments, wearing, coming home, laundry, plans, trips, settings. Each subject has a file of its own.
-import type { Module } from '../../context.ts';
+import type { FeatureModule } from '../../context.ts';
 import { addGarmentRoutes } from './garments.routes.ts';
 import { addLaundryRoutes } from './laundry.routes.ts';
 import { addLiveEvents } from './live-events.routes.ts';
@@ -11,15 +11,15 @@ import { addStateRoutes } from './state.routes.ts';
 import { addTripRoutes } from './trips.routes.ts';
 import { addWearingRoutes } from './wearing.routes.ts';
 
-export const core: Module = dresser => {
-  addStateRoutes(dresser);
-  addLiveEvents(dresser);
-  addPictureRoutes(dresser);
-  addGarmentRoutes(dresser);
-  addWearingRoutes(dresser);
-  addLaundryRoutes(dresser);
-  addPlanRoutes(dresser);
-  addTripRoutes(dresser);
-  addSettingsRoutes(dresser);
-  addSampleRoutes(dresser);
+export const wardrobeRoutes: FeatureModule = context => {
+  addStateRoutes(context);
+  addLiveEvents(context);
+  addPictureRoutes(context);
+  addGarmentRoutes(context);
+  addWearingRoutes(context);
+  addLaundryRoutes(context);
+  addPlanRoutes(context);
+  addTripRoutes(context);
+  addSettingsRoutes(context);
+  addSampleRoutes(context);
 };

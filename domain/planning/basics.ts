@@ -23,7 +23,7 @@ function longestStretch(days: number, washDays: Set<number>) {
   return longest;
 }
 /** Underwear and socks for every day. With a wash on the way for the days until then and one to spare, eight at most. */
-export function basicsFor(trip: Trip, washDays: Set<number>): Basic[] {
+export function getBasics(trip: Trip, washDays: Set<number>): Basic[] {
   const longest = longestStretch(trip.days, washDays);
   const swims = Object.values(trip.how?.what ?? {}).some(what => SWIM.test(what));
   return [
@@ -33,7 +33,7 @@ export function basicsFor(trip: Trip, washDays: Set<number>): Basic[] {
   ];
 }
 /** One line of a packing list in words: "5 underwear, 5 pairs of socks", "pyjamas". */
-export function basicText({ what, n }: Basic) {
+export function formatBasic({ what, n }: Basic) {
   if (what === UNDERWEAR) {
     return `${n} underwear, ${n} ${n === 1 ? 'pair' : 'pairs'} of socks`;
   }

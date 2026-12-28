@@ -7,22 +7,22 @@ import { LOADS } from './loads.ts';
 import type { Setting } from './programmes.ts';
 import type { Wash } from './washes.ts';
 
-export const degrees = (temp: number) => (temp ? `${temp}°` : 'Cold');
+export const formatTemperature = (temp: number) => (temp ? `${temp}°` : 'Cold');
 /** "45 min", "2 h 20" */
-export const minutesText = (minutes: number) => {
+export const formatMinutes = (minutes: number) => {
   if (minutes < 60) {
     return `${minutes} min`;
   }
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest}` : ''}`;
 };
-export function settingOf({ programme, temp, spin }: Setting): string[] {
-  const words = [programme.name, degrees(temp)];
+export function getSetting({ programme, temp, spin }: Setting): string[] {
+  const words = [programme.name, formatTemperature(temp)];
   if (spin !== undefined) {
     words.push(spin ? `${spin} rpm` : 'No spin');
   }
   if (programme.minutes) {
-    words.push(minutesText(programme.minutes));
+    words.push(formatMinutes(programme.minutes));
   }
   return words.filter(Boolean);
 }
@@ -36,9 +36,9 @@ function usualCycle({ k, cls, action }: Wash) {
   return action === 'normal' ? 'Cotton cycle' : 'Gentle cycle';
 }
 /** What to select, in the order one does it at the machine: programme, temperature, spin, time. Without a machine on file the same in general, from the labels. */
-export function selectOf(wash: Wash): string[] {
+export function getMachineSteps(wash: Wash): string[] {
   if (wash.set) {
-    return settingOf(wash.set);
+    return getSetting(wash.set);
   }
   if (wash.k === 'clean' || wash.k === 'wipe') {
     return [LOADS[wash.k].how];
@@ -46,31 +46,31 @@ export function selectOf(wash: Wash): string[] {
   if (wash.k === 'hand' || wash.none) {
     return ['By hand', `up to ${wash.temp ?? 30}°`];
   }
-  return [usualCycle(wash), degrees(wash.temp ?? 30), `up to ${wash.spin} rpm`];
+  return [usualCycle(wash), formatTemperature(wash.temp ?? 30), `up to ${wash.spin} rpm`];
 }
 /** "Easy Care · 30° · 800 rpm · 1 h 50" */
-export const settingText = (wash: Wash) => selectOf(wash).join(' · ');
+export const formatSetting = (wash: Wash) => getMachineSteps(wash).join(' · ');
 
 /** "Cupboard Dry · 1 h 50", or "Tumble dry low" while no drying programmes are on file. */
-export function tumbleText({ programme, heat }: Tumble, times = 1) {
+export function formatTumbleDry({ programme, heat }: Tumble, times = 1) {
   if (!programme) {
     return heat > 1 ? 'Tumble dry' : 'Tumble dry low';
   }
-  const each = programme.minutes && minutesText(programme.minutes);
+  const each = programme.minutes && formatMinutes(programme.minutes);
   return [programme.name, each && (times > 1 ? `${times} × ${each}` : each)]
     .filter(Boolean)
     .join(' · ');
 }
 const uncap = (text: string) => text[0].toLowerCase() + text.slice(1);
 /** What comes after the wash, one short line each: "Then Cupboard Dry · 1 h 50", "Hang 2". `isWashed`: the wash is done. */
-export function dryOf(wash: Wash, isWashed = false): string[] {
+export function getDryingSteps(wash: Wash, isWashed = false): string[] {
   const { k, tumble, hang, flat, items } = wash;
   if (k === 'clean' || k === 'wipe') {
     return [];
   }
   const turns = [...Map.groupBy(tumble, ({ programme }) => programme?.id ?? '').values()];
   const lines = turns.map((same, index) => {
-    const text = tumbleText(same[0], same.length);
+    const text = formatTumbleDry(same[0], same.length);
     if (index || isWashed) {
       return text;
     }

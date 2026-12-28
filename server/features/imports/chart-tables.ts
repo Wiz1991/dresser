@@ -1,6 +1,6 @@
 // Finds the tables in a page or in copied text.
 import { load } from 'cheerio';
-import { looksLikeSize } from './chart-sizes.ts';
+import { isSize } from './chart-sizes.ts';
 
 export interface Table {
   rows: string[][];
@@ -8,7 +8,7 @@ export interface Table {
   around: string;
 }
 
-export const tablesIn = (source: string, isHtml: boolean): Table[] =>
+export const parseTables = (source: string, isHtml: boolean): Table[] =>
   isHtml ? tablesInHtml(source) : tablesInText(source);
 
 const onOneLine = (text: string) => text.replace(/\s+/g, ' ');
@@ -18,7 +18,7 @@ function tablesInHtml(html: string): Table[] {
   type Element = ReturnType<typeof tableElements>[number];
   const tableElements = () => $('table').toArray().slice(0, 30);
 
-  const rowsOf = (table: Element) =>
+  const getRows = (table: Element) =>
     $(table)
       .find('tr')
       .toArray()
@@ -43,7 +43,7 @@ function tablesInHtml(html: string): Table[] {
   };
 
   return tableElements()
-    .map(table => ({ rows: rowsOf(table), around: wordsAround(table) }))
+    .map(table => ({ rows: getRows(table), around: wordsAround(table) }))
     .filter(table => table.rows.length > 1);
 }
 
@@ -92,11 +92,11 @@ function tableOfWords(text: string): Table[] {
     .map(line => line.trim())
     .filter(Boolean)
     .map(line => line.split(/\s+/));
-  const headAt = lines.findIndex(words => words.filter(looksLikeSize).length > 1);
+  const headAt = lines.findIndex(words => words.filter(isSize).length > 1);
   if (headAt < 0) {
     return [];
   }
-  const sizes = lines[headAt].filter(looksLikeSize);
+  const sizes = lines[headAt].filter(isSize);
   const body = lines
     .slice(headAt + 1)
     .filter(

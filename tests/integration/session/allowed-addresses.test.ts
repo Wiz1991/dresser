@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OWNER } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
-import { oneTime } from '../../../server/features/session/auth.ts';
+import { createOneTimeToken } from '../../../server/features/session/auth.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';
@@ -22,7 +22,7 @@ describe('the list of addresses', () => {
   it('keeps out an address that is not on it', async () => {
     await expect(household.enter('eve@example.com')).rejects.toThrow('was not signed in');
 
-    expect(household.server.people.all()).toHaveLength(1);
+    expect(household.server.people.getAll()).toHaveLength(1);
   });
 
   it('may have capitals, spaces, commas and semicolons, and words that are no address let nobody in', async () => {
@@ -121,7 +121,7 @@ describe('a link from the server', () => {
   const linksLeft = () => household.server.store.db.select().from(schema.verifications).all();
 
   it('signs in once', async () => {
-    const token = await oneTime(household.server.auth, OWNER_EMAIL);
+    const token = await createOneTimeToken(household.server.auth, OWNER_EMAIL);
     const open = () =>
       household.stranger.get(`/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`);
 

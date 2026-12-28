@@ -61,7 +61,7 @@ export function AssistantButton() {
 
 /** On a phone, under the thumb: the middle of the bar at the bottom. It listens at once where it can, and otherwise the keyboard opens. */
 export function AssistantTab() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const { isOpen } = useAssistant();
   const about = usePageSubject();
   const hasMicrophone = !!canHear(state);

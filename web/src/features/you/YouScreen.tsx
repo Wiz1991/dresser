@@ -12,7 +12,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { able } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { BodyForm } from '../body/BodyForm.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { findLatestPhoto, PHOTO_KINDS } from '../body/body-photos.ts';
@@ -125,9 +125,9 @@ const TitledSection = ({ title, action, children }: TitledSectionProps) => (
 
 /** Photos of the person, and what they tried on. */
 function PhotosSection() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const tryOns = listOwnTryOns(state);
-  const canTryOn = able(state, 'tryon');
+  const canTryOn = hasAbility(state, 'tryon');
   return (
     <div className="grid gap-8">
       <section aria-label="Your photos" className="grid gap-3">
@@ -199,7 +199,7 @@ const SectionNav = ({ current }: { current: SectionName }) => (
 );
 
 function SectionList() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   return (
     <nav aria-label="You">
       <ul className="divide-y border-b">
@@ -223,13 +223,18 @@ function SectionList() {
 }
 
 function SizeSection() {
-  const { s: state } = useApp();
+  const { state: state } = useApp();
   const save = useSaveSettings();
   return (
     <div className="grid gap-8">
       <TitledSection
         title="Usual sizes"
-        action={<DepartmentControl value={state.settings.dept} onChange={dept => save({ dept })} />}
+        action={
+          <DepartmentControl
+            value={state.settings.dept}
+            onChange={department => save({ dept: department })}
+          />
+        }
       >
         <UsualSizes />
       </TitledSection>

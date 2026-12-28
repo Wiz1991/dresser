@@ -2,10 +2,10 @@
 import sharp from 'sharp';
 import { z } from 'zod';
 import { LIGHT } from '../../../domain/clothes/lab.ts';
-import { Fail } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/fail.ts';
 import type { Look } from '../../../domain/types.ts';
-import { ask } from '../../ai/ask.ts';
-import type { Dresser } from '../../context.ts';
+import { askAI } from '../../ai/ask.ts';
+import type { AppContext } from '../../context.ts';
 import { toByte } from '../capture/colour-space.ts';
 
 /** Shares of width and height. */
@@ -20,7 +20,7 @@ export interface Spots {
 type Light = number[];
 
 /** The colour at each spot. Something white in the same light takes the tint of the lamp out. */
-export async function coloursAt(
+export async function measureColours(
   photo: Buffer,
   spots: Spots,
 ): Promise<Pick<Look, 'skin' | 'hair' | 'eyes'>> {
@@ -106,10 +106,10 @@ const WHICH_SPOTS =
 
 /** Where to measure, found by a model. It points; the numbers come from the picture. */
 export async function findSpots(
-  dresser: Dresser,
+  context: AppContext,
   photo: Buffer,
 ): Promise<{ at: Spots; bald?: boolean }> {
-  const found = await ask(dresser, {
+  const found = await askAI(context, {
     what: 'style:spots',
     images: [photo],
     schema: FoundSpots,
@@ -119,7 +119,7 @@ export async function findSpots(
   });
   const skin = spotIn(found.skin);
   if (!skin) {
-    throw new Fail(
+    throw new AppError(
       422,
       'no_face',
       'No face was found in your selfie. Take a new one in even light.',

@@ -1,5 +1,5 @@
 // What can be said about the fit of a piece in a line, beside a picture that shows the style only.
-import { slot } from '../../../../domain/clothes/kinds.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { type Judged, judgeFit } from '../../lib/fitcheck/judge.ts';
 import { canCheckFit, findReference } from '../../lib/fitcheck/reference.ts';
@@ -13,7 +13,7 @@ interface FitNote {
 
 /** The size the person said they wear, for this kind of piece or for its part of the body. */
 const findUsualSize = (item: Item, { settings }: Wardrobe) =>
-  settings.sizes[item.type] || settings.sizes[slot(item)];
+  settings.sizes[item.type] || settings.sizes[getSlot(item)];
 
 const simplifySize = (size: string) => size.trim().toUpperCase().replace(/\s/g, '');
 

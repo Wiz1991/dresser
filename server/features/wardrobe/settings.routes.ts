@@ -1,13 +1,13 @@
 // Changing the settings of a person.
 
 import { z } from 'zod';
-import { withoutEmpty } from '../../../domain/day/patch.ts';
+import { removeEmptyFields } from '../../../domain/day/patch.ts';
 import { LANGUAGES } from '../../../domain/languages.ts';
-import { convert } from '../../../domain/prices.ts';
+import { convertPrice } from '../../../domain/prices.ts';
 import { TONES } from '../../../domain/stylist/tones.ts';
 import type { Rates, Settings } from '../../../domain/types.ts';
 import { type Tone } from '../../../domain/types.ts';
-import type { Dresser } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import type { Store } from '../../database/store/store.ts';
 import { refreshRates } from '../planning/rates.ts';
 import {
@@ -18,7 +18,7 @@ import {
   itemIds,
   number,
   pattern,
-  text,
+  textField,
 } from './input.ts';
 
 // The settings that a request may change.
@@ -62,7 +62,7 @@ const look = z
     seems: z.enum(['younger', 'same', 'older']).nullable(),
     build: z.enum(['slim', 'average', 'athletic', 'broad', 'full']).nullable(),
     tones: z.partialRecord(tone, z.number().min(-1).max(1)).nullable(),
-    note: text(500).nullable(),
+    note: textField(500).nullable(),
     src: z
       .object({ skin: seenOrSaid, hair: seenOrSaid, eyes: seenOrSaid, build: seenOrSaid })
       .partial(),
@@ -94,8 +94,8 @@ const body = z
 
 const settingsPatch = z
   .object({
-    name: text(60),
-    place: z.object({ name: text(80), lat: number, lon: number }).nullable(),
+    name: textField(60),
+    place: z.object({ name: textField(80), lat: number, lon: number }).nullable(),
     country: z.string().regex(/^[A-Z]{2}$/),
     currency: currencyCode,
     language: z.enum(LANGUAGES),
@@ -109,12 +109,12 @@ const settingsPatch = z
     homeSet: itemIds(8),
     body,
     look,
-    sizes: z.record(text(40), text(40)),
+    sizes: z.record(textField(40), textField(40)),
     budget: number.min(0).nullable(),
-    shops: z.array(text(80)).max(40),
+    shops: z.array(textField(80)).max(40),
     dealsEvery: howOften,
     mailEvery: howOften,
-    mailShops: z.array(text(80)).max(80),
+    mailShops: z.array(textField(80)).max(80),
     notifyAt: z.number().int().min(0).max(23),
     ntfy: z.string().url().or(z.literal('')).nullable(),
     morning: z.boolean(),
@@ -127,39 +127,39 @@ const settingsPatch = z
   .partial();
 type SettingsPatch = z.infer<typeof settingsPatch>;
 
-export function addSettingsRoutes(dresser: Dresser) {
-  const { app, store } = dresser;
+export function addSettingsRoutes(context: AppContext) {
+  const { app, store } = context;
 
   app.patch('/api/settings', async request => {
     const patch = settingsPatch.parse(request.body);
-    const { currency: oldCurrency, budget: oldBudget } = store.settings();
+    const { currency: oldCurrency, budget: oldBudget } = store.getSettings();
     const { currency } = patch;
     const isNewCurrency = currency !== undefined && currency !== oldCurrency;
     if (isNewCurrency && oldBudget !== undefined && patch.budget === undefined) {
-      patch.budget = await budgetIn(dresser, currency, oldBudget, oldCurrency);
+      patch.budget = await budgetIn(context, currency, oldBudget, oldCurrency);
     }
     return store.change(() => {
       if (isNewCurrency) {
         nameCurrencyOfPrices(store, oldCurrency);
       }
-      store.setSettings(settingsFrom(patch, store.settings()));
+      store.setSettings(settingsFrom(patch, store.getSettings()));
       app.server.emit('dresser:settings', patch);
     }, 'Saved');
   });
 }
 
 /** The limit for finds means the same money in the new currency; without a rate there is none rather than a wrong one. */
-async function budgetIn(dresser: Dresser, currency: string, amount: number, from: string) {
-  await refreshRates(dresser).catch(() => {});
-  const converted = convert(amount, from, currency, dresser.store.kv<Rates>('rates'));
+async function budgetIn(context: AppContext, currency: string, amount: number, from: string) {
+  await refreshRates(context).catch(() => {});
+  const converted = convertPrice(amount, from, currency, context.store.getValue<Rates>('rates'));
   return converted === null ? null : Math.max(1, Math.round(converted));
 }
 
 /** A price without a name for its money was in the old currency. */
 function nameCurrencyOfPrices(store: Store, currency: string) {
-  for (const item of store.all('item')) {
+  for (const item of store.getAll('item')) {
     if (item.price !== undefined && !item.currency) {
-      store.put('item', { ...item, currency });
+      store.save('item', { ...item, currency });
     }
   }
 }
@@ -168,7 +168,7 @@ function nameCurrencyOfPrices(store: Store, currency: string) {
 function settingsFrom(patch: SettingsPatch, { look }: Settings): Partial<Settings> {
   const next = {
     ...patch,
-    ...(patch.look && { look: withoutEmpty({ ...look, ...patch.look }) }),
+    ...(patch.look && { look: removeEmptyFields({ ...look, ...patch.look }) }),
   };
   return Object.fromEntries(
     Object.entries(next).map(([name, value]) => [name, value === null ? undefined : value]),

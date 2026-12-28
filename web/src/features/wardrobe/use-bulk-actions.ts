@@ -2,7 +2,7 @@
 import type { Item } from '../../../../domain/types.ts';
 import type { IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { n as count } from '../../lib/words.ts';
+import { formatCount as count } from '../../lib/words.ts';
 
 export interface BulkAction {
   icon: IconName;
@@ -21,11 +21,11 @@ const listIds = (items: Item[]) => items.map(item => item.id);
 
 /** `stop` is called when something was done, `openTags` asks for the tag. */
 export function useBulkActions(chosen: Item[], stop: () => void, openTags: () => void) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const ids = listIds(chosen);
   const hasAny = chosen.length > 0;
   const send = async (url: string, body: object, toast: string) => {
-    if (await act('POST', url, body, toast)) {
+    if (await submitChange('POST', url, body, toast)) {
       stop();
     }
   };

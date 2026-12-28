@@ -9,7 +9,7 @@ import { Spinner } from '../../../components/ui/Spinner.tsx';
 import { cn } from '../../../lib/cn.ts';
 import { getMediaUrl } from '../../../lib/garment.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { money } from '../../../lib/words.ts';
+import { formatMoney } from '../../../lib/words.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 import { getHost } from '../get-host.ts';
 import { ReviewForm } from './ReviewForm.tsx';
@@ -24,12 +24,12 @@ interface ProductChoiceProps {
 
 /** More than one product fits: pick it from the pictures. The same draft goes on with the chosen page. */
 function ProductChoice({ draftId, matches, heading: Heading, onNone }: ProductChoiceProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [pickedUrl, setPickedUrl] = useState('');
   const isBusy = !!pickedUrl;
   const pick = async ({ url }: ShopMatch) => {
     setPickedUrl(url);
-    await act('POST', '/api/lookup', { text: url, draft: draftId });
+    await submitChange('POST', '/api/lookup', { text: url, draft: draftId });
     setPickedUrl('');
   };
   return (
@@ -94,7 +94,7 @@ function MatchButton({ match, isDisabled, isLoading, onClick }: MatchButtonProps
         {[match.brand, match.colour].filter(Boolean).join(' · ') || getHost(match.url)}
       </span>
       {match.price !== undefined && (
-        <span className="block text-[13px]">{money(match.price, match.currency)}</span>
+        <span className="block text-[13px]">{formatMoney(match.price, match.currency)}</span>
       )}
     </button>
   );
