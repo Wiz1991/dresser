@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import type { GarmentType } from '../../../../domain/types.ts';
+import type { BodyChart, GarmentType } from '../../../../domain/types.ts';
 import { type GarmentFit, type ShopPage, type State } from '../../../../domain/types.ts';
 import type { RequestError } from '../../lib/api.ts';
 import { api } from '../../lib/api.ts';
@@ -21,6 +21,8 @@ import {
 
 interface ChartAnswer {
   fit?: GarmentFit;
+  body?: BodyChart;
+  guide?: Sized['guide'];
   note?: string;
   type?: GarmentType;
   name?: string;
@@ -29,7 +31,7 @@ interface ChartAnswer {
 }
 
 type Source = { url: string } | { text: string };
-type Question = Source & { type?: GarmentType; size?: string };
+type Question = Source & { type?: GarmentType; size?: string; elsewhere?: boolean };
 
 async function askForSizes(question: Question, signal: AbortSignal): Promise<ChartAnswer> {
   const answer = await api<{ data?: ChartAnswer }>('POST', '/api/fit/sizechart', question, signal);
@@ -60,12 +62,14 @@ async function readSizeFits(
 
   for (const size of sizes) {
     onStart(size);
-    const answer = await askForSizes({ ...source, type, size }, signal);
+    const answer = await askForSizes({ ...source, type, size, elsewhere: true }, signal);
     const known = Object.entries(answer.fit ?? {}).filter(([, length]) => length);
 
     read.push({
       size,
       note: answer.note,
+      ...(answer.body && { bodyChart: answer.body }),
+      ...(answer.guide && { guide: answer.guide }),
       ...(known.length && { fit: Object.fromEntries(known) as GarmentFit }),
     });
   }
@@ -101,7 +105,7 @@ async function readDraft(
 
   const sizes = parseSizes(draft.sizes);
   const note = isLink ? draft.page?.note : undefined;
-  if (note) {
+  if (note && !draft.page?.type) {
     return (sizes.length ? sizes : ['']).map(size => ({ size, note }));
   }
   if (isLink && !draft.page?.type) {

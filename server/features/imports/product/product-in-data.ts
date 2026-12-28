@@ -116,6 +116,11 @@ function getSizes(base: PageNode, variants: PageNode[]): Size[] {
   const sizes: Size[] = [];
 
   const add = (value: unknown, offer: any) => {
+    if (Array.isArray(value)) {
+      value.forEach(one => add(one, offer));
+      return;
+    }
+
     const text = toText(value);
     if (!text || text.length > 24 || sizes.some(({ size }) => size === cleanSize(text))) {
       return;

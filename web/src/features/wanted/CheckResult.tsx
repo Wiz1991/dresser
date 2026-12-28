@@ -5,6 +5,7 @@ import { copyText } from '../../lib/copy-text.ts';
 import { removeFullStop } from '../../lib/drop-full-stop.ts';
 import { parseSizes } from '../../lib/fitcheck/sizes.ts';
 import { writeQuestion } from '../../lib/fitcheck/wording.ts';
+import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
 import { FitDetails } from '../fit/FitDetails.tsx';
 import { SizeOptions } from '../fit/SizeOptions.tsx';
@@ -44,9 +45,31 @@ export function CheckResult(props: CheckResultProps) {
       {selected.judged.k === 'unknown' ? (
         <Verdict verdict="unknown" text={selected.judged.text} />
       ) : (
-        <FitDetails item={product} judged={selected.judged} />
+        <FitDetails item={product} judged={selected.judged} bodyChart={selected.bodyChart} />
       )}
+      <GuideLink guide={selected.guide} />
     </>
+  );
+}
+
+const GUIDE_NAMES = {
+  men: "Men's size guide",
+  women: "Women's size guide",
+  any: 'Size guide',
+};
+
+function GuideLink({ guide }: Pick<SizeVerdict['selected'], 'guide'>) {
+  const link = guide && getShopLink(guide.url);
+  if (!link) {
+    return null;
+  }
+
+  return (
+    <p className="-mt-3 text-[13px] text-muted-foreground">
+      <a href={link} target="_blank" rel="noopener noreferrer" className="hit">
+        {GUIDE_NAMES[guide.department]}, {guide.name}
+      </a>
+    </p>
   );
 }
 
@@ -61,6 +84,7 @@ function UnknownFit({ check, verdict, name }: CheckResultProps) {
           {removeFullStop(note)}
         </p>
       ))}
+      <GuideLink guide={verdict.selected.guide} />
       {isBodyMissing ? (
         <div>
           <Button size="sm" href="#you-size">

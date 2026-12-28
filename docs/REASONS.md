@@ -37,6 +37,7 @@ Every one of these protects against paying twice.
 - `shop/finds/contact-sheet.ts` puts many pictures on one sheet, for the price of one picture. Its digits are drawn from bars, because a server may have no fonts.
 - `style/board/`: a pin without clothes is kept too, or it would be read and paid for every day.
 - `style/read-photos.ts` never asks about the same photo twice. It finds nothing new.
+- `imports/size-guide.ts` opens the pages of the shop first, which is free. The address that a search found is kept for 90 days for each brand, department and part of the body, and that nothing was found for a week.
 - A product picture gets one more try only when the check named a mistake.
 - Pictures made automatically are off until somebody switches them on.
 - While somebody talks hands-free, the microphone stops after a few answers without a tap. With a television on it would hear something for ever.

@@ -93,6 +93,108 @@ describe('a link to the product', () => {
   });
 });
 
+describe('a product page without a size chart', () => {
+  const HTML = 'text/html; charset=utf-8';
+
+  const createGuide = (chest: string) =>
+    `<title>Size guide</title><h2>Men</h2><table><tr><th>Size</th><th>S</th><th>M</th></tr>
+    <tr><th>Chest (cm)</th><td>88-94</td><td>${chest}</td></tr></table>`;
+
+  const addPage = (path: string, body: string) => {
+    dresser.shop.pages[path] = [200, HTML, body];
+  };
+
+  const addWalledPage = (path: string) => {
+    dresser.shop.pages[path] = [403, HTML, 'Access Denied'];
+    return `${dresser.shop.url}${path}`;
+  };
+
+  const linkTo = (path: string) => {
+    const address = '/en_gb/productpage.1023456002.html';
+    const [, , page] = dresser.shop.pages[address];
+    addPage(address, String(page).replace('</footer>', `<a href="${path}">Help</a></footer>`));
+    return `${dresser.shop.url}${address}`;
+  };
+
+  const askElsewhere = (url: string, size = 'M') =>
+    answerTo({ url, type: 'shirt', size, elsewhere: true });
+
+  it('is answered from the size guide that the page links to', async () => {
+    addPage('/help/size-guide', createGuide('95-101'));
+
+    expect(await askElsewhere(linkTo('/help/size-guide'))).toMatchObject({
+      fit: {},
+      body: { chest: [95, 101] },
+      guide: { url: `${dresser.shop.url}/help/size-guide` },
+    });
+  });
+
+  it('goes by the department that the page names, not by the one in the settings', async () => {
+    addPage('/help/size-guide', createGuide('95-101').replace('Men', 'Women'));
+    const url = linkTo('/help/size-guide');
+    const address = new URL(url).pathname;
+    const [, , page] = dresser.shop.pages[address];
+
+    addPage(
+      address,
+      String(page).replace('<main>', '<main><nav class="breadcrumb">Women / Shirts</nav>'),
+    );
+
+    await dresser.patch('/api/settings', { dept: 'men' });
+
+    const { guide, body } = await askElsewhere(url);
+
+    expect(body).toEqual({ chest: [95, 101] });
+    expect(guide.department).toBe('women');
+  });
+
+  it('is answered from a guide that is one page further', async () => {
+    addPage(
+      '/size-guides',
+      '<a href="/size-guide/women">Women</a><a href="/size-guide/men">Men</a>',
+    );
+
+    addPage('/size-guide/men', createGuide('95-101'));
+
+    const { guide } = await askElsewhere(linkTo('/size-guides'));
+
+    expect(guide.url).toBe(`${dresser.shop.url}/size-guide/men`);
+  });
+
+  it('is not looked for unless that is asked for', async () => {
+    addPage('/help/size-guide', createGuide('95-101'));
+
+    const answer = await answerTo({ ...SHIRT_M, url: linkTo('/help/size-guide') });
+
+    expect(answer.guide).toBeUndefined();
+    expect(answer.body).toBeUndefined();
+  });
+
+  it('is looked for on the web once for all sizes, and the address is remembered', async () => {
+    dresser.useAI();
+    addPage('/brand-sizes', createGuide('95-101'));
+    dresser.ai.answers.sizeguide = { pages: [`${dresser.shop.url}/brand-sizes`] };
+    const url = addWalledPage('/walled/oxford-shirt-p0754.html');
+
+    for (const size of ['S', 'M']) {
+      expect((await askElsewhere(url, size)).guide.url).toContain('/brand-sizes');
+    }
+
+    const other = addWalledPage('/walled/linen-shirt-p0755.html');
+    expect((await askElsewhere(other)).guide.url).toContain('/brand-sizes');
+
+    const searches = dresser.ai.calls.filter(call => call.what === 'sizeguide');
+    expect(searches).toHaveLength(1);
+  });
+
+  it('still says what to do when no guide is found', async () => {
+    const answer = await askElsewhere(addWalledPage('/walled/oxford-shirt-p0754.html'));
+
+    expect(answer.note).toMatch(/copy|paste/i);
+    expect(answer.guide).toBeUndefined();
+  });
+});
+
 describe('a question that is not complete', () => {
   it.each([
     ['without a chart or a link', SHIRT_M],

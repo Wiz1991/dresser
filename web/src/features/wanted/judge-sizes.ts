@@ -44,14 +44,14 @@ export function judgeSizes(draft: CheckDraft, state: State): SizeVerdict | null 
 
   const sizes = measured.map(sized => ({
     ...sized,
-    judged: judgeFit({ type, fit: sized.fit }, body, reference),
+    judged: judgeFit({ type, fit: sized.fit, bodyChart: sized.bodyChart }, body, reference),
   }));
 
   const advice = chooseSize(type, measured, body, reference);
   const selectedIndex = Math.min(draft.selectedIndex ?? advice?.at ?? 0, sizes.length - 1);
 
   const notes = measured
-    .filter(sized => !sized.fit)
+    .filter(sized => !sized.fit && !sized.bodyChart)
     .map(sized => sized.note)
     .filter((note): note is string => !!note);
 

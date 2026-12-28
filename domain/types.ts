@@ -353,6 +353,14 @@ export interface Body {
   refs?: { top?: string; mid?: string; outer?: string; bottom?: string; full?: string };
 }
 
+export type BodyRange = [least: number, most: number];
+
+export interface BodyChart {
+  chest?: BodyRange;
+  waist?: BodyRange;
+  hip?: BodyRange;
+}
+
 export type Tone = keyof typeof TONES;
 export type Cut = 'slim' | 'straight' | 'wide';
 export type Build = 'slim' | 'average' | 'athletic' | 'broad' | 'full';

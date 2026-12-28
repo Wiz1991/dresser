@@ -1,7 +1,12 @@
-import { checkFit, compareFit, type FitRow } from '../../../../domain/clothes/fit.ts';
-import type { Body, GarmentType, Item } from '../../../../domain/types.ts';
+import {
+  checkBodyChart,
+  checkFit,
+  compareFit,
+  type FitRow,
+} from '../../../../domain/clothes/fit.ts';
+import type { Body, BodyChart, GarmentType, Item } from '../../../../domain/types.ts';
 
-type Piece = Pick<Item, 'type' | 'fit'> & { comp?: Item['comp'] };
+type Piece = Pick<Item, 'type' | 'fit'> & { comp?: Item['comp']; bodyChart?: BodyChart };
 type Reference = Pick<Item, 'fit'> & { type?: GarmentType };
 type Comparison = NonNullable<ReturnType<typeof compareFit>>;
 type BodyFit = NonNullable<ReturnType<typeof checkFit>>;
@@ -9,7 +14,7 @@ type BodyFit = NonNullable<ReturnType<typeof checkFit>>;
 export interface Judged {
   k: 'ok' | 'warn' | 'bad' | 'unknown';
   text: string;
-  by: 'body' | 'ref' | null;
+  by: 'body' | 'ref' | 'chart' | null;
   why?: 'body' | 'garment';
   rows: FitRow[];
   ref: Comparison | null;
@@ -31,7 +36,12 @@ export function judgeFit(piece: Piece, body: Body, reference?: Reference): Judge
     return judgeByReference(comparison, piece, reference);
   }
 
-  const isMeasured = !!piece.fit && Object.values(piece.fit).some(Boolean);
+  const chartFit = checkBodyChart(piece.bodyChart, body);
+  if (chartFit) {
+    return { ...judgeByBody(chartFit, null), by: 'chart' };
+  }
+
+  const isMeasured = !!piece.bodyChart || (!!piece.fit && Object.values(piece.fit).some(Boolean));
 
   return {
     k: 'unknown',
