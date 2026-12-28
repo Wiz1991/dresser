@@ -1,97 +1,57 @@
-import { useMemo, useState } from 'react';
-import { getSlot } from '../../../../domain/clothes/kinds.ts';
-import { type Deal, type Item, type State, type Watch } from '../../../../domain/types.ts';
+import { useState } from 'react';
+import { type Deal, type Item, type State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
-import { PickGarmentSheet } from '../../components/PickGarmentSheet.tsx';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
-import { Button } from '../../components/ui/button.tsx';
-import { DropdownMenu, DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
-import { Icon } from '../../components/ui/Icon.tsx';
-import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { findProductTryOn } from '../try-on/try-ons.ts';
-import { canTryFindOn, openFindTryOn } from './FindCard.tsx';
+import { keepDraft } from './check-draft.ts';
 import { FindsSection } from './FindsSection.tsx';
-import { isBroken, PriceAlertSheet, WatchCard } from './PriceAlerts.tsx';
-import { ShopCheck } from './ShopCheck.tsx';
+import { LinkForm } from './LinkForm.tsx';
+import { getKeptOpened, keepOpened, type OpenedProduct } from './opened-product.ts';
+import { isBroken, WatchCard } from './PriceAlerts.tsx';
+import { ProductPanel } from './ProductPanel.tsx';
 import { getFoundAt } from './sort-deals.ts';
 import { PRODUCT_GRID, ShopPrice, WantedCard } from './WantedCard.tsx';
 
 const REPLACE_TAG = /^(replace|replace soon|buy again|buy another|wanted|look for)$/i;
 const findReplaceTag = (item: Item) => item.tags.find(tag => REPLACE_TAG.test(tag));
-const listOtherTags = (item: Item) => item.tags.filter(tag => !REPLACE_TAG.test(tag));
 
 function ReplacementCard({ item }: { item: Item }) {
-  const { submitChange } = useApp();
   const reason = /^replace/i.test(findReplaceTag(item) ?? '') ? 'Replace' : 'Buy again';
-  const remove = () =>
-    submitChange('PATCH', `/api/items/${item.id}`, { tags: listOtherTags(item) }, 'Removed');
 
   return (
     <WantedCard
       title={item.name}
-      url={getGarmentLink(item)}
-      isOwn
+      onOpen={() => navigate(getGarmentLink(item).slice(1))}
       picture={<GarmentPicture item={item} alt="" isTile />}
-      menu={<DropdownMenuItem onClick={remove}>Remove</DropdownMenuItem>}
     >
       {[reason, item.size].filter(Boolean).join(', ')}
     </WantedCard>
   );
 }
 
-function AddReplacementSheet({ close }: { close: () => void }) {
-  const { state, submitChange } = useApp();
-  const [tag, setTag] = useState<'replace' | 'buy again'>('replace');
-
-  const mostWorn = useMemo(
-    () =>
-      state.items
-        .filter(item => !findReplaceTag(item) && getSlot(item) !== 'base')
-        .sort((a, b) => b.total - a.total),
-    [state.items],
-  );
-
-  const mark = async (item: Item) => {
-    if (
-      await submitChange('PATCH', `/api/items/${item.id}`, { tags: [...item.tags, tag] }, 'Added')
-    ) {
-      close();
-    }
-  };
-
-  return (
-    <PickGarmentSheet title="Add replacement" items={mostWorn} close={close} onPick={mark}>
-      <div>
-        <SegmentedControl
-          label="Reason"
-          value={tag}
-          onChange={setTag}
-          options={[
-            ['replace', 'Replace'],
-            ['buy again', 'Buy again'],
-          ]}
-        />
-      </div>
-    </PickGarmentSheet>
-  );
+interface SavedFindProps {
+  deal: Deal;
+  isOn: boolean;
+  onOpen: () => void;
 }
 
-function SavedFind({ deal }: { deal: Deal }) {
+function SavedFind({ deal, isOn, onOpen }: SavedFindProps) {
   const { state } = useApp();
   const triedOn = findProductTryOn(state, deal.url);
 
   return (
     <WantedCard
       title={deal.title}
-      url={deal.url}
+      isOn={isOn}
+      onOpen={onOpen}
       picture={
         triedOn?.media ? (
           <ShopPicture id={triedOn.media} alt="On you, made by AI" />
@@ -102,49 +62,15 @@ function SavedFind({ deal }: { deal: Deal }) {
       price={
         deal.verified && <ShopPrice price={deal.price} before={deal.was} currency={deal.currency} />
       }
-      menu={<FindMenu deal={deal} />}
     >
-      <p>{deal.shop}</p>
-      {!deal.verified && <p>Price in shop</p>}
+      <span className="block">{deal.shop}</span>
+      {!deal.verified && <span className="block">Price in shop</span>}
       {deal.inStock === false && (
-        <p className="text-destructive">{deal.size ? `Size ${deal.size} sold out` : 'Sold out'}</p>
+        <span className="block text-destructive">
+          {deal.size ? `Size ${deal.size} sold out` : 'Sold out'}
+        </span>
       )}
     </WantedCard>
-  );
-}
-
-function FindMenu({ deal }: { deal: Deal }) {
-  const { state, submitChange } = useApp();
-  const address = `/api/deals/${deal.id}`;
-  const setState = (next: Deal['state'], said: string) =>
-    submitChange('PATCH', address, { state: next }, said);
-
-  const addBought = async () => {
-    if (await submitChange('POST', '/api/lookup', { text: deal.url })) {
-      await setState('bought', 'Bought');
-      navigate('add');
-    }
-  };
-
-  const watchPrice = () =>
-    submitChange(
-      'POST',
-      '/api/watches',
-      { url: deal.url, ...(deal.size && { size: deal.size }) },
-      'Added',
-    );
-
-  return (
-    <>
-      <DropdownMenuItem onClick={addBought}>Bought it</DropdownMenuItem>
-      {canTryFindOn(state, deal) && (
-        <DropdownMenuItem onClick={() => openFindTryOn(deal)}>Try on</DropdownMenuItem>
-      )}
-      <DropdownMenuItem onClick={watchPrice}>Price alert</DropdownMenuItem>
-      <DropdownMenuItem isDestructive onClick={() => setState('hidden', 'Discarded')}>
-        Discard
-      </DropdownMenuItem>
-    </>
   );
 }
 
@@ -166,32 +92,43 @@ export function countWanted(state: State) {
   return fromShops.length + toReplace.length;
 }
 
-function WantedList() {
+type SavedThing = ReturnType<typeof listWanted>['fromShops'][number];
+
+const toOpened = (thing: SavedThing): OpenedProduct =>
+  'watch' in thing
+    ? { url: thing.watch.url, watchId: thing.watch.id }
+    : { url: thing.deal.url, dealId: thing.deal.id };
+
+interface SavedListProps {
+  opened: OpenedProduct | null;
+  onOpen: (opened: OpenedProduct) => void;
+}
+
+function SavedList({ opened, onOpen }: SavedListProps) {
   const { state } = useApp();
-  const [opened, setOpened] = useState<Watch | null>(null);
   const { fromShops, toReplace } = listWanted(state);
-  const isEmpty = !fromShops.length && !toReplace.length;
-  const close = () => setOpened(null);
 
   return (
-    <section aria-label="List">
-      {isEmpty ? (
-        <EmptyState title="Nothing wanted yet" drawing="parcels">
-          <AddToWanted isWide />
-        </EmptyState>
-      ) : (
+    <section aria-label="Saved">
+      {countWanted(state) > 0 ? (
         <>
-          <SectionHeading title="List" note={countWanted(state)} />
+          <SectionHeading title="Saved" note={countWanted(state)} />
           <MovingList className={PRODUCT_GRID}>
             {fromShops.map(thing =>
               'watch' in thing ? (
                 <WatchCard
                   key={thing.watch.id}
                   watch={thing.watch}
-                  onEdit={() => setOpened(thing.watch)}
+                  isOn={opened?.watchId === thing.watch.id}
+                  onOpen={() => onOpen(toOpened(thing))}
                 />
               ) : (
-                <SavedFind key={thing.deal.id} deal={thing.deal} />
+                <SavedFind
+                  key={thing.deal.id}
+                  deal={thing.deal}
+                  isOn={opened?.dealId === thing.deal.id}
+                  onOpen={() => onOpen(toOpened(thing))}
+                />
               ),
             )}
             {toReplace.map(item => (
@@ -199,76 +136,72 @@ function WantedList() {
             ))}
           </MovingList>
         </>
+      ) : (
+        <EmptyState title="Nothing saved yet" drawing="parcels">
+          <p className="max-w-72 text-sm text-muted-foreground">
+            Look up clothes from a shop to check your size, try them on or follow the price
+          </p>
+        </EmptyState>
       )}
-      {opened && <PriceAlertSheet watch={opened} close={close} />}
     </section>
   );
 }
 
-export function AddToWanted({ isWide }: { isWide: boolean }) {
-  const [adding, setAdding] = useState<'alert' | 'replacement' | null>(null);
-  const close = () => setAdding(null);
+function useOpened(isWide: boolean) {
+  const { state } = useApp();
+  const [chosen, setChosen] = useState(getKeptOpened);
+  const [first] = listWanted(state).fromShops;
+  const opened = chosen ?? (isWide && first ? toOpened(first) : null);
 
-  return (
-    <>
-      <DropdownMenu
-        trigger={
-          <Button
-            variant={isWide ? 'outline' : 'ghost'}
-            size={isWide ? 'default' : 'icon'}
-            className="h-11!"
-            aria-label="Add"
-            title="Add"
-          >
-            <Icon name="plus" />
-            {isWide && 'Add'}
-          </Button>
-        }
-      >
-        <DropdownMenuItem onClick={() => setAdding('alert')}>
-          <Icon name="tag" />
-          Price alert
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setAdding('replacement')}>
-          <Icon name="refresh" />
-          Replacement
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate('add')}>
-          <Icon name="wardrobe" />
-          New clothes
-        </DropdownMenuItem>
-      </DropdownMenu>
-      {adding === 'alert' && <PriceAlertSheet close={close} />}
-      {adding === 'replacement' && <AddReplacementSheet close={close} />}
-    </>
-  );
+  const open = (next: OpenedProduct | null) => {
+    keepOpened(next);
+    setChosen(next);
+  };
+
+  const close = () => {
+    keepDraft(null);
+    open(null);
+  };
+
+  const openLink = (url: string) => {
+    const watchId = state.watches.find(watch => watch.url === url)?.id;
+    keepDraft(null);
+    open({ url, watchId });
+  };
+
+  return { opened, open, openLink, close };
 }
 
 export function WantedScreen() {
   const isWide = useWide();
+  const { opened, open, openLink, close } = useOpened(isWide);
 
-  const lists = (
-    <div className="grid gap-10">
-      <FindsSection />
-      <WantedList />
-    </div>
-  );
-
-  if (!isWide) {
-    return (
-      <div className="grid gap-10">
-        <ShopCheck />
-        {lists}
-      </div>
-    );
-  }
+  const onSaved = (watchId?: string) => {
+    if (isWide && opened && watchId) {
+      open({ ...opened, watchId });
+    } else {
+      close();
+    }
+  };
 
   return (
     <>
-      <div className="mt-4">{lists}</div>
-      <div className={SIDE_COLUMN}>
-        <ShopCheck />
+      <div className="col-start-1 grid min-w-0 gap-10 lg:mt-4">
+        <LinkForm onOpen={openLink} isQuiet={!!opened} />
+        <SavedList opened={isWide ? opened : null} onOpen={open} />
+        <FindsSection />
       </div>
+      {opened && (
+        <div className={isWide ? SIDE_COLUMN : ''}>
+          <ProductPanel
+            key={opened.url}
+            opened={opened}
+            isWide={isWide}
+            onSaved={onSaved}
+            close={close}
+          />
+        </div>
+      )}
     </>
   );
 }

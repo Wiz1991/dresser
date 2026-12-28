@@ -4,6 +4,17 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Wanted is simpler. Paste a link from a shop and press **Look up**: the product opens with its price, your size, what it goes with, **Try on** and **Save**. What you saved is one list, and a tap opens the same view with the price alert, **Bought it** and **Remove**.
+- The size chart is no longer a tab of its own. **Add size chart** stands in the product, and only when none was found.
+- What Komoda finds in shops is called **Suggestions** and says what it is.
+- To put a garment you own on the list, use **Replace** in its menu.
+
+### Fixed
+
+- Price alerts have **Bought it** too, which takes them off the list.
+
 ## [0.11.1] - 2026-12-28
 
 ### Fixed
