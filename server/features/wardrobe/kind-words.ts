@@ -210,7 +210,13 @@ export const isUntracked = (name: string) => getKind(name) === 'unkept';
 function getKind(name: string): Kind | null {
   const polish = findPolishKind(name);
   if (polish) {
-    return polish === 'thing' ? null : polish === 'loafer' ? kindOfShoe(name) : polish;
+    if (polish === 'thing') {
+      return null;
+    }
+    if (polish === 'loafer') {
+      return kindOfShoe(name);
+    }
+    return polish;
   }
   for (const text of [mainPart(name), name]) {
     const kind = kindByLastWord(text) ?? kindByFirstWord(text);

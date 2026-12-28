@@ -131,9 +131,10 @@ export function correctStyle(context: AppContext, words: string | null) {
       pieces: [],
     };
     const { corrected: _, ...seen } = style;
-    store.setValue(
-      STYLE,
-      words ? { ...seen, at: Date.now(), corrected: words } : seen.at ? seen : null,
-    );
+    if (words) {
+      store.setValue(STYLE, { ...seen, at: Date.now(), corrected: words });
+    } else {
+      store.setValue(STYLE, seen.at ? seen : null);
+    }
   }, 'Changed');
 }

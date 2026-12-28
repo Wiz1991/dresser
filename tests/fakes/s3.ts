@@ -190,7 +190,8 @@ export async function startS3(
     if (sent && Buffer.from(String(sent), 'base64').toString('hex') !== md5(body)) {
       throw new No(400, 'BadDigest');
     }
-    const op = `${q.method}${!key ? ' bucket' : q.headers['x-amz-copy-source'] ? ' copy' : ''}`;
+    const copySuffix = q.headers['x-amz-copy-source'] ? ' copy' : '';
+    const op = `${q.method}${key ? copySuffix : ' bucket'}`;
     calls.push({ op, key, ...(q.headers.range && { range: q.headers.range }) });
     if (op === 'GET bucket') {
       if (url.searchParams.get('list-type') !== '2') {

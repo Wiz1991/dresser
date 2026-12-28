@@ -31,15 +31,27 @@ For each programme:
 - null for anything the manual does not say.
 notes: up to 8 warnings of this manual that protect clothes, short and in your own words.`;
 
-/** What the model is given: which machine, and how the pages are counted. */
+function explainPageNumbers({ pdf, pages }: { pdf?: unknown; pages?: number[] }) {
+  if (pages) {
+    return `The file holds pages ${pages.join(', ')} of the manual in this order. Give pages by these numbers.`;
+  }
+  return pdf
+    ? 'Give pages as counted from the first page of the file.'
+    : 'Give the number of the photo as page.';
+}
+
 const whatIsSent = (src: {
   pdf?: unknown;
   pages?: number[];
   brand: string;
   model: string;
   of?: MachineKind;
-}) =>
-  `This is ${src.pdf ? 'part of the manual' : 'a set of photos of the manual'} of a ${CALLED[src.of ?? 'machine']}. ${quoteUntrustedText('machine', `${src.brand} ${src.model}`)}\n${src.pages ? `The file holds pages ${src.pages.join(', ')} of the manual in this order. Give pages by these numbers.` : src.pdf ? 'Give pages as counted from the first page of the file.' : 'Give the number of the photo as page.'} If the manual covers several models, use what applies to this one.`;
+}) => {
+  const source = src.pdf ? 'part of the manual' : 'a set of photos of the manual';
+  const machine = quoteUntrustedText('machine', `${src.brand} ${src.model}`);
+
+  return `This is ${source} of a ${CALLED[src.of ?? 'machine']}. ${machine}\n${explainPageNumbers(src)} If the manual covers several models, use what applies to this one.`;
+};
 
 // Which pages of a manual are worth reading. A whole one has a hundred, and the programmes stand on a few.
 const WORDS =

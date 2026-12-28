@@ -42,7 +42,7 @@ export async function api<T = any>(
         ...(body !== undefined &&
           !(body instanceof FormData) && { 'content-type': 'application/json' }),
       },
-      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      body: body instanceof FormData ? body : JSON.stringify(body),
     });
   } catch (error) {
     failOffline(error);

@@ -52,6 +52,36 @@ function clothesIn(said: string) {
     : null;
 }
 
+const ANTHROPIC_STOP_REASONS: Record<string, string> = { end: 'end_turn', length: 'max_tokens' };
+const CHAT_STOP_REASONS: Record<string, string> = { length: 'length', refusal: 'content_filter' };
+const GEMINI_STOP_REASONS: Record<string, string> = { length: 'MAX_TOKENS', refusal: 'SAFETY' };
+const ERROR_TYPES: Record<number, string> = { 429: 'rate_limit_error', 529: 'overloaded_error' };
+
+function byService<T>(
+  from: Service,
+  answers: Partial<Record<Service, () => T>> & { other: () => T },
+): T {
+  return (answers[from] ?? answers.other)();
+}
+
+function listFunctions(from: Service, tool: any): any[] {
+  return byService<any[]>(from, {
+    gemini: () => tool.functionDeclarations ?? [],
+    anthropic: () => [{ name: tool.name, schema: tool.input_schema }],
+    openai: () => [{ name: tool.name, schema: tool.parameters, strict: tool.strict }],
+    other: () => [{ name: tool.function?.name, schema: tool.function?.parameters }],
+  });
+}
+
+const INVENTED_NUMBERS: [name: RegExp, value: number][] = [
+  [/price|total|cost/i, 39.9],
+  [/pct|percent/i, 100],
+  [/temp/i, 30],
+  [/score|confiden/i, 0.9],
+  [/chest/i, 54],
+];
+const inventNumber = (key: string) => INVENTED_NUMBERS.find(([name]) => name.test(key))?.[1] ?? 1;
+
 /** Sensible fixed answers by `what` tag. A tag that is not here gets an answer invented from the schema it sent. */
 const ANSWERS: Record<string, Answer> = {
   // plans like a real one: looks first, saves, then says something. It knows Lisbon, "no boots", a dinner, "delete it", and what clothesIn() reads
@@ -63,33 +93,35 @@ const ANSWERS: Record<string, Answer> = {
     const n = call.results.length;
     const day = (d: number) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv');
     if (/lisbon/i.test(said)) {
-      return n === 0
-        ? {
-            use: [
-              { name: 'weather', input: { place: 'Lisbon', from: day(12), days: 5 } },
-              { name: 'wardrobe', input: { date: day(12), temperature: 14 } },
-            ],
-          }
-        : n === 2
-          ? {
-              use: [
-                {
-                  name: 'save_trip',
-                  input: {
-                    place: 'Lisbon',
-                    from: day(12),
-                    to: day(16),
-                    hand_luggage: true,
-                    days: [
-                      { day: 2, what: 'Hiking', style: 'sporty', sweat: 'some' },
-                      { day: 3, what: 'Hiking', style: 'sporty', sweat: 'a lot' },
-                      { day: 4, what: 'Dinner', style: 'smartcasual' },
-                    ],
-                  },
-                },
-              ],
-            }
-          : { say: 'Trousers and jumper are worn on several days to save room.' };
+      if (n === 0) {
+        return {
+          use: [
+            { name: 'weather', input: { place: 'Lisbon', from: day(12), days: 5 } },
+            { name: 'wardrobe', input: { date: day(12), temperature: 14 } },
+          ],
+        };
+      }
+      if (n === 2) {
+        return {
+          use: [
+            {
+              name: 'save_trip',
+              input: {
+                place: 'Lisbon',
+                from: day(12),
+                to: day(16),
+                hand_luggage: true,
+                days: [
+                  { day: 2, what: 'Hiking', style: 'sporty', sweat: 'some' },
+                  { day: 3, what: 'Hiking', style: 'sporty', sweat: 'a lot' },
+                  { day: 4, what: 'Dinner', style: 'smartcasual' },
+                ],
+              },
+            },
+          ],
+        };
+      }
+      return { say: 'Trousers and jumper are worn on several days to save room.' };
     }
     if (/dinner/i.test(said)) {
       return n
@@ -207,17 +239,7 @@ export function invent(s: any, key = '', defs: any = s?.$defs): any {
     return !/block|bad|fail|sponsor|return/i.test(key);
   }
   if (t === 'number' || t === 'integer') {
-    const n = /price|total|cost/i.test(key)
-      ? 39.9
-      : /pct|percent/i.test(key)
-        ? 100
-        : /temp/i.test(key)
-          ? 30
-          : /score|confiden/i.test(key)
-            ? 0.9
-            : /chest/i.test(key)
-              ? 54
-              : 1;
+    const n = inventNumber(key);
     return t === 'integer' ? Math.round(n) : n;
   }
   if (s.format === 'date') {
@@ -399,15 +421,7 @@ function talked(from: Service, b: any): { results: Call['results']; bad: string 
     results.length = 0;
   };
   for (const t of b.tools ?? []) {
-    for (const f of from === 'gemini'
-      ? (t.functionDeclarations ?? [])
-      : [
-          from === 'anthropic'
-            ? { name: t.name, schema: t.input_schema }
-            : from === 'openai'
-              ? { name: t.name, schema: t.parameters, strict: t.strict }
-              : { name: t.function?.name, schema: t.function?.parameters },
-        ]) {
+    for (const f of listFunctions(from, t)) {
       if (!/^[a-zA-Z0-9_-]{1,64}$/.test(f.name ?? '')) {
         no('Invalid tool name');
       }
@@ -761,7 +775,7 @@ async function stream(
       );
     }
     await e([{ text: '' }], {
-      finishReason: stop === 'length' ? 'MAX_TOKENS' : stop === 'refusal' ? 'SAFETY' : 'STOP',
+      finishReason: GEMINI_STOP_REASONS[stop] ?? 'STOP',
     });
   } else {
     const e = (delta: any, finish: string | null = null, more: any = {}) =>
@@ -787,16 +801,7 @@ async function stream(
         await e({ tool_calls: [{ index: j, function: { arguments: t } }] });
       }
     }
-    await e(
-      {},
-      stop === 'length'
-        ? 'length'
-        : stop === 'refusal'
-          ? 'content_filter'
-          : uses.length
-            ? 'tool_calls'
-            : 'stop',
-    );
+    await e({}, CHAT_STOP_REASONS[stop] ?? (uses.length ? 'tool_calls' : 'stop'));
     await send({
       id: 'gen_fake',
       object: 'chat.completion.chunk',
@@ -878,11 +883,11 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
     const err = (status: number, type: string, message: string) =>
       send(
         status,
-        from === 'anthropic'
-          ? { type: 'error', error: { type, message }, request_id: 'req_fake' }
-          : from === 'gemini'
-            ? { error: { code: status, message, status: type.toUpperCase() } }
-            : { error: { message, type, code: type, param: null } },
+        byService<object>(from, {
+          anthropic: () => ({ type: 'error', error: { type, message }, request_id: 'req_fake' }),
+          gemini: () => ({ error: { code: status, message, status: type.toUpperCase() } }),
+          other: () => ({ error: { message, type, code: type, param: null } }),
+        }),
       );
     // speech: OpenAI's /audio/transcriptions takes a form, Gemini's interactions the sound as text
     const sound =
@@ -994,14 +999,12 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
             },
       );
     }
-    const kind =
-      from === 'anthropic'
-        ? /^\/v1\/messages/
-        : from === 'openai'
-          ? /\/responses$/
-          : from === 'gemini'
-            ? /\/models\/([^:]+):(?:generateContent|streamGenerateContent)$/
-            : /\/chat\/completions$/;
+    const kind = byService(from, {
+      anthropic: () => /^\/v1\/messages/,
+      openai: () => /\/responses$/,
+      gemini: () => /\/models\/([^:]+):(?:generateContent|streamGenerateContent)$/,
+      other: () => /\/chat\/completions$/,
+    });
     const route = kind.exec(path);
     if (req.method !== 'POST' || !route) {
       return err(404, 'not_found_error', 'Not found');
@@ -1013,12 +1016,12 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
       return err(400, 'invalid_request_error', 'not JSON');
     }
     // the question, whichever way it was put
-    const turns: { role: string; content: any }[] =
-      from === 'openai'
-        ? b.input
-        : from === 'gemini'
-          ? (b.contents ?? []).map((c: any) => ({ role: c.role, content: c.parts }))
-          : (b.messages ?? []);
+    const turns: { role: string; content: any }[] = byService(from, {
+      openai: () => b.input,
+      gemini: () =>
+        (b.contents ?? []).map((content: any) => ({ role: content.role, content: content.parts })),
+      other: () => b.messages ?? [],
+    });
     const users = turns
       .filter(turn => turn.role === 'user')
       .flatMap(turn =>
@@ -1027,26 +1030,24 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
           : (turn.content ?? []),
       );
     const said = text(users);
-    const system =
-      from === 'anthropic'
-        ? text(b.system)
-        : from === 'gemini'
-          ? text(b.systemInstruction?.parts)
-          : text(turns.find(turn => turn.role === 'system' || turn.role === 'developer')?.content);
+    const system = byService(from, {
+      anthropic: () => text(b.system),
+      gemini: () => text(b.systemInstruction?.parts),
+      other: () =>
+        text(turns.find(turn => turn.role === 'system' || turn.role === 'developer')?.content),
+    });
     const file = (p: any) => p.inlineData ?? p.inline_data;
     const mime = (p: any) => file(p)?.mimeType ?? file(p)?.mime_type ?? '';
     const web =
       b.tools?.find(
         (x: any) => x.name === 'web_search' || /web_search/.test(x.type ?? '') || x.googleSearch,
       ) ?? null;
-    const format =
-      from === 'anthropic'
-        ? b.output_config?.format?.schema
-        : from === 'openai'
-          ? b.text?.format?.schema
-          : from === 'gemini'
-            ? b.generationConfig?.responseJsonSchema
-            : b.response_format?.json_schema?.schema;
+    const format = byService(from, {
+      anthropic: () => b.output_config?.format?.schema,
+      openai: () => b.text?.format?.schema,
+      gemini: () => b.generationConfig?.responseJsonSchema,
+      other: () => b.response_format?.json_schema?.schema,
+    });
     const streams = b.stream === true || path.endsWith(':streamGenerateContent');
     const { results, bad } = streams ? talked(from, b) : { results: [], bad: '' };
     if (bad) {
@@ -1076,23 +1077,15 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
     if (o?.status) {
       return err(
         o.status,
-        o.type ??
-          (o.status === 429
-            ? 'rate_limit_error'
-            : o.status === 529
-              ? 'overloaded_error'
-              : 'api_error'),
+        o.type ?? ERROR_TYPES[o.status] ?? 'api_error',
         o.message ?? 'made to fail',
       );
     }
-    const no =
-      from === 'anthropic'
-        ? invalid(b)
-        : from === 'gemini'
-          ? null
-          : format
-            ? looseSchema(format)
-            : null;
+    const no = byService(from, {
+      anthropic: () => invalid(b),
+      gemini: () => null,
+      other: () => (format ? looseSchema(format) : null),
+    });
     if (no) {
       return err(400, 'invalid_request_error', no);
     }
@@ -1214,7 +1207,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
         candidates: [
           {
             content: { role: 'model', parts: stop === 'end' ? [{ text: out }] : [] },
-            finishReason: stop === 'length' ? 'MAX_TOKENS' : stop === 'refusal' ? 'SAFETY' : 'STOP',
+            finishReason: GEMINI_STOP_REASONS[stop] ?? 'STOP',
             index: 0,
             ...(found.length && {
               groundingMetadata: {
@@ -1242,8 +1235,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
         choices: [
           {
             index: 0,
-            finish_reason:
-              stop === 'length' ? 'length' : stop === 'refusal' ? 'content_filter' : 'stop',
+            finish_reason: CHAT_STOP_REASONS[stop] ?? 'stop',
             message: {
               role: 'assistant',
               content: stop === 'end' ? out : '',
@@ -1264,7 +1256,7 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
         },
       });
     }
-    const end = stop === 'end' ? 'end_turn' : stop === 'length' ? 'max_tokens' : stop;
+    const end = ANTHROPIC_STOP_REASONS[stop] ?? stop;
     const search = found.length
       ? [
           {

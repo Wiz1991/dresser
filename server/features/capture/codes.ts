@@ -68,14 +68,18 @@ const pretty = (f: string) =>
     DataMatrix: 'Data Matrix',
   })[f] ?? f;
 /** A product number is worth more than a web address, and that more than a store's own number. */
-const rank = (code: Code) =>
-  isValidEan(code.text)
-    ? 0
-    : /^https?:\/\//i.test(code.text)
-      ? 1
-      : /^[\w-]{6,24}$/.test(code.text)
-        ? 2
-        : 3;
+const rank = (code: Code) => {
+  if (isValidEan(code.text)) {
+    return 0;
+  }
+  if (/^https?:\/\//i.test(code.text)) {
+    return 1;
+  }
+  if (/^[\w-]{6,24}$/.test(code.text)) {
+    return 2;
+  }
+  return 3;
+};
 
 /** Every code in the photo, the most useful first. Looks at the whole picture, then at enlarged parts, then at slanted copies, and stops as soon as something is found. */
 export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]> {

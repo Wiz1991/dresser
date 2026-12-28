@@ -97,6 +97,8 @@ const enc = (v: bigint | number) => {
   } while (n);
   return Buffer.from(o);
 };
+const FIXED_BYTES: Record<number, number> = { 1: 8, 5: 4 };
+
 function parse(b: Buffer): Field[] {
   const out: Field[] = [];
   let p = 0;
@@ -110,7 +112,7 @@ function parse(b: Buffer): Field[] {
       [v, p] = varint(b, p);
       out.push([no, 0, v]);
     } else {
-      let n = w === 5 ? 4 : w === 1 ? 8 : 0;
+      let n = FIXED_BYTES[w] ?? 0;
       if (w === 2) {
         let l: bigint;
         [l, p] = varint(b, p);
@@ -396,10 +398,18 @@ export function slim(src: Buffer): Buffer {
     ...extra,
   ];
   return pack(
-    model.map(
-      (f): Field =>
-        f[0] === 7 ? M(7, g) : f[0] === 1 ? I(1, 9) : f[0] === 8 ? M(8, [S(1, ''), I(2, 19)]) : f,
-    ),
+    model.map((f): Field => {
+      if (f[0] === 7) {
+        return M(7, g);
+      }
+      if (f[0] === 1) {
+        return I(1, 9);
+      }
+      if (f[0] === 8) {
+        return M(8, [S(1, ''), I(2, 19)]);
+      }
+      return f;
+    }),
   );
 }
 

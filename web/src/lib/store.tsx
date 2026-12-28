@@ -45,11 +45,13 @@ const LOCAL = 'local:';
 export const toasts = Toast.createToastManager<{ undo?: string }>();
 
 function showToast(text: string, { undo, bad: isBad }: { undo?: string; bad?: boolean } = {}) {
+  const messageTime = isBad ? 7000 : 4000;
+
   toasts.close();
   toasts.add({
     title: text,
     data: { undo },
-    timeout: undo ? 6000 : isBad ? 7000 : 4000,
+    timeout: undo ? 6000 : messageTime,
     ...(isBad && { type: 'bad', priority: 'high' }),
   });
 }

@@ -4,124 +4,194 @@ import { getDryingText, getLocation, isWorn } from '../../../domain/laundry/avai
 import { getCareRules, needsDryCleaning } from '../../../domain/laundry/care.ts';
 import { getMaxDryerHeat } from '../../../domain/laundry/dryer.ts';
 import { daysBetween } from '../../../domain/time.ts';
-import type { Item, Settings, State } from '../../../domain/types.ts';
+import type { Care, Item, Settings, State } from '../../../domain/types.ts';
 
-export const formatDaysTo = (t: number) => daysBetween(Date.now(), t);
-const F = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('en-GB', o);
-export const formatTimeOfDay = (t: number) => F(t, { hour: '2-digit', minute: '2-digit' });
-export const formatDay = (t: number) => {
-  const g = formatDaysTo(t);
-  return g === 0
-    ? 'today'
-    : g === 1
-      ? 'tomorrow'
-      : g === -1
-        ? 'yesterday'
-        : g > 1 && g < 7
-          ? F(t, { weekday: 'long' })
-          : F(t, { weekday: 'short', day: 'numeric', month: 'short' });
-};
-export const formatDayAndTime = (t: number) => `${formatDay(t)} at ${formatTimeOfDay(t)}`;
-export const formatCount = (k: number, one: string, many = one + 's') =>
-  `${k} ${k === 1 ? one : many}`;
-export const formatMoney = (v: number | undefined, c = 'GBP') =>
-  v === undefined
-    ? ''
-    : new Intl.NumberFormat('en-GB', {
-        style: 'currency',
-        currency: c,
-        minimumFractionDigits: v % 1 ? 2 : 0,
-      }).format(v);
-export function getCareText(i: Item) {
-  const care = getCareRules(i);
-  const out: string[] = [];
-  out.push(
-    care.wash === 'dryclean'
-      ? 'Dry clean only'
-      : care.wash === 'wipe'
-        ? 'Wipe clean, do not wash'
-        : care.wash === 'wool'
-          ? `Wool wash at ${care.temp ?? 30}°`
-          : care.wash === 'hand'
-            ? 'Hand wash'
-            : `Machine wash at ${care.temp ?? 30}°${care.mild ? ', gentle' : ''}`,
-  );
+export { capitalise };
+
+const format = (time: number, options: Intl.DateTimeFormatOptions) =>
+  new Date(time).toLocaleString('en-GB', options);
+
+export const getDaysUntil = (time: number) => daysBetween(Date.now(), time);
+export const formatTimeOfDay = (time: number) =>
+  format(time, { hour: '2-digit', minute: '2-digit' });
+
+export function formatDay(time: number) {
+  const daysUntil = getDaysUntil(time);
+
+  if (daysUntil === 0) {
+    return 'today';
+  }
+  if (daysUntil === 1) {
+    return 'tomorrow';
+  }
+  if (daysUntil === -1) {
+    return 'yesterday';
+  }
+  if (daysUntil > 1 && daysUntil < 7) {
+    return format(time, { weekday: 'long' });
+  }
+
+  return format(time, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+export const formatDayAndTime = (time: number) => `${formatDay(time)} at ${formatTimeOfDay(time)}`;
+
+export function formatSoon(time: number) {
+  const daysUntil = getDaysUntil(time);
+
+  if (daysUntil <= 0) {
+    return formatTimeOfDay(time);
+  }
+  if (daysUntil < 7) {
+    return format(time, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  }
+
+  return formatDay(time);
+}
+
+export function formatFullDate(time: number) {
+  const daysUntil = getDaysUntil(time);
+
+  if (daysUntil === 0) {
+    return 'Today';
+  }
+  if (daysUntil === 1) {
+    return 'Tomorrow';
+  }
+
+  return format(time, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+}
+
+export const formatCount = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+export function formatMoney(amount: number | undefined, currency = 'GBP') {
+  if (amount === undefined) {
+    return '';
+  }
+
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: amount % 1 ? 2 : 0,
+  }).format(amount);
+}
+
+function describeWash(care: Care) {
+  const temperature = care.temp ?? 30;
+
+  switch (care.wash) {
+    case 'dryclean':
+      return 'Dry clean only';
+    case 'wipe':
+      return 'Wipe clean, do not wash';
+    case 'wool':
+      return `Wool wash at ${temperature}°`;
+    case 'hand':
+      return 'Hand wash';
+    default:
+      return `Machine wash at ${temperature}°${care.mild ? ', gentle' : ''}`;
+  }
+}
+
+function describeDrying(item: Item, care: Care) {
+  if (getMaxDryerHeat(item)) {
+    return care.heat === 2 ? 'Tumble dry' : 'Tumble dry low';
+  }
+  if (item.careRules?.some(rule => rule === 'dry-flat' || rule === 'line-dry')) {
+    return '';
+  }
+
+  return care.wash === 'wool' ? 'Dry flat' : 'Line dry';
+}
+
+export function getCareText(item: Item) {
+  const care = getCareRules(item);
+  const lines = [describeWash(care)];
+
   if (care.wash !== 'wipe' && care.wash !== 'dryclean') {
-    out.push(
-      getMaxDryerHeat(i)
-        ? care.heat === 2
-          ? 'Tumble dry'
-          : 'Tumble dry low'
-        : i.careRules?.some(rule => rule === 'dry-flat' || rule === 'line-dry')
-          ? ''
-          : care.wash === 'wool'
-            ? 'Dry flat'
-            : 'Line dry',
-    );
+    lines.push(describeDrying(item, care));
   }
   if (care.iron) {
-    out.push(care.iron > 1 ? 'Iron on medium' : 'Iron cool');
+    lines.push(care.iron > 1 ? 'Iron on medium' : 'Iron cool');
   }
   if (!care.bleach && care.wash !== 'wipe') {
-    out.push('Do not bleach');
+    lines.push('Do not bleach');
   }
-  return out.filter(Boolean);
+
+  return lines.filter(Boolean);
 }
-/** "14:00" today, "Thu 14:00" after that. */
-export const formatSoon = (t: number) =>
-  formatDaysTo(t) <= 0
-    ? formatTimeOfDay(t)
-    : formatDaysTo(t) < 7
-      ? F(t, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '')
-      : formatDay(t);
-export const formatFullDate = (t: number) => {
-  const g = formatDaysTo(t);
-  return g === 0
-    ? 'Today'
-    : g === 1
-      ? 'Tomorrow'
-      : F(t, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
-};
-export function getStatusText(i: Item, settings?: Settings) {
-  const location = getLocation(i, Date.now(), settings);
-  if (location.k === 'washing' || location.k === 'drying') {
-    return needsDryCleaning(i)
-      ? 'Cleaner, b' + getDryingText([i], Date.now(), settings).slice(1)
-      : getDryingText([i], Date.now(), settings);
+
+function getShortWashText(care: Care) {
+  const temperature = `${care.temp ?? 30}°`;
+
+  if (care.wash === 'hand') {
+    return 'Hand wash';
   }
-  if (location.k === 'basket') {
-    return 'Laundry';
+  if (care.wash === 'wool') {
+    return `${temperature} wool`;
   }
-  if (location.k === 'away') {
-    return i.status === 'packed' ? 'Packed' : i.status === 'repair' ? 'Repair' : 'Away';
-  }
-  return getStatusAfterWearing(i) === 'wardrobe'
-    ? ''
-    : isWorn(i, Date.now(), settings)
-      ? 'Worn'
-      : 'Clean';
+
+  return care.mild ? `${temperature} gentle` : temperature;
 }
-/** Said under a piece of an outfit only when it says something: how often it was worn since the last wash. */
-export const getWornNote = (i: Item, s: Pick<State, 'now' | 'settings'>) =>
-  isWorn(i, s.now, s.settings) ? `Worn ${i.wears}×` : '';
-/** Price divided by times worn. Undefined while the price is unknown. */
-export const getCostPerWear = (i: Item) =>
-  i.price === undefined ? undefined : i.price / Math.max(1, i.total);
-export { capitalise };
-/** What this server can do with AI. A control for something it cannot do is left out. */
-export const hasAbility = (state: State, k: keyof NonNullable<State['can']>) => !!state.can?.[k];
-/** The care label in a few words: "30°, tumble dry". */
-export function getShortCareText(i: Item): string {
-  const care = getCareRules(i);
+
+function getShortDryingText(care: Care) {
+  if (care.tumble) {
+    return 'tumble dry';
+  }
+
+  return care.wash === 'wool' ? 'dry flat' : 'line dry';
+}
+
+export function getShortCareText(item: Item) {
+  const care = getCareRules(item);
+
   if (care.wash === 'dryclean') {
     return 'Dry clean';
   }
   if (care.wash === 'wipe') {
     return 'Wipe clean';
   }
-  const wash =
-    care.wash === 'hand'
-      ? 'Hand wash'
-      : `${care.temp ?? 30}°${care.wash === 'wool' ? ' wool' : care.mild ? ' gentle' : ''}`;
-  return `${wash}, ${care.tumble ? 'tumble dry' : care.wash === 'wool' ? 'dry flat' : 'line dry'}`;
+
+  return `${getShortWashText(care)}, ${getShortDryingText(care)}`;
 }
+
+function getAwayText(item: Item) {
+  if (item.status === 'packed') {
+    return 'Packed';
+  }
+
+  return item.status === 'repair' ? 'Repair' : 'Away';
+}
+
+export function getStatusText(item: Item, settings?: Settings) {
+  const now = Date.now();
+  const location = getLocation(item, now, settings);
+
+  switch (location.k) {
+    case 'washing':
+    case 'drying': {
+      const dryingText = getDryingText([item], now, settings);
+      return needsDryCleaning(item) ? `Cleaner, b${dryingText.slice(1)}` : dryingText;
+    }
+    case 'basket':
+      return 'Laundry';
+    case 'away':
+      return getAwayText(item);
+  }
+
+  if (getStatusAfterWearing(item) === 'wardrobe') {
+    return '';
+  }
+
+  return isWorn(item, now, settings) ? 'Worn' : 'Clean';
+}
+
+export const getWornNote = (item: Item, state: Pick<State, 'now' | 'settings'>) =>
+  isWorn(item, state.now, state.settings) ? `Worn ${item.wears}×` : '';
+
+export const getCostPerWear = (item: Item) =>
+  item.price === undefined ? undefined : item.price / Math.max(1, item.total);
+
+export const hasAbility = (state: State, ability: keyof NonNullable<State['can']>) =>
+  !!state.can?.[ability];

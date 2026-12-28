@@ -16,17 +16,22 @@ export function getAudioType(b: Buffer): string | null {
   }
   const at = (i: number, text: string) =>
     b.subarray(i, i + text.length).toString('latin1') === text;
-  return b.readUInt32BE(0) === 0x1a45dfa3
-    ? 'audio/webm'
-    : at(4, 'ftyp')
-      ? 'audio/mp4'
-      : at(0, 'OggS')
-        ? 'audio/ogg'
-        : at(0, 'RIFF') && at(8, 'WAVE')
-          ? 'audio/wav'
-          : at(0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)
-            ? 'audio/mpeg'
-            : null;
+  if (b.readUInt32BE(0) === 0x1a45dfa3) {
+    return 'audio/webm';
+  }
+  if (at(4, 'ftyp')) {
+    return 'audio/mp4';
+  }
+  if (at(0, 'OggS')) {
+    return 'audio/ogg';
+  }
+  if (at(0, 'RIFF') && at(8, 'WAVE')) {
+    return 'audio/wav';
+  }
+  if (at(0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) {
+    return 'audio/mpeg';
+  }
+  return null;
 }
 /** Brands and names from the wardrobe, so that "Uniqlo" is not heard as "you need low". The shortest and most common first; services take only so many. */
 function hints(context: AppContext): string[] {

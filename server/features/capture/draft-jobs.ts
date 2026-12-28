@@ -188,8 +188,10 @@ async function readNewLabel(context: AppContext, { id, media, searched }: LabelJ
 }
 
 function withLabel(draft: Draft, label: LabelRead) {
+  const unreadNote = hasAI() ? RETAKE_LABEL : NO_LABEL_READER;
+
   return addLabel(draft, label, {
-    unread: !isEmpty(label) ? undefined : hasAI() ? RETAKE_LABEL : NO_LABEL_READER,
+    unread: isEmpty(label) ? unreadNote : undefined,
     settled: [RETAKE_LABEL, NO_LABEL_READER, NOT_FOUND],
   });
 }

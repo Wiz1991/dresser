@@ -135,7 +135,15 @@ export async function startFakeWeather(set: Partial<Sky> = {}, port = 0) {
           precipitation: hours.map(() => sky.rain),
           weather_code: hours.map((_, i) => (sky.rain ? 61 : [0, 1, 2, 3][(i >> 2) & 3])),
           wind_speed_10m: hours.map(() => 14.4),
-          precipitation_probability: hours.map((_, i) => (sky.rain ? 85 : i % 24 > 14 ? 35 : 5)),
+          precipitation_probability: hours.map((_, i) => {
+            if (sky.rain) {
+              return 85;
+            }
+            if (i % 24 > 14) {
+              return 35;
+            }
+            return 5;
+          }),
           is_day: hours.map((_, i) => +(i % 24 > 6 && i % 24 < 19)),
         },
         daily: {

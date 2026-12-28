@@ -20,6 +20,20 @@ export type Odd = { status: number; body?: unknown } | 'content' | 'empty' | 'cu
 type Draw = (order: Order, k: number) => Promise<Buffer>;
 
 const LEGS = /jeans|trousers|chinos|sweatpants|leggings|shorts|skirt/;
+
+function getPlaceOnBody(name: string) {
+  if (HEAD.test(name)) {
+    return [-0.02, 0.09, 0.3];
+  }
+  if (FEET.test(name)) {
+    return [0.92, 0.08, 0.5];
+  }
+  if (LEGS.test(name)) {
+    return [0.44, 0.52, 0.8];
+  }
+
+  return [0.17, 0.36, 1.05];
+}
 const FEET = /trainers|boots|shoes|sandals|heels/;
 const HEAD = /beanie|cap/;
 /** Clothes pasted onto the figure where they belong, everything else untouched. */
@@ -43,13 +57,7 @@ async function dress(order: Order): Promise<Buffer> {
   const put: OverlayOptions[] = [];
   for (const [k, buffer] of rest.slice(0, rest.length - closeups).entries()) {
     const n = names[k];
-    const [y, h, w] = HEAD.test(n)
-      ? [-0.02, 0.09, 0.3]
-      : FEET.test(n)
-        ? [0.92, 0.08, 0.5]
-        : LEGS.test(n)
-          ? [0.44, 0.52, 0.8]
-          : [0.17, 0.36, 1.05];
+    const [y, h, w] = getPlaceOnBody(n);
     const cut = await sharp(await cutFromPlainBackground(buffer))
       .trim()
       .resize({ width: Math.round(b.w * w), height: Math.round(b.h * h), fit: 'inside' })

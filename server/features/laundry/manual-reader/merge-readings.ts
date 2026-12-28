@@ -24,13 +24,16 @@ function getUse(
   const washes = p.washes && (q?.washes ?? true);
   const one = p.dries || !!q?.dries;
   const both = p.dries && (q?.dries ?? true);
-  return both && !p.washes && !q?.washes
-    ? 'dry'
-    : !whole || !washes
-      ? 'other'
-      : one
-        ? 'washdry'
-        : 'wash';
+  if (both && !p.washes && !q?.washes) {
+    return 'dry';
+  }
+  if (!whole || !washes) {
+    return 'other';
+  }
+  if (one) {
+    return 'washdry';
+  }
+  return 'wash';
 }
 /** Two readings become one. Agreement counts only when the figure is really on the page. */
 export function settle(
@@ -68,15 +71,19 @@ export function settle(
         40,
       ]; /* by law this programme is for cotton labelled 40° or 60°, and has no other setting */
     }
-    return t.length
-      ? p.maxTemp
-        ? t.filter(x => x <= p.maxTemp!)
-        : t
-      : p.maxTemp
-        ? all.filter(x => x <= p.maxTemp!).length
-          ? all.filter(x => x <= p.maxTemp!)
-          : [p.maxTemp]
-        : [];
+    if (t.length) {
+      if (p.maxTemp) {
+        return t.filter(x => x <= p.maxTemp!);
+      }
+      return t;
+    }
+    if (p.maxTemp) {
+      if (all.filter(x => x <= p.maxTemp!).length) {
+        return all.filter(x => x <= p.maxTemp!);
+      }
+      return [p.maxTemp];
+    }
+    return [];
   };
   for (const programme of a.programmes) {
     const key = same(programme.name);

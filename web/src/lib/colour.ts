@@ -28,19 +28,46 @@ export function getColourFamily(hex: string): Family {
     return 'Grey';
   }
   if (h < 14 || h >= 342) {
-    return l > 0.68 ? 'Pink' : s < 0.3 && l < 0.4 ? 'Brown' : 'Red';
+    if (l > 0.68) {
+      return 'Pink';
+    }
+    if (s < 0.3 && l < 0.4) {
+      return 'Brown';
+    }
+    return 'Red';
   }
   if (h < 46) {
-    return l < 0.42 ? 'Brown' : s > 0.6 && l < 0.68 ? (h < 40 ? 'Orange' : 'Yellow') : 'Beige';
+    if (l < 0.42) {
+      return 'Brown';
+    }
+    if (s > 0.6 && l < 0.68) {
+      if (h < 40) {
+        return 'Orange';
+      }
+      return 'Yellow';
+    }
+    return 'Beige';
   }
   if (h < 70) {
-    return s > 0.45 ? 'Yellow' : l > 0.6 ? 'Beige' : 'Green';
+    if (s > 0.45) {
+      return 'Yellow';
+    }
+    if (l > 0.6) {
+      return 'Beige';
+    }
+    return 'Green';
   }
   if (h < 186) {
     return 'Green';
   }
   if (h < 256) {
-    return l < 0.33 ? 'Navy' : s < 0.14 ? 'Grey' : 'Blue';
+    if (l < 0.33) {
+      return 'Navy';
+    }
+    if (s < 0.14) {
+      return 'Grey';
+    }
+    return 'Blue';
   }
   if (h < 318) {
     return 'Purple';
