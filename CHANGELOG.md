@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-28
+
 ### Changed
 
 - The code is written in one plain style: folders named by subject, plain names, no comments, reasons in `docs/`. Nothing changes in the app or in your data. The rules are in `docs/code-style.md`.
@@ -395,6 +397,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.10.5]: https://github.com/Wiz1991/dresser/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/Wiz1991/dresser/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/Wiz1991/dresser/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/Wiz1991/dresser/compare/v0.10.1...v0.10.2
