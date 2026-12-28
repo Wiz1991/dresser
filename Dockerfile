@@ -4,10 +4,16 @@
 FROM node:24-bookworm-slim AS target
 FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS builder
 
+# What to install, without Komoda's own version: with it every release would install, store and send all libraries again.
+FROM builder AS packages
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN node -e "const fs = require('fs'); for (const file of ['package.json', 'package-lock.json']) { const json = JSON.parse(fs.readFileSync(file)); json.version = '0.0.0'; if (json.packages) json.packages[''].version = '0.0.0'; fs.writeFileSync(file, JSON.stringify(json, null, 2)); fs.utimesSync(file, 0, 0); }"
+
 # 1. The web app. Its output is the same for every CPU, so it always builds on the machine's own platform.
 FROM builder AS web
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY --from=packages /app/package.json /app/package-lock.json ./
 RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json vite.config.ts ./
 COPY domain ./domain
@@ -17,7 +23,7 @@ RUN npx vite build
 # 2. What the server needs at run time, with native modules fetched for the target CPU.
 FROM target AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY --from=packages /app/package.json /app/package-lock.json ./
 # No install scripts: every native module ships its Linux binary in the package, and onnxruntime's script would only fetch several hundred MB of GPU libraries.
 RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 # Leave out what never runs here: other platforms' binaries, C sources, the web app's own libraries (already in dist), typings and source maps.
@@ -38,25 +44,25 @@ ENV MODELS_DIR=/app/models
 COPY scripts/fetch-models.ts ./scripts/
 RUN node scripts/fetch-models.ts
 
-# 4. The image that runs.
+# 4. The image that runs. What changes most comes last, so that an update only sends a few small layers.
 FROM target
-ARG VERSION=dev
 LABEL org.opencontainers.image.title="Komoda" \
   org.opencontainers.image.description="Self-hosted wardrobe and laundry app: what you own, what is clean, what to wear today and how to wash it" \
   org.opencontainers.image.source="https://github.com/Wiz1991/dresser" \
-  org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" \
-  org.opencontainers.image.version=$VERSION
+  org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data MODELS_DIR=/app/models HOME=/tmp ORT_DISABLE_TELEMETRY=1
 # A backup that is being restored lies in the temp folder for a moment and can have several GB, so that folder is on the disk and not in the memory behind /tmp.
 ENV TMPDIR=/data/tmp
 RUN mkdir -p /data && chown node:node /data
-COPY --from=models /app/models ./models
-COPY --from=deps /app/node_modules ./node_modules
+COPY --link --from=models /app/models ./models
+COPY --link --from=deps /app/node_modules ./node_modules
 COPY package.json LICENSE ./
 COPY --from=web /app/dist ./dist
 COPY domain ./domain
 COPY server ./server
+ARG VERSION=dev
+LABEL org.opencontainers.image.version=$VERSION
 USER node
 VOLUME /data
 EXPOSE 8080
