@@ -20,6 +20,8 @@ const getBareSize = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const isWaistWithLeg = (size: string) => Number(size.slice(-2)) <= 38;
+
 export function getSizeMatch(cell: string, size: string) {
   const inCell = getBareSize(cell);
   const requested = getBareSize(size);
@@ -28,6 +30,11 @@ export function getSizeMatch(cell: string, size: string) {
   }
   if (getShortSize(inCell) === getShortSize(requested)) {
     return 3;
+  }
+
+  const [, waist] = /^(\d{2})\/(?:L\s?)?\d{2}$/.exec(inCell) ?? [];
+  if (waist && isWaistWithLeg(inCell) && !requested.includes('/')) {
+    return waist === requested ? 2 : 0;
   }
 
   const parts = inCell.split(/[\s/(),|]+/).map(getShortSize);
@@ -40,6 +47,6 @@ export function getSizeMatch(cell: string, size: string) {
 }
 
 export const isSize = (text: string) =>
-  /^(?:size\s*)?(?:(?:EU|UK|US|EUR|W)?\s?\d{2,3}(?:\s?[/x]\s?(?:L\s?)?\d{2})?|\d?X{0,3}[SML]|[2-5]XL|XX?S|S\/M|M\/L|L\/XL|small|medium|large|x-?(?:small|large)|one size)(?:\s*\([^)]*\))?$/i.test(
+  /^(?:size\s*)?(?:(?:EU|UK|US|EUR|W)?\s?\d{2,3}(?:\s?[/x]\s?(?:L\s?)?\d{2})?|\d?X{0,3}[SML](?:\s?\/\s?\d{2})?|[2-5]XL|XX?S|S\/M|M\/L|L\/XL|small|medium|large|x-?(?:small|large)|one size)(?:\s*\([^)]*\))?$/i.test(
     text.trim(),
   );

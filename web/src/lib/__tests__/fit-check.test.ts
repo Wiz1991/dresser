@@ -54,6 +54,27 @@ describe('the best size', () => {
   });
 });
 
+describe('a chart that says which body a size is for', () => {
+  const sizes = [
+    { size: 'S', bodyChart: { chest: [88, 93] as [number, number] } },
+    { size: 'M', bodyChart: { chest: [96, 101] as [number, number] } },
+  ];
+
+  it('gives the size for my body', () => {
+    const best = chooseSize('tee', sizes, BODY)!;
+
+    expect(sizes[best.at].size).toBe('M');
+    expect(best.text).toBe('M fits. S is too tight at the chest.');
+  });
+
+  it('asks for my measurements when they are missing', () => {
+    expect(judgeFit({ type: 'tee', ...sizes[0] }, NO_BODY)).toMatchObject({
+      k: 'unknown',
+      why: 'body',
+    });
+  });
+});
+
 describe('judging one garment', () => {
   it('goes by the best-fitting piece when there are no body measurements', () => {
     const bestFitting = { fit: teeMeasuring(54, 45.5) };

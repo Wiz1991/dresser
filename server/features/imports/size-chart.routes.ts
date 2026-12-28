@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import type { GarmentFit, GarmentType, ShopPage } from '../../../domain/types.ts';
+import type { BodyChart, GarmentFit, GarmentType, ShopPage } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { PerUser } from '../../current-user.ts';
 import { parseWebUrl } from '../../http/safe-fetch.ts';
@@ -12,6 +12,7 @@ import { readProduct } from './product/read-product.ts';
 import { downloadShopPicture } from './product/shop-pictures.ts';
 import { LIMITED } from './request-limits.ts';
 import { readSizeChart } from './size-chart.ts';
+import { createGuideReader, getProductDepartment, type SizeGuide } from './size-guide.ts';
 
 const KEEP_PAGE_FOR = 60_000;
 
@@ -20,10 +21,13 @@ const ChartBody = z.object({
   url: z.string().max(2000).optional(),
   type: z.enum(Object.keys(TYPES) as [GarmentType, ...GarmentType[]]).optional(),
   size: z.string().trim().max(40).optional(),
+  elsewhere: z.boolean().optional(),
 });
 
 interface ChartAnswer {
   fit: GarmentFit;
+  body?: BodyChart;
+  guide?: SizeGuide;
   note?: string;
   type?: GarmentType;
   name?: string;
@@ -34,9 +38,10 @@ interface ChartAnswer {
 export function sizeChartRoutes(context: AppContext) {
   const { app, store } = context;
   const openPage = getPageKeeper(context);
+  const readGuide = createGuideReader(context);
 
   app.post('/api/fit/sizechart', LIMITED, async request => {
-    const { text, url, type, size } = ChartBody.parse(request.body);
+    const { text, url, type, size, elsewhere } = ChartBody.parse(request.body);
     const done = (data: ChartAnswer) => ({ ok: true, rev: store.getRevision(), data });
     const hasText = !!text?.trim();
     if (!hasText && !url) {
@@ -50,8 +55,8 @@ export function sizeChartRoutes(context: AppContext) {
     }
 
     if (hasText) {
-      const { fit, note } = await readSizeChart(context, text!, type!, size!);
-      return done({ fit, note });
+      const { fit, body, note } = await readSizeChart(context, text!, type!, size!);
+      return done({ fit, body, note });
     }
 
     const address = parseWebUrl(url!).href;
@@ -60,19 +65,29 @@ export function sizeChartRoutes(context: AppContext) {
     if (!type) {
       return done(await describeKind(context, address, page));
     }
-    if (page.state !== 'ok') {
-      return done({ fit: {}, note: noteAbout(page) });
+
+    const inPage =
+      page.state === 'ok'
+        ? await readSizeChart(
+            context,
+            page.html ?? page.text,
+            type,
+            size!,
+            !!page.html,
+            getProductDepartment(context, address, page),
+          )
+        : { fit: {}, body: undefined, note: noteAbout(page) };
+
+    const isFound = Object.keys(inPage.fit).length > 0 || !!inPage.body;
+    const found =
+      elsewhere && !isFound ? await readGuide(address, page, { type, size: size! }) : null;
+
+    if (found) {
+      const { fit, body, note } = found.chart;
+      return done({ fit, body, note, guide: found.guide });
     }
 
-    const { fit, note } = await readSizeChart(
-      context,
-      page.html ?? page.text,
-      type,
-      size!,
-      !!page.html,
-    );
-
-    return done({ fit, note });
+    return done({ fit: inPage.fit, body: inPage.body, note: inPage.note });
   });
 }
 

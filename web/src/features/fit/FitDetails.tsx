@@ -6,7 +6,14 @@ import { buildOutfits } from '../../../../domain/outfits/build-outfits.ts';
 import type { Outfit } from '../../../../domain/outfits/outfit.ts';
 import { getOutfitContext } from '../../../../domain/planning/weather.ts';
 import type { Item } from '../../../../domain/types.ts';
-import { type Body, type GarmentFit, type Slot, type State } from '../../../../domain/types.ts';
+import {
+  type Body,
+  type BodyChart,
+  type BodyRange,
+  type GarmentFit,
+  type Slot,
+  type State,
+} from '../../../../domain/types.ts';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -129,14 +136,19 @@ const ResultCell = ({ state, text }: { state: 'ok' | 'warn' | 'bad'; text: strin
 interface Measure {
   onBody: (body: Body) => number | undefined;
   onGarment: (fit: GarmentFit) => number | undefined;
+  inChart?: keyof BodyChart;
 }
 
 const MEASURES: Record<string, Measure | undefined> = {
-  Chest: { onBody: body => body.chest, onGarment: fit => fit.chest && fit.chest * 2 },
+  Chest: {
+    onBody: body => body.chest,
+    onGarment: fit => fit.chest && fit.chest * 2,
+    inChart: 'chest',
+  },
   Shoulders: { onBody: body => body.shoulder, onGarment: fit => fit.shoulder },
   Sleeves: { onBody: body => body.arm, onGarment: fit => fit.sleeve },
-  Waist: { onBody: body => body.waist, onGarment: fit => fit.waist },
-  Hips: { onBody: body => body.hip, onGarment: fit => fit.hip },
+  Waist: { onBody: body => body.waist, onGarment: fit => fit.waist, inChart: 'waist' },
+  Hips: { onBody: body => body.hip, onGarment: fit => fit.hip, inChart: 'hip' },
   Leg: { onBody: body => body.inseam, onGarment: fit => fit.inseam },
 };
 
@@ -146,9 +158,10 @@ interface FitTableProps {
   judged: Judged;
   body: Body;
   fit?: GarmentFit;
+  bodyChart?: BodyChart;
 }
 
-function FitTable({ judged, body, fit }: FitTableProps) {
+function FitTable({ judged, body, fit, bodyChart }: FitTableProps) {
   const unit = useUnit();
 
   if (!judged.rows.length) {
@@ -156,12 +169,30 @@ function FitTable({ judged, body, fit }: FitTableProps) {
   }
 
   const format = (length?: number) => (length === undefined ? '' : formatLength(length, unit));
+  const formatRange = ([least, most]: BodyRange) =>
+    least === most ? format(least) : `${format(least).split(' ')[0]}–${format(most)}`;
+
+  const formatMeasure = (measure?: Measure) => {
+    if (judged.by !== 'chart') {
+      return fit && format(measure?.onGarment(fit));
+    }
+
+    const range = measure?.inChart && bodyChart?.[measure.inChart];
+    return range && formatRange(range);
+  };
+
   const canBeTailored = judged.rows.some(row => isOff(row) && row.fix);
   const offState = judged.k === 'warn' ? 'warn' : 'bad';
 
   return (
     <ResultTable
-      columns={['Part', 'You', 'Garment', 'Result', ...(canBeTailored ? ['Tailor'] : [])]}
+      columns={[
+        'Part',
+        'You',
+        judged.by === 'chart' ? 'Made for' : 'Garment',
+        'Result',
+        ...(canBeTailored ? ['Tailor'] : []),
+      ]}
     >
       {judged.rows.map(row => {
         const measure = MEASURES[row.part];
@@ -170,7 +201,7 @@ function FitTable({ judged, body, fit }: FitTableProps) {
           <tr key={row.part}>
             <PartCell>{row.part}</PartCell>
             <ValueCell isNumber>{format(measure?.onBody(body))}</ValueCell>
-            <ValueCell isNumber>{fit && format(measure?.onGarment(fit))}</ValueCell>
+            <ValueCell isNumber>{formatMeasure(measure)}</ValueCell>
             <ResultCell state={isOff(row) ? offState : 'ok'} text={row.text} />
             {canBeTailored && (
               <td className="py-2.5 text-muted-foreground">{isOff(row) && row.fix}</td>
@@ -216,7 +247,13 @@ function ComparisonTable({ best, judged }: { best: Item; judged: Judged }) {
   );
 }
 
-export function FitDetails({ item, judged }: { item: Item; judged: Judged }) {
+interface FitDetailsProps {
+  item: Item;
+  judged: Judged;
+  bodyChart?: BodyChart;
+}
+
+export function FitDetails({ item, judged, bodyChart }: FitDetailsProps) {
   const { state } = useApp();
   const best = findReference(state, item);
   const comparison = best && judged.ref && <ComparisonTable best={best} judged={judged} />;
@@ -225,18 +262,20 @@ export function FitDetails({ item, judged }: { item: Item; judged: Judged }) {
   return (
     <>
       {hasNumbers ? (
-        <FitTable judged={judged} body={state.settings.body} fit={item.fit} />
+        <FitTable judged={judged} body={state.settings.body} fit={item.fit} bodyChart={bodyChart} />
       ) : (
         comparison
       )}
-      <div className="border-t">
-        {hasNumbers && comparison && (
-          <Folded title={`Compared with ${best.name}`}>{comparison}</Folded>
-        )}
-        <Folded title="Drawing">
-          <DressedFigure item={item} rows={judged.rows} />
-        </Folded>
-      </div>
+      {judged.by !== 'chart' && (
+        <div className="border-t">
+          {hasNumbers && comparison && (
+            <Folded title={`Compared with ${best.name}`}>{comparison}</Folded>
+          )}
+          <Folded title="Drawing">
+            <DressedFigure item={item} rows={judged.rows} />
+          </Folded>
+        </div>
+      )}
     </>
   );
 }
