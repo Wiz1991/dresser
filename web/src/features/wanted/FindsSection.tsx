@@ -133,6 +133,7 @@ export function FindsSection() {
   const info = useFindsInfo();
   const search = useShopSearch();
   const [hasPreferences, setHasPreferences] = useState(false);
+  const outcome = state.notices.find(notice => notice.key === 'deals');
   const canSearch = hasAbility(state, 'search');
   const finds = sortNewestFirst(state.deals.filter(deal => deal.state === 'new'));
   if (!canSearch && !finds.length) {
@@ -156,6 +157,12 @@ export function FindsSection() {
       {search.isSearching && (
         <div className="mb-5 bg-card p-4">
           <Spinner label="Searching shops. Takes a few minutes, you can leave." />
+        </div>
+      )}
+      {outcome && !search.isSearching && (
+        <div role="status" className="mb-5 text-sm">
+          <p className="font-medium">{outcome.title}</p>
+          <p className="text-muted-foreground">{outcome.body}</p>
         </div>
       )}
       {finds.length > 0 && (
@@ -226,11 +233,5 @@ const SearchButtons = ({ search, canSearch, hasSearched }: SearchButtonsProps) =
 const describeLast = (info: FindsInfo | null) =>
   info?.last && `Last search ${formatDayAndTime(info.last.at)}`;
 
-function describeEmpty(info: FindsInfo | null) {
-  const last = describeLast(info);
-  if (!last) {
-    return 'In your size, to go with what you own';
-  }
-
-  return info?.last?.found ? last : `${last}, nothing new`;
-}
+const describeEmpty = (info: FindsInfo | null) =>
+  describeLast(info) || 'In your size, to go with what you own';

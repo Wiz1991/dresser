@@ -131,6 +131,7 @@ export const WORDS = {
     tab: 'Wanted',
     finds: 'Finds',
     find: 'Find clothes',
+    foundNothing: 'No finds this time',
     notThis: 'Not this',
     wrongColour: 'Colour',
     list: 'List',

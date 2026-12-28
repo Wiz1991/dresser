@@ -262,6 +262,18 @@ test.describe('with Claude', () => {
     });
   });
 
+  test('a search that finds nothing says so', async ({ page, dresser }) => {
+    test.slow();
+    await dresser.call('PATCH', '/api/settings', { budget: 1 });
+    await openWanted(page);
+
+    await button(finds(page), WANTED.find).click();
+
+    await expect(
+      finds(page).getByRole('status').filter({ hasText: WANTED.foundNothing }),
+    ).toBeVisible({ timeout: 45_000 });
+  });
+
   test('a find that is not right goes away with a reason, and comes back with Undo', async ({
     page,
     dresser,

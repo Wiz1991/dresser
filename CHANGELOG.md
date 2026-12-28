@@ -8,6 +8,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - Try on something from a shop without adding it to your wardrobe. **Try on** stands beside a link you checked under Wanted, on every find, and in the menu of a price alert and a saved find. Add your own clothes to it, and the picture stays under You, Photos. It no longer hides when there is no photo of you yet, and asks for one instead.
 
+### Fixed
+
+- Find clothes says how the search ended: nothing found, not enough clothes to go by, or why it failed. Before, the screen showed nothing in these cases and the button seemed dead.
+- The sign that a search is running shows right after the tap and stays until the search ends, also while Komoda tries again.
+
 ## [0.10.6] - 2026-12-28
 
 ### Changed
