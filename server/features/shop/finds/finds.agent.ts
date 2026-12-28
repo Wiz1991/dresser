@@ -359,8 +359,10 @@ export async function findClothes(
 
     await tell(
       context,
-      'Nothing to look for yet',
-      'Add a few tops, bottoms and shoes first, so Komoda can see what is missing.',
+      'Nothing to look for',
+      only
+        ? 'This piece is no longer missing.'
+        : 'Your style rules leave nothing over. Allow more under You.',
     );
 
     return 0;
