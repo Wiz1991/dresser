@@ -8,14 +8,16 @@ import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';
 import {
   backHome,
   changeButton,
+  chooseLook,
+  chooseStyle,
   comeHome,
   getDressed,
   laundryButton,
   namesOfPieces,
   sortingButton,
   stage,
-  styleTab,
-  styleTabs,
+  stageTab,
+  styleSelect,
   wearThis,
 } from './support/outfits.ts';
 import { CLOTHES, OLD_TEE, SWEATPANTS } from './support/sample.ts';
@@ -31,7 +33,7 @@ const openToday = (page: Page) => openScreen(page, 'today');
 const namesOnStage = (page: Page) => namesOfPieces(stage(page));
 
 async function expectAtHome(page: Page, names: string[]) {
-  await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
+  await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await namesOnStage(page)).sort()).toEqual(names.toSorted());
 }
 
@@ -45,7 +47,7 @@ async function putInLaundry(page: Page, name: string) {
 const getTotal = (state: State, id: string) => itemIn(state, id).total;
 const washingIn = (state: State) => state.items.filter(item => item.status === 'washing');
 
-test('home comes first, and a tap on a style shows a whole outfit in the same place', async ({
+test('home comes first, going out shows a whole outfit at once, and every style has one', async ({
   page,
   dresser,
 }) => {
@@ -56,16 +58,19 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
   await test.step('home comes first', async () => {
     await openToday(page);
     await expectAtHome(page, [SWEATPANTS, OLD_TEE]);
-    await expect(styleTab(page, 'home')).toHaveAccessibleName(/on now/);
+    await expect(stageTab(page, 'home')).toHaveAccessibleName(/on now/);
     await expect(wearThis(page), 'no outfit before a tap').toHaveCount(0);
+  });
+
+  await test.step('going out shows an outfit at once', async () => {
+    await stageTab(page, 'out').click();
+    await expect(wearThis(page)).toBeVisible();
+    await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'false');
   });
 
   for (const style of STYLES) {
     await test.step(`${style} shows a whole outfit`, async () => {
-      await styleTab(page, style).click();
-      await expect(styleTab(page, style)).toHaveAttribute('aria-pressed', 'true');
-      const pressed = styleTabs(page).getByRole('button', { pressed: true });
-      await expect(pressed, 'one at a time').toHaveCount(1);
+      await chooseStyle(page, style);
       await expect(wearThis(page)).toBeVisible();
       await expect(button(page, WORDS.differentOutfit)).toBeVisible();
 
@@ -78,7 +83,7 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
   }
 
   await test.step('back to home, and nothing was put on by looking', async () => {
-    await styleTab(page, 'home').click();
+    await stageTab(page, 'home').click();
     await expectAtHome(page, [SWEATPANTS, OLD_TEE]);
     await expect(wearThis(page)).toHaveCount(0);
     expect((await dresser.state()).wearing).toBeNull();
@@ -98,7 +103,8 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
     const wearing = await dresser.until(state => state.wearing);
     expect(wearing.occ).toBe('casual');
     expect(wearing.ids.length).toBeGreaterThanOrEqual(3);
-    await expect(styleTab(page, 'casual')).toHaveAccessibleName(/on now/);
+    await expect(stageTab(page, 'out')).toHaveAccessibleName(/on now/);
+    await expect(styleSelect(page)).toHaveText(WORDS.styles.casual);
     return wearing;
   });
 
@@ -288,7 +294,7 @@ test('one load and one plan below the clothes, and the rest where it belongs', a
 
 test('swap one piece of the outfit', async ({ page, dresser }) => {
   await openToday(page);
-  await styleTab(page, 'casual').click();
+  await chooseStyle(page, 'casual');
   await expect(wearThis(page)).toBeVisible();
   const [, swapped] = await namesOnStage(page);
 
@@ -318,24 +324,21 @@ test('swap one piece of the outfit', async ({ page, dresser }) => {
 test('a different outfit of the same style, then a different style', async ({ page, dresser }) => {
   const pieces = async () => (await namesOnStage(page)).join();
   await openToday(page);
-  await styleTab(page, 'casual').click();
+  await chooseStyle(page, 'casual');
   await expect(wearThis(page)).toBeVisible();
   const firstOutfit = await pieces();
   expect(firstOutfit).toBeTruthy();
 
   await button(page, WORDS.differentOutfit).click();
   await expect.poll(pieces).not.toBe(firstOutfit);
-  const casual = styleTab(page, 'casual');
-  await expect(casual, 'still the same style').toHaveAttribute('aria-pressed', 'true');
+  await expect(styleSelect(page), 'still the same style').toHaveText(WORDS.styles.casual);
 
-  await styleTab(page, 'smart').click();
-  await expect(styleTab(page, 'smart')).toHaveAttribute('aria-pressed', 'true');
-  await expect(casual).toHaveAttribute('aria-pressed', 'false');
+  await chooseStyle(page, 'smart');
   await wearThis(page).click();
   expect((await dresser.until(state => state.wearing)).occ).toBe('smart');
 });
 
-test('a plan of today has a tab of its own', async ({ page, dresser }) => {
+test('going out starts with the plan of today', async ({ page, dresser }) => {
   const { data: plan } = await dresser.change('POST', '/api/plans', {
     title: 'Concert',
     occ: 'smart',
@@ -343,18 +346,22 @@ test('a plan of today has a tab of its own', async ({ page, dresser }) => {
   });
 
   await openToday(page);
-  const tab = button(styleTabs(page), /^Concert, 19:00/);
   const concertBelow = page.getByRole('list', { name: 'Next' }).getByText('Concert');
   await expect(concertBelow).toBeVisible();
 
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-pressed', 'true');
+  await stageTab(page, 'out').click();
+  await expect(styleSelect(page)).toHaveText('Concert, 19:00');
   await expect(concertBelow, 'it is shown above').toHaveCount(0);
+
+  await chooseStyle(page, 'casual');
+  await expect(concertBelow).toBeVisible();
+  await chooseLook(page, 'Concert, 19:00');
   await wearThis(page).click();
 
   const outing = await dresser.until(state => outingsIn(state)[0]);
   expect(outing).toMatchObject({ planId: plan.id, occ: 'smart' });
-  await expect(tab).toHaveAccessibleName(/on now/);
+  await expect(stageTab(page, 'out')).toHaveAccessibleName(/on now/);
+  await expect(styleSelect(page)).toHaveText('Concert, 19:00');
   await expect(backHome(page)).toBeVisible();
   await expect(concertBelow, 'it is what is worn').toHaveCount(0);
 });
@@ -455,7 +462,7 @@ test.describe('on a slow connection', () => {
     }) => {
       let slowAnswers = 0;
       await openScreen(page, screen);
-      await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
+      await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
 
       await page.route('**/api/state', async route => {
         slowAnswers++;
@@ -466,21 +473,22 @@ test.describe('on a slow connection', () => {
       await test.step('after getting dressed', async () => {
         await getDressed(page);
         await expect(backHome(page)).toBeVisible();
-        const smart = styleTab(page, 'smart');
-        await smart.click();
+        await chooseStyle(page, 'smart');
         await page.waitForTimeout(3000);
         expect(slowAnswers, 'it was slow').toBeGreaterThan(0);
-        await expect.soft(smart, 'after getting dressed').toHaveAttribute('aria-pressed', 'true');
+
+        await expect
+          .soft(styleSelect(page), 'after getting dressed')
+          .toHaveText(WORDS.styles.smart);
       });
 
       await test.step('after coming home', async () => {
-        await styleTab(page, 'casual').click();
+        await stageTab(page, 'out').click();
         await comeHome(page);
-        await expect(styleTab(page, 'home')).toHaveAccessibleName(/on now/);
-        const sporty = styleTab(page, 'sporty');
-        await sporty.click();
+        await expect(stageTab(page, 'home')).toHaveAccessibleName(/on now/);
+        await chooseStyle(page, 'sporty');
         await page.waitForTimeout(3000);
-        await expect.soft(sporty, 'after coming home').toHaveAttribute('aria-pressed', 'true');
+        await expect.soft(styleSelect(page), 'after coming home').toHaveText(WORDS.styles.sporty);
       });
     });
   }
@@ -552,7 +560,7 @@ test('the clothes for at home are chosen once, and are on again after going out 
     await getDressed(page, 'sporty');
     await dresser.until(state => state.wearing);
     await expect(backHome(page)).toBeVisible();
-    await styleTab(page, 'home').click();
+    await stageTab(page, 'home').click();
     await expectAtHome(page, [CHINOS, CABLE_JUMPER]);
   });
 
@@ -561,7 +569,7 @@ test('the clothes for at home are chosen once, and are on again after going out 
     await expect(toast(page)).toContainText(WORDS.atHome);
     await dresser.until(state => !state.wearing && isOn(state));
     await expectAtHome(page, [CHINOS, CABLE_JUMPER]);
-    const home = styleTab(page, 'home');
+    const home = stageTab(page, 'home');
     await expect(home, 'they are on, not only named').toHaveAccessibleName(/on now/);
     await page.reload();
     await expectAtHome(page, [CHINOS, CABLE_JUMPER]);

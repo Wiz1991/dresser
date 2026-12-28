@@ -17,6 +17,8 @@ export const WORDS = {
 
   whatToWear: 'What to wear',
   home: 'Home',
+  goingOut: 'Going out',
+  style: 'Style',
   styles: {
     casual: 'Casual',
     street: 'Street',

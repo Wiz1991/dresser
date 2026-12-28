@@ -13,7 +13,7 @@ import { onDay, TUESDAY, WEDNESDAY } from '../../../../../tests/fixtures/clock.t
 import { SAMPLE } from '../../../../../tests/fixtures/sample-clothes.ts';
 import { aState, someSettings } from '../../../../../tests/fixtures/state.ts';
 import { aPlan } from '../../../../../tests/fixtures/wardrobe.ts';
-import { findChosenTab, listStyleTabs } from '../../../components/stage/style-tabs.ts';
+import { getStage } from '../../../components/stage/stage.ts';
 import { findLoadMates } from '../../laundry/loads.ts';
 import { findHomeOutfit } from '../home-outfit.ts';
 import { explainNothing } from '../no-outfit-message.ts';
@@ -52,6 +52,7 @@ const pinned = (outfit: Outfit, temp: number): SessionChoices['pin'] => ({
   o: Object.fromEntries(Object.entries(outfit).map(([part, item]) => [part, item.id])),
   temp,
   rain: false,
+  occ: 'casual',
 });
 
 describe('the suggestion for today', () => {
@@ -220,55 +221,50 @@ describe('the suggestion on a trip', () => {
         ],
       });
 
-    const openTab = (state: State) => {
-      const suggestion = {
-        ...suggestFor(state),
-        coming: getUpcomingOutfits(state),
-        session: getSession(state),
-      };
-
-      return findChosenTab(state, suggestion, listStyleTabs(state, suggestion)).key;
-    };
+    const openStage = (state: State) =>
+      getStage(state, { ...suggestFor(state), session: getSession(state) });
 
     it('opens with the style and the outfit the trip has for today', () => {
       const state = leftOn(TUESDAY - 1);
 
-      expect(openTab(state)).toBe('street');
+      expect(openStage(state)).toMatchObject({ tab: 'out', chosen: { key: 'street' } });
       expect(getIds(getPieces(suggestFor(state).outfit!)).sort()).toEqual([...forToday].sort());
     });
 
     it('stays at home until the day of the trip', () => {
-      expect(openTab(leftOn(WEDNESDAY))).toBe('home');
+      expect(openStage(leftOn(WEDNESDAY)).tab).toBe('home');
     });
 
     it('is at home again when nobody finished the trip', () => {
       const state = leftOn(TUESDAY - 10);
 
       expect(suggestFor(state).trip).toBeNull();
-      expect(openTab(state)).toBe('home');
+      expect(openStage(state).tab).toBe('home');
     });
   });
 });
 
-describe('the usual style of a weekday', () => {
+describe('the usual style', () => {
   const wornOn = (style: Occasion, days: number[]) =>
     days.map((day, index) => ({ id: `${style}${index}`, at: onDay(day, 8), ids: [], occ: style }));
 
-  it('is learned from the same weekday, twice', () => {
+  it('is that of the same weekday, when it was worn twice', () => {
     expect(findUsualOccasion(wornOn('smartcasual', [-7, -14]), TUESDAY_MORNING)).toBe(
       'smartcasual',
     );
   });
 
-  it.each([
-    { reason: 'it was only once', log: wornOn('smartcasual', [-7]) },
-    { reason: 'it was another weekday', log: wornOn('smartcasual', [-1, -8]) },
-    {
-      reason: 'another style was as common',
-      log: [...wornOn('smartcasual', [-7, -14]), ...wornOn('sporty', [-21, -28])],
-    },
-  ])('is casual when $reason', ({ log }) => {
+  it('is the one worn most when the weekday says nothing', () => {
+    const log = [...wornOn('smartcasual', [-7]), ...wornOn('street', [-1, -2, -8])];
+
+    expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('street');
+  });
+
+  it('is casual when two are as common, or nothing was worn', () => {
+    const log = [...wornOn('smart', [-7, -14]), ...wornOn('casual', [-21, -28])];
+
     expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('casual');
+    expect(findUsualOccasion([], TUESDAY_MORNING)).toBe('casual');
   });
 });
 
@@ -387,64 +383,84 @@ describe('at home', () => {
   });
 });
 
-describe('the row of tabs', () => {
-  const onScreen = (state: State, choices: SessionChoices = {}) => ({
-    ...suggestFor(state, choices),
-    coming: getUpcomingOutfits(state),
-    session: getSession(state, choices),
-  });
+describe('home or going out', () => {
+  const stageOf = (state: State, choices: SessionChoices = {}, outing?: Outing) =>
+    getStage(state, { ...suggestFor(state, choices), session: getSession(state, choices) }, outing);
 
   describe('at noon, at home', () => {
+    const NOON = onDay(TUESDAY, 12);
+    const DINNER = aPlan({ id: 'dinner', title: 'Dinner at Kiln', at: onDay(TUESDAY, 19) });
+
     const state = sampleState(
       {
         plans: [
-          aPlan({ id: 'dinner', title: 'Dinner at Kiln', at: onDay(TUESDAY, 19) }),
           aPlan({ id: 'breakfast', occ: 'casual', at: onDay(TUESDAY, 5) }),
+          DINNER,
+          aPlan({ id: 'drinks', at: onDay(TUESDAY, 22) }),
           aPlan({ id: 'office', at: onDay(WEDNESDAY, 9) }),
         ],
       },
-      onDay(TUESDAY, 12),
+      NOON,
     );
 
-    const tabs = listStyleTabs(state, onScreen(state));
+    it('is home until going out is picked', () => {
+      expect(stageOf(state)).toMatchObject({ tab: 'home', currentTab: 'home', isWorn: false });
+    });
 
-    it('has home, what is planned today and still to come, and the styles', () => {
-      expect(tabs.map(tab => tab.key)).toEqual([
-        'home',
-        'plan:dinner',
+    it('offers what is planned today and still to come, and the styles', () => {
+      const { plans, styles } = stageOf(state);
+
+      expect(plans.map(({ label }) => label)).toEqual(['Dinner at Kiln, 19:00', 'Dinner, 22:00']);
+
+      expect(styles.map(({ key }) => key)).toEqual([
         'casual',
         'street',
         'smartcasual',
         'smart',
         'sporty',
       ]);
-
-      expect(tabs[1]).toMatchObject({ label: 'Dinner at Kiln', note: '19:00' });
     });
 
-    it('shows home until something is picked', () => {
-      expect(findChosenTab(state, onScreen(state), tabs).key).toBe('home');
+    it('starts with the first plan of today, hours before it', () => {
+      expect(stageOf(state, { tab: 'out' }).chosen.key).toBe('plan:dinner');
+      expect(suggestFor(state, { tab: 'out' }).outfit!.shoes).toBeTruthy();
     });
 
-    it('shows a style that is picked', () => {
-      expect(findChosenTab(state, onScreen(state, { occ: 'street' }), tabs).key).toBe('street');
+    it('starts with the style worn most when nothing is planned', () => {
+      const log = [-1, -2, -3].map(day => ({
+        id: `worn${day}`,
+        at: onDay(day, 8),
+        ids: [],
+        occ: 'street' as const,
+      }));
+
+      expect(stageOf({ ...state, plans: [], log }, { tab: 'out' }).chosen.key).toBe('street');
     });
 
-    it('shows a plan that is picked, with an outfit for it', () => {
-      const screen = onScreen(state, { planId: 'dinner' });
+    it('starts casual when nothing was ever worn', () => {
+      const blank = { ...state, plans: [], log: [] };
 
-      expect(findChosenTab(state, screen, tabs).key).toBe('plan:dinner');
-      expect(screen.outfit!.shoes).toBeTruthy();
+      expect(stageOf(blank, { tab: 'out' }).chosen.key).toBe('casual');
+    });
+
+    it('shows a style or a plan that is picked', () => {
+      expect(stageOf(state, { tab: 'out', occ: 'smart' }).chosen.key).toBe('smart');
+      expect(stageOf(state, { tab: 'out', planId: 'drinks' }).chosen.key).toBe('plan:drinks');
+    });
+
+    it('does not keep an outfit of before for a plan that was added', () => {
+      const unplanned = { ...state, plans: [] };
+      const { ready, context } = suggestFor(unplanned);
+      const pin = pinned(ready[1].o, context.temp);
+      const planned = { ...unplanned, plans: [{ ...DINNER, occ: 'smart' as const }] };
+
+      const { outfit } = suggestFor(planned, { tab: 'out', pin });
+
+      expect(getLookKey(outfit!)).toBe(getLookKey(suggestFor(planned, { tab: 'out' }).outfit!));
     });
   });
 
   describe('in the evening, outside', () => {
-    const outsideIn = (outing: Outing) =>
-      sampleState(
-        { plans: [aPlan({ id: 'dinner', at: onDay(TUESDAY, 18) })], day: [outing] },
-        onDay(TUESDAY, 19),
-      );
-
     const outing: Outing = {
       id: 'outing',
       at: onDay(TUESDAY, 18),
@@ -453,28 +469,46 @@ describe('the row of tabs', () => {
       did: {},
     };
 
-    it('shows the outfit that is on first', () => {
-      const state = outsideIn(outing);
-      const tabs = listStyleTabs(state, onScreen(state), outing);
+    const outsideIn = (worn: Outing) =>
+      sampleState(
+        {
+          plans: [aPlan({ id: 'dinner', at: onDay(TUESDAY, 18) })],
+          day: [worn],
+          wearing: { ids: worn.ids, since: worn.at, occ: worn.occ },
+        },
+        onDay(TUESDAY, 19),
+      );
 
-      expect(findChosenTab(state, onScreen(state), tabs, outing).key).toBe('smartcasual');
+    it('shows the outfit that is on first', () => {
+      expect(stageOf(outsideIn(outing), {}, outing)).toMatchObject({
+        tab: 'out',
+        currentTab: 'out',
+        isWorn: true,
+        chosen: { key: 'smartcasual' },
+      });
     });
 
     it('has home a tap away', () => {
-      const state = outsideIn(outing);
-      const tabs = listStyleTabs(state, onScreen(state), outing);
-
-      expect(findChosenTab(state, onScreen(state, { home: true }), tabs, outing).key).toBe('home');
+      expect(stageOf(outsideIn(outing), { tab: 'home' }, outing)).toMatchObject({
+        tab: 'home',
+        currentTab: 'out',
+        isWorn: false,
+      });
     });
 
-    it('shows the plan the outfit was for, and has it once', () => {
-      const outingForDinner: Outing = { ...outing, planId: 'dinner' };
-      const state = outsideIn(outingForDinner);
+    it('suggests something else when another style is picked', () => {
+      const stage = stageOf(outsideIn(outing), { tab: 'out', occ: 'sporty' }, outing);
 
-      const tabs = listStyleTabs(state, onScreen(state), outingForDinner);
+      expect(stage).toMatchObject({ isWorn: false, chosen: { key: 'sporty' } });
+    });
 
-      expect(tabs.filter(tab => tab.planId)).toHaveLength(1);
-      expect(findChosenTab(state, onScreen(state), tabs, outingForDinner).key).toBe('plan:dinner');
+    it('names the plan the outfit was for, and has it once', () => {
+      const forDinner: Outing = { ...outing, planId: 'dinner' };
+      const { plans, chosen, isWorn } = stageOf(outsideIn(forDinner), {}, forDinner);
+
+      expect(plans).toHaveLength(1);
+      expect(chosen.key).toBe('plan:dinner');
+      expect(isWorn).toBe(true);
     });
   });
 });

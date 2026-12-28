@@ -20,7 +20,7 @@ function WallPeople() {
 
   useEffect(() => {
     if (state.role === 'tablet') {
-      askAgain({ occ: null, planId: null });
+      askAgain({ occ: null, planId: null, tab: null });
     }
   }, []);
 

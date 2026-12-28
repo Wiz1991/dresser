@@ -3,7 +3,7 @@ import { posed } from '../fakes/drawn.ts';
 import { agreeIfAsked, button, choosePlace, exactButton, mainView } from './support/controls.ts';
 import { openSignedOutDevice } from './support/devices.ts';
 import { findFaults } from './support/faults.ts';
-import { styleTab } from './support/outfits.ts';
+import { stageTab } from './support/outfits.ts';
 import { asFile } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
@@ -56,7 +56,7 @@ test.describe('a new server', () => {
 
       await button(page, STEPS.sampleWardrobe).click();
       await expect(page).toHaveURL(/#today/);
-      await expect(styleTab(page, 'casual')).toBeVisible();
+      await expect(stageTab(page, 'home')).toBeVisible();
     });
 
     await test.step('the sample is there, and the answers are kept', async () => {

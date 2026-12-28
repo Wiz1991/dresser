@@ -7,7 +7,6 @@ import { getOutfitContext, getWeatherAt } from '../../../../domain/planning/weat
 import type { Item, Plan } from '../../../../domain/types.ts';
 import { type Occasion } from '../../../../domain/types.ts';
 import { SidePanel } from '../../components/SidePanel.tsx';
-import { STYLE_ICONS } from '../../components/stage/style-icons.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -21,6 +20,7 @@ import { LookPieces } from '../wardrobe/LookPieces.tsx';
 import { PiecePicker } from '../wardrobe/PiecePicker.tsx';
 import { PlannedOutfit } from './PlannedOutfit.tsx';
 import { formatWeather } from './plan-words.ts';
+import { STYLE_ICONS } from './style-icons.tsx';
 import { chooseTimeFor, type DayOutfit, isSameDay, isToday } from './week.ts';
 
 interface NewOutfitProps {

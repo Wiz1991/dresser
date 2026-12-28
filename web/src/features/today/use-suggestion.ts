@@ -12,19 +12,25 @@ export interface CurrentSuggestion extends Suggestion {
   coming: Planned[];
 }
 
+const describeQuestion = ({ context, planned }: Pick<Suggestion, 'context' | 'planned'>) => ({
+  temp: context.temp,
+  rain: context.rain,
+  occ: context.occ,
+  planId: planned?.plan.id,
+});
+
 export function useSuggestion(state: State): CurrentSuggestion {
   const session = useSession(getWardrobeDay(state.now));
   const coming = useMemo(() => getUpcomingOutfits(state), [state]);
   const suggestion = useMemo(() => getSuggestion(state, coming, session), [state, coming, session]);
 
   useEffect(() => {
-    const { outfit, needs, context } = suggestion;
+    const { outfit, needs } = suggestion;
 
     if (!session.pin && outfit && !needs.length) {
       pinOutfit(session.day, {
+        ...describeQuestion(suggestion),
         o: listSlotIds(outfit),
-        temp: context.temp,
-        rain: context.rain,
       });
     }
   }, [session, suggestion]);
@@ -49,16 +55,17 @@ export function showAnotherOutfit({
 }
 
 export function swapPiece(
-  { outfit, context, session }: Pick<CurrentSuggestion, 'outfit' | 'context' | 'session'>,
+  suggestion: Pick<CurrentSuggestion, 'outfit' | 'context' | 'planned' | 'session'>,
   place: Slot,
   id: string | null,
 ) {
+  const { outfit, session } = suggestion;
+
   updateSession({
     lock: { ...session.lock, [place]: id },
     pin: {
+      ...describeQuestion(suggestion),
       o: { ...(outfit ? listSlotIds(outfit) : {}), [place]: id },
-      temp: context.temp,
-      rain: context.rain,
     },
   });
 }

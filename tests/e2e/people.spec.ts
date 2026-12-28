@@ -3,7 +3,7 @@ import { button, exactButton, mainView } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
 import type { Dresser } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';
-import { styleTab } from './support/outfits.ts';
+import { stageTab } from './support/outfits.ts';
 import { openScreen } from './support/screens.ts';
 import {
   enterPairingCode,
@@ -146,7 +146,7 @@ test('a tablet for two shows one wall at a time', async ({ dresser, browser }, t
 
   await test.step('it starts with the wall of Ann', async () => {
     await pairFromSignIn(tablet, await makePairingCode(dresser));
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
     await expect(people, 'they are behind the clock').toHaveCount(0);
   });
 
@@ -175,7 +175,7 @@ test('a tablet for two shows one wall at a time', async ({ dresser, browser }, t
     const [bensTablet] = (await dresser.state(bensCookie)).tablets;
     await dresser.call('DELETE', `/api/tablets/${bensTablet.id}`, undefined, bensCookie);
     await expect(annsWall).toHaveCount(0);
-    await expect(styleTab(tablet, 'casual')).toBeVisible();
+    await expect(stageTab(tablet, 'home')).toBeVisible();
     expect((await dresser.state()).tablets).toHaveLength(1);
   });
 });

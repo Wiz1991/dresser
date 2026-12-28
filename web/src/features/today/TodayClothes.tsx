@@ -4,7 +4,9 @@ import { getOutfitName, getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { AddTile, OutfitGrid, OutfitTile } from '../../components/stage/OutfitTiles.tsx';
 import { StageMessage } from '../../components/stage/StageMessage.tsx';
-import { StyleTabs } from '../../components/stage/StyleTabs.tsx';
+import { StageTabs } from '../../components/stage/StageTabs.tsx';
+import { StyleSelect } from '../../components/stage/StyleSelect.tsx';
+import { showTab } from '../../components/stage/stage.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { describeGarment } from '../../lib/garment.ts';
@@ -46,14 +48,25 @@ function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
 type ClothesProps = { today: Today };
 
 export function TodayClothes({ today }: ClothesProps) {
-  const { list, selected, current, select } = today.tabs;
+  const { stage, close } = today;
   const Clothes = CLOTHES[today.view];
 
   return (
     <section aria-label="What to wear" className="min-w-0">
-      <StyleTabs tabs={list} chosenKey={selected} currentKey={current} onChoose={select} />
+      <StageTabs
+        stage={stage}
+        onChoose={tab => {
+          close();
+          showTab(stage, tab);
+        }}
+      />
       <Reveal className="mt-3 lg:mt-4">
-        <div key={selected}>
+        <div key={stage.tab === 'home' ? 'home' : stage.chosen.key}>
+          {stage.tab === 'out' && (
+            <div className="mb-3 flex">
+              <StyleSelect stage={stage} onChoose={close} />
+            </div>
+          )}
           <Clothes today={today} />
         </div>
       </Reveal>

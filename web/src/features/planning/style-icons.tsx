@@ -1,7 +1,6 @@
-import { CalendarDays, Coffee, Dumbbell, House, type LucideIcon, Wine } from 'lucide-react';
+import { Coffee, Dumbbell, type LucideIcon, Wine } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Occasion } from '../../../../domain/types.ts';
-import type { StyleTab } from './style-tabs.ts';
 
 type StyleIcon = (props: { size: number }) => ReactNode;
 
@@ -50,14 +49,3 @@ export const STYLE_ICONS: Record<Occasion, StyleIcon> = {
   smart: BowTie,
   sporty: fromLucide(Dumbbell),
 };
-
-const HomeIcon = fromLucide(House);
-const PlanIcon = fromLucide(CalendarDays);
-
-export function findTabIcon({ occ: occasion, planId }: StyleTab): StyleIcon {
-  if (occasion) {
-    return STYLE_ICONS[occasion];
-  }
-
-  return planId ? PlanIcon : HomeIcon;
-}

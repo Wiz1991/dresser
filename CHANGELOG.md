@@ -6,6 +6,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Changed
 
+- Today and the tablet have two choices, **Home** and **Going out**, in place of the row of styles. Going out shows an outfit right away: for the next plan of today, otherwise in the style you wear most. The style is one button on the outfit, and a tap changes it.
 - Wanted is simpler. Paste a link from a shop and press **Look up**: the product opens with its price, your size, what it goes with, **Try on** and **Save**. What you saved is one list, and a tap opens the same view with the price alert, **Bought it** and **Remove**.
 - The size chart is no longer a tab of its own. **Add size chart** stands in the product, and only when none was found.
 - What Komoda finds in shops is called **Suggestions** and says what it is.

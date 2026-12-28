@@ -2,13 +2,36 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { button, exactButton, type Place } from './controls.ts';
 import { type StyleName, WORDS } from './words.ts';
 
-export function styleTab(place: Place, style: StyleName | 'home') {
-  const label = style === 'home' ? WORDS.home : WORDS.styles[style];
-  return button(styleTabs(place), new RegExp(`^${label}(,|$)`));
+const TAB_WORDS = { home: WORDS.home, out: WORDS.goingOut };
+
+export const stageTab = (place: Place, tab: 'home' | 'out') =>
+  button(
+    place.getByRole('group', { name: WORDS.whatToWear, exact: true }),
+    new RegExp(`^${TAB_WORDS[tab]}(,|$)`),
+  );
+
+export const styleSelect = (page: Page) =>
+  stage(page).getByRole('combobox', { name: WORDS.style, exact: true });
+
+export async function goOut(page: Page) {
+  const out = stageTab(page, 'out');
+
+  if ((await out.getAttribute('aria-pressed')) !== 'true') {
+    await out.click();
+  }
+
+  await expect(styleSelect(page)).toBeVisible();
 }
 
-export const styleTabs = (place: Place) =>
-  place.getByRole('group', { name: WORDS.whatToWear, exact: true });
+export async function chooseLook(page: Page, name: string) {
+  await goOut(page);
+  await styleSelect(page).click();
+  await page.getByRole('option', { name, exact: true }).click();
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(styleSelect(page)).toHaveText(name);
+}
+
+export const chooseStyle = (page: Page, style: StyleName) => chooseLook(page, WORDS.styles[style]);
 
 export const stage = (page: Page) =>
   page.getByRole('region', { name: WORDS.whatToWear, exact: true });
@@ -28,7 +51,7 @@ export const otherPieceIn = (sheet: Locator) =>
   sheet.locator('button:has(img):not([aria-pressed=true]):not([disabled])').first();
 
 export async function getDressed(page: Page, style: StyleName = 'casual') {
-  await styleTab(page, style).click();
+  await chooseStyle(page, style);
   await wearThis(page).click();
 }
 

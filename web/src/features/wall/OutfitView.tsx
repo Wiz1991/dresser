@@ -2,8 +2,9 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { DAY } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
-import { StyleTabs } from '../../components/stage/StyleTabs.tsx';
-import { showTab } from '../../components/stage/style-tabs.ts';
+import { StageTabs } from '../../components/stage/StageTabs.tsx';
+import { StyleSelect } from '../../components/stage/StyleSelect.tsx';
+import { type Stage, showTab } from '../../components/stage/stage.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { describeGarment } from '../../lib/garment.ts';
@@ -87,27 +88,30 @@ function WallActions({ wall, isFit }: { wall: Wall; isFit: boolean }) {
   );
 }
 
+const getTitle = ({ tab, chosen }: Stage) => (tab === 'home' ? 'Home' : chosen.label);
+
 export function OutfitView({ wall, isFit }: { wall: Wall; isFit: boolean }) {
   const { state, view, close } = wall;
-  const { trip, tab, tabs, nowKey, outings } = view;
+  const { trip, stage } = view;
 
   return (
     <>
-      <h1 className="sr-only">{trip ? trip.place : tab.label}</h1>
+      <h1 className="sr-only">{trip ? trip.place : getTitle(stage)}</h1>
       <div className="flex min-h-0 flex-1 animate-fade flex-col">
         <Clothes wall={wall} isFit={isFit} />
       </div>
       {!trip && state.items.length > 0 && (
-        <StyleTabs
-          size="big"
-          tabs={tabs}
-          chosenKey={tab.key}
-          currentKey={nowKey}
-          onChoose={picked => {
-            close();
-            showTab(state, picked, outings.current);
-          }}
-        />
+        <div className="flex shrink-0 flex-col-reverse justify-between gap-2 sm:flex-row">
+          <StageTabs
+            size="big"
+            stage={stage}
+            onChoose={tab => {
+              close();
+              showTab(stage, tab);
+            }}
+          />
+          {stage.tab === 'out' && <StyleSelect isBig stage={stage} onChoose={close} />}
+        </div>
       )}
       <WallActions wall={wall} isFit={isFit} />
     </>
