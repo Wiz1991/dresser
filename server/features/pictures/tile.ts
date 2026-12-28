@@ -1,11 +1,11 @@
 // A garment without its background, on the same canvas as every other tile.
 import sharp from 'sharp';
-import { plainCut } from '../plain-ground.ts';
+import { plainCut } from './plain-ground.ts';
 
 /** The proper cut-out first, the simple one when that is not sure. */
 export async function tile(picture: Buffer): Promise<Buffer> {
   try {
-    const { cutout } = await import('../../capture/cutout.ts');
+    const { cutout } = await import('../capture/cutout.ts');
     const { image, confident } = await cutout(picture);
     if (confident) {
       return await sharp(image)

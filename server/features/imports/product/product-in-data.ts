@@ -1,5 +1,6 @@
 // The product that the schema.org data of a page describes: in the colour of this address, with the sizes and the stock of that colour.
-import { fibresIn, isSize, tidySize } from '../../wardrobe/garment-words.ts';
+import { fibresIn } from '../../wardrobe/fabric-words.ts';
+import { isSize, tidySize } from '../../wardrobe/size-words.ts';
 import { isA, listOf, type PageNode, picturesIn, priceOf, stockOf, textOf } from './page-values.ts';
 import type { Product, Size } from './product-types.ts';
 

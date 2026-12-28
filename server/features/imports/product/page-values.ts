@@ -1,6 +1,6 @@
 // Reading single values out of the data that shops put into their pages. A field may hold a text, a number, a list or an object with a name.
 import { load } from 'cheerio';
-import { amount } from '../../wardrobe/garment-words.ts';
+import { amount } from '../../wardrobe/price-words.ts';
 
 /** An object in the data of a page. A shop may have written anything there. */
 export type PageNode = Record<string, any>;

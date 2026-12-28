@@ -1,5 +1,5 @@
 // Adding, checking and removing photos.
-import { checkFile } from '../../../lib/photo/index.ts';
+import { checkFile } from '../../../lib/photo/files.ts';
 import { deletePictures, saveGarment } from './browser-store.ts';
 import { describeUnreadable } from './describe-problem.ts';
 import {

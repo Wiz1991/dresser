@@ -11,8 +11,11 @@ import { type Body, type GarmentFit, type Slot, type State } from '../../../../d
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { drawFigure, formatLength } from '../../lib/figure/index.ts';
-import { describeDifference, findReference, type Judged } from '../../lib/fitcheck/index.ts';
+import { drawFigure } from '../../lib/figure/draw-figure.ts';
+import { formatLength } from '../../lib/figure/units.ts';
+import { type Judged } from '../../lib/fitcheck/judge.ts';
+import { findReference } from '../../lib/fitcheck/reference.ts';
+import { describeDifference } from '../../lib/fitcheck/wording.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useUnit } from './use-unit.ts';
 

@@ -1,6 +1,7 @@
 // The rules of the step Fit: what was typed over what is saved, what cannot be right, and what is sent.
 import type { Body, Settings } from '../../../../domain/types.ts';
-import type { BodyKey, Unit } from '../../lib/figure/index.ts';
+import { type BodyKey } from '../../lib/figure/body-guide.ts';
+import { type Unit } from '../../lib/figure/units.ts';
 import { BODY_RANGES } from '../body/body-measures.ts';
 
 /** What was typed and not saved yet. Null: emptied. Lengths are in centimetres. */

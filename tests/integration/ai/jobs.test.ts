@@ -1,8 +1,9 @@
 // Which model a job goes to, and how it is asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ask, talk } from '../../../server/ai/language.ts';
+import { ask } from '../../../server/ai/ask.ts';
 import type { Job } from '../../../server/ai/models.ts';
+import { talk } from '../../../server/ai/talk.ts';
 import type { Service } from '../../fakes/ai.ts';
 import { type AgentService, answers, startAgentService } from '../../fixtures/agents.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

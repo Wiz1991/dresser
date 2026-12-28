@@ -1,6 +1,6 @@
 // The question for the model that searches the web for a garment somebody owns.
 import type { Settings } from '../../../../domain/types.ts';
-import { quoted } from '../../../ai/language.ts';
+import { quoted } from '../../../ai/attachments.ts';
 import { type Code, codeOf } from '../product-code.ts';
 import type { LabelClues } from './product-finder.agent.ts';
 

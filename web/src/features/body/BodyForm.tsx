@@ -5,7 +5,7 @@ import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { Field } from '../../components/ui/field.tsx';
-import { BODY_PARTS, type BodyKey, drawBodyGuide } from '../../lib/figure/index.ts';
+import { BODY_PARTS, type BodyKey, drawBodyGuide } from '../../lib/figure/body-guide.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
 import { useUnit } from '../fit/use-unit.ts';

@@ -1,4 +1,4 @@
-import type { QueuedGarment } from '../photo-queue/index.ts';
+import { type QueuedGarment } from '../photo-queue/queue-types.ts';
 
 /** "1 photo", "3 photos" */
 export function PhotoCount({ garment }: { garment?: QueuedGarment }) {

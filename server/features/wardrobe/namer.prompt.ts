@@ -1,9 +1,9 @@
 // The question about names from shops: the same in the language of the person.
 
-import { info } from '../../../../domain/clothes/kinds.ts';
-import { oneLine } from '../../../../domain/text.ts';
-import type { Item } from '../../../../domain/types.ts';
-import { quoted } from '../../../ai/language.ts';
+import { info } from '../../../domain/clothes/kinds.ts';
+import { oneLine } from '../../../domain/text.ts';
+import type { Item } from '../../../domain/types.ts';
+import { quoted } from '../../ai/attachments.ts';
 import type { ToWord } from './namer.agent.ts';
 
 export const namerPrompt = (

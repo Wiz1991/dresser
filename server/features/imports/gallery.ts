@@ -2,14 +2,13 @@
 // First every picture of the product is found (gallery-addresses.ts), then image maths looks for one garment on plain ground (gallery-look.ts). Only when that finds none for certain is a model asked, if there is one.
 import sharp from 'sharp';
 import { z } from 'zod';
+import { lab } from '../../../domain/clothes/lab.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { ask, hasAI, quoted } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import { hasAI } from '../../ai/language.ts';
 import type { Dresser } from '../../context.ts';
-import { lab } from '../capture/colour-space.ts';
 import { type Lab, type Look, look, medianColour } from './analyse-picture.ts';
-
-export { look } from './analyse-picture.ts';
-export { inColour, siblings } from './gallery-addresses.ts';
 
 export interface About {
   name?: string;

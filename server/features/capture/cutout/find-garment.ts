@@ -1,6 +1,7 @@
 // Where the garment is in a photo: one look with the model, two more when something is odd, then one garment kept. Without the model a plain flood fill does it.
 import sharp from 'sharp';
-import { type Lab, palette, toLab } from '../colour.ts';
+import { type Lab } from '../../../../domain/clothes/lab.ts';
+import { palette, toLab } from '../colour-space.ts';
 import { type Flooded, flood } from './flood.ts';
 import { fillPinholes, keepOneGarment } from './garment-pieces.ts';
 import { type Look, nearestDistance, settle } from './merge-masks.ts';

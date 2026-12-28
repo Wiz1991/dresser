@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Fibre, Item, ItemPhotos } from '../../../domain/types.ts';
-import type { LabelAnswer } from '../../../server/features/capture/care-label/care-label.schema.ts';
+import type { LabelAnswer } from '../../../server/features/capture/care-label.schema.ts';
 import { stopCutout } from '../../../server/features/capture/cutout.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

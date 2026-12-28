@@ -1,11 +1,12 @@
 // The colours of skin, hair and eyes in a photo. A model may find the places; the colours are measured in the picture itself.
 import sharp from 'sharp';
 import { z } from 'zod';
+import { LIGHT } from '../../../domain/clothes/lab.ts';
 import { Fail } from '../../../domain/fail.ts';
 import type { Look } from '../../../domain/types.ts';
-import { ask } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
 import type { Dresser } from '../../context.ts';
-import { LIGHT, toByte } from '../capture/colour-space.ts';
+import { toByte } from '../capture/colour-space.ts';
 
 /** Shares of width and height. */
 export type Spot = [x: number, y: number];

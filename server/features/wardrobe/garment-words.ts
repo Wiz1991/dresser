@@ -7,13 +7,6 @@ import { colourIn, hexOf } from './colour-words.ts';
 import { patternOf, textureOf } from './fabric-words.ts';
 import { typeOf } from './kind-words.ts';
 
-export { careIn } from './care-words.ts';
-export { colourIn, hexOf } from './colour-words.ts';
-export { fibresIn } from './fabric-words.ts';
-export { notClothes, typeOf, unkept } from './kind-words.ts';
-export { amount, moneyIn } from './price-words.ts';
-export { isSize, sizeIn, tidySize } from './size-words.ts';
-
 const FOR_RAIN = /waterproof|water-?repellent|gore-?tex|wasserdicht|imperméable/i;
 const FOR_SPORT =
   /\b(?:running|training|gym|workout|sports?|yoga|cycling|football|tennis|dri-?fit|aeroready)\b/i;

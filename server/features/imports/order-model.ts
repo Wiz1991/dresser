@@ -3,10 +3,14 @@
 import { load } from 'cheerio';
 import { z } from 'zod';
 import { Fail } from '../../../domain/fail.ts';
-import { ask, hasAI, quoted } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import { hasAI } from '../../ai/language.ts';
 import type { Dresser } from '../../context.ts';
 import { apart } from '../../jobs/child-process.ts';
-import { moneyIn, notClothes, tidySize } from '../wardrobe/garment-words.ts';
+import { notClothes } from '../wardrobe/kind-words.ts';
+import { moneyIn } from '../wardrobe/price-words.ts';
+import { tidySize } from '../wardrobe/size-words.ts';
 import { type OrderShop, squash, tidy } from './clean-lines.ts';
 import { dateIn } from './order-number.ts';
 import type { Line, Message, Order, OrderKind } from './order-types.ts';

@@ -5,7 +5,9 @@ import { DAY } from '../../../../domain/time.ts';
 import type { Dresser } from '../../../context.ts';
 import { apart } from '../../../jobs/child-process.ts';
 import { isAway } from '../../../storage/storage.ts';
-import { type Line, type Message, type Order, orderId, understand } from '../orders.ts';
+import { understand } from '../order-model.ts';
+import { orderId } from '../order-number.ts';
+import { type Line, type Message, type Order } from '../order-types.ts';
 import { receiptLines } from './receipt-lines.ts';
 
 const LONGEST_HTML = 3e6;

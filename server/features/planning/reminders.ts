@@ -24,8 +24,6 @@ import {
   wetLoads,
 } from './wash-reminders.ts';
 
-export { called } from './reminder-words.ts';
-
 /** Everything that is true right now. Pure, so it can be asked about any moment. */
 function reminders(
   state: State,

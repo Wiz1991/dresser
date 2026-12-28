@@ -1,4 +1,4 @@
-import type { RefSlot } from '../../lib/fitcheck/index.ts';
+import { type RefSlot } from '../../lib/fitcheck/reference.ts';
 import { useApp } from '../../lib/store.tsx';
 
 /** Says for one part of the body which piece fits best, or, without an id, that none does. */

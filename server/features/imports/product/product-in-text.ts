@@ -3,7 +3,9 @@
 import { Fail } from '../../../../domain/fail.ts';
 import { hasAI } from '../../../ai/language.ts';
 import type { Dresser } from '../../../context.ts';
-import { colourIn, moneyIn, typeOf, unkept } from '../../wardrobe/garment-words.ts';
+import { colourIn } from '../../wardrobe/colour-words.ts';
+import { typeOf, unkept } from '../../wardrobe/kind-words.ts';
+import { moneyIn } from '../../wardrobe/price-words.ts';
 import { askAboutText } from './ask-product.ts';
 import { tidyColour, tidyName } from './names.ts';
 import { careInText, fibresInText } from './page-text.ts';

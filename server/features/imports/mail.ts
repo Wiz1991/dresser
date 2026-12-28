@@ -12,10 +12,8 @@ import { hasGmail } from './gmail.ts';
 import { orderIn, parseMail, picturesInside } from './intake/mail-message.ts';
 import { addLines, lineKey } from './intake/order-drafts.ts';
 import type { MailLogin } from './mailbox.ts';
-import type { Order } from './orders.ts';
+import { type Order } from './order-types.ts';
 import { sentBack, whatWentBack } from './returns.ts';
-
-export { hostFor, type MailLogin, testMail } from './mailbox.ts';
 
 const HOUR = 36e5;
 const DAY = 24 * HOUR;

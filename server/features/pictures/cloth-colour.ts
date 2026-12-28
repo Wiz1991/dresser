@@ -1,8 +1,8 @@
 // Picture models keep the print and lose the colour. This brings each cloth of a made picture back to the colour measured on the real one.
 
 import sharp from 'sharp';
-import { clothDist, type Lab, palette, toLab } from '../capture/colour.ts';
-import { clothDeltaE, rgb } from '../capture/colour-space.ts';
+import { type Lab } from '../../../domain/clothes/lab.ts';
+import { clothDeltaE, clothDist, palette, rgb, toLab } from '../capture/colour-space.ts';
 import { rgbaOf } from '../capture/pixels.ts';
 
 /** Further apart than this is another garment, not another light. */

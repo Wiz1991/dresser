@@ -7,7 +7,7 @@ import type { Dresser } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
 import { apart } from '../../jobs/child-process.ts';
 import { machine, manualFile, manualNew, patchMachine, type Which } from './machine.ts';
-import { findManuals } from './manual-finder/manual-finder.agent.ts';
+import { findManuals } from './manual-finder.agent.ts';
 import { readManual } from './manual-reader/manual-reader.agent.ts';
 import { same } from './manual-reader/merge-readings.ts';
 

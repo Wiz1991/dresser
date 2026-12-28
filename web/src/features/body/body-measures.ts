@@ -1,6 +1,7 @@
 // The rules of the form with the measurements of the person.
 import type { Body } from '../../../../domain/types.ts';
-import { BODY_PARTS, type BodyKey, type Unit } from '../../lib/figure/index.ts';
+import { BODY_PARTS, type BodyKey } from '../../lib/figure/body-guide.ts';
+import { type Unit } from '../../lib/figure/units.ts';
 
 /** What was typed and not saved yet. Nothing: that measurement was emptied. */
 export type BodyChanges = Partial<Record<BodyKey, number | null>>;

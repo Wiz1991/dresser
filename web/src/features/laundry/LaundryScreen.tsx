@@ -1,8 +1,9 @@
 // What to wash and by when, what is in the machine and what is worn. The first load is open: beside the list, or in it on a phone.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { after } from '../../../../domain/clothes/cloth.ts';
 import { isWorn, where } from '../../../../domain/laundry/availability.ts';
+import { upcoming } from '../../../../domain/planning/timeline.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
@@ -18,13 +19,56 @@ import { pictureOf } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { date, statusText } from '../../lib/words.ts';
+import { useLiveState, useNow } from '../planning/use-live-state.ts';
 import { PickSheet } from '../wardrobe/PickSheet.tsx';
 import { LoadDetails } from './LoadDetails.tsx';
 import { LoadList } from './LoadList.tsx';
-import type { LaundryEntry } from './laundry-entries.ts';
+import { type LaundryEntry, listEntries } from './laundry-entries.ts';
+import { findDeadlines, listRuns, listWornPile, type Run, sortIntoLoads } from './loads.ts';
 import { MachineScreen } from './MachineScreen.tsx';
 import { RunDetails } from './RunDetails.tsx';
-import { type Laundry, useLaundry } from './use-laundry.ts';
+import { findRunEnd } from './run-text.ts';
+
+const PLAN_DAYS = 10;
+
+const usesMachine = (run: Run) => !['clean', 'hand', 'wipe'].includes(run.w.k);
+
+/** Everything the page shows, with a clock that keeps going. */
+function useLaundry() {
+  const clock = useNow();
+  const live = useLiveState(clock);
+  // whichever is later: the clock here ticks every few seconds, the state is as new as the last change
+  const now = Math.max(clock, live.now);
+  const state = useMemo(() => ({ ...live, now }), [live, now]);
+  const { due, neededAt } = useMemo(() => {
+    const coming = upcoming(state, PLAN_DAYS);
+    const promised = coming.flatMap(planned =>
+      planned.reserve.map(id => [id, planned.plan.at] as const),
+    );
+    return {
+      due: findDeadlines(state, coming),
+      // promised to a plan while this is their last clean wear: washing them now could make them late.
+      // Reversed, so that the first plan that needs a piece counts
+      neededAt: new Map(promised.reverse()),
+    };
+  }, [state]);
+  const loads = useMemo(() => sortIntoLoads(state, due), [state, due]);
+  const runs = useMemo(() => listRuns(state, now), [state, now]);
+  const worn = useMemo(() => listWornPile(state), [state]);
+  const ends = runs
+    .filter(run => run.k === 'washing' && usesMachine(run))
+    .map(run => findRunEnd(run, state));
+  return {
+    state,
+    loads,
+    worn,
+    /** When a piece is needed for a plan, by its id. */
+    neededAt,
+    entries: listEntries(runs, loads),
+    machineFreeAt: ends.length ? Math.max(...ends) : undefined,
+  };
+}
+type Laundry = ReturnType<typeof useLaundry>;
 
 const countOf = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;

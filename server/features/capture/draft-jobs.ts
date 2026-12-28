@@ -9,7 +9,7 @@ import { Retry } from '../../jobs/jobs.ts';
 import { isAway } from '../../storage/storage.ts';
 import { canSearchBy, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
 import { wordDraft } from '../wardrobe/wording.ts';
-import { isEmpty, type LabelRead } from './care-label/check-label.ts';
+import { isEmpty, type LabelRead } from './check-label.ts';
 import { cutGarment } from './cut-garment.ts';
 import { addLabel, hasPages, labelPages, readLabelPhotos } from './draft-label.ts';
 import { NOT_FOUND, searchProduct } from './draft-product.ts';

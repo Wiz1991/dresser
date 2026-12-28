@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
-import { prepareUpload } from '../../lib/photo/index.ts';
+import { prepareUpload } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
 import { getMachineUrl, type Which } from './machine-text.ts';

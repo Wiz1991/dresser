@@ -1,4 +1,5 @@
-import type { Look, ShotKind } from '../../../lib/photo/index.ts';
+import { type Look } from '../../../lib/photo/check.ts';
+import { type ShotKind } from '../../../lib/photo/shot.ts';
 
 export type { ShotKind };
 

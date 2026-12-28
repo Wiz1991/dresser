@@ -10,11 +10,83 @@ import { disablePush } from '../../../lib/push.ts';
 import { forget } from '../../../lib/pwa.tsx';
 import { leaving } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { PasswordField, PasswordRow, PersonPasswordSheet } from './PasswordSheets.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
 import { useFetched } from './use-fetched.ts';
+
+interface PasswordFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** Chosen now, and not one that is there already. */
+  isNew?: boolean;
+}
+
+const PasswordField = ({ label, value, onChange, isNew }: PasswordFieldProps) => (
+  <Field label={label} hint={isNew && 'At least 8 characters'}>
+    <Input
+      className="h-11"
+      type="password"
+      value={value}
+      onChange={event => onChange(event.target.value)}
+      autoComplete={isNew ? 'new-password' : 'current-password'}
+      minLength={isNew ? 8 : undefined}
+      required
+    />
+  </Field>
+);
+
+function PasswordRow() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <SettingRow title="Password">
+        <SettingButton label="Change password" onClick={() => setIsOpen(true)}>
+          Change
+        </SettingButton>
+      </SettingRow>
+      {isOpen && <OwnPasswordSheet close={() => setIsOpen(false)} />}
+    </>
+  );
+}
+
+function OwnPasswordSheet({ close }: { close: () => void }) {
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const { say } = useApp();
+  const save = async () => {
+    await api('POST', '/api/password', { current, password });
+    say('Password changed');
+    return true;
+  };
+  return (
+    <Sheet title="Change password" close={close} onDo={save}>
+      <PasswordField label="Current password" value={current} onChange={setCurrent} />
+      <PasswordField label="New password" value={password} onChange={setPassword} isNew />
+    </Sheet>
+  );
+}
+
+interface PersonPasswordSheetProps {
+  person: { id: string; name: string };
+  close: () => void;
+}
+
+function PersonPasswordSheet({ person, close }: PersonPasswordSheetProps) {
+  const [password, setPassword] = useState('');
+  const { say } = useApp();
+  const save = async () => {
+    await api('POST', `/api/people/${person.id}/password`, { password });
+    say('Password changed');
+    return true;
+  };
+  return (
+    <Sheet title={`New password for ${person.name}`} close={close} onDo={save}>
+      <PasswordField label="New password" value={password} onChange={setPassword} isNew />
+    </Sheet>
+  );
+}
 
 // Who else has a wardrobe on this server. Only where people are made in the app: with Google the list is in the settings of the server.
 

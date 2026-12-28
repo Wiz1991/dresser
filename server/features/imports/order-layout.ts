@@ -1,6 +1,7 @@
 // Products as an order email lays them out: a picture with its text, or one table row each.
 import { type Cheerio, type CheerioAPI, load } from 'cheerio';
-import { moneyIn, typeOf } from '../wardrobe/garment-words.ts';
+import { typeOf } from '../wardrobe/kind-words.ts';
+import { moneyIn } from '../wardrobe/price-words.ts';
 import { readLines } from './order-line.ts';
 import { isEnough } from './order-text.ts';
 import type { Line } from './order-types.ts';

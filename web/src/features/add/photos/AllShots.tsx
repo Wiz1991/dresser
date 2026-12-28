@@ -5,18 +5,15 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { cn } from '../../../lib/cn.ts';
 import {
-  addMore,
-  addShot,
-  allowShot,
   findFreeSlot,
   listSlots,
   numberOf,
   type QueuedGarment,
   type QueuedPhoto,
-  removeShot,
   SHOTS,
   type ShotKind,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/queue-types.ts';
+import { addMore, addShot, allowShot, removeShot } from '../photo-queue/take-photos.ts';
 import { PhotoVerdict } from './PhotoVerdict.tsx';
 import { ShotOutline } from './ShotOutline.tsx';
 import { describePhoto, nameShot, SHOT_WORDS } from './shot-words.ts';

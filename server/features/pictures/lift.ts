@@ -3,12 +3,14 @@
 
 import sharp from 'sharp';
 import type { z } from 'zod';
+import { type Lab, lab } from '../../../domain/clothes/lab.ts';
 import { kindOf } from '../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
-import { ask, hasAI } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { hasAI } from '../../ai/language.ts';
 import { type Book, hasPictures, make, productModel } from '../../ai/picture-models.ts';
 import type { Dresser } from '../../context.ts';
-import { clothDeltaE, type Lab, lab, rgb } from '../capture/colour-space.ts';
+import { clothDeltaE, rgb } from '../capture/colour-space.ts';
 import { rgbaOf } from '../capture/pixels.ts';
 import type { Check, Verdict } from './check.ts';
 import { ground } from './ground.ts';
@@ -19,10 +21,10 @@ import {
   liftPrompt,
   PartsAnswer,
   partsPrompt,
-} from './lift/lift.prompt.ts';
-import { tile } from './lift/tile.ts';
+} from './lift.prompt.ts';
 import { plainText } from './plain-text.ts';
 import { withSoftShadow } from './soft-shadow.ts';
+import { tile } from './tile.ts';
 
 // The colour of the cloth in a finished picture, and moving it to the colour in the shop.
 

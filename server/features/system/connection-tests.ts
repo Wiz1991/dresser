@@ -6,7 +6,7 @@ import type { Integration } from '../../../domain/types.ts';
 import type { Dresser } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
 import { gmailAddress, hasGmail } from '../imports/gmail.ts';
-import { type MailLogin, testMail } from '../imports/mail.ts';
+import { type MailLogin, testMail } from '../imports/mailbox.ts';
 import { pushTest } from '../notifications/delivery.ts';
 import { temperatureAt } from '../planning/open-meteo.ts';
 import { connected, googleEvents } from '../session/google.ts';

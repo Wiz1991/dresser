@@ -1,8 +1,9 @@
 // Does each garment still have its own colour in the try-on? Lightness counts little: the light of the room falls on it there.
 
 import { slot } from '../../../domain/clothes/kinds.ts';
+import { type Lab } from '../../../domain/clothes/lab.ts';
 import type { Item } from '../../../domain/types.ts';
-import { type Lab, palette, toLab } from '../capture/colour.ts';
+import { palette, toLab } from '../capture/colour-space.ts';
 import type { Check } from './check.ts';
 import { maskOf } from './plain-ground.ts';
 import { smallPicture } from './try-on/small-picture.ts';

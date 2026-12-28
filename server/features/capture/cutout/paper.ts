@@ -1,5 +1,6 @@
 // A white sheet of paper or a grey card lying beside the garment. It shows the colour of the light.
-import { type Lab, palette } from '../colour.ts';
+import { type Lab } from '../../../../domain/clothes/lab.ts';
+import { palette } from '../colour-space.ts';
 import { type Blob, blobs, fillOf } from './shapes.ts';
 
 /** Flat and even: a sheet of paper or a grey card, not a white shoe. */

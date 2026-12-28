@@ -1,6 +1,6 @@
 // A plain ground to show a garment on, chosen so that the garment stands out.
 import sharp from 'sharp';
-import { hexLab } from '../capture/colour-space.ts';
+import { hexLab } from '../../../domain/clothes/lab.ts';
 
 const PALE_GROUND = '#f3f3f1';
 const DARKER_GROUND = '#d4d4d1';

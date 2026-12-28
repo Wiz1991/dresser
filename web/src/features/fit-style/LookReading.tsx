@@ -3,7 +3,7 @@ import { shapeOf } from '../../../../domain/stylist/shape.ts';
 import { type Look, type State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
-import type { Kind } from '../../lib/pose/index.ts';
+import { type Kind } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
 import { able as canDo } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';

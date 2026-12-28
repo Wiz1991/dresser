@@ -3,16 +3,9 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { go } from '../../../lib/route.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
-import {
-  addMany,
-  addMore,
-  addShot,
-  findOpenGarment,
-  MOST_AT_ONCE,
-  MOST_OF_A_KIND,
-  SHOTS,
-  type ShotKind,
-} from '../photo-queue/index.ts';
+import { findOpenGarment } from '../photo-queue/garment-list.ts';
+import { MOST_AT_ONCE, MOST_OF_A_KIND, SHOTS, type ShotKind } from '../photo-queue/queue-types.ts';
+import { addMany, addMore, addShot } from '../photo-queue/take-photos.ts';
 
 interface ArrivalSheetProps {
   files: File[];

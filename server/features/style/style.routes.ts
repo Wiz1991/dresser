@@ -6,7 +6,7 @@ import { needAI } from '../../ai/language.ts';
 import type { Module } from '../../context.ts';
 import { limited } from '../../http/route-options.ts';
 import { notify, unnotify } from '../notifications/notifications.ts';
-import { advise } from './advice/advise.ts';
+import { advise } from './advise.ts';
 import {
   boardJobs,
   followBoard,
@@ -15,11 +15,7 @@ import {
   unfollowBoard,
 } from './board/follow-board.ts';
 import { coloursAt, findSpots, type Spots } from './colours-in-photo.ts';
-import {
-  forgetLikedLooks,
-  MOST_PICTURES,
-  readLikedLooks,
-} from './liked-looks/liked-looks.agent.ts';
+import { forgetLikedLooks, MOST_PICTURES, readLikedLooks } from './liked-looks.agent.ts';
 import { readPhotos } from './read-photos.ts';
 
 const BUSY = 'style:running';

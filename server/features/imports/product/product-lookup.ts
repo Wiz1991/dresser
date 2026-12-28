@@ -1,13 +1,19 @@
 // Asking Channel3, a product search service, about a page that the shop does not let this server read. It gets the address of the product and nothing else. Only with a key on the server.
 import { z } from 'zod';
 import type { Dresser } from '../../../context.ts';
-import { colourIn, hexOf, tidySize } from '../../wardrobe/garment-words.ts';
-import { month } from './month.ts';
+import { colourIn, hexOf } from '../../wardrobe/colour-words.ts';
+import { tidySize } from '../../wardrobe/size-words.ts';
 import { tidyColour, tidyName } from './names.ts';
 import { fibresInText } from './page-text.ts';
 import { codeIn } from './product-address.ts';
 import type { Product, Size } from './product-types.ts';
 import { shopOf } from './shops.ts';
+
+/** When this calendar month began, or one `add` months away. */
+const month = (add = 0) => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() + add, 1).getTime();
+};
 
 /** It may have to open the page of the shop first. */
 const TIMEOUT = 45_000;

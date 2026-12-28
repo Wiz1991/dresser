@@ -2,8 +2,8 @@
 
 import { convertLab65ToRgb, convertRgbToLrgb } from 'culori/fn';
 import sharp, { type Create } from 'sharp';
-import { palette, toLab } from '../colour.ts';
-import { type Lab, LIGHT, named, toByte } from '../colour-space.ts';
+import { type Lab, LIGHT } from '../../../../domain/clothes/lab.ts';
+import { named, palette, toByte, toLab } from '../colour-space.ts';
 import { evenOut, findLight, type Light } from '../lighting.ts';
 import { sharpenOutline } from './edges.ts';
 import type { Finding, FoundGarment, Photo } from './find-garment.ts';

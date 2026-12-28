@@ -7,8 +7,8 @@ import Database from 'better-sqlite3';
 import { DAY, dayKey } from '../../../../domain/time.ts';
 import type { Dresser } from '../../../context.ts';
 import { as, OWNER } from '../../../current-user.ts';
+import { isCopy } from '../../../storage/find-misplaced.ts';
 import type { MediaRow } from '../../../storage/media.ts';
-import { isCopy } from '../../../storage/move-to-bucket.ts';
 import { room, temp } from '../../../storage/temp-folder.ts';
 import { MB, noSpace } from './common.ts';
 

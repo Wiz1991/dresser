@@ -8,7 +8,7 @@ import { me } from '../current-user.ts';
 import { media } from '../database/schema/index.ts';
 import { id } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
-import type { Moving } from './move-to-bucket.ts';
+import { type Moving } from './move-to-bucket.ts';
 import { type PreparedPicture, preparePicture } from './prepare-picture.ts';
 import type { Served } from './serve.ts';
 import { home, isAway } from './storage.ts';

@@ -6,20 +6,22 @@ import { Icon } from '../../../components/ui/Icon.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
 import { useApp } from '../../../lib/store.tsx';
 import { able as canDo } from '../../../lib/words.ts';
-import type { QueuedGarment } from '../photo-queue/index.ts';
+import {
+  findFreeSlot,
+  kindOf,
+  listSlots,
+  type QueuedGarment,
+  type ShotKind,
+  type ShotSlot,
+} from '../photo-queue/queue-types.ts';
 import {
   addMore,
   addShot,
   allowShot,
-  findFreeSlot,
   finishGarment,
-  kindOf,
-  listSlots,
   markNoLabel,
   removeShot,
-  type ShotKind,
-  type ShotSlot,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/take-photos.ts';
 import { PhotoCount } from './PhotoCount.tsx';
 import { PhotoVerdict } from './PhotoVerdict.tsx';
 import { ShotOutline } from './ShotOutline.tsx';

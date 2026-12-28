@@ -1,6 +1,8 @@
 // What is still on its way: pictures being sent, garments being read, and pictures that need a decision first.
 import type { Draft } from '../../../../domain/types.ts';
-import { allowShot, listSlots, type QueuedGarment, useQueue } from './photo-queue/index.ts';
+import { useQueue } from './photo-queue/garment-list.ts';
+import { listSlots, type QueuedGarment } from './photo-queue/queue-types.ts';
+import { allowShot } from './photo-queue/take-photos.ts';
 import { needsDecision } from './photos/shot-words.ts';
 
 export const findProblemShot = (garment: QueuedGarment) =>

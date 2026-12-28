@@ -7,7 +7,7 @@ import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { FIT_SLOTS, type RefSlot } from '../../lib/fitcheck/index.ts';
+import { FIT_SLOTS, type RefSlot } from '../../lib/fitcheck/reference.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useSaveBestFit } from './use-save-best-fit.ts';
 

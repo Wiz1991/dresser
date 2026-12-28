@@ -1,7 +1,8 @@
 // Does a piece from a shop look as if it belongs to this wardrobe? A model with eyes decides, from two sheets of pictures.
 
 import { Fail } from '../../../../domain/fail.ts';
-import { ask, quoted } from '../../../ai/language.ts';
+import { ask } from '../../../ai/ask.ts';
+import { quoted } from '../../../ai/attachments.ts';
 import type { Dresser } from '../../../context.ts';
 import { contactSheet } from './contact-sheet.ts';
 import { COMPARE_PICTURES } from './finds.prompt.ts';

@@ -7,7 +7,7 @@ import { sample } from '../../../domain/sample.ts';
 import type { GarmentType, Item } from '../../../domain/types.ts';
 import { items } from '../../../server/database/schema/index.ts';
 import { identify } from '../../../server/features/capture/identify.ts';
-import { notClothes, typeOf, unkept } from '../../../server/features/wardrobe/garment-words.ts';
+import { notClothes, typeOf, unkept } from '../../../server/features/wardrobe/kind-words.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

@@ -1,14 +1,14 @@
 // The four photos of a garment: what they are called, how to take them, and what a check says in a few words.
 import type { CheckResult } from '../../../../../domain/types.ts';
 import { dropFullStop } from '../../../lib/drop-full-stop.ts';
-import { findAdvice } from '../../../lib/photo/index.ts';
+import { findAdvice } from '../../../lib/photo/check.ts';
 import {
   kindOf,
   numberOf,
   type QueuedPhoto,
   type ShotKind,
   type ShotSlot,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/queue-types.ts';
 
 export const SHOT_WORDS: Record<ShotKind, { name: string; tip: string }> = {
   front: { name: 'Front', tip: 'Flat on a plain sheet, in daylight' },

@@ -2,7 +2,7 @@
 
 import type { Changed, Draft, State } from '../../../../../domain/types.ts';
 import { ApiFail, api } from '../../../lib/api.ts';
-import { BadPicture, prepareUpload } from '../../../lib/photo/index.ts';
+import { BadPicture, prepareUpload } from '../../../lib/photo/files.ts';
 import { uploadMedia } from '../../../lib/upload-media.ts';
 import { deleteOriginal } from './browser-store.ts';
 import { describeUnreadable } from './describe-problem.ts';

@@ -1,16 +1,24 @@
 // Pictures of looks somebody likes, turned into words and likes for their profile. The pictures are read once and not kept.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import { Fail } from '../../../../domain/fail.ts';
-import { profileInWords } from '../../../../domain/stylist/profile.ts';
-import { ruleName } from '../../../../domain/stylist/rules.ts';
-import { TONES } from '../../../../domain/stylist/tones.ts';
-import type { Advice, StyleRule } from '../../../../domain/types.ts';
-import { ask, quoted } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { contactSheet } from '../../shop/finds/contact-sheet.ts';
-import { READ_LOOKS } from './liked-looks.prompt.ts';
+import { TYPES } from '../../../domain/clothes/kinds.ts';
+import { Fail } from '../../../domain/fail.ts';
+import { profileInWords } from '../../../domain/stylist/profile.ts';
+import { ruleName } from '../../../domain/stylist/rules.ts';
+import { TONES } from '../../../domain/stylist/tones.ts';
+import type { Advice, StyleRule } from '../../../domain/types.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import type { Dresser } from '../../context.ts';
+import { contactSheet } from '../shop/finds/contact-sheet.ts';
+
+const READ_LOOKS = `You are a personal stylist. A client shows you numbered pictures of looks they like. Say what these have in common, and how this client can wear that.
+Look only at the clothes. Say nothing about the people in the pictures: not who they are, and nothing about their bodies or faces.
+words is at most 45 words, to the client: what repeats in cut, cloth, colour, layers and how smart it is.
+onYou is up to four phrases of at most ten words: how to get this look with the build and colouring of the client. Keep what they like and adapt it, never talk them out of it. Empty when nothing is known about them.
+loves is up to five kinds of clothes that clearly repeat in at least two pictures, or that stand out when there is only one. Set only the fields that repeat, the rest is null.
+When there are no clothes to see, words is empty.
+When earlier pictures are described, the answer covers those and the new ones together.`;
 
 const Love = z.object({
   type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]).nullable(),

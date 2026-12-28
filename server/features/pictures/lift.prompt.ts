@@ -1,10 +1,10 @@
 // What the models are asked: to draw a garment without the person who wears it, to list its parts, and to compare the drawing with the shop's pictures.
 import { z } from 'zod';
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import type { Item } from '../../../../domain/types.ts';
-import { garmentName } from '../garment-name.ts';
-import { ground } from '../ground.ts';
-import { plainText } from '../plain-text.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../domain/types.ts';
+import { garmentName } from './garment-name.ts';
+import { ground } from './ground.ts';
+import { plainText } from './plain-text.ts';
 
 export type LiftedItem = Partial<Item> & Pick<Item, 'type'>;
 

@@ -3,7 +3,8 @@
 import { cap } from '../../../../domain/clothes/names.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { decodeAddress } from '../../../http/decode-url.ts';
-import { describe, typeOf } from '../../wardrobe/garment-words.ts';
+import { describe } from '../../wardrobe/garment-words.ts';
+import { typeOf } from '../../wardrobe/kind-words.ts';
 import { codeIn, tidyUrl } from '../product/product-address.ts';
 import { shopOf } from '../product/shops.ts';
 import { guessesIn } from './drafts.ts';

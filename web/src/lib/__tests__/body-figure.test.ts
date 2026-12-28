@@ -1,13 +1,10 @@
 // The drawing of a person with clothes on, made from measurements.
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../../../domain/types.ts';
-import {
-  completeBody,
-  drawFigure,
-  formatDifference,
-  formatLength,
-  guessFit,
-} from '../figure/index.ts';
+import { completeBody } from '../figure/body.ts';
+import { drawFigure } from '../figure/draw-figure.ts';
+import { guessFit } from '../figure/typical-fit.ts';
+import { formatDifference, formatLength } from '../figure/units.ts';
 
 const BODY = { height: 180, chest: 98, waist: 82, hip: 99, shoulder: 45, arm: 64, inseam: 81 };
 

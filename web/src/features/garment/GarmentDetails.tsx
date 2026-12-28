@@ -12,7 +12,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Textarea } from '../../components/ui/input.tsx';
 import { family } from '../../lib/colour.ts';
-import { findReference } from '../../lib/fitcheck/index.ts';
+import { findReference } from '../../lib/fitcheck/reference.ts';
 import { linkToGarment } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { able as canDo, date } from '../../lib/words.ts';

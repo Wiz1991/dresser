@@ -1,6 +1,7 @@
 // What the day asks for: weather, calendar, and the reminders that follow from them.
 
 import { z } from 'zod';
+import type { Forecast, Settings } from '../../../domain/types.ts';
 import type { Dresser, Module } from '../../context.ts';
 import { Each } from '../../current-user.ts';
 import { ALSO_TABLETS, limited } from '../../http/route-options.ts';
@@ -9,12 +10,45 @@ import { pushTest } from '../notifications/delivery.ts';
 import { pushKeys, subscribe, unsubscribe } from '../notifications/phones.ts';
 import { connected, leaveGoogle } from '../session/google.ts';
 import { syncCalendar } from './calendar.ts';
-import { places } from './open-meteo.ts';
+import { fetchForecast, places, roundCoordinate } from './open-meteo.ts';
 import { needsRates, refreshRates } from './rates.ts';
 import { updateReminders } from './reminders.ts';
 import { adopt, fillTrips, needsFill } from './trip-temperature.ts';
 import { fillSky } from './trip-weather.ts';
-import { refreshWeather } from './weather.ts';
+
+const placeKey = ({ lat, lon }: NonNullable<Settings['place']>) =>
+  `${roundCoordinate(lat)},${roundCoordinate(lon)}`;
+
+/** Fetch the forecast for home. Keeps the last good one when the service is down, but never the weather of another town. */
+async function refreshWeather(dresser: Dresser) {
+  const { store } = dresser;
+  const place = store.settings().place;
+  const key = place ? placeKey(place) : '';
+  if (store.kv('forecast') && store.kv('forecast:for') !== key) {
+    store.change(() => {
+      store.setKv('forecast', null);
+      store.setKv('forecast:for', null);
+    });
+  }
+  if (!place) {
+    return mark(dresser, 'weather', 'off', 'Choose where you live in Settings.');
+  }
+  try {
+    const { tz: _, ...forecast } = await fetchForecast(place.lat, place.lon, place.name);
+    const placeNow = store.settings().place;
+    if (!placeNow || placeKey(placeNow) !== key) {
+      return; // moved while waiting, another refresh is on its way
+    }
+    store.change(() => {
+      store.setKv('forecast', forecast satisfies Forecast);
+      store.setKv('forecast:for', key);
+    });
+    mark(dresser, 'weather', 'on', place.name);
+  } catch (error) {
+    mark(dresser, 'weather', 'error', (error as Error).message);
+    throw error;
+  }
+}
 
 // What happens in the background: weather, rates, calendars and reminders, by the clock and after changes.
 

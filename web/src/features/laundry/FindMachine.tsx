@@ -10,7 +10,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { api } from '../../lib/api.ts';
-import { prepareUpload } from '../../lib/photo/index.ts';
+import { prepareUpload } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
 import { able } from '../../lib/words.ts';
 import { getMachineName, getMachineUrl, type Which } from './machine-text.ts';

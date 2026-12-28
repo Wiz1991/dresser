@@ -2,14 +2,11 @@
 // Pictures and links always come from the message itself, never from a model, and nothing a model returns counts unless its words stand in the text.
 import { type CheerioAPI, load } from 'cheerio';
 import type { Item } from '../../../domain/types.ts';
-import {
-  colourIn,
-  describe,
-  moneyIn,
-  sizeIn,
-  tidySize,
-  typeOf,
-} from '../wardrobe/garment-words.ts';
+import { colourIn } from '../wardrobe/colour-words.ts';
+import { describe } from '../wardrobe/garment-words.ts';
+import { typeOf } from '../wardrobe/kind-words.ts';
+import { moneyIn } from '../wardrobe/price-words.ts';
+import { sizeIn, tidySize } from '../wardrobe/size-words.ts';
 import { type OrderShop, squash, wearable } from './clean-lines.ts';
 import { fromLayout } from './order-layout.ts';
 import { messageText } from './order-model.ts';
@@ -126,13 +123,6 @@ function priceOf(offer: Node): Pick<Line, 'price' | 'currency'> {
     currency: currency ?? money?.currency,
   };
 }
-
-export { clean } from './clean-lines.ts';
-export { askReceipt, believe, forModel, type Said, understand } from './order-model.ts';
-export { dateIn, orderId } from './order-number.ts';
-export { fromText } from './order-text.ts';
-export type { Line, Message, Order, OrderKind } from './order-types.ts';
-export { kindOf } from './order-words.ts';
 
 /** Everything the rules can tell about one message. */
 export function readOrder(message: Message): Order {

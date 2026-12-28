@@ -1,16 +1,9 @@
 // The colour and pattern of a garment from its cut-out. The maths behind it is in colour-space.ts.
 import sharp from 'sharp';
+import { type Lab } from '../../../domain/clothes/lab.ts';
 import type { Pattern } from '../../../domain/types.ts';
 import { colourName } from './colour-names.ts';
-import {
-  clothDist,
-  deltaE,
-  type Lab,
-  labHex,
-  palette,
-  type Swatch,
-  toLab,
-} from './colour-space.ts';
+import { clothDist, deltaE, labHex, palette, type Swatch, toLab } from './colour-space.ts';
 
 // Whether a cloth is plain, striped, checked or printed, measured on small tiles of the picture.
 
@@ -220,16 +213,6 @@ function patternFrom(metrics: ReturnType<typeof summarise>): Pattern | undefined
   }
   return undefined;
 }
-
-export {
-  clothDist,
-  deltaE,
-  hexLab,
-  type Lab,
-  palette,
-  type Swatch,
-  toLab,
-} from './colour-space.ts';
 
 export interface GarmentColour {
   hex: string;

@@ -1,8 +1,11 @@
 // Asking a model for the facts of one product: about a page it finds by searching the web, or about page text that somebody pasted.
 import { z } from 'zod';
-import { ask, quoted } from '../../../ai/language.ts';
+import { ask } from '../../../ai/ask.ts';
+import { quoted } from '../../../ai/attachments.ts';
 import type { Dresser } from '../../../context.ts';
-import { careIn, isSize, moneyIn, tidySize } from '../../wardrobe/garment-words.ts';
+import { careIn } from '../../wardrobe/care-words.ts';
+import { moneyIn } from '../../wardrobe/price-words.ts';
+import { isSize, tidySize } from '../../wardrobe/size-words.ts';
 import { tidyColour, tidyName } from './names.ts';
 import { fibresInText } from './page-text.ts';
 import { codeIn, isWebAddress } from './product-address.ts';

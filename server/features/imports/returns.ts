@@ -4,7 +4,7 @@ import type { Dresser } from '../../context.ts';
 import { notify } from '../notifications/notifications.ts';
 import { changeDraft } from './intake/drafts.ts';
 import { lineKey, matching } from './intake/order-drafts.ts';
-import type { Line, Order } from './orders.ts';
+import { type Line, type Order } from './order-types.ts';
 
 const MOST_ORDERS_KEPT = 400;
 

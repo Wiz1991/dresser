@@ -15,7 +15,8 @@ import { cutShop, picturesOf } from '../../imports/product/garment-pictures.ts';
 import { codeIn, tidyUrl } from '../../imports/product/product-address.ts';
 import { type Product } from '../../imports/product/product-types.ts';
 import { shopOf } from '../../imports/product/shops.ts';
-import { describe, hexOf } from '../../wardrobe/garment-words.ts';
+import { hexOf } from '../../wardrobe/colour-words.ts';
+import { describe } from '../../wardrobe/garment-words.ts';
 import {
   copyPicture,
   dropPicture,

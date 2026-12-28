@@ -1,5 +1,7 @@
 // What people call a colour of cloth.
-import { deltaE, hexLab, type Lab } from './colour-space.ts';
+
+import { hexLab, type Lab } from '../../../domain/clothes/lab.ts';
+import { deltaE } from './colour-space.ts';
 
 // Words people use for clothes. Greys, whites and blacks are decided by rule below, the rest by the nearest of these.
 const NAMES: Record<string, string> = {

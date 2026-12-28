@@ -9,7 +9,7 @@ import { hasAI } from '../../ai/language.ts';
 import type { Dresser, Module } from '../../context.ts';
 import type { Store } from '../../database/store/store.ts';
 import { afterChanges } from '../../jobs/after-changes.ts';
-import { type ToWord, wordGarments } from './namer/namer.agent.ts';
+import { type ToWord, wordGarments } from './namer.agent.ts';
 
 const AT_ONCE = 30;
 

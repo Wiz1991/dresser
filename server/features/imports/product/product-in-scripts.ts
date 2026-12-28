@@ -1,6 +1,9 @@
 // The product in the data that a shop's own app reads, for pages without schema.org data or with little in it.
 import type { CheerioAPI } from 'cheerio';
-import { amount, careIn, isSize, tidySize, typeOf } from '../../wardrobe/garment-words.ts';
+import { careIn } from '../../wardrobe/care-words.ts';
+import { typeOf } from '../../wardrobe/kind-words.ts';
+import { amount } from '../../wardrobe/price-words.ts';
+import { isSize, tidySize } from '../../wardrobe/size-words.ts';
 import { colourOfAddress, coloursOf, picturesOf } from './colours-in-scripts.ts';
 import { dataInScripts } from './page-scripts.ts';
 import { fieldLike, listOf, type PageNode, priceOf, textOf } from './page-values.ts';

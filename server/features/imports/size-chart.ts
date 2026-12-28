@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
 import { Fail } from '../../../domain/fail.ts';
 import type { GarmentFit, GarmentType, Slot } from '../../../domain/types.ts';
-import { ask, hasAI, quoted } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import { hasAI } from '../../ai/language.ts';
 import type { Dresser } from '../../context.ts';
 import {
   type Field,

@@ -8,7 +8,8 @@ import { DAY } from '../../../domain/time.ts';
 import type { Dresser } from '../../context.ts';
 import { type GmailMessage, gmailList, gmailQuery, gmailRaw } from './gmail.ts';
 import { type MailLogin, withMailbox } from './mailbox.ts';
-import { kindOf, type OrderKind } from './orders.ts';
+import { type OrderKind } from './order-types.ts';
+import { kindOf } from './order-words.ts';
 
 /** One message that looks like an order, a return or a cancellation. `key` is noted once it has been read. */
 export interface FoundMessage {

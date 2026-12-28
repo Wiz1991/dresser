@@ -2,13 +2,9 @@
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import {
-  type Ask,
-  ask as askModel,
-  hasAI,
-  hasSearch,
-  quoted,
-} from '../../../server/ai/language.ts';
+import { type Ask, ask as askModel } from '../../../server/ai/ask.ts';
+import { quoted } from '../../../server/ai/attachments.ts';
+import { hasAI, hasSearch } from '../../../server/ai/language.ts';
 import { choices } from '../../../server/ai/models.ts';
 import { as, OWNER } from '../../../server/current-user.ts';
 import { type FakeAI, type Service, startFakeAI } from '../../fakes/ai.ts';

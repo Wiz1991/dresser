@@ -6,7 +6,7 @@ import { slot } from '../../../../domain/clothes/kinds.ts';
 import type { Body, Item } from '../../../../domain/types.ts';
 import { type GarmentType, type Slot } from '../../../../domain/types.ts';
 import { lightness, shadeColour } from '../art/colour.ts';
-import { drawWeaveTile } from '../art/index.ts';
+import { drawWeaveTile } from '../art/draw.ts';
 import {
   completeBody,
   type Department,

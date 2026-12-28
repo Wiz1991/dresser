@@ -1,6 +1,8 @@
 // Brings a colour that was measured on a picture and the name it has on a label or in a shop together.
-import { hexOf } from '../wardrobe/garment-words.ts';
-import { deltaE, hexLab } from './colour.ts';
+
+import { hexLab } from '../../../domain/clothes/lab.ts';
+import { hexOf } from '../wardrobe/colour-words.ts';
+import { deltaE } from './colour-space.ts';
 
 /** Shop pictures often show a whole outfit, so the measured colour counts only when it fits the colour the shop or the person names. */
 export function shade(

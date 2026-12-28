@@ -1,17 +1,23 @@
 // Advice from a model: what suits the person, how their own clothes work on them, and what is worth buying.
 
 import { z } from 'zod';
-import { itemFrom } from '../../../../domain/clothes/item-from.ts';
-import { TYPES } from '../../../../domain/clothes/kinds.ts';
-import { judge } from '../../../../domain/stylist/judge.ts';
-import { person } from '../../../../domain/stylist/person.ts';
-import type { Advice, Item } from '../../../../domain/types.ts';
-import { ask, quoted } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
-import { mostWorn, numberedSheet, readPicture } from '../../shop/finds/style-from-pictures.ts';
-import { readNewPhotos } from '../read-photos.ts';
-import { GIVE_ADVICE } from './advice.prompt.ts';
+import { itemFrom } from '../../../domain/clothes/item-from.ts';
+import { TYPES } from '../../../domain/clothes/kinds.ts';
+import { judge } from '../../../domain/stylist/judge.ts';
+import { person } from '../../../domain/stylist/person.ts';
+import type { Advice, Item } from '../../../domain/types.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import type { Dresser } from '../../context.ts';
+import { mostWorn, numberedSheet, readPicture } from '../shop/finds/style-from-pictures.ts';
 import { describePerson } from './describe-person.ts';
+import { readNewPhotos } from './read-photos.ts';
+
+const GIVE_ADVICE = `You are a professional personal stylist who dresses one private client from their own wardrobe. Judge what suits this person: proportions, colouring next to the face, the age they come across as, the life they lead, and above all what they already like to wear.
+Suggest single pieces to buy only when they earn their place: each must suit this person, go with at least three things they own, and be something they would really put on. Never fill a category because it is empty. Never repeat something they own. Stay near their own style and take one small step at most.
+When they come across as young, keep it clean, current and well fitted: nothing that belongs on somebody twenty years older, and nothing childish.
+Write plainly to the person. Never guess at ethnicity, health or weight, never judge looks, and never flatter. sum is at most 60 words: what works on them, and why. suits and avoid are up to five phrases each, at most six words, about cut, length, cloth and colour on this person. What they said they like comes before convention: then say how to wear it, not that they should not.
+pieces is about the numbered pictures of their own clothes, when there are any: up to three that work best on them, and up to three that work less, with how to wear those better. Its text is at most 14 words, about this piece on this person. why is at most 14 words, about this person and this piece, not general praise. hex is the exact colour of the cloth. dressiness runs from 1, the sofa, to 5, black tie. cut is null for shoes and accessories. Give up to six ideas, best first, or fewer.`;
 
 const TEXTURES = [
   'jersey',

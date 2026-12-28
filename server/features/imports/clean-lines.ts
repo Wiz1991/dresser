@@ -1,5 +1,5 @@
 // Lines of an order as Dresser goes on with them: only things to wear, with names in sentence case.
-import { notClothes } from '../wardrobe/garment-words.ts';
+import { notClothes } from '../wardrobe/kind-words.ts';
 import type { Line } from './order-types.ts';
 import { tidyName } from './product/names.ts';
 import { shopNamed } from './product/shops.ts';

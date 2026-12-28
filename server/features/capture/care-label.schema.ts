@@ -1,6 +1,6 @@
 // What the model is asked to give back about a care label. The newer fields may be left out, so that an answer without them still counts.
 import { z } from 'zod';
-import { CARE_RULE_NAMES } from '../../../../domain/laundry/care-rules.ts';
+import { CARE_RULE_NAMES } from '../../../domain/laundry/care-rules.ts';
 
 export const labelAnswer = z.object({
   /** Not used: it makes the model copy the label before it says what it means. */

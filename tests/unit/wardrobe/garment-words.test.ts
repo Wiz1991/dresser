@@ -1,16 +1,12 @@
 // What the words of shops, labels and receipts say about a garment.
 import { describe, expect, it } from 'vitest';
-import {
-  careIn,
-  colourIn,
-  describe as describeGarment,
-  fibresIn,
-  hexOf,
-  moneyIn,
-  notClothes,
-  sizeIn,
-  typeOf,
-} from '../../../server/features/wardrobe/garment-words.ts';
+import { careIn } from '../../../server/features/wardrobe/care-words.ts';
+import { colourIn, hexOf } from '../../../server/features/wardrobe/colour-words.ts';
+import { fibresIn } from '../../../server/features/wardrobe/fabric-words.ts';
+import { describe as describeGarment } from '../../../server/features/wardrobe/garment-words.ts';
+import { notClothes, typeOf } from '../../../server/features/wardrobe/kind-words.ts';
+import { moneyIn } from '../../../server/features/wardrobe/price-words.ts';
+import { sizeIn } from '../../../server/features/wardrobe/size-words.ts';
 
 describe('the name of a garment', () => {
   it.each([

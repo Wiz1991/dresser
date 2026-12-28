@@ -8,7 +8,7 @@ import { go } from '../../lib/route.ts';
 import { DraftPicture } from './DraftPicture.tsx';
 import { linkToReview, listWaiting, SOURCE_ICONS } from './drafts/draft-words.ts';
 import type { Drafts } from './drafts/use-drafts.ts';
-import { listSlots, type QueuedGarment } from './photo-queue/index.ts';
+import { listSlots, type QueuedGarment } from './photo-queue/queue-types.ts';
 import { ReviewList } from './review/ReviewList.tsx';
 import { getFirstPicture, type Progress, useProgress } from './use-progress.ts';
 

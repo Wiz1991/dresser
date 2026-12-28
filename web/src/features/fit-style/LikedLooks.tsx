@@ -13,7 +13,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { Reveal } from '../../lib/motion/moving.tsx';
-import { makeSmallCopy } from '../../lib/photo/index.ts';
+import { makeSmallCopy } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
 import { able as canDo, n as count, date } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';

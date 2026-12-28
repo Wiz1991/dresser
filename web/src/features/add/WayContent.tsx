@@ -13,13 +13,9 @@ import { useIsPhone } from '../../lib/use-is-phone.ts';
 import type { Way } from './add-ways.ts';
 import { isBought } from './drafts/save-rules.ts';
 import type { Drafts } from './drafts/use-drafts.ts';
-import {
-  countFinished,
-  findOpenGarment,
-  finishGarment,
-  type QueuedGarment,
-  useQueue,
-} from './photo-queue/index.ts';
+import { findOpenGarment, useQueue } from './photo-queue/garment-list.ts';
+import { type QueuedGarment } from './photo-queue/queue-types.ts';
+import { countFinished, finishGarment } from './photo-queue/take-photos.ts';
 import { AllShots } from './photos/AllShots.tsx';
 import { OneShot } from './photos/OneShot.tsx';
 import { type Say, type TakeFiles, useArrivals } from './photos/use-arrivals.tsx';

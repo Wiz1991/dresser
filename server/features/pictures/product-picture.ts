@@ -2,7 +2,8 @@
 
 import { z } from 'zod';
 import type { CheckedVersion, FlatLay, Item } from '../../../domain/types.ts';
-import { ask, hasAI } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { hasAI } from '../../ai/language.ts';
 import { type Book, Gone, type Model, make } from '../../ai/picture-models.ts';
 import type { Dresser } from '../../context.ts';
 import { Retry } from '../../jobs/jobs.ts';
@@ -10,9 +11,9 @@ import { isAway } from '../../storage/storage.ts';
 import { type Check, type Verdict } from './check.ts';
 import { matchColour } from './cloth-colour.ts';
 import { onGround } from './ground.ts';
-import { tile } from './lift/tile.ts';
 import { productPicturePrompt, type References } from './product-picture.prompt.ts';
 import { withSoftShadow } from './soft-shadow.ts';
+import { tile } from './tile.ts';
 
 // Is the made picture still the same garment? A model that sees both decides. When none can look, the picture is only offered.
 

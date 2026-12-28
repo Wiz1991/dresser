@@ -1,12 +1,8 @@
 import type { State } from '../../../../domain/types.ts';
-import {
-  chooseSize,
-  findReference,
-  type Judged,
-  judgeFit,
-  parseSizes,
-  type Sized,
-} from '../../lib/fitcheck/index.ts';
+import { chooseSize, type Sized } from '../../lib/fitcheck/best-size.ts';
+import { type Judged, judgeFit } from '../../lib/fitcheck/judge.ts';
+import { findReference } from '../../lib/fitcheck/reference.ts';
+import { parseSizes } from '../../lib/fitcheck/sizes.ts';
 import type { CheckDraft } from './check-draft.ts';
 
 export interface JudgedSize extends Sized {

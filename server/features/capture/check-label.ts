@@ -1,6 +1,6 @@
 // What a model read on a care label, as facts about a garment. A wrong temperature or fibre ruins clothes, so what cannot be right is marked for the person to check.
-import { cap } from '../../../../domain/clothes/names.ts';
-import type { Care, Fibre, Item } from '../../../../domain/types.ts';
+import { cap } from '../../../domain/clothes/names.ts';
+import type { Care, Fibre, Item } from '../../../domain/types.ts';
 import type { LabelAnswer } from './care-label.schema.ts';
 
 export interface LabelRead {

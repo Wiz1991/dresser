@@ -1,5 +1,5 @@
 // Products in the plain text of an order or a receipt.
-import { notClothes, typeOf } from '../wardrobe/garment-words.ts';
+import { notClothes, typeOf } from '../wardrobe/kind-words.ts';
 import { readLines } from './order-line.ts';
 import type { Line } from './order-types.ts';
 import { ALSO, LABEL, TOTAL } from './order-words.ts';

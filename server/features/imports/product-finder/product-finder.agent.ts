@@ -2,7 +2,8 @@
 
 import { z } from 'zod';
 import type { ShopMatch } from '../../../../domain/types.ts';
-import { ask, hasSearch } from '../../../ai/language.ts';
+import { ask } from '../../../ai/ask.ts';
+import { hasSearch } from '../../../ai/language.ts';
 import type { Dresser } from '../../../context.ts';
 import { tidyColour, tidyName } from '../product/names.ts';
 import { fibresInText } from '../product/page-text.ts';

@@ -1,8 +1,9 @@
 // Measuring pictures of clothes and people, on drawn ones.
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { type Lab, lab } from '../../../domain/clothes/lab.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { deltaE, type Lab, lab } from '../../../server/features/capture/colour-space.ts';
+import { deltaE } from '../../../server/features/capture/colour-space.ts';
 import type { Check } from '../../../server/features/pictures/check.ts';
 import { matchColour } from '../../../server/features/pictures/cloth-colour.ts';
 import { plainCut } from '../../../server/features/pictures/plain-ground.ts';

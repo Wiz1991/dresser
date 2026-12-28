@@ -6,7 +6,7 @@ import { apart } from '../../../jobs/child-process.ts';
 import { labelDoubts } from '../../capture/draft-product.ts';
 import { identify } from '../../capture/identify.ts';
 import { isSameColour } from '../../capture/shade.ts';
-import { unkept } from '../../wardrobe/garment-words.ts';
+import { unkept } from '../../wardrobe/kind-words.ts';
 import { wordDraft } from '../../wardrobe/wording.ts';
 import { aloneElsewhere } from '../other-shops.ts';
 import { type GarmentPictures, garmentPicture } from '../product/garment-pictures.ts';

@@ -1,6 +1,8 @@
 // A lamp or a window makes one side of a photo brighter. This takes that slope out and nothing else:
 // only what the garment and the ground around it show alike is light, a colour that fades by design is not.
-import { clothDist, LIGHT, palette, toByte, toLab } from './colour-space.ts';
+
+import { LIGHT } from '../../../domain/clothes/lab.ts';
+import { clothDist, palette, toByte, toLab } from './colour-space.ts';
 
 /** Brightness as a smooth surface over the photo: 1, x, y and the squares, with x and y from -1 to 1. */
 type Surface = number[];

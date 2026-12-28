@@ -1,5 +1,7 @@
-import { moneyIn } from '../../wardrobe/garment-words.ts';
-import { clean, fromText, type Line } from '../orders.ts';
+import { moneyIn } from '../../wardrobe/price-words.ts';
+import { clean } from '../clean-lines.ts';
+import { fromText } from '../order-text.ts';
+import { type Line } from '../order-types.ts';
 
 /** A price without a currency at the end of a line, perhaps with a tax letter behind it. */
 const BARE_PRICE = /(?<![\d.,/])(\d{1,4}[.,]\d{2})\s*[A-Z*]{0,2}\s*$/;

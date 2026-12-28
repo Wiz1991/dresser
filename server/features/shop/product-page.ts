@@ -6,7 +6,7 @@ import { codeIn } from '../imports/product/product-address.ts';
 import type { Product } from '../imports/product/product-types.ts';
 import { readProduct } from '../imports/product/read-product.ts';
 import { shopPicture } from '../imports/product/shop-pictures.ts';
-import { tidySize } from '../wardrobe/garment-words.ts';
+import { tidySize } from '../wardrobe/size-words.ts';
 
 export const money = (amount: number, currency = 'GBP') => {
   try {

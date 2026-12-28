@@ -1,13 +1,8 @@
 // One product of an order, from the few lines of text around it.
-import {
-  colourIn,
-  hexOf,
-  isSize,
-  moneyIn,
-  sizeIn,
-  tidySize,
-  typeOf,
-} from '../wardrobe/garment-words.ts';
+import { colourIn, hexOf } from '../wardrobe/colour-words.ts';
+import { typeOf } from '../wardrobe/kind-words.ts';
+import { moneyIn } from '../wardrobe/price-words.ts';
+import { isSize, sizeIn, tidySize } from '../wardrobe/size-words.ts';
 import { chooseName, takeDetailsOutOfName } from './order-name.ts';
 import type { Line } from './order-types.ts';
 import { CODE, LABEL, labelKind, TOTAL } from './order-words.ts';

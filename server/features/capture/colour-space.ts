@@ -10,7 +10,6 @@ import {
 } from 'culori/fn';
 import { type Lab, lab } from '../../../domain/clothes/lab.ts';
 
-export { hexLab, type Lab, LIGHT, lab } from '../../../domain/clothes/lab.ts';
 export interface Swatch {
   lab: Lab;
   share: number;

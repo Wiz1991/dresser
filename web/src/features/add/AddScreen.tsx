@@ -1,5 +1,6 @@
 // Everything that comes into the wardrobe comes through here: the ways in, what is on its way, and what waits to be checked. With room for two columns, a way or a piece opens beside the list. Without it, each is a page.
 
+import './photo-queue/restore-queue.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileInput } from '../../components/FileButton.tsx';
 import { Page } from '../../components/Page.tsx';
@@ -18,7 +19,7 @@ import { listWaiting } from './drafts/draft-words.ts';
 import { type Drafts, useDrafts } from './drafts/use-drafts.ts';
 import { getHost } from './get-host.ts';
 import { AddHome, ReviewPage, WayPage } from './NarrowPages.tsx';
-import { dropListed, sendWaiting } from './photo-queue/index.ts';
+import { dropListed, sendWaiting } from './photo-queue/send-photos.ts';
 import { type TakeFiles, useArrivals } from './photos/use-arrivals.tsx';
 import { DraftReview } from './review/DraftReview.tsx';
 import { useReview } from './review/use-review.ts';

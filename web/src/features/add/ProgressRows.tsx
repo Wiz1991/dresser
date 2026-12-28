@@ -5,14 +5,9 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
-import {
-  addShot,
-  allowShot,
-  type QueuedGarment,
-  type QueuedPhoto,
-  removeGarment,
-  retryGarment,
-} from './photo-queue/index.ts';
+import { removeGarment } from './photo-queue/garment-list.ts';
+import { type QueuedGarment, type QueuedPhoto } from './photo-queue/queue-types.ts';
+import { addShot, allowShot, retryGarment } from './photo-queue/take-photos.ts';
 import { PhotoCount } from './photos/PhotoCount.tsx';
 import { describePhoto, nameShot } from './photos/shot-words.ts';
 import { findProblemShot, getFirstPicture } from './use-progress.ts';

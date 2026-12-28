@@ -1,6 +1,6 @@
 import { Spinner } from '../../../components/ui/Spinner.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
-import type { QueuedPhoto } from '../photo-queue/index.ts';
+import { type QueuedPhoto } from '../photo-queue/queue-types.ts';
 import { describePhoto, needsDecision } from './shot-words.ts';
 
 function getMark(photo: QueuedPhoto, problem: string) {

@@ -2,9 +2,10 @@
 
 import sharp from 'sharp';
 import { slot } from '../../../domain/clothes/kinds.ts';
+import { lab } from '../../../domain/clothes/lab.ts';
 import { type Bounds, boundsOf } from '../../../domain/photos/pose.ts';
 import type { GarmentType } from '../../../domain/types.ts';
-import { clothDeltaE, lab } from '../capture/colour-space.ts';
+import { clothDeltaE } from '../capture/colour-space.ts';
 import { blobs, countAtEdge } from '../capture/cutout/shapes.ts';
 import { rgbaOf } from '../capture/pixels.ts';
 import { maskOf } from '../pictures/plain-ground.ts';

@@ -1,8 +1,9 @@
 // Everything a shop page states about its product. Structured data comes first, then what the page shows.
 import { type CheerioAPI, load } from 'cheerio';
 import { cap } from '../../../../domain/clothes/names.ts';
-import { careIn, moneyIn } from '../../wardrobe/garment-words.ts';
-import { inColour, siblings } from '../gallery.ts';
+import { careIn } from '../../wardrobe/care-words.ts';
+import { moneyIn } from '../../wardrobe/price-words.ts';
+import { inColour, siblings } from '../gallery-addresses.ts';
 import { tidyColour, tidyName } from './names.ts';
 import { careInText, fibresInText, pageText } from './page-text.ts';
 import { picturesIn, priceOf, stockOf, textOf } from './page-values.ts';

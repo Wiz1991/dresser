@@ -14,7 +14,7 @@ import type {
   State,
 } from '../../../domain/types.ts';
 import type { Dresser } from '../../context.ts';
-import type { Place } from '../planning/weather.ts';
+import { type Place } from '../planning/open-meteo.ts';
 import type { Deed } from './actions/action.ts';
 import type { Conversation } from './conversation/stored-conversation.ts';
 

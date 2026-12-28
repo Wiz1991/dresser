@@ -7,7 +7,7 @@ import {
   type QueuedPhoto,
   SHOTS,
   type ShotSlot,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/queue-types.ts';
 import { ShotOutline } from './ShotOutline.tsx';
 import { describePhoto, nameShot, needsDecision } from './shot-words.ts';
 

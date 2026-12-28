@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { anItem } from '../../../../../tests/fixtures/wardrobe.ts';
-import { checkPhoto, findAdvice, type Px } from '../../../lib/photo/index.ts';
+import { checkPhoto, findAdvice } from '../../../lib/photo/check.ts';
+import { type Px } from '../../../lib/photo/pixels.ts';
 import { listDoubts } from '../drafts/draft-doubts.ts';
 import { findTwin } from '../drafts/find-twin.ts';
 import { isMaterialKnown, listKnownFacts } from '../drafts/known-facts.ts';

@@ -1,7 +1,7 @@
 // OpenRouter answers 402 when several requests at once have set aside all the credit there is.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ask } from '../../../server/ai/language.ts';
+import { ask } from '../../../server/ai/ask.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';

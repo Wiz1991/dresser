@@ -4,15 +4,15 @@ import { hasShopPicture } from '../../../domain/clothes/names.ts';
 import { Fail } from '../../../domain/fail.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
 import { plainFlat } from '../../ai/abilities.ts';
-import { NOT_HERE } from '../../ai/language.ts';
+import { NOT_HERE } from '../../ai/failures.ts';
 import { CANCELLED, hasPictures, type Model, productModel } from '../../ai/picture-models.ts';
 import type { Dresser } from '../../context.ts';
 import { id } from '../../database/store/id.ts';
-import { tile } from './lift/tile.ts';
 import { lift } from './lift.ts';
 import { finalWords, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
 import { referencePhoto } from './reference-photo.ts';
+import { tile } from './tile.ts';
 
 type Payload = { itemId: string };
 type ById = { Params: { id: string } };

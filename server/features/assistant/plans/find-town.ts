@@ -1,5 +1,5 @@
 import { Fail } from '../../../../domain/fail.ts';
-import { type Place, places } from '../../planning/weather.ts';
+import { type Place, places } from '../../planning/open-meteo.ts';
 import type { Turn } from '../turn.ts';
 
 /** A town by its name. The first one the service gives is the best known; a country or region decides between two. */

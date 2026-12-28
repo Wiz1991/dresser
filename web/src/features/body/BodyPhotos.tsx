@@ -6,16 +6,65 @@ import { DropdownMenu, DropdownMenuItem } from '../../components/ui/dropdown-men
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
-import { type ApiFail } from '../../lib/api.ts';
+import { Spinner } from '../../components/ui/Spinner.tsx';
+import { type ApiFail, api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
-import type { Kind } from '../../lib/pose/index.ts';
+import { prepareUpload } from '../../lib/photo/files.ts';
+import { type Kind, POSES, type Pose } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
 import { usePhotoConsent } from '../you/use-photo-consent.tsx';
 import { findLatestPhoto, PHOTO_KINDS, PHOTO_NAMES } from './body-photos.ts';
-import { PhotoBusy } from './PhotoBusy.tsx';
-import { PosePicture } from './PoseOutline.tsx';
-import { saveBodyPhoto } from './save-body-photo.ts';
+
+const BUST =
+  'M0 243.5C20 238.5 57 229 62 213.5C65 204 62.5 180 59.5 160H140.5C137.5 180 135 204 138 213.5C143 229 180 238.5 200 243.5V300H0Z';
+/** The same pose as a grey figure on a tile. */
+const PosePicture = ({ kind }: { kind: Kind }) => (
+  <svg
+    viewBox="0 0 200 300"
+    preserveAspectRatio={kind === 'face' ? 'xMidYMax slice' : undefined}
+    className="absolute inset-0 size-full"
+    fill="none"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    {kind === 'face' ? <FaceFigure /> : <StandingFigure pose={POSES[kind]} />}
+  </svg>
+);
+
+const FaceFigure = () => (
+  <>
+    <path d={BUST} fill="#cfcfcf" />
+    <path d={POSES.face.edge} fill="#dcdcdc" stroke="#a6a6a6" strokeWidth="1.5" />
+    <path d="M78 118H90M110 118H122" stroke="#a6a6a6" strokeWidth="1.5" />
+  </>
+);
+
+const StandingFigure = ({ pose }: { pose: Pose }) => (
+  <>
+    <path d="M30 281H170" stroke="#a6a6a6" strokeOpacity=".6" strokeWidth="1.2" />
+    <path d={pose.edge} fill="#cfcfcf" stroke="#a6a6a6" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d={pose.inner} stroke="#a6a6a6" strokeWidth="1.2" />
+  </>
+);
+
+/** Stores one photo of the person. The server refuses a doubtful one, unless it `isAccepted` as it is. */
+async function saveBodyPhoto(kind: Kind, file: Blob, isAccepted: boolean) {
+  const form = new FormData();
+  form.append('kind', kind);
+  if (isAccepted) {
+    form.append('anyway', '1');
+  }
+  form.append('file', await prepareUpload(file), `${kind}.jpg`);
+  await api('POST', '/api/body/photos', form);
+}
+
+/** Over a photo that is being sent or checked. */
+const PhotoBusy = () => (
+  <span className="absolute inset-0 grid place-items-center bg-white/80 [&_*]:text-neutral-900">
+    <Spinner />
+  </span>
+);
 
 /** A photo the server is not sure about, and why. */
 interface DoubtfulPhoto {

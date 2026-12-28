@@ -1,7 +1,7 @@
 // #you. Everything about the person: sizes, style, photos of them with what they tried on, and the settings. A laptop has the list beside the page; on a phone #you is the list, with the settings below it.
 
-import { type ReactNode } from 'react';
-import { type TryOn } from '../../../../domain/types.ts';
+import type { ReactNode } from 'react';
+import type { State, TryOn } from '../../../../domain/types.ts';
 import { DepartmentControl } from '../../components/DepartmentControl.tsx';
 import { Page } from '../../components/Page.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
@@ -15,6 +15,7 @@ import { useWide } from '../../lib/use-is-wide.ts';
 import { able } from '../../lib/words.ts';
 import { BodyForm } from '../body/BodyForm.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
+import { findLatestPhoto, PHOTO_KINDS } from '../body/body-photos.ts';
 import { StudioPhoto } from '../body/StudioPhoto.tsx';
 import { BestFits } from '../fit/BestFits.tsx';
 import { UnitSwitch } from '../fit/UnitSwitch.tsx';
@@ -22,16 +23,91 @@ import { FitStyleScreen } from '../fit-style/FitStyleScreen.tsx';
 import { TriedOn } from '../try-on/TriedOn.tsx';
 import { listOwnTryOns } from '../try-on/try-ons.ts';
 import { SettingsSection } from './settings/SettingsSection.tsx';
+import {
+  SETTINGS_SECTIONS,
+  type SettingsSectionName,
+  type SettingsSheetName,
+} from './settings/setting-types.ts';
 import { useSaveSettings } from './settings/use-save-settings.ts';
 import { UsualSizes } from './UsualSizes.tsx';
-import {
-  ABOUT_SECTIONS,
-  type AboutSectionName,
-  findSection,
-  SECTION_TITLES,
-  type SectionName,
-  summariseSection,
-} from './you-sections.ts';
+
+const ABOUT_SECTIONS = ['size', 'style', 'photos'] as const;
+type AboutSectionName = (typeof ABOUT_SECTIONS)[number];
+type SectionName = AboutSectionName | 'settings';
+
+const SECTION_TITLES: Record<SectionName, string> = {
+  size: 'Size',
+  style: 'Style',
+  photos: 'Photos',
+  settings: 'Settings',
+};
+
+interface SectionAddress {
+  /** Undefined for #you itself. */
+  section?: SectionName;
+  /** The part of the settings to show first. */
+  group?: SettingsSectionName;
+  sheet?: SettingsSheetName;
+}
+
+/** Addresses that open one thing in the settings. Alerts, bookmarks and version 0.1 use them. */
+const SHEETS: Record<string, [SettingsSectionName, SettingsSheetName]> = {
+  weather: ['connections', 'weather'],
+  place: ['connections', 'weather'],
+  mail: ['connections', 'mail'],
+  share: ['connections', 'share'],
+  here: ['tablet', 'here'],
+  restore: ['data', 'restore'],
+};
+
+const isAbout = (id: string): id is AboutSectionName =>
+  ABOUT_SECTIONS.includes(id as AboutSectionName);
+const isSettingsGroup = (id: string): id is SettingsSectionName =>
+  SETTINGS_SECTIONS.includes(id as SettingsSectionName);
+
+/** What #you-<id> opens. */
+function findSection(id: string): SectionAddress {
+  if (isAbout(id)) {
+    return { section: id };
+  }
+  if (Object.hasOwn(SHEETS, id)) {
+    const [group, sheet] = SHEETS[id];
+    return { section: 'settings', group, sheet };
+  }
+  if (isSettingsGroup(id)) {
+    return { section: 'settings', group: id };
+  }
+  return id === 'settings' ? { section: 'settings' } : {};
+}
+
+function summariseSizes({ settings: { sizes } }: State) {
+  const known = ['top', 'bottom', 'shoes'].map(kind => sizes[kind]).filter(Boolean);
+  return [...new Set(known)].join(', ');
+}
+
+function summariseStyle({ settings: { look } }: State) {
+  if (look.skin) {
+    return look.build ? 'Colours and build' : 'Colours';
+  }
+  return look.build ? 'Build' : '';
+}
+
+function summarisePhotos({ bodyPhotos }: State) {
+  const taken = PHOTO_KINDS.filter(kind => findLatestPhoto(bodyPhotos, kind));
+  return `${taken.length} of ${PHOTO_KINDS.length}`;
+}
+
+/** What is filled in already, so that nobody has to open a page to look. */
+function summariseSection(section: AboutSectionName, state: State): string {
+  switch (section) {
+    case 'size':
+      return summariseSizes(state);
+    case 'style':
+      return summariseStyle(state);
+    case 'photos':
+      return summarisePhotos(state);
+  }
+}
 
 interface TitledSectionProps {
   title: string;

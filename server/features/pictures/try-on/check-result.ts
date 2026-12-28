@@ -1,7 +1,8 @@
 // What changed in a try-on that should not have: the face, the room, the height. The clothes are meant to differ.
 import sharp from 'sharp';
+import { type Lab } from '../../../../domain/clothes/lab.ts';
 import type { BodyPhoto } from '../../../../domain/types.ts';
-import { clothDeltaE, type Lab } from '../../capture/colour-space.ts';
+import { clothDeltaE } from '../../capture/colour-space.ts';
 import type { Check } from '../check.ts';
 import {
   colourAt,

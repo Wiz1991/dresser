@@ -1,5 +1,5 @@
 // Several looks at one photo, made into one answer. Where they differ, whole patches are judged: by their colour (does it occur in what all looks call garment, or in what all call background?) and by the majority.
-import { clothDist, palette, type Swatch } from '../colour.ts';
+import { clothDist, palette, type Swatch } from '../colour-space.ts';
 import { blobs, boxBlur, hollow, isEnclosed } from './shapes.ts';
 
 /** A look says for each pixel how likely it is garment, 0 to 1. */

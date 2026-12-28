@@ -6,7 +6,7 @@ import { hasAI } from '../../ai/language.ts';
 import type { Dresser } from '../../context.ts';
 import { toItem } from '../imports/product/to-item.ts';
 import { canSearchBy, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
-import { isEmpty, type LabelRead } from './care-label/check-label.ts';
+import { isEmpty, type LabelRead } from './check-label.ts';
 import { cutGarment, sayNotInstalled } from './cut-garment.ts';
 import { hasModel } from './cutout/model.ts';
 import { NO_LABEL_READER, RETAKE_LABEL } from './draft-jobs.ts';

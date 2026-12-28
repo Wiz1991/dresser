@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
 import { Passing } from '../../lib/motion/moving.tsx';
-import { MAIN } from '../../lib/pose/index.ts';
+import { MAIN } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { LookReading } from '../fit-style/LookReading.tsx';

@@ -10,8 +10,8 @@ import { mend, pack } from '../../../../domain/planning/trips.ts';
 import type { Occasion, State, Trip, TripHow } from '../../../../domain/types.ts';
 import type { Dresser } from '../../../context.ts';
 import { id } from '../../../database/store/id.ts';
+import { adopt, type TripWeather, tripWeather } from '../../planning/trip-temperature.ts';
 import { daily } from '../../planning/trip-weather.ts';
-import { adopt, type TripWeather, tripWeather } from '../../planning/weather.ts';
 
 type ByDay<T> = Record<number, T>;
 

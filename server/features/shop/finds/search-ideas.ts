@@ -13,8 +13,8 @@ import { person } from '../../../../domain/stylist/person.ts';
 import { toneOf } from '../../../../domain/stylist/tones.ts';
 import { listOf } from '../../../../domain/text.ts';
 import type { Advice, Item, SavedLook, Settings } from '../../../../domain/types.ts';
-import { called } from '../../planning/reminders.ts';
-import { tidySize } from '../../wardrobe/garment-words.ts';
+import { called } from '../../planning/reminder-words.ts';
+import { tidySize } from '../../wardrobe/size-words.ts';
 
 /** Each line of a search costs money, and more than four make the answers worse. */
 const LINES = 4;

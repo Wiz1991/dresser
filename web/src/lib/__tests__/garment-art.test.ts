@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
-import { drawGarmentArt, drawWeaveTile, lightness as lum, shadeColour } from '../art/index.ts';
+import { lightness as lum, shadeColour } from '../art/colour.ts';
+import { drawGarmentArt, drawWeaveTile } from '../art/draw.ts';
 
 const GARMENT_TYPES = Object.keys(TYPES) as GarmentType[];
 const CLOTHS = [

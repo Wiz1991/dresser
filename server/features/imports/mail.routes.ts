@@ -4,7 +4,8 @@ import { Fail } from '../../../domain/fail.ts';
 import type { Dresser } from '../../context.ts';
 import { mark } from '../../integrations.ts';
 import { hasGmail, leaveGmail } from './gmail.ts';
-import { hasMail, hostFor, type MailLogin, testMail } from './mail.ts';
+import { hasMail } from './mail.ts';
+import { hostFor, type MailLogin, testMail } from './mailbox.ts';
 import { LIMITED, STRICTLY_LIMITED } from './request-limits.ts';
 
 const LoginBody = z.object({

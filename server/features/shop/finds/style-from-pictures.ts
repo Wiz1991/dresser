@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { slot } from '../../../../domain/clothes/kinds.ts';
 import { Fail } from '../../../../domain/fail.ts';
 import type { Item } from '../../../../domain/types.ts';
-import { ask } from '../../../ai/language.ts';
+import { ask } from '../../../ai/ask.ts';
 import type { Dresser } from '../../../context.ts';
 import { contactSheet } from './contact-sheet.ts';
 import { DESCRIBE_STYLE } from './finds.prompt.ts';

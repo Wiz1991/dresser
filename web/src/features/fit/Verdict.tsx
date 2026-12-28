@@ -1,6 +1,6 @@
 import { Icon } from '../../components/ui/Icon.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
-import type { Judged } from '../../lib/fitcheck/index.ts';
+import { type Judged } from '../../lib/fitcheck/judge.ts';
 
 /** A grey dash for unknown, so that it never looks like a pass. */
 export const VerdictIcon = ({ verdict }: { verdict: Judged['k'] }) =>

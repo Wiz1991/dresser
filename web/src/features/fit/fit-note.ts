@@ -1,7 +1,8 @@
 // What can be said about the fit of a piece in a line, beside a picture that shows the style only.
 import { slot } from '../../../../domain/clothes/kinds.ts';
 import type { Item, State } from '../../../../domain/types.ts';
-import { canCheckFit, findReference, type Judged, judgeFit } from '../../lib/fitcheck/index.ts';
+import { type Judged, judgeFit } from '../../lib/fitcheck/judge.ts';
+import { canCheckFit, findReference } from '../../lib/fitcheck/reference.ts';
 
 type Wardrobe = Pick<State, 'items' | 'settings'>;
 

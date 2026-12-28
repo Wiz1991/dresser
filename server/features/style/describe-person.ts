@@ -1,24 +1,17 @@
 // Everything about the person and the wardrobe that goes with a question about style: no name, no brands, no prices.
 
-import { slot } from '../../../../domain/clothes/kinds.ts';
-import { kindOf } from '../../../../domain/clothes/names.ts';
-import { contrastOf, depthOf, EYES, HAIRS } from '../../../../domain/stylist/colouring.ts';
-import { dressAge, person } from '../../../../domain/stylist/person.ts';
-import { cutOf, ruleName } from '../../../../domain/stylist/rules.ts';
-import { shapeOf } from '../../../../domain/stylist/shape.ts';
-import { nearest, TONES, toneOf } from '../../../../domain/stylist/tones.ts';
-import { plainWords } from '../../../../domain/text.ts';
-import { DAY } from '../../../../domain/time.ts';
-import type {
-  Item,
-  LikedLooks,
-  Look,
-  Occasion,
-  Settings,
-  WearLog,
-} from '../../../../domain/types.ts';
-import { quoted } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
+import { slot } from '../../../domain/clothes/kinds.ts';
+import { kindOf } from '../../../domain/clothes/names.ts';
+import { contrastOf, depthOf, EYES, HAIRS } from '../../../domain/stylist/colouring.ts';
+import { dressAge, person } from '../../../domain/stylist/person.ts';
+import { cutOf, ruleName } from '../../../domain/stylist/rules.ts';
+import { shapeOf } from '../../../domain/stylist/shape.ts';
+import { nearest, TONES, toneOf } from '../../../domain/stylist/tones.ts';
+import { plainWords } from '../../../domain/text.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { Item, LikedLooks, Look, Occasion, Settings, WearLog } from '../../../domain/types.ts';
+import { quoted } from '../../ai/attachments.ts';
+import type { Dresser } from '../../context.ts';
 
 export function describePerson({ store }: Dresser): string {
   const settings = store.settings();

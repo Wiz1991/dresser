@@ -1,11 +1,11 @@
 // Puts names and colours from shops into the language of the person.
 
 import { z } from 'zod';
-import { cap } from '../../../../domain/clothes/names.ts';
-import { type Language, languageName } from '../../../../domain/languages.ts';
-import type { GarmentType } from '../../../../domain/types.ts';
-import { ask } from '../../../ai/language.ts';
-import type { Dresser } from '../../../context.ts';
+import { cap } from '../../../domain/clothes/names.ts';
+import { type Language, languageName } from '../../../domain/languages.ts';
+import type { GarmentType } from '../../../domain/types.ts';
+import { ask } from '../../ai/ask.ts';
+import type { Dresser } from '../../context.ts';
 import { namerPrompt, namerQuestion } from './namer.prompt.ts';
 
 // What the model gives back for each garment.

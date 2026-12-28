@@ -2,16 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { parseMail, toMessage } from '../../../server/features/imports/intake/mail-message.ts';
 import { receiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
-import {
-  believe,
-  dateIn,
-  kindOf,
-  type Line,
-  type OrderKind,
-  orderId,
-  readOrder,
-  type Said,
-} from '../../../server/features/imports/orders.ts';
+import { believe, type Said } from '../../../server/features/imports/order-model.ts';
+import { dateIn, orderId } from '../../../server/features/imports/order-number.ts';
+import { type Line, type OrderKind } from '../../../server/features/imports/order-types.ts';
+import { kindOf } from '../../../server/features/imports/order-words.ts';
+import { readOrder } from '../../../server/features/imports/orders.ts';
 import { eml, LETTERS, type Letter } from '../../fakes/imap.ts';
 
 const messageFrom = async (letter: Letter) => toMessage(await parseMail(eml(letter)));

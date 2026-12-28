@@ -3,22 +3,23 @@ import { type ChildProcess, fork } from 'node:child_process';
 import { Fail } from '../../domain/fail.ts';
 
 type Orders = typeof import('../features/imports/orders.ts');
+type OrderModel = typeof import('../features/imports/order-model.ts');
 type Product = typeof import('../features/imports/product/parse-product.ts');
 type SizeChart = typeof import('../features/imports/size-chart.ts');
-type Calendar = typeof import('../features/planning/calendar.ts');
+type Calendar = typeof import('../features/planning/calendar-events.ts');
 
 /** Only plain data goes in and comes out. */
 const READERS = {
   order: async (...args: Parameters<Orders['readOrder']>) =>
     (await import('../features/imports/orders.ts')).readOrder(...args),
-  letter: async (...args: Parameters<Orders['forModel']>) =>
-    (await import('../features/imports/orders.ts')).forModel(...args),
+  letter: async (...args: Parameters<OrderModel['forModel']>) =>
+    (await import('../features/imports/order-model.ts')).forModel(...args),
   page: async (...args: Parameters<Product['readPage']>) =>
     (await import('../features/imports/product/parse-product.ts')).readPage(...args),
   chart: async (...args: Parameters<SizeChart['readChart']>) =>
     (await import('../features/imports/size-chart.ts')).readChart(...args),
   calendar: async (...args: Parameters<Calendar['readCalendar']>) =>
-    (await import('../features/planning/calendar.ts')).readCalendar(...args),
+    (await import('../features/planning/calendar-events.ts')).readCalendar(...args),
   /** The words of a PDF, page by page. */
   pages: async (pdf: Uint8Array): Promise<string[]> => {
     const { extractText, getDocumentProxy } = await import('unpdf');

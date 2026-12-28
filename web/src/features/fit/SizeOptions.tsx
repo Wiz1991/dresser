@@ -1,4 +1,4 @@
-import type { Judged } from '../../lib/fitcheck/index.ts';
+import { type Judged } from '../../lib/fitcheck/judge.ts';
 import { VerdictIcon } from './Verdict.tsx';
 
 interface SizeOptionsProps {

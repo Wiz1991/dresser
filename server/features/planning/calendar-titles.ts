@@ -2,7 +2,9 @@
 import { z } from 'zod';
 import { eventIn, OCC, OCCASIONS, styleIn } from '../../../domain/clothes/occasions.ts';
 import type { Occasion } from '../../../domain/types.ts';
-import { ask, hasAI, quoted } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
+import { quoted } from '../../ai/attachments.ts';
+import { hasAI } from '../../ai/language.ts';
 import type { Dresser } from '../../context.ts';
 
 const CLOTHES_DO_NOT_MATTER =

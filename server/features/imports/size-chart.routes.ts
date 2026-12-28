@@ -6,7 +6,8 @@ import type { GarmentFit, GarmentType, ShopPage } from '../../../domain/types.ts
 import type { Dresser } from '../../context.ts';
 import { Each } from '../../current-user.ts';
 import { webUrl } from '../../http/safe-fetch.ts';
-import { describe, typeOf } from '../wardrobe/garment-words.ts';
+import { describe } from '../wardrobe/garment-words.ts';
+import { typeOf } from '../wardrobe/kind-words.ts';
 import type { Found, Product } from './product/product-types.ts';
 import { readProduct } from './product/read-product.ts';
 import { shopPicture } from './product/shop-pictures.ts';

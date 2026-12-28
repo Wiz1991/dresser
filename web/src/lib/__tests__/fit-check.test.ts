@@ -1,13 +1,9 @@
 // Which size to take, and what to ask a shop that does not say how large a garment is.
 import { describe, expect, it } from 'vitest';
-import {
-  chooseSize,
-  judgeFit,
-  listNeighbours,
-  parseSizes,
-  pickSizes,
-  writeQuestion,
-} from '../fitcheck/index.ts';
+import { chooseSize } from '../fitcheck/best-size.ts';
+import { judgeFit } from '../fitcheck/judge.ts';
+import { listNeighbours, parseSizes, pickSizes } from '../fitcheck/sizes.ts';
+import { writeQuestion } from '../fitcheck/wording.ts';
 
 const BODY = { height: 180, chest: 98, waist: 82, hip: 99, shoulder: 45, arm: 64, inseam: 81 };
 const NO_BODY = {};

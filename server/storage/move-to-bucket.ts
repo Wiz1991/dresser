@@ -80,8 +80,6 @@ async function check(files: Files) {
   assertWorks(!(await files.head(key)), 'files cannot be deleted');
 }
 
-export { isCopy } from './find-misplaced.ts';
-
 type Log = {
   info: (details: object, message: string) => void;
   error: (details: object, message: string) => void;

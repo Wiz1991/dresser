@@ -3,8 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { outfits } from '../../../domain/outfits/build-outfits.ts';
 import { ctxOf } from '../../../domain/planning/weather.ts';
 import type { State } from '../../../domain/types.ts';
-import { advise } from '../../../server/features/style/advice/advise.ts';
-import { describePerson } from '../../../server/features/style/advice/describe-person.ts';
+import { advise } from '../../../server/features/style/advise.ts';
+import { describePerson } from '../../../server/features/style/describe-person.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

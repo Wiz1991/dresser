@@ -5,7 +5,7 @@ import { hasSearch } from '../../../ai/language.ts';
 import type { Dresser } from '../../../context.ts';
 import { safeFetch, webUrl } from '../../../http/safe-fetch.ts';
 import { apart } from '../../../jobs/child-process.ts';
-import { tidySize } from '../../wardrobe/garment-words.ts';
+import { tidySize } from '../../wardrobe/size-words.ts';
 import { searchProductAt } from './ask-product.ts';
 import { tidyColour } from './names.ts';
 import { listOf, type PageNode, picturesIn, textOf } from './page-values.ts';

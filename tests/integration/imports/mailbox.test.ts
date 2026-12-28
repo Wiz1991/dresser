@@ -1,7 +1,8 @@
 // The whole way from a mailbox to drafts, against a small IMAP server in this process.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Draft } from '../../../domain/types.ts';
-import { hostFor, mailDue, testMail } from '../../../server/features/imports/mail.ts';
+import { mailDue } from '../../../server/features/imports/mail.ts';
+import { hostFor, testMail } from '../../../server/features/imports/mailbox.ts';
 import { type FakeImap, LETTERS, startFakeImap } from '../../fakes/imap.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';

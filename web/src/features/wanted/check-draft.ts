@@ -2,7 +2,9 @@
 
 import { slot, TYPES } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentFit, GarmentType, ShopPage, State } from '../../../../domain/types.ts';
-import { FIT_SLOTS, listNeighbours, type Sized } from '../../lib/fitcheck/index.ts';
+import { type Sized } from '../../lib/fitcheck/best-size.ts';
+import { FIT_SLOTS } from '../../lib/fitcheck/reference.ts';
+import { listNeighbours } from '../../lib/fitcheck/sizes.ts';
 import { groupTypes } from '../../lib/group-types.ts';
 
 /** Where the measurements come from: the page of a shop, a pasted size chart, or typed numbers. */

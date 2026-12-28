@@ -1,7 +1,8 @@
 // The words of a page, and the fabric and the care that they state.
 import { load } from 'cheerio';
 import type { Fibre } from '../../../../domain/types.ts';
-import { careIn, fibresIn } from '../../wardrobe/garment-words.ts';
+import { careIn } from '../../wardrobe/care-words.ts';
+import { fibresIn } from '../../wardrobe/fabric-words.ts';
 
 const NOT_TEXT = 'script,style,noscript,svg,template,nav,header,footer,iframe';
 const CLOSED = '[hidden],[aria-hidden="true"]';

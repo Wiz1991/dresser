@@ -17,8 +17,6 @@ import {
 import { learnTitles, occasionOf, titleKey } from './calendar-titles.ts';
 import { tripTo } from './calendar-trips.ts';
 
-export { readCalendar } from './calendar-events.ts';
-
 const AHEAD = 21 * DAY;
 /** How long a plan that is over stays, as history. */
 const HISTORY = 3 * DAY;

@@ -1,7 +1,7 @@
 // What the pictures and the lines under them need to know about a garment.
 import { where } from '../../../domain/laundry/availability.ts';
 import type { Item, State } from '../../../domain/types.ts';
-import { drawGarmentArt } from './art/index.ts';
+import { drawGarmentArt } from './art/draw.ts';
 import { statusText } from './words.ts';
 
 interface ShownPhoto {

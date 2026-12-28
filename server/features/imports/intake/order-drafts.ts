@@ -6,7 +6,8 @@ import type { Draft, Item } from '../../../../domain/types.ts';
 import type { Dresser } from '../../../context.ts';
 import { id } from '../../../database/store/id.ts';
 import { squash } from '../clean-lines.ts';
-import { type Line, lineItem, type Order } from '../orders.ts';
+import { type Line, type Order } from '../order-types.ts';
+import { lineItem } from '../orders.ts';
 
 /** Pieces from one message or receipt: more is a mistake or a prank. */
 const MOST_PIECES = 100;

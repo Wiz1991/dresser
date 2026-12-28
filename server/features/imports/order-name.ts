@@ -1,6 +1,8 @@
 // Which text is the name of a product, and what shops put behind it.
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { hexOf, isSize, tidySize, typeOf } from '../wardrobe/garment-words.ts';
+import { hexOf } from '../wardrobe/colour-words.ts';
+import { typeOf } from '../wardrobe/kind-words.ts';
+import { isSize, tidySize } from '../wardrobe/size-words.ts';
 import type { Line } from './order-types.ts';
 import { CODE } from './order-words.ts';
 import { tidyColour } from './product/names.ts';

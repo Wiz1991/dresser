@@ -1,5 +1,7 @@
 // Which of the shapes that were found belong to the garment: the largest piece, its twin when it is one of a pair, and small parts lying right next to it.
-import { deltaE, type Lab, palette } from '../colour.ts';
+
+import { type Lab } from '../../../../domain/clothes/lab.ts';
+import { deltaE, palette } from '../colour-space.ts';
 import { isEven } from './paper.ts';
 import { type Blob, blobs, countOn, fillOf, hollow, isEnclosed, solid } from './shapes.ts';
 

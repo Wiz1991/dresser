@@ -5,7 +5,7 @@ import type { Dresser } from '../../../context.ts';
 import { isAway } from '../../../storage/storage.ts';
 import { type GarmentColour, garmentColour } from '../../capture/colour.ts';
 import { cutout } from '../../capture/cutout.ts';
-import { hexOf } from '../../wardrobe/garment-words.ts';
+import { hexOf } from '../../wardrobe/colour-words.ts';
 import { type About, type Choice, clothAt, cropTo, pick } from '../gallery.ts';
 import type { Product } from './product-types.ts';
 import { downloadPicture, looksLikePicture } from './shop-pictures.ts';

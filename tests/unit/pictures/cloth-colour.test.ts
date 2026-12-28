@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { clothDeltaE, lab } from '../../../server/features/capture/colour-space.ts';
+import { lab } from '../../../domain/clothes/lab.ts';
+import { clothDeltaE } from '../../../server/features/capture/colour-space.ts';
 import { matchColour } from '../../../server/features/pictures/cloth-colour.ts';
 import { shirt } from '../../fakes/drawn.ts';
 

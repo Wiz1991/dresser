@@ -47,12 +47,7 @@ export async function startAll(): Promise<{
   let ai: { pictures: string } | undefined;
   let pinterest: { see: (call: { text: string }) => unknown } | undefined;
   for (const f of readdirSync(import.meta.dirname)
-    .filter(
-      f =>
-        f.endsWith('.ts') &&
-        f !== 'claude.ts' /* another name for ai.ts */ &&
-        f !== basename(import.meta.filename),
-    )
+    .filter(f => f.endsWith('.ts') && f !== basename(import.meta.filename))
     .sort((a, b) => +(a === 'imap.ts') - +(b === 'imap.ts'))) {
     // the mailbox last: its letters point at the shop
     const m = await import(join(import.meta.dirname, f));

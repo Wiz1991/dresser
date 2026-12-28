@@ -9,7 +9,7 @@ import type { Dresser, Module } from '../../context.ts';
 import type { Store } from '../../database/store/store.ts';
 import { afterChanges } from '../../jobs/after-changes.ts';
 import type { Media } from '../../storage/media.ts';
-import { type Description, describeGarments, NOTHING_SEEN } from './describer/describer.agent.ts';
+import { type Description, describeGarments, NOTHING_SEEN } from './describer.agent.ts';
 
 const AT_ONCE = 6;
 

@@ -2,7 +2,7 @@
 
 import { Fail } from '../../../domain/fail.ts';
 import type { Deal, Item, TryOn } from '../../../domain/types.ts';
-import { NOT_HERE } from '../../ai/language.ts';
+import { NOT_HERE } from '../../ai/failures.ts';
 import { hasPictures, type Model } from '../../ai/picture-models.ts';
 import type { Dresser } from '../../context.ts';
 import { id } from '../../database/store/id.ts';

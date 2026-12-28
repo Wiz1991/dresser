@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { Fail } from '../../../domain/fail.ts';
 import type { BodyPhoto, Build, Look } from '../../../domain/types.ts';
-import { ask } from '../../ai/language.ts';
+import { ask } from '../../ai/ask.ts';
 import type { Dresser } from '../../context.ts';
 import { readPicture } from '../shop/finds/style-from-pictures.ts';
 import { coloursAt, findSpots } from './colours-in-photo.ts';

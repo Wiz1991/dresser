@@ -1,8 +1,8 @@
 // Small copies of the photo and the result, and the person in them.
 
 import sharp from 'sharp';
+import { type Lab, lab } from '../../../../domain/clothes/lab.ts';
 import { type Bounds, standing } from '../../../../domain/photos/pose.ts';
-import { type Lab, lab } from '../../capture/colour-space.ts';
 import { rgbaOf } from '../../capture/pixels.ts';
 
 /** A small RGBA copy, upright, quick to compare. */
