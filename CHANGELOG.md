@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
 ### Added
 
 - Try on something from a shop without adding it to your wardrobe. **Try on** stands beside a link you checked under Wanted, on every find, and in the menu of a price alert and a saved find. Add your own clothes to it, and the picture stays under You, Photos. It no longer hides when there is no photo of you yet, and asks for one instead.
@@ -414,6 +416,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.11.0]: https://github.com/Wiz1991/dresser/compare/v0.10.6...v0.11.0
 [0.10.6]: https://github.com/Wiz1991/dresser/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/Wiz1991/dresser/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/Wiz1991/dresser/compare/v0.10.3...v0.10.4
