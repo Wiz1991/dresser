@@ -8,6 +8,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - The code is written in one plain style: folders named by subject, plain names, no comments, reasons in `docs/`. Nothing changes in the app or in your data. The rules are in `docs/code-style.md`.
 
+## [0.10.4] - 2026-12-28
+
 ### Fixed
 
 - The button that closes a sheet takes the tap when the finger slips a little, and so do the buttons at the bottom. Before, a slip of a few pixels counted as pulling the sheet and nothing happened.
@@ -393,6 +395,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.10.4]: https://github.com/Wiz1991/dresser/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/Wiz1991/dresser/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/Wiz1991/dresser/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/Wiz1991/dresser/compare/v0.10.0...v0.10.1
