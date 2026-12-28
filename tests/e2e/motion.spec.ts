@@ -237,6 +237,41 @@ for (const how of ['press', 'pull'] as const) {
   });
 }
 
+test('the button to close a sheet stays in sight, and a finger may slip on it', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 640, 'only a phone has sheets at the bottom');
+  await openScreen(page, 'today');
+  await mainView(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeInViewport({ ratio: 0.99 });
+  const close = sheet.getByRole('button', { name: 'Close', exact: true });
+
+  // the last piece: the button to close comes after everything
+  await sheet.getByRole('button').nth(-2).scrollIntoViewIfNeeded();
+  await expect(close).toBeInViewport({ ratio: 0.99 });
+
+  // when the Drawer takes a touch for a pull, it refuses it to the browser, and no press comes of it
+  const isTaken = await close.evaluate(button => {
+    const { left, top } = button.getBoundingClientRect();
+    const send = (type: string, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touches = type === 'touchend' ? [] : [{ clientX: left + 20, clientY: y }];
+      Object.defineProperty(event, 'touches', { value: touches });
+      button.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    send('touchstart', top + 20);
+    const taken = [3, 6, 9, 12].map(slip => send('touchmove', top + 20 + slip));
+    send('touchend', top + 32);
+    return taken.includes(true);
+  });
+  expect(isTaken).toBe(false);
+
+  await close.tap();
+  await expect(sheet).toHaveCount(0);
+});
+
 test('a sheet on a phone is pulled down to close it', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 640, 'only a phone has sheets at the bottom');
   await openScreen(page, 'wardrobe');
