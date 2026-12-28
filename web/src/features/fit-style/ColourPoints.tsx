@@ -1,4 +1,3 @@
-// Measuring colours by tapping them in the photo of the face, for when the reading is off or there is no AI service.
 import type { MouseEvent } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -6,7 +5,7 @@ import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { type FacePart, type Spot, type Spots, useColourPoints } from './use-colour-points.ts';
 
 const PARTS: { part: FacePart; name: string }[] = [
@@ -15,6 +14,7 @@ const PARTS: { part: FacePart; name: string }[] = [
   { part: 'eyes', name: 'Eye' },
   { part: 'white', name: 'White' },
 ];
+
 const INSTRUCTIONS: Record<FacePart, string> = {
   skin: 'Tap your cheek',
   hair: 'Tap your hair',
@@ -23,16 +23,19 @@ const INSTRUCTIONS: Record<FacePart, string> = {
 };
 
 export function ColourPoints({ photoId, close }: { photoId: string; close: () => void }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const points = useColourPoints(photoId, close);
   const { spots, part, setPart, measured, isBusy, measure, mark, save } = points;
   const instruction = INSTRUCTIONS[part];
+
   const findColour = (name: FacePart) => {
     if (name === 'white') {
       return spots.white ? '#fff' : undefined;
     }
+
     return measured[name];
   };
+
   return (
     <Sheet title="Colours from photo" close={close} isWide>
       <div className="grid items-start gap-6 sm:grid-cols-[minmax(0,1fr)_240px]">
@@ -62,7 +65,7 @@ export function ColourPoints({ photoId, close }: { photoId: string; close: () =>
             <Button size="sm" disabled={!measured.skin || isBusy} onClick={save}>
               Save
             </Button>
-            {canDo(state, 'read') && (
+            {hasAbility(state, 'read') && (
               <Button variant="outline" size="sm" disabled={isBusy} onClick={() => measure()}>
                 Find for me
               </Button>
@@ -79,6 +82,7 @@ const keepInside = (share: number) => Math.min(1, Math.max(0, share));
 
 function findSpot({ currentTarget, clientX, clientY }: MouseEvent<HTMLButtonElement>): Spot {
   const box = currentTarget.getBoundingClientRect();
+
   return [
     keepInside((clientX - box.left) / box.width),
     keepInside((clientY - box.top) / box.height),
@@ -92,7 +96,6 @@ interface FacePhotoProps {
   onTap: (spot: Spot) => void;
 }
 
-/** The photo with a ring around each point that was tapped. */
 const FacePhoto = ({ photoId, instruction, spots, onTap }: FacePhotoProps) => (
   <button
     type="button"
@@ -103,6 +106,7 @@ const FacePhoto = ({ photoId, instruction, spots, onTap }: FacePhotoProps) => (
     <img src={getMediaUrl(photoId, 960)} alt="" className="block w-full" draggable={false} />
     {PARTS.map(({ part, name }) => {
       const spot = spots[part];
+
       return (
         spot && (
           <span

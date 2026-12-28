@@ -1,11 +1,11 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import type { Item, State } from '../../../../shared/types.ts';
-import { tumbleText } from '../../../../shared/washing.ts';
+import { formatTumbleDry } from '../../../../domain/laundry/wash-words.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { soon } from '../../lib/words.ts';
+import { formatSoon } from '../../lib/words.ts';
 import { type Load, type Run, startLoad } from '../laundry/loads.ts';
 import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { getStartIcon, getStartWord, keepTimesTogether } from '../planning/load-words.ts';
@@ -16,16 +16,18 @@ import { describeReadyTime, useWallLaundry } from './use-wall-laundry.ts';
 import { MUTED, SINGLE_BUTTON } from './wall-classes.ts';
 
 const LARGE_TEXT = 'text-2xl font-medium sm:text-4xl sm:leading-[42px]';
+
 const chooseRow = (isBeside: boolean) =>
   isBeside ? 'grid gap-3.5' : 'flex items-center gap-x-5 gap-y-3 max-sm:flex-wrap';
+
 const chooseButton = (isBeside: boolean) =>
   clsx(SINGLE_BUTTON, isBeside ? 'w-full' : 'ml-auto shrink-0');
 
-/** One wash, always in sight, below a line that opens all of them. */
 export function LaundryBlock({ wall, isBeside }: { wall: Wall; isBeside: boolean }) {
   const { state, suggestion } = wall;
   const { runs, loads } = useWallLaundry(state, suggestion);
   const count = loads.reduce((sum, load) => sum + load.w.items.length, 0);
+
   return (
     <section aria-label="Laundry" className="shrink-0">
       <button
@@ -52,16 +54,17 @@ interface CurrentWashProps {
   isBeside: boolean;
 }
 
-/** A machine that waits to be emptied, then one that runs, then the load that is needed soonest. */
 function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { putInLaundry } = useLaundryActions();
   const run = runs.find(({ full }) => full) ?? runs.find(({ k: step }) => step === 'washing');
   if (run?.full) {
     return <FinishedRun run={run} isBeside={isBeside} />;
   }
+
   if (run) {
     const isAtCleaner = run.w.k === 'clean';
+
     return (
       <WashRow
         isBeside={isBeside}
@@ -88,16 +91,18 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
       </WashRow>
     );
   }
+
   if (next) {
     const wash = next.w;
     const word = getStartWord(wash.k);
+
     return (
       <WashRow
         isBeside={isBeside}
         title={
           <>
             {wash.name}
-            {next.due && ` by ${soon(next.due.by)}`}
+            {next.due && ` by ${formatSoon(next.due.by)}`}
           </>
         }
         items={wash.items}
@@ -105,13 +110,14 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
           icon: getStartIcon(wash.k),
           word,
           label: `${word}, ${wash.name}`,
-          onClick: () => startLoad(act, wash),
+          onClick: () => startLoad(submitChange, wash),
         }}
       >
         <SettingLines wash={wash} firstClassName={LARGE_TEXT} />
       </WashRow>
     );
   }
+
   return <p className={clsx(LARGE_TEXT, 'pt-2 pb-5')}>All clean</p>;
 }
 
@@ -147,15 +153,15 @@ const WashRow = ({ isBeside, title, items, action, children }: WashRowProps) => 
   </div>
 );
 
-/** What to do with everything that is in the machine, which is done. */
 function FinishedRun({ run, isBeside }: { run: Run; isBeside: boolean }) {
   const { emptyMachine } = useLaundryActions();
   const { tumble, hang, flat } = run.w;
+
   return (
     <div className={clsx('rounded-md bg-foreground p-4 text-background', chooseRow(isBeside))}>
       <p className={clsx(LARGE_TEXT, !isBeside && 'flex-1')}>{run.name} finished</p>
       {tumble.map((turn, index) => (
-        <DryingGroup key={index} title={tumbleText(turn)} items={turn.items} />
+        <DryingGroup key={index} title={formatTumbleDry(turn)} items={turn.items} />
       ))}
       {hang.length > 0 && <DryingGroup title="Hang" items={hang} />}
       {flat.length > 0 && <DryingGroup title="Lay flat" items={flat} />}

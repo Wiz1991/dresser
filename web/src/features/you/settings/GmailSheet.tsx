@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import type { Settings } from '../../../../../shared/types.ts';
+import type { Settings } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Folded } from '../../../components/ui/collapsible.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
@@ -20,20 +20,22 @@ const FREQUENCIES: [Settings['mailEvery'], string][] = [
   ['daily', 'Daily'],
 ];
 
-/** What is read in the order emails. */
 export function GmailSheet({ close }: { close: () => void }) {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const save = useSaveSettings();
+
   const findPastOrders = async () => {
-    if (await act('POST', '/api/mail/scan', { months: 24 }, 'Searching')) {
+    if (await submitChange('POST', '/api/mail/scan', { months: 24 }, 'Searching')) {
       close();
     }
   };
+
   const disconnect = async () => {
-    if (await act('DELETE', '/api/google/mail', undefined, 'Gmail disconnected')) {
+    if (await submitChange('DELETE', '/api/google/mail', undefined, 'Gmail disconnected')) {
       close();
     }
   };
+
   return (
     <Sheet title="Gmail" close={close}>
       <SettingRows>
@@ -63,18 +65,21 @@ export function GmailSheet({ close }: { close: () => void }) {
 }
 
 function MailShops() {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const save = useSaveSettings();
   const [shops, changeShops] = useList(state.settings.mailShops, (mailShops, message) =>
     save({ mailShops }, message),
   );
+
   const add = (shop: string) => {
     if (!shops.includes(shop)) {
       changeShops(list => [...list.filter(other => other !== shop), shop], 'Shop added');
     }
   };
+
   const remove = (shop: string) =>
     changeShops(list => list.filter(other => other !== shop), 'Shop removed');
+
   return (
     <div className="border-t">
       <Folded
@@ -107,15 +112,18 @@ function MailShops() {
 
 function AddShopForm({ onAdd }: { onAdd: (shop: string) => void }) {
   const [text, setText] = useState('');
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const shop = readShopDomain(text);
     if (!shop) {
       return;
     }
+
     setText('');
     onAdd(shop);
   };
+
   return (
     <form className="flex gap-2" onSubmit={submit}>
       <Input

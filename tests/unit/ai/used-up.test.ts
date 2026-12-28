@@ -1,4 +1,3 @@
-// What the services say when an account is empty or a key reached its own limit, as their documentation has it on 25 December 2026.
 import { expect, it } from 'vitest';
 import { isOutOfCredit } from '../../../server/ai/failures.ts';
 

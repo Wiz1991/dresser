@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Fibre } from '../../../../../shared/types.ts';
+import type { Fibre } from '../../../../../domain/types.ts';
 import { NumberInput, TextInput } from '../../../components/TextInput.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 
-/** A fibre that is still being typed. */
 interface FibreRow {
   fibre: string;
   pct?: number;
@@ -17,13 +16,13 @@ const isFinished = (row: FibreRow): row is Fibre =>
 
 const toRows = (fibres: Fibre[]): FibreRow[] => (fibres.length ? fibres : [EMPTY_ROW]);
 
-/** The rows being typed live here. Only finished ones are passed on. */
 function useFibreRows(value: Fibre[], onChange: (fibres: Fibre[]) => void) {
   const [rows, setRows] = useState(() => toRows(value));
   const lastSent = useRef(JSON.stringify(value));
-  // what comes back from outside is our own change, unless it is something else than was sent
+
   useEffect(() => {
     const incoming = JSON.stringify(value);
+
     if (incoming !== lastSent.current) {
       lastSent.current = incoming;
       setRows(toRows(value));
@@ -32,12 +31,15 @@ function useFibreRows(value: Fibre[], onChange: (fibres: Fibre[]) => void) {
 
   const change = (next: FibreRow[]) => {
     setRows(next);
+
     const finished = next
       .filter(isFinished)
       .map(({ fibre, pct }) => ({ fibre: fibre.trim().toLowerCase(), pct }));
+
     lastSent.current = JSON.stringify(finished);
     onChange(finished);
   };
+
   const total = rows.reduce((sum, row) => sum + (row.fibre ? (row.pct ?? 0) : 0), 0);
   const changeRow = (index: number, patch: Partial<FibreRow>) =>
     change(rows.map((row, other) => (other === index ? { ...row, ...patch } : row)));
@@ -45,7 +47,6 @@ function useFibreRows(value: Fibre[], onChange: (fibres: Fibre[]) => void) {
   return {
     rows,
     total,
-    /** A new fibre starts with what is missing to 100. */
     nameFibre: (index: number, fibre: string) => {
       const rest = fibre ? Math.max(0, 100 - total) || undefined : undefined;
       changeRow(index, { fibre, pct: rows[index].pct ?? rest });
@@ -62,6 +63,7 @@ function useFibreRows(value: Fibre[], onChange: (fibres: Fibre[]) => void) {
 
 const SUGGESTIONS_ID = 'dresser-fibres';
 const MOST_FIBRES = 8;
+
 const FIBRES = [
   'cotton',
   'organic cotton',
@@ -91,10 +93,10 @@ interface MaterialFieldProps {
   needsCheck: boolean;
 }
 
-/** What it is made of, in percent. */
 export function MaterialField({ value, onChange, needsCheck }: MaterialFieldProps) {
   const { rows, total, nameFibre, setShare, remove, add } = useFibreRows(value, onChange);
   const isTotalOff = rows.some(row => row.fibre) && Math.round(total) !== 100;
+
   return (
     <div className="col-span-full grid gap-1.5" role="group" aria-label="Material">
       <div className="flex items-baseline gap-2 text-sm">
@@ -137,7 +139,6 @@ interface FibreInputsProps {
   number: number;
   onName: (fibre: string) => void;
   onShare: (pct: number | undefined) => void;
-  /** Left out when there is nothing to remove. */
   onRemove?: () => void;
 }
 

@@ -1,13 +1,12 @@
-// The parts the choosers of Today share: product boxes that are chosen with a tap.
 import { type ReactNode, useContext } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentFlag } from '../../components/GarmentFlag.tsx';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Sheet, SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { TickMark } from './TickMark.tsx';
 
@@ -15,18 +14,14 @@ export const DIALOG_GRID = 'grid grid-cols-2 gap-x-2 gap-y-5 sm:grid-cols-3 lg:g
 
 interface GarmentBoxProps {
   item: Item;
-  /** Under the name. The default is the colour. */
   line?: string;
   isRed?: boolean;
   isOn?: boolean;
-  /** One of several, so the ring for the tick is always there. */
   isTickable?: boolean;
   isDisabled?: boolean;
-  /** Without it the box is only shown: not available now. */
   onPick?: () => void;
 }
 
-/** A piece to choose, with a tap. */
 export function GarmentBox({
   item,
   line,
@@ -60,6 +55,7 @@ export function GarmentBox({
       </span>
     </>
   );
+
   return onPick ? (
     <button
       type="button"
@@ -78,21 +74,17 @@ export function GarmentBox({
 
 interface PieceSheetProps {
   title: string;
-  /** The one that is on. */
   current?: Item;
   ready: Item[];
   unavailable: Item[];
   describe: (item: Item) => string;
   describeUnavailable: (item: Item) => string;
   onPick: (item: Item) => void;
-  /** Left out when it has to stay on. */
   onTakeOff?: () => void;
-  /** What else can be done with the one that is on. */
   children?: ReactNode;
   close: () => void;
 }
 
-/** Another piece in the place of the one that is on: what can be put on, and apart from that what cannot be worn now. */
 export function PieceSheet({
   title,
   current,
@@ -105,15 +97,15 @@ export function PieceSheet({
   children,
   close,
 }: PieceSheetProps) {
-  const { s: state } = useApp();
-  // beside an outfit there is room for three, in a dialog for more
+  const { state } = useApp();
   const grid = useContext(SheetInPlace) ? 'grid grid-cols-3 gap-x-2 gap-y-4' : DIALOG_GRID;
+
   return (
     <Sheet title={title} close={close} isWide>
       {current && (
         <div className="flex flex-wrap gap-2 empty:hidden">
           {state.role !== 'tablet' && (
-            <Button variant="outline" href={linkToGarment(current)}>
+            <Button variant="outline" href={getGarmentLink(current)}>
               Details
             </Button>
           )}

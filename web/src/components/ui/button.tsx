@@ -30,13 +30,12 @@ const buttonVariants = cva(
 type ButtonProps = ComponentProps<'button'> &
   Pick<ComponentProps<'a'>, 'href' | 'target' | 'rel' | 'download'> &
   VariantProps<typeof buttonVariants> & {
-    /** A label makes room for an input inside, such as one for files. */
     as?: 'button' | 'label';
   };
 
-/** With an `href` it is a link. */
 export function Button({ className, variant, size, as = 'button', ...props }: ButtonProps) {
   const Tag = (props.href === undefined ? as : 'a') as 'button';
+
   return (
     <Tag
       type={Tag === 'button' ? 'button' : undefined}

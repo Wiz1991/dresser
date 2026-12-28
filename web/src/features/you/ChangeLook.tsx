@@ -1,8 +1,6 @@
-// Correcting what was read from the photos. What is changed here stays, also when the photos are read again.
-
 import { type ReactNode, useState } from 'react';
-import { shapeOf } from '../../../../shared/stylist.ts';
-import type { Build } from '../../../../shared/types.ts';
+import { getBodyShape } from '../../../../domain/stylist/shape.ts';
+import type { Build } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
@@ -14,19 +12,18 @@ import { useLook } from '../fit-style/use-look.ts';
 
 interface ColourSwatchesProps {
   label: string;
-  /** The colour that is chosen, as #rrggbb. */
   value?: string;
   colours: [name: string, hex: string][];
   onChange: (hex: string) => void;
   children?: ReactNode;
 }
 
-/** Round colours to choose from. One that was measured and is not in the list stands first. */
 function ColourSwatches({ label, value, colours, onChange, children }: ColourSwatchesProps) {
   const isMeasured = value && !colours.some(([, hex]) => hex === value);
   const choices: ColourSwatchesProps['colours'] = isMeasured
     ? [['Measured', value], ...colours]
     : colours;
+
   return (
     <div role="group" aria-label={label}>
       <p className="mb-1.5 text-sm font-medium">{label}</p>
@@ -50,14 +47,16 @@ function ColourSwatches({ label, value, colours, onChange, children }: ColourSwa
 }
 
 export function ChangeLook({ close }: { close: () => void }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { look, save } = useLook();
   const [isTapping, setIsTapping] = useState(false);
   const face = state.bodyPhotos.find(photo => photo.kind === 'face');
   const markOwn = (part: 'skin' | 'hair' | 'eyes') => ({ ...look.src, [part]: 'you' as const });
+
   if (isTapping && face) {
     return <ColourPoints photoId={face.id} close={() => setIsTapping(false)} />;
   }
+
   return (
     <Sheet title="How you look" close={close}>
       <div className="grid gap-5">
@@ -113,20 +112,21 @@ const NoHairButton = ({ isOn, onClick }: { isOn: boolean; onClick: () => void })
   </button>
 );
 
-/** Follow the measurements. */
 const AUTO = 'auto';
 
 function BuildSelect() {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { look, save } = useLook();
-  const measured = shapeOf({ ...state.settings, look: { ...look, build: undefined } }).build;
+  const measured = getBodyShape({ ...state.settings, look: { ...look, build: undefined } }).build;
   const measuredName = BUILDS.find(([build]) => build === measured)?.[1];
+
   const choose = (value: string) =>
     save(
       value === AUTO
         ? { build: null, src: { ...look.src, build: undefined } }
         : { build: value as Build, src: { ...look.src, build: 'you' } },
     );
+
   return (
     <Field label="Build">
       <ChoiceSelect

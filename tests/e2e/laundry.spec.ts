@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { dryHours, loadOf } from '../../shared/logic.ts';
-import type { Item, ItemStatus, State } from '../../shared/types.ts';
+import { getLoad } from '../../domain/laundry/loads.ts';
+import { getDryHours } from '../../domain/laundry/wash-time.ts';
+import type { Item, ItemStatus, State } from '../../domain/types.ts';
 import { button, mainView, toast, undo } from './support/controls.ts';
 import { itemIn } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';
@@ -13,17 +14,14 @@ import { DAY, HOUR, MINUTE, pause } from './support/time.ts';
 import { WORDS } from './support/words.ts';
 
 const LAUNDRY = WORDS.laundry;
-/** The server takes no wash that began earlier than this. */
 const MOST_MINUTES_AGO = DAY / MINUTE;
 
-/** A black tee, washed with other dark things. */
 const DARK_PIECE = CLOTHES.blackTee;
 const LIGHT_PIECE = CLOTHES.whiteShirt;
 
 const allHaveStatus = (state: State, ids: string[], status: ItemStatus) =>
   ids.every(id => itemIn(state, id).status === status);
 
-/** The buttons of the days, on the page of the machine. */
 const washDays = (page: Page) => page.getByRole('group', { name: LAUNDRY.washDays });
 
 test('start a wash, and it moves on by the clock', async ({ page, dresser }) => {
@@ -57,15 +55,16 @@ test('start a wash, and it moves on by the clock', async ({ page, dresser }) => 
     await expect(button(page, `${LAUNDRY.putAway}, ${name}`)).toBeVisible();
     await expect(main).toContainText(/dry /i);
 
-    const jeans = darks.find(item => item.type === 'jeans')!; // never in the dryer
+    const jeans = darks.find(item => item.type === 'jeans')!;
     await openItem(page, jeans.id);
     await expect(main).toContainText(/drying|dry /i);
   });
 
   await test.step('long enough ago that everything is dry: clean without anyone ticking it off', async () => {
     const tee = darks.find(item => item.type === 'tee')!;
-    const minutesUntilDry = ((dryHours(tee) + 3) * HOUR) / MINUTE;
+    const minutesUntilDry = ((getDryHours(tee) + 3) * HOUR) / MINUTE;
     await dresser.call('POST', '/api/laundry/basket', { ids, on: true });
+
     await dresser.call('POST', '/api/laundry/start', {
       ids,
       minutesAgo: Math.min(MOST_MINUTES_AGO, minutesUntilDry),
@@ -108,6 +107,7 @@ test('put pieces in the laundry: one from the list of worn ones, two by picking,
     if (await showAll.isVisible()) {
       await showAll.click();
     }
+
     const onAtHome = laundryButton(page, OLD_TEE);
     await expect(onAtHome, 'what is on at home is not in the pile').toHaveCount(0);
 
@@ -122,9 +122,11 @@ test('put pieces in the laundry: one from the list of worn ones, two by picking,
     await button(sheet, /^Merino crew/).click();
     await button(sheet, /^Oxford shirt/).click();
     await expect(sheet).toContainText('2 selected');
+
     await button(sheet, new RegExp(`^${WORDS.add}`))
       .last()
       .click();
+
     await expect(sheet).toBeHidden();
   });
 
@@ -135,7 +137,6 @@ test('put pieces in the laundry: one from the list of worn ones, two by picking,
     state => pickable.filter(id => itemIn(state, id).status === 'basket').length === 2,
   );
 
-  // a load opens on its pieces. One that is left out stays in the laundry, and can be taken out of it
   await test.step('one out again', async () => {
     await openLoad(page, loadWith(state, hoodie.id).name);
     await button(page, `${LAUNDRY.leaveOut} ${hoodie.name}`).click();
@@ -158,6 +159,7 @@ test('mark a stain at the load, and it says what to do', async ({ page, dresser 
   if (await pieceButton.isVisible()) {
     await pieceButton.click();
   }
+
   await button(sheet, LAUNDRY.coffee).click();
   await expect(sheet).toContainText('Soak in cold water');
   expect(await findFaults(page, 'stain')).toEqual([]);
@@ -177,6 +179,7 @@ test('two wash days tapped one right after the other are both kept, also on a sl
     await pause(700);
     await route.continue();
   });
+
   await openScreen(page, 'laundry-settings');
   const days = washDays(page);
 
@@ -197,21 +200,25 @@ test('wash days: several, one tap each, and a load says on which one', async ({
     date.setDate(date.getDate() + count);
     return date;
   };
+
   const weekday = (date: Date, length: 'long' | 'short') =>
     date.toLocaleDateString('en-GB', { weekday: length });
   const chosen = [inDays(2), inDays(5)];
   const main = mainView(page);
   const days = washDays(page);
-  expect(loadOf(await dresser.item(LIGHT_PIECE))).toBe('light');
+  expect(getLoad(await dresser.item(LIGHT_PIECE))).toBe('light');
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   await test.step('no day is chosen at the start', async () => {
     await openScreen(page, 'laundry');
+
     const machine = page
       .locator('main, header')
       .getByRole('link', { name: LAUNDRY.machine, exact: true });
+
     await machine.click();
     await expect(main).toContainText(LAUNDRY.anyDay);
+
     await expect(days.getByRole('button')).toHaveText([
       'Mon',
       'Tue',
@@ -229,6 +236,7 @@ test('wash days: several, one tap each, and a load says on which one', async ({
       await day.click();
       await expect(day).toHaveAttribute('aria-pressed', 'true');
     }
+
     const numbers = chosen.map(date => date.getDay()).sort();
     await dresser.until(state => state.settings.washDays.join() === numbers.join());
     await expect(days.getByRole('button', { pressed: true })).toHaveCount(2);
@@ -238,12 +246,14 @@ test('wash days: several, one tap each, and a load says on which one', async ({
 
   await test.step('a load that a plan needs says on which one', async () => {
     await goBackToLaundry(page);
+
     await dresser.call('POST', '/api/plans', {
       title: 'Concert',
       occ: 'smartcasual',
       at: inDays(4).setHours(19, 0, 0, 0),
       ids: [LIGHT_PIECE, CLOTHES.woolTrousers, CLOTHES.chelseaBoots],
     });
+
     const { name } = loadWith(await dresser.state(), LIGHT_PIECE);
     const load = loadList(page).getByRole('listitem').filter({ hasText: name });
     const washOnFirstDay = new RegExp(`wash ${weekday(chosen[0], 'short')}`, 'i');

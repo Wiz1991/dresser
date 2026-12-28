@@ -1,26 +1,20 @@
-// Blazers and coats: notched lapels, buttons and pocket flaps.
 import type { Fold, Kit, Layer, Panel } from '../layer.ts';
 import { drawTwice, format, mirrorPath, WIDTH } from '../paths.ts';
 import { drawButtons, drawFill, drawLabel, drawPatch, inkEdge } from '../strokes.ts';
 import { ARM_FOLDS, type Cut, LONG_SLEEVED, layLeavesOver, shapeSleeve } from './cuts.ts';
 
-/** What makes one tailored garment differ from another. */
 interface Tailoring {
   cut: Cut;
   sleeve: string;
-  /** where the lapels meet */
   meetY: number;
   buttonRows: number[];
-  /** how far the fronts swing apart below the buttons; 0 for a coat */
   opening: number;
   flapY: number;
 }
 
-/** Height of the notch between collar and lapel. */
 const findNotch = (cut: Cut) => cut.neckY + 46;
 const findDarkButton = (kit: Kit) => kit.tone(kit.lightness < 0.25 ? -0.5 : -0.55);
 
-/** The left front, from the neck round the armhole and the hem to the centre. */
 function shapeFront({ cut, meetY, opening }: Tailoring): string {
   const { neckY, shoulderX, shoulderY, armpitX, armpitY, hemX, hemY, hemMiddleY } = cut;
   const neckX = 200 - cut.neckHalf;
@@ -52,37 +46,39 @@ function shapeLapel({ cut, meetY }: Tailoring): string {
   return `M${neckX + 10} ${notchY - 2}L${neckX - 15} ${notchY + 21}L${neckX - 42} ${notchY + 26}${outside}${inside}Z`;
 }
 
-/** The lining and the back of the collar, seen through the neck and between the fronts. */
 function drawInside(kit: Kit, { cut, meetY, opening }: Tailoring): string {
   const { neckY, hemMiddleY } = cut;
   const left = 200 - cut.neckHalf;
   const right = WIDTH - left;
   const notchY = findNotch(cut);
   const backEdge = `M${left} ${neckY - 11}Q200 ${neckY - 17} ${right} ${neckY - 11}`;
+
   const betweenFronts = drawFill(
     `M150 ${meetY}L250 ${meetY}L256 ${hemMiddleY - 5}Q200 ${hemMiddleY - 1} 144 ${hemMiddleY - 5}Z`,
     kit.tone(kit.lightness < 0.2 ? -0.35 : -0.42),
     1,
     inkEdge(kit),
   );
+
   const lining = drawFill(
     `${backEdge}L${right + 6} ${notchY}L200 ${meetY + 8}L${left - 6} ${notchY}Z`,
     kit.tone(kit.lightness < 0.1 ? 0.09 : -0.3),
     1,
     inkEdge(kit, 0.6),
   );
+
   const backOfCollar = drawFill(
     `${backEdge}L${right + 2} ${neckY + 4}Q200 ${neckY + 16} ${left - 2} ${neckY + 4}Z`,
     kit.tone(-0.12),
     1,
     inkEdge(kit, 0.5),
   );
+
   return (
     (opening ? betweenFronts : '') + lining + backOfCollar + drawLabel(200, neckY + 21, 24, 12)
   );
 }
 
-/** The breast pocket and the two flaps. */
 function drawPockets(kit: Kit, { cut, flapY }: Tailoring): string {
   const { hemX } = cut;
   const notchY = findNotch(cut);
@@ -96,8 +92,8 @@ function makeTailoredFolds({ cut, meetY }: Tailoring): Fold[] {
   const notchY = findNotch(cut);
   const left = 206 - neckHalf;
   const right = 194 + neckHalf;
-  // the shoulders lie higher or lower than on other tops, and the arm folds go with them
   const stretch = (y: number) => y * (shoulderY / 200 + 0.6);
+
   const armFolds = ARM_FOLDS.map(
     ([startX, startY, bendX, bendY, endX, endY, width]): Fold => [
       startX,
@@ -109,6 +105,7 @@ function makeTailoredFolds({ cut, meetY }: Tailoring): Fold[] {
       width,
     ],
   );
+
   return [
     [142, 230, 134, 320, 146, hemMiddleY - 10, 18],
     [264, 230, 256, 330, 262, hemMiddleY - 10, 18],
@@ -122,19 +119,21 @@ function makeTailoredFolds({ cut, meetY }: Tailoring): Fold[] {
   ];
 }
 
-/** Notched-lapel tailoring. */
 function drawTailored(kit: Kit, tailoring: Tailoring) {
   const { cut, sleeve, buttonRows, opening, flapY } = tailoring;
   const front = shapeFront(tailoring);
   const lapel = shapeLapel(tailoring);
   const collarLeaf = shapeCollarLeaf(cut);
+
   const lapels: Panel[] = [
     { path: lapel, turn: 14, tone: 0.04, flat: true },
     { path: mirrorPath(lapel), turn: -14, tone: 0.04, flat: true },
   ];
+
   const dartX = cut.hemX + 52;
   const dart = `M${dartX - 2} ${cut.armpitY + 16}C${dartX + 2} ${flapY - 60} ${dartX} ${flapY - 20} ${dartX} ${flapY}`;
   const buttonX = opening ? 202 : 206;
+
   return {
     behind: drawInside(kit, tailoring),
     panels: [
@@ -170,6 +169,7 @@ export function drawBlazer(kit: Kit): Layer {
     hemY: 416,
     hemMiddleY: 430,
   };
+
   const blazer = drawTailored(kit, {
     cut,
     sleeve: shapeSleeve(cut, { outer: [25, 394], inner: [69, 406], fullness: 2 }),
@@ -178,6 +178,7 @@ export function drawBlazer(kit: Kit): Layer {
     opening: 40,
     flapY: 326,
   });
+
   return { ...blazer, over: blazer.over + drawCuffButtons(kit) };
 }
 
@@ -185,6 +186,7 @@ const drawCuffButtons = (kit: Kit) =>
   [392, 381, 370]
     .flatMap(y => {
       const inset = (392 - y) * 0.08;
+
       return [60 + inset, 340 - inset].map(
         x =>
           `<circle cx='${format(x)}' cy='${y}' r='2.7' fill='${findDarkButton(kit)}' stroke='#00000080' stroke-width='.7'/>`,
@@ -205,6 +207,7 @@ export function drawCoat(kit: Kit): Layer {
     hemY: 446,
     hemMiddleY: 453,
   };
+
   return drawTailored(kit, {
     cut,
     sleeve: shapeSleeve(cut, { outer: [26, 350], inner: [72, 362], fullness: 3 }),

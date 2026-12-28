@@ -1,0 +1,138 @@
+import { getWarmth } from '../clothes/cloth.ts';
+import { getSlot } from '../clothes/kinds.ts';
+import type { Availability } from '../laundry/availability.ts';
+import { getSuitability } from '../stylist/suitability.ts';
+import type { Item, Slot } from '../types.ts';
+import { getNeededInsulation, type OutfitContext } from './context.ts';
+import type { Outfit } from './outfit.ts';
+import { getDressinessValue, getLikedValue, getRecencyValue } from './piece-value.ts';
+import { isDressedFor, suitsStyle } from './style-match.ts';
+
+export type Lock = Partial<Record<Slot, Item | null>>;
+
+export interface OutfitOptions {
+  usable?: (item: Item) => boolean;
+  lock?: Lock;
+  n?: number;
+  ban?: (outfit: Outfit) => boolean;
+  avail?: (item: Item) => Availability;
+}
+
+const MOST: [Slot, number][] = [
+  ['outer', 5],
+  ['mid', 12],
+  ['top', 14],
+  ['full', 8],
+  ['bottom', 12],
+  ['shoes', 6],
+];
+
+const isSmart = (item: Item) => isDressedFor(item, 'smart', 1.6) && item.type !== 'jeans';
+
+export type Candidates = Record<Slot, Item[]>;
+
+export function getCandidates(
+  items: Item[],
+  context: OutfitContext,
+  isUsable: (item: Item) => boolean,
+  lock: Lock,
+): Candidates {
+  const candidates: Candidates = {
+    outer: [],
+    mid: [],
+    top: [],
+    full: [],
+    bottom: [],
+    shoes: [],
+    extra: [],
+    base: [],
+  };
+
+  const hasSmart = new Set(
+    context.occ === 'smart'
+      ? items.filter(item => suitsStyle(item, 'smart') && isSmart(item)).map(getSlot)
+      : [],
+  );
+
+  for (const item of items) {
+    if (!suitsStyle(item, context.occ) || !isUsable(item)) {
+      continue;
+    }
+    if (hasSmart.has(getSlot(item)) ? isSmart(item) : isDressedFor(item, context.occ, 2)) {
+      candidates[getSlot(item)].push(item);
+    }
+  }
+
+  for (const [place, most] of MOST) {
+    if (candidates[place].length > most) {
+      candidates[place] = getMostPromising(candidates[place], context).slice(0, most);
+    }
+  }
+
+  for (const [place, item] of Object.entries(lock) as [Slot, Item | null | undefined][]) {
+    if (item !== undefined) {
+      candidates[place] = item ? [item] : [];
+    }
+  }
+
+  return candidates;
+}
+
+function getMostPromising(items: Item[], context: OutfitContext) {
+  const promise = new Map(items.map(item => [item.id, getPromise(item, context)]));
+  return items.sort((one, other) => promise.get(other.id)! - promise.get(one.id)!);
+}
+
+function getPromise(item: Item, context: OutfitContext) {
+  const warmthWanted = Math.max(0, getNeededInsulation(context.temp, context.warm) - 0.75);
+
+  return (
+    getDressinessValue(item, context) +
+    getRecencyValue(item, context) * 1.5 +
+    getLikedValue(item, context) +
+    (context.person ? getSuitability(item, context.person) : 0) +
+    (context.packed?.has(item.id) ? 1.2 : 0) +
+    (context.rain && item.rain ? 1 : 0) -
+    (getSlot(item) === 'outer' ? Math.abs(getWarmth(item) - warmthWanted) * 2 : 0)
+  );
+}
+
+export interface Choices {
+  separates: [tops: Item[], bottoms: Item[]];
+  fulls: Item[];
+  shoes: (Item | undefined)[];
+  mids: (Item | null)[];
+  outers: (Item | null)[];
+}
+
+export function forEachCombination(choices: Choices, visit: (outfit: Outfit) => void) {
+  const { shoes, mids, outers } = choices;
+  const [tops, bottoms] = choices.separates;
+
+  const bases: Outfit[] = [
+    ...tops.flatMap(top => bottoms.map(bottom => ({ top, bottom }))),
+    ...choices.fulls.map(full => ({ full })),
+  ];
+
+  for (const base of bases) {
+    for (const pair of shoes) {
+      for (const mid of mids) {
+        for (const outer of outers) {
+          const outfit = { ...base };
+
+          if (pair) {
+            outfit.shoes = pair;
+          }
+          if (mid) {
+            outfit.mid = mid;
+          }
+          if (outer) {
+            outfit.outer = outer;
+          }
+
+          visit(outfit);
+        }
+      }
+    }
+  }
+}

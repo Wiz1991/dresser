@@ -1,6 +1,5 @@
-// Wanted, a tab of the wardrobe: is this one from a shop any good, prices being watched, and finds, and pieces to replace.
 import type { Page } from '@playwright/test';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
 import { passage } from '../fakes/all.ts';
 import { startFakePrices } from '../fakes/prices.ts';
 import { button, chooseFromMenu, exactButton, mainView, undo } from './support/controls.ts';
@@ -15,13 +14,12 @@ const WANTED = WORDS.wanted;
 const { navyJumper } = CLOTHES;
 
 type Prices = Awaited<ReturnType<typeof startFakePrices>>;
+
 interface Shop {
-  /** What it sells. A test can change the prices. */
   goods: Prices['goods'];
-  /** Its address, as Dresser sees it. */
   url: string;
 }
-/** With a shop for this test alone. */
+
 const test = base.extend<{ shop: Shop }>({
   shop: async ({}, use) => {
     const prices = await startFakePrices();
@@ -55,6 +53,7 @@ test('watch a price: it is read from the page, and a drop is reported', async ({
   });
 
   const watch = await dresser.until(({ watches }) => watches.find(({ price }) => price), 20_000);
+
   await test.step('the price is read from the page', async () => {
     const TITLE = 'Lambswool crew neck jumper';
     expect(watch).toMatchObject({ price: 69, currency: 'GBP', title: TITLE });
@@ -64,16 +63,18 @@ test('watch a price: it is read from the page, and a drop is reported', async ({
 
   await test.step('a drop is reported', async () => {
     shop.goods.crew.price = 49;
-    // looks again at once
     await dresser.call('PATCH', `/api/watches/${watch.id}`, { target: 55, state: 'on' });
+
     await dresser.until(
       ({ watches }) => watches.find(({ id }) => id === watch.id)?.price === 49,
       30_000,
     );
+
     const notice = await dresser.until(
       ({ notices }) => notices.find(({ kind }) => kind === 'deal'),
       10_000,
     );
+
     expect(`${notice.title} ${notice.body}`).toMatch(/jumper.*49|49.*jumper/i);
     expect(notice.link).toBe('#wardrobe-wanted');
     await expect(alerts).toContainText('£49');
@@ -102,10 +103,12 @@ test('check something from a shop: what it is, what it goes with, and then it is
     const product = box.getByRole('link', { name: 'Merino crew neck jumper' }).first();
     await expect(product).toBeVisible({ timeout: 20_000 });
     await expect(box).toContainText('£29.90');
+
     for (const name of [WANTED.youOwn, WANTED.goesWith]) {
       const list = box.getByRole('list', { name });
       await expect(list.getByRole('link').first(), name).toBeVisible();
     }
+
     expect((await dresser.state()).items, 'looking adds nothing').toHaveLength(itemCount);
   });
 
@@ -154,6 +157,7 @@ test('addresses of the version before lead to the screens that took over', async
     'fit-tryon': 'you-photos',
     setup: 'you-settings',
   };
+
   for (const [before, now] of Object.entries(MOVED)) {
     await openScreen(page, before);
     await expect(page, before).toHaveURL(new RegExp(`#${now}$`));
@@ -173,15 +177,14 @@ test('without a search nothing offers one', async ({ page }) => {
 test.describe('with Claude', () => {
   test.use({ keys: true });
 
-  /** what the shop of the stand-in has: jeans there are 32, not 32/32 */
   const SIZES = { jeans: '32', trousers: '32', knit: 'M' };
   const finds = (page: Page) => page.getByRole('region', { name: WANTED.finds });
 
-  /** Lets it search and gives the first find that the stand-in is known to have. */
   async function findClothes(page: Page, dresser: Dresser) {
     await dresser.call('PATCH', '/api/settings', { sizes: SIZES });
     await openWanted(page);
     await button(finds(page), WANTED.find).click();
+
     return dresser.until(
       ({ deals }) => deals.find(({ title }) => /trousers|jumper/i.test(title)),
       45_000,

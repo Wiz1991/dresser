@@ -7,36 +7,112 @@ import { api } from '../../../lib/api.ts';
 import { useInstallButton } from '../../../lib/install.tsx';
 import { sendOutbox } from '../../../lib/offline/outbox.ts';
 import { disablePush } from '../../../lib/push.ts';
-import { forget } from '../../../lib/pwa.tsx';
+import { clearStoredData } from '../../../lib/pwa.tsx';
+import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { leaving } from '../../../lib/who.ts';
-import { PasswordField, PasswordRow, PersonPasswordSheet } from './PasswordSheets.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
 import { useFetched } from './use-fetched.ts';
 
-// Who else has a wardrobe on this server. Only where people are made in the app: with Google the list is in the settings of the server.
+interface PasswordFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  isNew?: boolean;
+}
+
+const PasswordField = ({ label, value, onChange, isNew }: PasswordFieldProps) => (
+  <Field label={label} hint={isNew && 'At least 8 characters'}>
+    <Input
+      className="h-11"
+      type="password"
+      value={value}
+      onChange={event => onChange(event.target.value)}
+      autoComplete={isNew ? 'new-password' : 'current-password'}
+      minLength={isNew ? 8 : undefined}
+      required
+    />
+  </Field>
+);
+
+function PasswordRow() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <SettingRow title="Password">
+        <SettingButton label="Change password" onClick={() => setIsOpen(true)}>
+          Change
+        </SettingButton>
+      </SettingRow>
+      {isOpen && <OwnPasswordSheet close={() => setIsOpen(false)} />}
+    </>
+  );
+}
+
+function OwnPasswordSheet({ close }: { close: () => void }) {
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const { showToast } = useApp();
+
+  const save = async () => {
+    await api('POST', '/api/password', { current, password });
+    showToast('Password changed');
+    return true;
+  };
+
+  return (
+    <Sheet title="Change password" close={close} onDo={save}>
+      <PasswordField label="Current password" value={current} onChange={setCurrent} />
+      <PasswordField label="New password" value={password} onChange={setPassword} isNew />
+    </Sheet>
+  );
+}
+
+interface PersonPasswordSheetProps {
+  person: { id: string; name: string };
+  close: () => void;
+}
+
+function PersonPasswordSheet({ person, close }: PersonPasswordSheetProps) {
+  const [password, setPassword] = useState('');
+  const { showToast } = useApp();
+
+  const save = async () => {
+    await api('POST', `/api/people/${person.id}/password`, { password });
+    showToast('Password changed');
+    return true;
+  };
+
+  return (
+    <Sheet title={`New password for ${person.name}`} close={close} onDo={save}>
+      <PasswordField label="New password" value={password} onChange={setPassword} isNew />
+    </Sheet>
+  );
+}
 
 interface Person {
   id: string;
   name: string;
-  /** What they type to sign in. */
   signInName: string;
   isOwner: boolean;
 }
+
 type Way = 'password' | 'none';
 type OpenSheet = { kind: 'add' } | { kind: 'password' | 'remove'; person: Person };
 
 function PeopleSettings({ way }: { way: Way }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const [round, setRound] = useState(0);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const people = useFetched<Person[]>('/api/people', round);
+
   const close = () => {
     setSheet(null);
     setRound(count => count + 1);
   };
+
   return (
     <section className="grid gap-2">
       <h3 className="text-base font-medium">People</h3>
@@ -73,6 +149,7 @@ interface PersonRowProps {
 function PersonRow({ person, isMe, way, onOpen }: PersonRowProps) {
   const { name, signInName, isOwner } = person;
   const isOtherName = way === 'password' && signInName !== name;
+
   return (
     <SettingRow
       title={isMe ? `${name} (you)` : name}
@@ -98,13 +175,15 @@ function PersonRow({ person, isMe, way, onOpen }: PersonRowProps) {
 function AddPersonSheet({ way, close }: { way: Way; close: () => void }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const { say } = useApp();
+  const { showToast } = useApp();
   const hasPassword = way === 'password';
+
   const add = async () => {
     await api('POST', '/api/people', { name, ...(hasPassword && { password }) });
-    say('Added');
+    showToast('Added');
     return true;
   };
+
   return (
     <Sheet title="Add person" close={close} onDo={add} action="Add">
       <Field label="Name">
@@ -128,12 +207,14 @@ function AddPersonSheet({ way, close }: { way: Way; close: () => void }) {
 }
 
 function RemovePersonSheet({ person, close }: { person: Person; close: () => void }) {
-  const { say } = useApp();
+  const { showToast } = useApp();
+
   const remove = async () => {
     await api('DELETE', `/api/people/${person.id}`);
-    say('Removed');
+    showToast('Removed');
     return true;
   };
+
   return (
     <Sheet
       title={`Remove ${person.name}?`}
@@ -151,27 +232,28 @@ function RemovePersonSheet({ person, close }: { person: Person; close: () => voi
 }
 
 export function AccountSettings({ version }: { version?: string }) {
-  const { s: state, say } = useApp();
+  const { state, showToast } = useApp();
+
   const signOut = async () => {
-    const stay = leaving();
+    const stay = startSignOut();
+
     try {
-      // without a connection to the alert service they can still leave
       await disablePush().catch(() => {});
-      // what was done without a connection must not get lost with the rest
       await sendOutbox(() => {});
       await api('POST', '/api/logout');
       location.hash = '#today';
-      // App reloads and clears this browser
       dispatchEvent(new Event('dresser:signed-out'));
     } catch (error) {
       stay();
-      await forget();
-      say((error as Error).message, { bad: true });
+      await clearStoredData();
+      showToast((error as Error).message, { bad: true });
     }
   };
+
   const { way, name, email, admin } = state.me ?? {};
   const isOpen = way === 'none';
   const title = email || (isOpen ? state.settings.name : '') || name || 'Signed in';
+
   return (
     <div className="grid gap-8">
       <SettingRows>
@@ -189,13 +271,14 @@ export function AccountSettings({ version }: { version?: string }) {
   );
 }
 
-/** Only while Dresser is open in a browser that can install it. */
 function InstallRow() {
   const { how, press, sheet } = useInstallButton();
   if (!how) {
     return null;
   }
+
   const needsHttps = how === 'https';
+
   return (
     <>
       <SettingRow title="Install app" note={needsHttps && 'Needs https on the server'}>

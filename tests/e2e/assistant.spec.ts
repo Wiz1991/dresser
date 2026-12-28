@@ -18,7 +18,6 @@ import { WORDS } from './support/words.ts';
 
 test.use({ keys: true });
 
-/** The pictures under a question of the assistant. */
 const question = (page: Page) => sidebar(page).getByRole('group');
 
 test('one button on every page opens the sidebar, and it never listens by itself', async ({
@@ -31,6 +30,7 @@ test('one button on every page opens the sidebar, and it never listens by itself
   await expect(mainView(page).getByRole('textbox'), 'no box on the page').toHaveCount(0);
 
   const SCREENS = ['today', 'wardrobe', 'item-s7', 'laundry', 'plan', 'wardrobe-wanted', 'you'];
+
   for (const screen of SCREENS) {
     await test.step(screen, async () => {
       await openScreen(page, screen);
@@ -42,7 +42,6 @@ test('one button on every page opens the sidebar, and it never listens by itself
       await expect(messageBox(page)).toBeFocused();
       await expect(button(sidebar(page), 'Stop listening')).toHaveCount(0);
 
-      // beside the page a second press closes it, over the page "Back" does
       if (isBesidePage(page)) {
         await expect(assistantButton(page)).toHaveAttribute('aria-expanded', 'true');
         await assistantButton(page).click();
@@ -50,6 +49,7 @@ test('one button on every page opens the sidebar, and it never listens by itself
       } else {
         await leaveAssistant(page);
       }
+
       await expect(assistantButton(page)).toHaveAttribute('aria-expanded', 'false');
     });
   }
@@ -62,7 +62,6 @@ test('one button on every page opens the sidebar, and it never listens by itself
   });
 });
 
-/** Whether the field has the focus before the tap is over. Phones and tablets open their keyboard for nothing that comes later. */
 async function tapAndLook(page: Page) {
   const isInField = page.evaluate(
     () =>
@@ -71,11 +70,11 @@ async function tapAndLook(page: Page) {
         document.addEventListener('click', look, { once: true });
       }),
   );
+
   await assistantButton(page).click();
   return isInField;
 }
 
-/** It is loaded a moment after the page, so that it is there at the first tap. */
 async function waitForSidebarFile(page: Page) {
   const file = await page.waitForFunction(
     () =>
@@ -83,12 +82,14 @@ async function waitForSidebarFile(page: Page) {
         .getEntriesByType('resource')
         .find(({ name }) => /AssistantSidebar[^/]*\.js$/.test(name))?.name,
   );
+
   await file.evaluate(name => import(name as string));
 }
 
 test('the keyboard opens with it, the first time and the next', async ({ page }) => {
   await openScreen(page, 'today');
   await waitForSidebarFile(page);
+
   for (const time of ['first', 'second']) {
     expect(await tapAndLook(page), time).toBe(true);
     await expect(messageBox(page)).toBeFocused();
@@ -106,6 +107,7 @@ test('say what you wear at home, and take it back', async ({ page, dresser }) =>
     const atHome = homeOutfitIn(state);
     return atHome?.ids.includes(CLOTHES.blackTee) ? atHome : null;
   });
+
   expect(outfit.ids.toSorted()).toEqual(SAID);
   expect((await dresser.state()).settings.homeSet.toSorted()).toEqual(SAID);
   const picture = sidebar(page).locator('img').first();

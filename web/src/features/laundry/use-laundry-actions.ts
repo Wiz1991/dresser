@@ -1,17 +1,19 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
-const idsOf = (items: Item[]) => items.map(item => item.id);
+const getIds = (items: Item[]) => items.map(item => item.id);
 
-/** Moves pieces in and out of the laundry. The word is what the toast says. */
 export function useLaundryActions() {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const setBasket = (items: Item[], on: boolean, word: string) =>
-    act('POST', '/api/laundry/basket', { ids: idsOf(items), on }, word);
+    submitChange('POST', '/api/laundry/basket', { ids: getIds(items), on }, word);
+
   return {
     putInLaundry: (items: Item[], word: string) => setBasket(items, true, word),
     takeOut: (items: Item[]) => setBasket(items, false, 'Removed'),
-    putAway: (items: Item[]) => act('POST', '/api/laundry/dry', { ids: idsOf(items) }, 'Clean'),
-    emptyMachine: (runId: string) => act('POST', '/api/laundry/empty', { load: runId }, 'Emptied'),
+    putAway: (items: Item[]) =>
+      submitChange('POST', '/api/laundry/dry', { ids: getIds(items) }, 'Clean'),
+    emptyMachine: (runId: string) =>
+      submitChange('POST', '/api/laundry/empty', { load: runId }, 'Emptied'),
   };
 }

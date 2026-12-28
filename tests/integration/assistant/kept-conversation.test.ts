@@ -1,8 +1,7 @@
-// What becomes of a conversation: it is kept for each person, an answer goes on without the page, and none of it is in the log.
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { ChatMessage } from '../../../shared/types.ts';
+import type { ChatMessage } from '../../../domain/types.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   chunksIn,
@@ -10,7 +9,7 @@ import {
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { TRAVEL_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { plansLisbon, WORDS_ABOUT_LISBON } from '../../fixtures/lisbon.ts';
@@ -22,17 +21,21 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   withEnv({ ANTHROPIC_API_KEY: 'fake' });
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   const { store } = dresser.server;
-  as('owner', () =>
-    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.put('item', garment))),
+
+  runAsUser('owner', () =>
+    store.change(() => TRAVEL_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
+
 afterEach(() => dresser.close());
 
 const withoutModel = () => withEnv({ ANTHROPIC_API_KEY: undefined });
@@ -44,7 +47,8 @@ describe('The conversation', () => {
     await say('Lisbon');
 
     expect(await isBusy()).toBe(false);
-    const messages = await messagesOf(dresser);
+    const messages = await getMessages(dresser);
+
     expect(messages).toMatchObject([
       { role: 'user', parts: [{ type: 'text', text: 'Lisbon' }] },
       {
@@ -55,6 +59,7 @@ describe('The conversation', () => {
         ]),
       },
     ]);
+
     expect(JSON.stringify(messages)).not.toContain('merino');
     expect(JSON.stringify(await dresser.state())).not.toContain('to save room');
   });
@@ -64,7 +69,7 @@ describe('The conversation', () => {
 
     expect((await dresser.delete('/api/chat')).status).toBe(200);
 
-    expect(await messagesOf(dresser)).toEqual([]);
+    expect(await getMessages(dresser)).toEqual([]);
   });
 
   it('does not grow for ever', async () => {
@@ -76,11 +81,12 @@ describe('The conversation', () => {
         parts: [{ type: 'text', text: 'x'.repeat(900) }],
       }),
     );
-    dresser.server.store.setKv('chat', { messages: longPast });
+
+    dresser.server.store.setValue('chat', { messages: longPast });
 
     await say('Lisbon');
 
-    const messages = await messagesOf(dresser);
+    const messages = await getMessages(dresser);
     expect(messages.length).toBeLessThanOrEqual(80);
     expect(messages[0].role).toBe('user');
     expect(JSON.stringify(messages.at(-1))).toContain(WORDS_ABOUT_LISBON);
@@ -96,11 +102,13 @@ describe('An answer that is still being made', () => {
     await app.listen({ port: 0, host: '127.0.0.1' });
     address = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/chat`;
   });
+
   const headers = () => ({
     cookie: dresser.cookie,
     'x-dresser': '1',
     'content-type': 'application/json',
   });
+
   const send = (text: string, signal?: AbortSignal) =>
     fetch(address, { method: 'POST', headers: headers(), body: JSON.stringify({ text }), signal });
   const pickUp = () => fetch(`${address}/stream`, { headers: headers() });
@@ -132,9 +140,9 @@ describe('An answer that is still being made', () => {
 
     expect(chunksIn(await answer).at(-1)!.type).toBe('abort');
     expect(await isBusy()).toBe(false);
-    const kept = (await messagesOf(dresser)).at(-1)!;
-    expect(kept.role).toBe('assistant');
-    expect(JSON.stringify(kept).length).toBeLessThan(2500);
+    const stored = (await getMessages(dresser)).at(-1)!;
+    expect(stored.role).toBe('assistant');
+    expect(JSON.stringify(stored).length).toBeLessThan(2500);
   });
 });
 
@@ -163,6 +171,7 @@ describe('What does not fit', () => {
 it('Nothing that was said is in the log', async () => {
   const logged: string[] = [];
   const { log } = dresser.server;
+
   for (const level of ['info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(log, level).mockImplementation((...entry: unknown[]) => {
       logged.push(JSON.stringify(entry));

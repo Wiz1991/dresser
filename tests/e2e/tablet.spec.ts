@@ -1,6 +1,5 @@
-// The tablet on the wall: pairing it, what it may do, and using it all day.
 import type { Page } from '@playwright/test';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
 import { button, exactButton, undo } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';
@@ -36,7 +35,6 @@ const openWall = (page: Page) => openScreen(page, 'wall');
 const mainMenu = (page: Page) => page.getByRole('navigation', { name: WORDS.mainMenu });
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const wakeButton = (page: Page) => button(page, WORDS.tablet.wakeScreen);
-/** With its number: the clothes for at home have a Laundry button each. */
 const laundryCounter = (page: Page) => button(page, /^Laundry \d/);
 
 const washingIn = (state: State) => state.items.filter(item => item.status === 'washing');
@@ -86,7 +84,7 @@ test('pair the tablet on the wall, use it, and take its access away', async ({
   });
 
   const cookie = await tabletCookie(tablet);
-  /** What the server answers when this is sent from the tablet. */
+
   const statusFor = (method: string, path: string, body?: unknown): Promise<number> =>
     dresser.call(method, path, body, cookie).then(
       () => 200,
@@ -105,6 +103,7 @@ test('pair the tablet on the wall, use it, and take its access away', async ({
       ['DELETE', '/api/google/calendar'],
       ['DELETE', '/api/sample'],
     ];
+
     for (const [method, path, body] of FORBIDDEN) {
       expect(await statusFor(method, path, body), `${method} ${path}`).toBe(403);
     }
@@ -122,9 +121,11 @@ test('pair the tablet on the wall, use it, and take its access away', async ({
     await button(page, `${WORDS.remove} Hallway`).click();
     await dresser.until(({ tablets }) => !tablets.length);
     expect(await statusFor('GET', '/api/state')).toBe(401);
+
     const signInScreen = button(tablet, SIGN_IN.connect)
       .or(button(tablet, SIGN_IN.asTablet))
       .first();
+
     await expect(signInScreen, 'by itself').toBeVisible();
   });
 
@@ -136,7 +137,6 @@ test('turn the device in hand into the tablet, and leave it again', async ({
   dresser,
   problems,
 }) => {
-  // Settings is still open while this becomes the tablet: what it asks for on the way is refused, once signed out and then as a tablet
   problems.allow(/\b401\b/, /\b403\b.*\/api\/(secrets|system|share-key|memory)$/);
 
   await test.step('it becomes the tablet', async () => {
@@ -162,7 +162,6 @@ test('turn the device in hand into the tablet, and leave it again', async ({
     await exactButton(question, 'Leave').click();
   });
 
-  // it asks for the code of a tablet first; the way back to being somebody's own is one tap further
   await test.step('nothing is left of it', async () => {
     await expect(pairingCodeBox(page)).toBeVisible();
     await button(page, WORDS.back).click();
@@ -290,6 +289,7 @@ test('from the wall: another piece for at home, and a clean one for what goes in
 
   await test.step('undo takes both back', async () => {
     await undo(page);
+
     await dresser.until(
       state =>
         onAtHome(state).join() === `${sweatpants},${stripedTee}` &&
@@ -324,10 +324,12 @@ test('the wall says when a wash is done, and one tap says the machine is empty',
 
   const ids = await test.step('start a wash', async () => {
     await start.click();
+
     const washing = await dresser.until(state => {
       const items = washingIn(state);
       return items.length ? items : null;
     });
+
     return washing.map(item => item.id);
   });
 
@@ -339,7 +341,6 @@ test('the wall says when a wash is done, and one tap says the machine is empty',
   });
 
   await test.step('it says when it is done', async () => {
-    // the browser is four hours ahead: longer than any programme
     await page.clock.install({ time: Date.now() + 4 * HOUR });
     await page.reload();
     await expect(laundry).toContainText('finished');
@@ -389,6 +390,7 @@ test('the keys on the screen take a code, and a wrong one is said', async ({
   const wrongCode = code === '111111' ? '222222' : '111111';
   const tablet = await openSignedOutDevice(browser, dresser, testInfo);
   const key = (name: string) => exactButton(tablet, name);
+
   const type = async (digits: string) => {
     for (const digit of digits) {
       await key(digit).click();

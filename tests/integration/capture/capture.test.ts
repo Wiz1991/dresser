@@ -1,10 +1,9 @@
-// The way from photos to the wardrobe, without models or a key: what a fresh install does.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stopCutout } from '../../../server/modules/capture/cutout.ts';
-import { join } from '../../../server/modules/capture/join-facts.ts';
-import { tidyOldPictures } from '../../../server/modules/capture/unused-pictures.ts';
-import type { Draft, Item } from '../../../shared/types.ts';
+import type { Draft, Item } from '../../../domain/types.ts';
+import { stopCutout } from '../../../server/features/capture/cutout.ts';
+import { mergeFacts } from '../../../server/features/capture/merge-facts.ts';
+import { deleteOldPictures } from '../../../server/features/capture/unused-pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
@@ -14,15 +13,15 @@ beforeEach(async () => {
   withEnv({ ANTHROPIC_API_KEY: undefined, MODELS_DIR: '/no-models-here' });
   dresser = await startDresser({ modules: ['capture'], jobs: true });
 });
+
 afterEach(async () => {
   stopCutout();
   await dresser.close();
 });
 
 const storedDraft = (id: string) => dresser.server.store.get('draft', id);
-const storedItem = (id: string) => dresser.server.store.need('item', id);
+const storedItem = (id: string) => dresser.server.store.getOrFail('item', id);
 
-/** A navy shirt shape on a pale table. */
 const shirtPhoto = (fill = '#26304f') =>
   sharp(
     Buffer.from(
@@ -32,17 +31,16 @@ const shirtPhoto = (fill = '#26304f') =>
     .jpeg()
     .toBuffer();
 
-/** Stores a picture and gives its id. */
 async function savePicture(kind = 'front', picture?: Buffer) {
   const { id } = await dresser.server.media.save(picture ?? (await shirtPhoto()), kind);
   return id;
 }
 
-/** Stores a draft that has been read already. */
 function putDraft(details: Partial<Draft>) {
   const { store } = dresser.server;
+
   store.change(() =>
-    store.put('draft', {
+    store.save('draft', {
       id: 'd1',
       from: 'mail',
       state: 'ready',
@@ -63,7 +61,6 @@ const sendPhoto = (url: string, data: Buffer) =>
   dresser.upload(url, [{ name: 'a.jpg', type: 'image/jpeg', data }], { kind: 'front' });
 
 describe('photos of a garment', () => {
-  /** A draft of the navy shirt, read to the end. */
   async function readDraft() {
     const front = await savePicture();
     const started = await dresser.post('/api/drafts', { photos: { front } });
@@ -82,6 +79,7 @@ describe('photos of a garment', () => {
       state: 'working',
       item: { photos: { front } },
     });
+
     expect(accepted.status).toBe(409);
   });
 
@@ -104,6 +102,7 @@ describe('photos of a garment', () => {
     const accepted = await accept({ item: { type: 'tee', name: 'Plain tee' } });
 
     expect(withoutName.status).toBe(400);
+
     expect(accepted.body.data).toMatchObject({
       type: 'tee',
       name: 'Plain tee',
@@ -111,12 +110,13 @@ describe('photos of a garment', () => {
       src: { name: 'you', colour: 'photo' },
       photos: { front },
     });
+
     expect(storedDraft(draft.id)).toBeUndefined();
 
     await dresser.post(`/api/undo/${accepted.body.undo}`);
 
     expect(storedDraft(draft.id)).toBeTruthy();
-    expect(dresser.server.store.all('item')).toHaveLength(0);
+    expect(dresser.server.store.getAll('item')).toHaveLength(0);
   });
 });
 
@@ -199,7 +199,7 @@ describe('joining a draft to a garment', () => {
       src: { name: 'you', colour: 'photo', comp: 'label', price: 'receipt', size: 'guess' },
     } as unknown as Item;
 
-    const joined = join(mine, {
+    const joined = mergeFacts(mine, {
       name: 'Merino crew neck',
       brand: 'Cos',
       colour: 'Dark navy',
@@ -235,7 +235,9 @@ describe('joining a draft to a garment', () => {
       url: 'https://shop.example/1',
       src: { name: 'you', colour: 'shop', comp: 'label', price: 'order' },
     });
+
     expect(joined.comp[0].fibre).toBe('wool');
+
     expect(joined.photos).toEqual({
       front: 'mfront00',
       cut: 'mcut0000',
@@ -327,7 +329,7 @@ describe('a label', () => {
 });
 
 describe('pictures nobody uses', () => {
-  const isThere = (id: string) => !!dresser.server.media.row(id);
+  const isThere = (id: string) => !!dresser.server.media.getRow(id);
   const run = (sql: string, ...values: unknown[]) =>
     dresser.server.store.db.$client.prepare(sql).run(...values);
 
@@ -339,14 +341,16 @@ describe('pictures nobody uses', () => {
     const eightDaysAgo = Date.now() - 8 * 864e5;
     run('update media set created=? where id<>?', eightDaysAgo, fresh);
     putDraft({ item: { photos: { front: inDraft } } });
+
     server.store.change(() =>
       server.store.addLog({ id: 'w1', at: 1, ids: [], occ: 'smartcasual', photo: inLog }),
     );
+
     server.jobs.add('later', { media: inJob }, { at: Date.now() + 1e7 });
     putDraft({ id: 'd2', from: 'photos', item: { photos: { back: inUndo } } });
     await dresser.delete('/api/drafts/d2');
 
-    const removed = await tidyOldPictures(server);
+    const removed = await deleteOldPictures(server);
 
     expect(removed).toBe(1);
     expect([inDraft, inLog, inJob, inUndo, fresh].every(isThere)).toBe(true);
@@ -361,7 +365,7 @@ describe('pictures nobody uses', () => {
 
     run('update undo set at=0');
     run("update jobs set run_at=0 where kind='media.drop'");
-    dresser.server.jobs.add('media.drop', { ids: [] }); // wakes the queue
+    dresser.server.jobs.add('media.drop', { ids: [] });
     await dresser.jobsDone();
 
     expect(isThere(inUndo)).toBe(false);

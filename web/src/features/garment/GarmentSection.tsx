@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-/** The title of a part of the page, with something muted at the other end. */
 export const PartHeading = ({ title, note }: { title: string; note?: ReactNode }) => (
   <div className="flex min-h-8 items-end justify-between gap-3">
     <h2 className="text-[15px] font-medium">{title}</h2>
@@ -9,7 +8,6 @@ export const PartHeading = ({ title, note }: { title: string; note?: ReactNode }
 );
 
 interface GarmentSectionProps {
-  /** `part-` and what the address says to scroll to it. */
   id?: string;
   title: string;
   children: ReactNode;

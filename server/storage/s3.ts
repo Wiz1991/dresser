@@ -1,5 +1,3 @@
-// A bucket at any service that speaks S3: Cloudflare R2, AWS, MinIO, Backblaze.
-
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import {
@@ -15,15 +13,15 @@ import {
 import { ConfiguredRetryStrategy } from '@smithy/core/retry';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import pMap from 'p-map';
-import { checksumOf, md5 } from './disk.ts';
+import { createMd5, getChecksum } from './disk.ts';
 import {
-  Away,
   type Content,
+  checkKey,
   type Files,
+  getContentType,
   type Span,
+  StorageUnavailable,
   type StoredFile,
-  safeKey,
-  typeOf,
 } from './storage.ts';
 
 interface Bucket {
@@ -32,16 +30,12 @@ interface Bucket {
   keyId: string;
   secret: string;
   region: string;
-  /** a folder in the bucket, when it is shared with something else */
   prefix?: string;
-  /** the bucket in the path (usual), or false: in front of the host */
   pathStyle?: boolean;
 }
 
-/** In milliseconds. Shorter in tests. */
 export const patience = { connect: 5000, silence: 15_000, pause: 250 };
 const MAX_TRIES = 4;
-/** After a failure each call is tried once for this long, so that a page full of pictures does not wait for every one of them. */
 const STAYS_AWAY_FOR = 10_000;
 
 const isMissing = (error: unknown) =>
@@ -49,18 +43,17 @@ const isMissing = (error: unknown) =>
   error.$metadata.httpStatusCode === 404 &&
   error.name !== 'NoSuchBucket';
 
-/** The MD5 of a file, when that is what its ETag holds. */
 function sumFrom(etag = '') {
   const sum = etag.replaceAll('"', '');
   return /^[0-9a-f]{32}$/.test(sum) ? { sum } : {};
 }
 
-/** What a service is called, for Settings. */
 function nameOf(endpoint: string) {
   const host = new URL(endpoint).hostname;
   if (host.endsWith('.r2.cloudflarestorage.com')) {
     return 'R2';
   }
+
   return host.endsWith('.backblazeb2.com') ? 'Backblaze' : 'S3';
 }
 
@@ -76,13 +69,13 @@ export class S3 implements Files {
     this.name = nameOf(settings.endpoint);
     this.settings = settings;
     const folder = (settings.prefix ?? '').replace(/^\/+|\/+$/g, '');
-    this.#prefix = folder && `${safeKey(folder)}/`;
+    this.#prefix = folder && `${checkKey(folder)}/`;
+
     this.#client = new S3Client({
       endpoint: settings.endpoint,
       region: settings.region,
       forcePathStyle: settings.pathStyle !== false,
       credentials: { accessKeyId: settings.keyId, secretAccessKey: settings.secret },
-      // the newer checksums are not known everywhere; uploads carry an MD5 instead
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
       retryStrategy: new ConfiguredRetryStrategy(
@@ -97,7 +90,7 @@ export class S3 implements Files {
   }
 
   #at(key: string) {
-    return { Bucket: this.settings.bucket, Key: this.#prefix + safeKey(key) };
+    return { Bucket: this.settings.bucket, Key: this.#prefix + checkKey(key) };
   }
 
   async #ask<T>(call: () => Promise<T>): Promise<T> {
@@ -109,29 +102,33 @@ export class S3 implements Files {
       if (isMissing(error)) {
         throw error;
       }
+
       const away = this.#explain(error);
       if (away.message === NO_ANSWER) {
         this.#awayUntil = Date.now() + STAYS_AWAY_FOR;
       }
+
       throw away;
     }
   }
-  /** Null when there is no such file. */
+
   #find<T>(call: () => Promise<T>): Promise<T | null> {
     return this.#ask(call).catch(error => {
       if (isMissing(error)) {
         return null;
       }
+
       throw error;
     });
   }
 
-  async put(key: string, content: Content, type = typeOf(key)) {
+  async put(key: string, content: Content, type = getContentType(key)) {
     const place = this.#at(key);
     const isBuffer = Buffer.isBuffer(content);
     const sent = isBuffer
-      ? { bytes: content.length, sum: md5(content) }
-      : await checksumOf(content.file);
+      ? { bytes: content.length, sum: createMd5(content) }
+      : await getChecksum(content.file);
+
     await this.#ask(() =>
       this.#client.send(
         new PutObjectCommand({
@@ -139,16 +136,17 @@ export class S3 implements Files {
           Body: isBuffer ? content : createReadStream(content.file),
           ContentLength: sent.bytes,
           ContentType: type,
-          // the service compares it with what arrived before it keeps anything
           ContentMD5: Buffer.from(sent.sum, 'hex').toString('base64'),
         }),
       ),
     );
+
     return sent;
   }
 
   async get(key: string) {
     const command = new GetObjectCommand(this.#at(key));
+
     return this.#find(async () => {
       const { Body } = await this.#client.send(command);
       return Buffer.from(await Body!.transformToByteArray());
@@ -159,16 +157,19 @@ export class S3 implements Files {
     const Range = span && `bytes=${span.from}-${span.to}`;
     const command = new GetObjectCommand({ ...this.#at(key), Range });
     const found = await this.#find(() => this.#client.send(command));
+
     if (span && found && !found.ContentRange) {
       (found.Body as Readable).destroy();
-      throw new Away('The bucket refused this: Range');
+      throw new StorageUnavailable('The bucket refused this: Range');
     }
+
     return found && { stream: found.Body as Readable, bytes: found.ContentLength ?? 0 };
   }
 
   async head(key: string): Promise<StoredFile | null> {
     const command = new HeadObjectCommand(this.#at(key));
     const found = await this.#find(() => this.#client.send(command));
+
     return (
       found && {
         key,
@@ -179,9 +180,9 @@ export class S3 implements Files {
     );
   }
 
-  /** One by one: deleting many with one call needs a checksum that not every service knows. */
   async remove(keys: string[]) {
     const commands = keys.map(key => new DeleteObjectCommand(this.#at(key)));
+
     await pMap(commands, command => this.#find(() => this.#client.send(command)), {
       concurrency: 16,
     });
@@ -190,10 +191,12 @@ export class S3 implements Files {
   async list(prefix: string) {
     return this.#ask(async () => {
       const found: StoredFile[] = [];
+
       const pages = paginateListObjectsV2(
         { client: this.#client },
         { Bucket: this.settings.bucket, Prefix: this.#prefix + prefix },
       );
+
       for await (const { Contents = [] } of pages) {
         for (const file of Contents) {
           found.push({
@@ -204,28 +207,31 @@ export class S3 implements Files {
           });
         }
       }
+
       return found;
     });
   }
 
   async copy(from: string, to: string) {
     const source = this.#at(from);
+
     const command = new CopyObjectCommand({
       ...this.#at(to),
       CopySource: `/${source.Bucket}/${source.Key}`,
     });
+
     const copied = await this.#find(() => this.#client.send(command));
     if (!copied) {
-      throw new Away('That file is gone', from);
+      throw new StorageUnavailable('That file is gone', from);
     }
   }
 
-  /** What went wrong, in words for the person. */
-  #explain(error: any): Away {
+  #explain(error: any): StorageUnavailable {
     const status: number = error?.$metadata?.httpStatusCode ?? 0;
     const code: string = error?.name ?? '';
     const because = (message: string) =>
-      new Away(message, `${status || ''} ${code} ${error?.message ?? ''}`.trim());
+      new StorageUnavailable(message, `${status || ''} ${code} ${error?.message ?? ''}`.trim());
+
     if (!(error instanceof S3ServiceException) || status >= 500 || [408, 429].includes(status)) {
       return because(NO_ANSWER);
     }
@@ -235,6 +241,7 @@ export class S3 implements Files {
     if (code === 'RequestTimeTooSkewed') {
       return because('The clock of this server is wrong');
     }
+
     const { Region } = error as { Region?: string };
     if (Region && Region !== this.settings.region) {
       return because(`The bucket is in another region. Set S3_REGION=${Region}`);
@@ -242,6 +249,7 @@ export class S3 implements Files {
     if (status === 401 || WRONG_KEY.includes(code) || /credential/i.test(error.message)) {
       return because('The bucket did not accept the key');
     }
+
     return because(
       status === 403
         ? 'The key may not read and write in this bucket'

@@ -1,10 +1,7 @@
-// What is settled about a draft, and where each fact came from.
+import { listOf } from '../../../../../domain/text.ts';
+import type { Item, Source } from '../../../../../domain/types.ts';
+import { formatMoney, getCareText } from '../../../lib/words.ts';
 
-import type { Item, Source } from '../../../../../shared/types.ts';
-import { listOf } from '../../../../../shared/words.ts';
-import { careWords, money } from '../../../lib/words.ts';
-
-/** In the order they are shown. */
 const SOURCE_NAMES: [Source, string][] = [
   ['label', 'From the label'],
   ['shop', 'From the shop page'],
@@ -25,7 +22,6 @@ const PATTERN_WORDS = {
 interface Fact {
   field: keyof Item['src'];
   text: string | undefined | false;
-  /** Where it comes from when that was not written down. */
   usualSource: Source;
 }
 
@@ -36,13 +32,13 @@ const describeMaterial = (item: Partial<Item>) =>
       .map(({ pct, fibre }) => `${pct}% ${fibre}`),
   );
 
-/** Fibre content counts only when someone read it: a label, a shop page, an order, or the person. */
 export const isMaterialKnown = (item: Partial<Item>) =>
   !!item.comp?.length && !!item.src?.comp && !['photo', 'guess'].includes(item.src.comp);
 
 function listFacts(item: Partial<Item>): Fact[] {
   const { pattern, care, fit } = item;
   const hasFit = !!fit && Object.keys(fit).length > 0;
+
   return [
     { field: 'brand', text: item.brand, usualSource: 'photo' },
     { field: 'colour', text: item.colour?.toLowerCase(), usualSource: 'photo' },
@@ -55,12 +51,12 @@ function listFacts(item: Partial<Item>): Fact[] {
     { field: 'size', text: item.size && `size ${item.size}`, usualSource: 'label' },
     {
       field: 'care',
-      text: care && careWords(item as Item)[0]?.toLowerCase(),
+      text: care && getCareText(item as Item)[0]?.toLowerCase(),
       usualSource: 'label',
     },
     {
       field: 'price',
-      text: item.price !== undefined && money(item.price, item.currency),
+      text: item.price !== undefined && formatMoney(item.price, item.currency),
       usualSource: 'order',
     },
     { field: 'code', text: item.code && `code ${item.code}`, usualSource: 'label' },
@@ -73,16 +69,18 @@ export interface KnownFacts {
   what: string;
 }
 
-/** Everything settled, one line per source: "From the label", "100% cotton, size M, machine wash at 30°". */
 export function listKnownFacts(item: Partial<Item>, doubts: string[]): KnownFacts[] {
   const bySource = new Map<Source, string[]>();
+
   for (const { field, text, usualSource } of listFacts(item)) {
     if (!text || doubts.includes(field)) {
       continue;
     }
+
     const source = item.src?.[field] ?? usualSource;
     bySource.set(source, [...(bySource.get(source) ?? []), text]);
   }
+
   return SOURCE_NAMES.flatMap(([source, from]) => {
     const facts = bySource.get(source);
     return facts ? [{ from, what: facts.join(', ') }] : [];

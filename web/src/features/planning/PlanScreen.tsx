@@ -1,7 +1,5 @@
-// A week, and what is worn on each day of it. A day can hold several outfits. What was tapped opens beside the week, or in a sheet on a phone.
-
-import { DAY } from '../../../../shared/logic.ts';
-import type { State, Trip } from '../../../../shared/types.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
@@ -9,17 +7,16 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { MovingList, Passing } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { useWide } from '../../lib/wide.ts';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { describeTripEnd } from './current-trip.ts';
 import { DayPanel } from './DayPanel.tsx';
 import { describeWashBy, formatDateSpan, isDueSoon } from './plan-words.ts';
-import { fillSuitcase } from './suitcase.ts';
+import { getSuitcase } from './suitcase.ts';
 import { useWeek, type Week } from './use-week.ts';
 import { formatWeekDate, WeekDays } from './WeekDays.tsx';
 import { findChosenOutfit, formatWeek, isToday } from './week.ts';
 
-/** A trip is made by talking: this opens the conversation with the first words written. */
 const startTrip = () => openAssistant({ text: 'Trip to ' });
 
 const WeekArrows = ({ week }: { week: Week }) => (
@@ -31,7 +28,6 @@ const WeekArrows = ({ week }: { week: Week }) => (
       disabled={!week.canGoBack}
       onClick={() => week.moveBy(-1)}
     />
-    {/* as wide as the longest one, so that the arrow stays under the finger */}
     <h1
       className="min-w-32 shrink-0 text-center text-base font-medium tabular-nums"
       aria-live="polite"
@@ -48,7 +44,6 @@ const WeekArrows = ({ week }: { week: Week }) => (
   </>
 );
 
-/** Which week it is, and what can be added to it. */
 const WeekHeader = ({ week }: { week: Week }) => (
   <ScreenHeader>
     <WeekArrows week={week} />
@@ -57,7 +52,6 @@ const WeekHeader = ({ week }: { week: Week }) => (
   </ScreenHeader>
 );
 
-/** How far it is with packing, or what has to be washed for it now. */
 function describeProgress(trip: Trip, state: State) {
   if (trip.state === 'done') {
     return '';
@@ -65,15 +59,16 @@ function describeProgress(trip: Trip, state: State) {
   if (trip.state === 'away') {
     return describeTripEnd(trip, state.now);
   }
-  const { tickedCount, totalCount, loads } = fillSuitcase(state, trip);
+
+  const { tickedCount, totalCount, loads } = getSuitcase(state, trip);
   const [next] = loads;
   if (next && isDueSoon(next.by, state.now)) {
     return describeWashBy(next.wash.items[0], next.by);
   }
+
   return `${tickedCount} of ${totalCount} packed`;
 }
 
-/** The trips under the week, each with a link to its page. */
 function TripLinks({ trips, state }: { trips: Trip[]; state: State }) {
   return (
     <MovingList aria-label="Trips" className="divide-y border-t">
@@ -97,19 +92,19 @@ function TripLinks({ trips, state }: { trips: Trip[]; state: State }) {
 }
 
 const getEnd = (trip: Trip) => trip.from + trip.days * DAY;
+
 const isOver = (trip: Trip, now: number) =>
   trip.state === 'done' || (trip.state !== 'away' && getEnd(trip) <= now);
 
-/** In a past week the trips of that week, otherwise all that are not over. */
 function listTrips(trips: Trip[], { days, state, isPastWeek }: Week) {
   const [first, last] = [days[0].day, days[6].day];
   const isInWeek = (trip: Trip) => trip.from <= last && getEnd(trip) > first;
+
   return trips
     .filter(trip => (isPastWeek ? isInWeek(trip) : !isOver(trip, state.now)))
     .sort((one, other) => one.from - other.from);
 }
 
-/** The day that was tapped. Beside the week there is always one: today, or else the first. */
 function findShownDay(
   days: Week['days'],
   state: State,
@@ -120,17 +115,19 @@ function findShownDay(
   if (opened || !isWide) {
     return opened;
   }
+
   return days.find(({ day }) => isToday(day, state.now)) ?? days[0];
 }
 
 export function PlanScreen({ id }: { id: string }) {
-  const { s: saved } = useApp();
+  const { state: saved } = useApp();
   const isWide = useWide();
   const week = useWeek(id);
   const { state, days, open, setOpen } = week;
   const shown = findShownDay(days, state, open?.day, isWide);
   const chosen = shown && findChosenOutfit(shown.outfits, open?.key);
   const trips = listTrips(saved.trips, week);
+
   return (
     <Page>
       <div className={isWide ? TWO_COLUMNS : ''}>
@@ -154,7 +151,6 @@ export function PlanScreen({ id }: { id: string }) {
         {shown && (
           <div className={isWide ? SIDE_COLUMN : ''}>
             <DayPanel
-              // a new panel, so that it opens with the styles to choose from
               key={shown.day + (open?.isAdding ? '+' : '')}
               day={shown.day}
               title={formatWeekDate(shown.day)}

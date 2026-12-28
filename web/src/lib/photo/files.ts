@@ -1,4 +1,3 @@
-// The browser's side of a photo: opening, shrinking and saving picture files.
 import { checkPhoto, type Look } from './check.ts';
 import type { Px } from './pixels.ts';
 import type { ShotKind } from './shot.ts';
@@ -7,12 +6,14 @@ export class BadPicture extends Error {}
 
 const HEIC_ADVICE =
   'This browser cannot open HEIC pictures. Add it from the iPhone itself, or save it as JPEG first.';
+
 const FORMAT_ADVICE = 'That file is not a picture this app can open. JPEG, PNG and WebP work.';
 
 export async function openPicture(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   const image = new Image();
   image.src = url;
+
   try {
     await image.decode();
     return image;
@@ -31,7 +32,6 @@ interface Crop {
   h: number;
 }
 
-/** The picture, or a piece of it, on a canvas of at most `longSide`. */
 export function drawPicture(image: HTMLImageElement, longSide: number, crop?: Crop) {
   const source = crop ?? { x: 0, y: 0, w: image.naturalWidth, h: image.naturalHeight };
   const scale = Math.min(1, longSide / Math.max(source.w, source.h));
@@ -53,7 +53,6 @@ const getContext = (canvas: HTMLCanvasElement) =>
 export const readPixels = (canvas: HTMLCanvasElement): ImageData =>
   getContext(canvas).getImageData(0, 0, canvas.width, canvas.height);
 
-/** iOS keeps canvas memory until told otherwise, which matters with forty photos. */
 export function freeCanvas(canvas: HTMLCanvasElement) {
   canvas.height = 0;
   canvas.width = 0;
@@ -64,6 +63,7 @@ const saveAsJpeg = (canvas: HTMLCanvasElement, quality: number) =>
     canvas.toBlob(
       blob => {
         freeCanvas(canvas);
+
         if (blob) {
           resolve(blob);
         } else {
@@ -75,11 +75,9 @@ const saveAsJpeg = (canvas: HTMLCanvasElement, quality: number) =>
     );
   });
 
-/** Check a picture and make the small copy that is shown while it uploads. */
 export async function checkFile(file: Blob, kind: ShotKind): Promise<{ check: Look; thumb: Blob }> {
   const image = await openPicture(file);
   const canvas = drawPicture(image, 2000);
-  // read before the middle is drawn: Chromium scales the small copy below differently otherwise
   const pixels = readPixels(canvas);
   const close = kind === 'texture' ? readMiddle(image) : undefined;
   const full = { w: image.naturalWidth, h: image.naturalHeight };
@@ -88,16 +86,17 @@ export async function checkFile(file: Blob, kind: ShotKind): Promise<{ check: Lo
   return { check, thumb: await saveAsJpeg(drawPicture(image, 720), 0.82) };
 }
 
-/** A square from the middle at full size, to see the threads. */
 function readMiddle(image: HTMLImageElement): Px {
   const { naturalWidth, naturalHeight } = image;
   const side = Math.min(1200, naturalWidth, naturalHeight);
+
   const canvas = drawPicture(image, side, {
     x: (naturalWidth - side) / 2,
     y: (naturalHeight - side) / 2,
     w: side,
     h: side,
   });
+
   const pixels = readPixels(canvas);
   freeCanvas(canvas);
   return pixels;
@@ -106,14 +105,13 @@ function readMiddle(image: HTMLImageElement): Px {
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_UPLOAD_BYTES = 24e6;
 
-/** A copy that is quick to send, for a look at it only. */
 export const makeSmallCopy = async (file: Blob, longSide = 1400) =>
   saveAsJpeg(drawPicture(await openPicture(file), longSide), 0.88);
 
-/** The original as it is when the server can take it, otherwise a JPEG of it. */
 export async function prepareUpload(file: Blob): Promise<Blob> {
   if (ACCEPTED_TYPES.includes(file.type) && file.size < MAX_UPLOAD_BYTES) {
     return file;
   }
+
   return saveAsJpeg(drawPicture(await openPicture(file), 4000), 0.93);
 }

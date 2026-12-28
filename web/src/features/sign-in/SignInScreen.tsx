@@ -1,5 +1,3 @@
-// Signing in, in the way this server is set up for, and pairing a tablet with a code.
-
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Session } from '../../app/use-session.ts';
 import { type Profile } from '../../app/use-session.ts';
@@ -13,7 +11,6 @@ import { api } from '../../lib/api.ts';
 import { CodePad } from '../wall/CodePad.tsx';
 
 interface PasswordFormProps {
-  /** Nobody has used this server yet: the first person chooses a name and a password. */
   isNew: boolean;
   setError: (message: string) => void;
   onSignedIn: () => void;
@@ -23,10 +20,12 @@ function PasswordForm({ isNew, setError, onSignedIn }: PasswordFormProps) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setIsBusy(true);
     setError('');
+
     try {
       await api('POST', isNew ? '/api/setup' : '/api/sign-in', { name, password });
       onSignedIn();
@@ -35,6 +34,7 @@ function PasswordForm({ isNew, setError, onSignedIn }: PasswordFormProps) {
       setIsBusy(false);
     }
   };
+
   return (
     <form className="grid gap-4" onSubmit={submit}>
       {isNew && <h2 className="text-base font-medium">Create your account</h2>}
@@ -74,12 +74,13 @@ interface ProfilePickerProps {
   onSignedIn: () => void;
 }
 
-/** A name to tap. Somebody who is alone here has nothing to choose and goes straight in. */
 function ProfilePicker({ profiles, setError, onSignedIn }: ProfilePickerProps) {
   const [isBusy, setIsBusy] = useState(false);
+
   const enter = async (id: string) => {
     setIsBusy(true);
     setError('');
+
     try {
       await api('POST', `/api/profiles/${id}`);
       onSignedIn();
@@ -88,15 +89,19 @@ function ProfilePicker({ profiles, setError, onSignedIn }: ProfilePickerProps) {
       setIsBusy(false);
     }
   };
+
   const onlyOne = profiles.length === 1 ? profiles[0].id : undefined;
+
   useEffect(() => {
     if (onlyOne) {
       enter(onlyOne);
     }
   }, [onlyOne]);
+
   if (onlyOne && isBusy) {
     return <Spinner />;
   }
+
   return (
     <div className="grid gap-2" role="group" aria-label="Who are you?">
       {profiles.map(({ id, name }) => (
@@ -115,7 +120,6 @@ function ProfilePicker({ profiles, setError, onSignedIn }: ProfilePickerProps) {
   );
 }
 
-/** Google's mark in its own colours, as its rules for the sign-in button ask. */
 const GoogleMark = () => (
   <svg viewBox="0 0 48 48" className="size-5!" aria-hidden="true">
     <path
@@ -137,7 +141,6 @@ const GoogleMark = () => (
   </svg>
 );
 
-/** Why Google sent somebody back without letting them in. */
 const REASONS: Record<string, string> = {
   not_allowed: 'This address is not on the list',
   access_denied: '',
@@ -151,35 +154,39 @@ function readReason() {
 
 const readScannedCode = () => /^#tablet-(\d{6})$/.exec(location.hash)?.[1] ?? '';
 
-/** The code of a scanned link. It works once, so it goes out of the address, and so does the answer of Google. */
 function useScannedCode() {
   const code = useRef(readScannedCode()).current;
+
   useEffect(() => {
     if (location.search || code) {
       history.replaceState(null, '', location.pathname + (code ? '#wall' : location.hash));
     }
   }, []);
+
   return code;
 }
 
-/** Goes to Google and comes back to this page. */
 function useGoogleSignIn(setError: (message: string) => void) {
   const [isBusy, setIsBusy] = useState(false);
+
   const signIn = async () => {
     setIsBusy(true);
     setError('');
+
     try {
       const answer = await api<{ url: string }>('POST', '/api/auth/sign-in/social', {
         provider: 'google',
         callbackURL: '/',
         errorCallbackURL: '/',
       });
+
       location.href = answer.url;
     } catch (problem) {
       setError((problem as Error).message);
       setIsBusy(false);
     }
   };
+
   return { isBusy, signIn };
 }
 
@@ -192,6 +199,7 @@ export function SignInScreen({ session, onSignedIn }: SignInScreenProps) {
   const scannedCode = useScannedCode();
   const [isTablet, setIsTablet] = useState(() => /^#(wall|tablet)/.test(location.hash));
   const [error, setError] = useState(readReason);
+
   const pairTablet = async (code: string) => {
     try {
       await api('POST', '/api/tablets/pair', { code });
@@ -200,6 +208,7 @@ export function SignInScreen({ session, onSignedIn }: SignInScreenProps) {
       return (problem as Error).message;
     }
   };
+
   const switchButton = (
     <Button
       variant="ghost"
@@ -212,6 +221,7 @@ export function SignInScreen({ session, onSignedIn }: SignInScreenProps) {
       {isTablet ? 'Back' : 'Use as tablet'}
     </Button>
   );
+
   if (isTablet) {
     return (
       <main className="grid min-h-dvh place-items-center px-4 py-8">
@@ -222,6 +232,7 @@ export function SignInScreen({ session, onSignedIn }: SignInScreenProps) {
       </main>
     );
   }
+
   return (
     <main className="mx-auto w-full max-w-[372px] px-4 pt-[8vh] pb-10">
       <Drawing name="full" className="mx-auto mb-8 w-64" />
@@ -254,6 +265,7 @@ function WayIn({ session, setError, onSignedIn }: WayInProps) {
   if (way === 'none') {
     return <ProfilePicker profiles={profiles} setError={setError} onSignedIn={onSignedIn} />;
   }
+
   if (way === 'password') {
     return (
       <>
@@ -264,11 +276,13 @@ function WayIn({ session, setError, onSignedIn }: WayInProps) {
       </>
     );
   }
+
   return google && owner ? <GoogleButton setError={setError} /> : <MissingSetup hasOwner={owner} />;
 }
 
 function GoogleButton({ setError }: { setError: (message: string) => void }) {
   const { isBusy, signIn } = useGoogleSignIn(setError);
+
   return (
     <Button size="lg" className="h-12! gap-3" disabled={isBusy} onClick={signIn}>
       <GoogleMark />
@@ -294,6 +308,7 @@ function MissingSetup({ hasOwner }: { hasOwner: boolean }) {
       </div>
     );
   }
+
   return (
     <div className="grid gap-2 text-sm">
       <p>Google sign-in is not set up</p>

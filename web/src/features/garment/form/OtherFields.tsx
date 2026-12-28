@@ -1,4 +1,4 @@
-import { lookOf } from '../../../../../shared/logic.ts';
+import { describeLook } from '../../../../../domain/clothes/names.ts';
 import { TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';
@@ -11,19 +11,15 @@ const LONGEST_TAG = 40;
 const MOST_NAMES = 12;
 const LONGEST_NAME = 60;
 
-/** Year, month and day as a date input wants them. Swedish writes a date that way. */
 const toDateValue = (time: Date) => time.toLocaleDateString('sv');
-/** Noon, so that it is the same day in every time zone nearby. */
 const readDate = (value: string) => new Date(`${value}T12:00`).getTime();
 
-/** The address in what was typed. Null while it is not a whole one yet. */
 function readLink(text: string) {
   const typed = text.trim();
   const url = !typed || /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
   return !url || /^https?:\/\/[^\s.]+\.[^\s.]\S+$/i.test(url) ? url : null;
 }
 
-/** What stands between the commas, every word once. */
 function readList(text: string, most: number, longest: number) {
   const words = text.split(',').map(word => word.trim().slice(0, longest));
   return [...new Set(words.filter(Boolean))].slice(0, most);
@@ -31,11 +27,9 @@ function readList(text: string, most: number, longest: number) {
 
 interface OtherFieldsProps {
   form: GarmentFormState;
-  /** The tags and the notes are on that page already. */
   hasOwnPage?: boolean;
 }
 
-/** Everything that may stay empty: where it came from and what the person wants to remember. */
 export const OtherFields = ({ form, hasOwnPage }: OtherFieldsProps) => (
   <div className={cn(FIELD_GRID, 'border-t pt-5')}>
     <PurchaseFields form={form} />
@@ -45,7 +39,7 @@ export const OtherFields = ({ form, hasOwnPage }: OtherFieldsProps) => (
         value={form.item.look ?? ''}
         onChange={look => form.change({ look })}
         maxLength={300}
-        placeholder={lookOf({ ...form.item, look: undefined })}
+        placeholder={describeLook({ ...form.item, look: undefined })}
       />
     </Field>
     <Field label="You call it" className="col-span-full">
@@ -67,6 +61,7 @@ function PurchaseFields({ form: { item, change, needsCheck } }: { form: GarmentF
       change({ url });
     }
   };
+
   return (
     <>
       <Field label="Bought">

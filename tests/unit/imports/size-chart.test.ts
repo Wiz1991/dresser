@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { readChart, sizeChart } from '../../../server/modules/imports/size-chart.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { readChart, readSizeChart } from '../../../server/features/imports/size-chart.ts';
 
 const JUMPER_CHART = `Product measurements (cm)
 Size\tS\tM\tL
@@ -15,7 +15,6 @@ describe('a chart of the garment', () => {
 
     expect(chart).toMatchObject({
       kind: 'garment',
-      // a sleeve measured from the middle of the back is 85 less half the shoulders
       fit: { chest: 55, shoulder: 46, length: 70, sleeve: 62 },
     });
   });
@@ -130,9 +129,9 @@ describe('text without a table', () => {
   });
 
   it('stays unread without a key when the rules cannot read it', async () => {
-    const withoutKey = { secrets: { has: () => false } } as unknown as Dresser;
+    const withoutKey = { secrets: { has: () => false } } as unknown as AppContext;
 
-    const chart = await sizeChart(withoutKey, 'the chest is about fifty', 'tee', 'M');
+    const chart = await readSizeChart(withoutKey, 'the chest is about fifty', 'tee', 'M');
 
     expect(chart.kind).toBe('none');
   });

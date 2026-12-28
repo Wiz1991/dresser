@@ -1,4 +1,3 @@
-// What the sky looks like, as a word and an icon. Codes are those of the World Meteorological Organization, as Open-Meteo sends them.
 import {
   Cloud,
   CloudDrizzle,
@@ -13,7 +12,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import type { Sky } from '../../../../shared/types.ts';
+import type { Sky } from '../../../../domain/types.ts';
 
 interface SkyKind {
   codes: RegExp;
@@ -23,6 +22,7 @@ interface SkyKind {
 }
 
 const CLOUDY: SkyKind = { codes: /^3$/, word: 'Cloudy', icon: Cloud };
+
 const KINDS: SkyKind[] = [
   { codes: /^0$/, word: 'Clear', icon: Sun, nightIcon: Moon },
   { codes: /^[12]$/, word: 'Partly cloudy', icon: CloudSun, nightIcon: CloudMoon },
@@ -34,12 +34,12 @@ const KINDS: SkyKind[] = [
   { codes: /^(7\d|8[56])$/, word: 'Snow', icon: CloudSnow },
   { codes: /^9\d$/, word: 'Thunderstorm', icon: CloudLightning },
 ];
+
 const RAIN_CODE = 61;
 const CLOUDY_CODE = 3;
 
 export type SkyLike = Sky & { rain?: boolean | number };
 
-/** Forecasts from before the codes were kept only know rain. */
 export function findSkyKind(sky: SkyLike): SkyKind {
   const code = String(sky.code ?? (sky.rain ? RAIN_CODE : CLOUDY_CODE));
   return KINDS.find(kind => kind.codes.test(code)) ?? CLOUDY;

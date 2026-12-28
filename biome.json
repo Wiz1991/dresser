@@ -38,6 +38,7 @@
     "rules": {
       "preset": "none",
       "style": {
+        "noNestedTernary": "error",
         "useSingleVarDeclarator": {
           "level": "error",
           "fix": "safe"
@@ -52,7 +53,11 @@
         }
       },
       "complexity": {
-        "noCommaOperator": "warn"
+        "noCommaOperator": "warn",
+        "noUselessRename": {
+          "level": "error",
+          "fix": "safe"
+        }
       }
     }
   }

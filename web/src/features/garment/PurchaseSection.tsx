@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { formatPaidPrice, formatPrice } from '../../lib/price.ts';
 import { useApp } from '../../lib/store.tsx';
-import { costPerWear, date } from '../../lib/words.ts';
+import { formatFullDate, getCostPerWear } from '../../lib/words.ts';
 import { GarmentSection } from './GarmentSection.tsx';
 
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
@@ -12,10 +12,10 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 );
 
-/** In the currency of the person, with what was paid under it when that was another one. */
 function Price({ price, currency }: { price: number; currency: string }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const paid = formatPaidPrice(state, price, currency);
+
   return (
     <>
       {formatPrice(state, price, currency)}
@@ -39,6 +39,7 @@ function Shop({ item }: { item: Item }) {
   if (!item.url || !/^https:\/\//i.test(item.url)) {
     return item.store;
   }
+
   return (
     <a
       className="hit-x underline underline-offset-4"
@@ -52,9 +53,10 @@ function Shop({ item }: { item: Item }) {
 }
 
 export function PurchaseSection({ item }: { item: Item }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const currency = item.currency ?? state.settings.currency;
-  const perWear = costPerWear(item);
+  const perWear = getCostPerWear(item);
+
   return (
     <GarmentSection id="part-details" title="Bought">
       <dl className="divide-y border-t">
@@ -68,7 +70,7 @@ export function PurchaseSection({ item }: { item: Item }) {
             {formatPrice(state, Math.round(perWear * 100) / 100, currency)}
           </Fact>
         )}
-        <Fact name="Last worn">{item.last ? date(item.last) : 'Never'}</Fact>
+        <Fact name="Last worn">{item.last ? formatFullDate(item.last) : 'Never'}</Fact>
         {!!item.bought && <Fact name="Bought">{formatBuyingDate(item.bought)}</Fact>}
         {(item.store || item.url) && (
           <Fact name="Shop">

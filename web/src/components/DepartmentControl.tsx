@@ -1,4 +1,4 @@
-import type { Settings } from '../../../shared/types.ts';
+import type { Settings } from '../../../domain/types.ts';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
 
 type Department = Settings['dept'];
@@ -14,7 +14,6 @@ interface DepartmentControlProps {
   onChange: (department: Department) => void;
 }
 
-/** Which clothes a shop has to show. */
 export const DepartmentControl = (props: DepartmentControlProps) => (
   <SegmentedControl label="Department" options={DEPARTMENTS} {...props} />
 );

@@ -1,9 +1,13 @@
-// What to wear and what to buy, chosen for one person.
 import { describe, expect, it } from 'vitest';
-import { forYou, gaps, outfits, slot } from '../../../shared/logic.ts';
-import { ideasFor } from '../../../shared/sample.ts';
-import { cutOf, toneOf, whyNotes } from '../../../shared/stylist.ts';
-import type { Look } from '../../../shared/types.ts';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
+import { getOutfitReason } from '../../../domain/outfits/advice.ts';
+import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
+import { findGaps } from '../../../domain/outfits/gaps.ts';
+import { getIdeasForWardrobe } from '../../../domain/sample.ts';
+import { getMainReasons } from '../../../domain/stylist/judge.ts';
+import { getCut } from '../../../domain/stylist/rules.ts';
+import { getTone } from '../../../domain/stylist/tones.ts';
+import type { Look } from '../../../domain/types.ts';
 import {
   aPerson,
   aProfile,
@@ -15,10 +19,9 @@ import {
 import { someSettings } from '../../fixtures/state.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
-/** What the shop page would suggest to this person, best first. */
-const ideasOf = (profile: Profile) => {
+const getIdeas = (profile: Profile) => {
   const { items, settings } = aProfile(profile);
-  return gaps({ items, settings }, ideasFor({ items, settings })).ideas;
+  return findGaps({ items, settings }, getIdeasForWardrobe({ items, settings })).ideas;
 };
 
 describe('what to buy', () => {
@@ -32,9 +35,10 @@ describe('what to buy', () => {
       art: { type: 'jeans', color: '#f7f7f5', cut: 'straight' },
       comp: [],
     });
+
     const settings = someSettings({ dept: 'men' });
 
-    expect(gaps({ items: SAMPLE_CLOTHES, settings }, [whiteJeans]).ideas).toEqual([]);
+    expect(findGaps({ items: SAMPLE_CLOTHES, settings }, [whiteJeans]).ideas).toEqual([]);
   });
 
   it('leaves out for good what the person never wants', () => {
@@ -43,26 +47,30 @@ describe('what to buy', () => {
       { id: 'b', say: 'never', slot: 'mid', tone: 'navy', at: 1 },
     ];
 
-    const suggested = ideasOf({ look: { rules } }).map(idea => idea.item);
+    const suggested = getIdeas({ look: { rules } }).map(idea => idea.item);
 
     expect(suggested.length).toBeGreaterThan(3);
     expect(suggested.some(item => item.type === 'overshirt')).toBe(false);
-    expect(suggested.some(item => slot(item) === 'mid' && toneOf(item.hex) === 'navy')).toBe(false);
+
+    expect(suggested.some(item => getSlot(item) === 'mid' && getTone(item.hex) === 'navy')).toBe(
+      false,
+    );
   });
 
   describe('for two different people', () => {
-    const forYoungAndSlim = ideasOf({
+    const forYoungAndSlim = getIdeas({
       look: { eyes: '#5f83a6', skin: '#f3e7db', hair: '#c9a873', born: 2002, seems: 'younger' },
       body: SLIM_BODY,
     }).slice(0, 6);
-    const forOlderAndFull = ideasOf({
+
+    const forOlderAndFull = getIdeas({
       look: { eyes: '#3b2418', skin: '#825c43', hair: '#1d1a19', born: 1980 },
       body: { ...FULL_BODY, height: 168 },
     }).slice(0, 6);
 
     it('is not the same', () => {
       const describeAll = (suggested: typeof forYoungAndSlim) =>
-        suggested.map(({ item }) => `${item.type} ${toneOf(item.hex)} ${cutOf(item) ?? ''}`);
+        suggested.map(({ item }) => `${item.type} ${getTone(item.hex)} ${getCut(item) ?? ''}`);
 
       expect(describeAll(forYoungAndSlim)).not.toEqual(describeAll(forOlderAndFull));
     });
@@ -88,17 +96,19 @@ describe('what to wear', () => {
       look: { eyes: '#3b2418', skin: '#825c43', hair: '#1d1a19' },
       body: SLIM_BODY,
     });
-    const forAnybody = outfits(SAMPLE_CLOTHES, COLD_AND_DRY, { n: 5 });
-    const forThem = outfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 5 });
+
+    const forAnybody = buildOutfits(SAMPLE_CLOTHES, COLD_AND_DRY, { n: 5 });
+    const forThem = buildOutfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 5 });
 
     it('comes in another order', () => {
-      const idsOf = (chosen: typeof forThem) => chosen.map(outfit => outfit.ids.join());
+      const getIds = (chosen: typeof forThem) => chosen.map(outfit => outfit.ids.join());
 
-      expect(idsOf(forThem)).not.toEqual(idsOf(forAnybody));
+      expect(getIds(forThem)).not.toEqual(getIds(forAnybody));
     });
 
     it('is still complete', () => {
       expect(forThem.length).toBeGreaterThan(0);
+
       for (const { o: outfit } of forThem) {
         expect(outfit.top && outfit.bottom && outfit.shoes).toBeTruthy();
       }
@@ -106,7 +116,7 @@ describe('what to wear', () => {
 
     it('still suits the weather and the occasion', () => {
       for (const { o: outfit } of forThem) {
-        const [same] = outfits(SAMPLE_CLOTHES, COLD_AND_DRY, { n: 1, lock: outfit });
+        const [same] = buildOutfits(SAMPLE_CLOTHES, COLD_AND_DRY, { n: 1, lock: outfit });
         expect(forAnybody[0].score - same.score).toBeLessThan(2.2);
       }
     });
@@ -117,25 +127,32 @@ describe('what to wear', () => {
       look: { eyes: '#5f83a6', skin: '#f3e7db', hair: '#c9a873' },
       body: SLIM_BODY,
     });
-    const [{ o: best }] = outfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 1 });
 
-    expect(forYou(best, { ...COLD_AND_DRY, person })).toMatch(
+    const [{ o: best }] = buildOutfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 1 });
+
+    expect(getOutfitReason(best, { ...COLD_AND_DRY, person })).toMatch(
       /eyes|skin|build|leg|shoulders|liked/,
     );
-    expect(forYou(best, COLD_AND_DRY)).toBeUndefined();
-    expect(forYou(best, { ...COLD_AND_DRY, person: aPerson() })).toBeUndefined();
+
+    expect(getOutfitReason(best, COLD_AND_DRY)).toBeUndefined();
+    expect(getOutfitReason(best, { ...COLD_AND_DRY, person: aPerson() })).toBeUndefined();
   });
 
   it('does not change for an empty profile', () => {
     const question = { ...COLD_AND_DRY, occ: 'smartcasual' as const };
 
-    const forAnybody = outfits(SAMPLE_CLOTHES, question, { n: 5 });
-    const forEmptyProfile = outfits(SAMPLE_CLOTHES, { ...question, person: aPerson() }, { n: 5 });
+    const forAnybody = buildOutfits(SAMPLE_CLOTHES, question, { n: 5 });
+
+    const forEmptyProfile = buildOutfits(
+      SAMPLE_CLOTHES,
+      { ...question, person: aPerson() },
+      { n: 5 },
+    );
 
     expect(forEmptyProfile.map(outfit => outfit.ids)).toEqual(forAnybody.map(outfit => outfit.ids));
   });
 
   it('has no reasons when there is nothing to say', () => {
-    expect(whyNotes({ v: 0, notes: [] })).toEqual([]);
+    expect(getMainReasons({ v: 0, notes: [] })).toEqual([]);
   });
 });

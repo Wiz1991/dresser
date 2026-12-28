@@ -1,8 +1,9 @@
-// The style profile: colouring, build, age, likes. Everything the stylist concludes from it is shown here, so it can be corrected.
-
 import { type ReactNode, useMemo, useState } from 'react';
-import { guide, ruleName as nameRule, person, TONES } from '../../../../shared/stylist.ts';
-import { type StyleRule, type Tone } from '../../../../shared/types.ts';
+import { getStyleGuide } from '../../../../domain/stylist/guide.ts';
+import { getPerson } from '../../../../domain/stylist/person.ts';
+import { getRuleName } from '../../../../domain/stylist/rules.ts';
+import { TONES } from '../../../../domain/stylist/tones.ts';
+import { type StyleRule, type Tone } from '../../../../domain/types.ts';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -11,7 +12,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { ChangeLook } from '../you/ChangeLook.tsx';
 import { YourStyle } from '../you/YourStyle.tsx';
@@ -23,8 +24,6 @@ import { RuleSheet } from './RuleSheet.tsx';
 import { StylistAdvice } from './StylistAdvice.tsx';
 import { useLook } from './use-look.ts';
 
-// The colours and shapes that suit the person, and those to avoid.
-
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <div>
     <p className="mb-2 text-sm text-muted-foreground">{title}</p>
@@ -35,7 +34,6 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => (
 interface ColoursSectionProps {
   best: Tone[];
   worst: Tone[];
-  /** Missing without a photo of the face. */
   onCompare?: () => void;
 }
 
@@ -117,6 +115,7 @@ const YOUNGEST = 13;
 
 function AgeSection() {
   const { look, save } = useLook();
+
   return (
     <section>
       <SectionHeading title="Age" />
@@ -153,11 +152,13 @@ function BirthYear({ saved, onSave }: BirthYearProps) {
   const [year, setYear] = useState(saved);
   const lastYear = new Date().getFullYear() - YOUNGEST;
   const isImpossible = year !== undefined && (year < FIRST_YEAR || year > lastYear);
+
   const finish = () => {
     if (year !== saved && !isImpossible) {
       onSave(year);
     }
   };
+
   return (
     <Field label="Birth year" isWrong={isImpossible}>
       <NumberInput
@@ -176,11 +177,11 @@ function BirthYear({ saved, onSave }: BirthYearProps) {
   );
 }
 
-/** What they never want to wear, and what they want more of. */
 function RulesSection({ onAdd }: { onAdd: () => void }) {
   const { look, save } = useLook();
   const rules = look.rules ?? [];
   const remove = (id: string) => save({ rules: rules.filter(rule => rule.id !== id) }, 'Removed');
+
   return (
     <section>
       <SectionHeading title="Likes and dislikes">
@@ -201,8 +202,9 @@ function RulesSection({ onAdd }: { onAdd: () => void }) {
 }
 
 function RuleRow({ rule, onRemove }: { rule: StyleRule; onRemove: () => void }) {
-  const name = nameRule(rule);
+  const name = getRuleName(rule);
   const isLoved = rule.say === 'love';
+
   return (
     <li className="flex min-h-12 items-center gap-3 text-sm">
       <Icon name={isLoved ? 'up' : 'down'} size={18} />
@@ -220,8 +222,6 @@ function RuleRow({ rule, onRemove }: { rule: StyleRule; onRemove: () => void }) 
   );
 }
 
-// How the person looks: two photos go in, one press reads skin, hair, eyes and build. Nobody has to pick their own skin colour; the pickers are only behind Change.
-
 const YourLook = () => (
   <section aria-label="How you look">
     <SectionHeading title="How you look">
@@ -235,14 +235,14 @@ const YourLook = () => (
 );
 
 function ChangeButton() {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { look } = useLook();
   const [isOpen, setIsOpen] = useState(false);
   const isKnown = !!(look.skin || look.hair || look.eyes || look.build);
-  // first the photos
-  if (!isKnown && canDo(state, 'read')) {
+  if (!isKnown && hasAbility(state, 'read')) {
     return null;
   }
+
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
@@ -255,13 +255,14 @@ function ChangeButton() {
 }
 
 export function FitStyleScreen() {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { look } = useLook();
   const { advice, bodyPhotos, items, settings } = state;
   const [openSheet, setOpenSheet] = useState<'compare' | 'rule' | null>(null);
-  const advised = useMemo(() => guide(person(items, settings)), [items, settings]);
+  const advised = useMemo(() => getStyleGuide(getPerson(items, settings)), [items, settings]);
   const face = bodyPhotos.find(photo => photo.kind === 'face');
   const closeSheet = () => setOpenSheet(null);
+
   return (
     <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
       <div className="grid gap-12">

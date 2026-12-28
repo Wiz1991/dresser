@@ -1,4 +1,3 @@
-// Low shoes, drawn from above. Only the left one is drawn, the other is its mirror image.
 import { cleanColour, shadeColour } from '../colour.ts';
 import type { Fold, Kit, Layer } from '../layer.ts';
 import { format, mapPoints, movePath, round } from '../paths.ts';
@@ -6,7 +5,7 @@ import { drawFill, drawGloss, drawLine, drawPatch, inkEdge, ROUND_ENDS } from '.
 
 const FOOT =
   'M122 66C82 66 55 108 52 164C50 214 66 252 67 300C67 346 64 392 82 410C96 423 134 423 148 408C164 390 161 346 163 300C165 252 181 220 180 172C178 112 162 66 122 66Z';
-/** The outline of a foot, made smaller around its middle for everything that lies inside it. */
+
 const shapeFoot = (widthScale = 1, lengthScale = 1, down = 0) =>
   mapPoints(
     FOOT,
@@ -20,6 +19,7 @@ const SNEAKER_FOLDS: Fold[] = [
   [74, 200, 74, 240, 80, 280, 7],
   [154, 300, 156, 340, 152, 376, 7],
 ];
+
 const PUNCHES = [
   [118, 98],
   [106, 104],
@@ -33,7 +33,7 @@ const PUNCHES = [
 ]
   .map(([x, y]) => `M${x} ${y}h.1`)
   .join('');
-/** The air holes in the toe. */
+
 const drawPunches = (kit: Kit) =>
   `<path d='${PUNCHES}' stroke='#000000${kit.lightness < 0.3 ? 99 : '4d'}' stroke-width='3.4' stroke-linecap='round'/>`;
 
@@ -43,15 +43,16 @@ const LACE_ROWS = [172, 190, 208, 226, 244, 260]
       `M${format(93 - index * 0.8)} ${y + 3}Q118 ${y - 5} ${format(143 + index * 0.6)} ${y + 3}`,
   )
   .join('');
+
 const LACE_BOW =
   'M112 258C96 250 84 262 90 278M120 258C138 248 152 260 146 276M110 260C104 282 100 296 104 312M124 260C130 280 134 292 130 308';
+
 const drawLaces = (colour: string) =>
   drawLine(LACE_ROWS, '#000', 7.5, 0.2, `transform='translate(1 2.5)' ${ROUND_ENDS}`) +
   drawLine(LACE_ROWS, colour, 6.4, 1, ROUND_ENDS) +
   drawLine(LACE_BOW, '#000', 4.4, 0.22, `transform='translate(1 2)' ${ROUND_ENDS}`) +
   drawLine(LACE_BOW, colour, 3.6, 1, ROUND_ENDS);
 
-/** Heel piece, lace panel, tongue and the opening for the foot. */
 const drawSneakerParts = (kit: Kit, accent: string) =>
   drawFill(
     'M78 392C82 372 92 384 115 387C138 384 148 372 152 392C150 408 136 413 115 413C96 413 82 408 78 392Z',
@@ -94,6 +95,7 @@ export function drawSneaker(kit: Kit): Layer {
   const sole = cleanColour(kit.art.sole, '#f3f1ec');
   const accent = cleanColour(kit.art.accent, kit.tone(kit.lightness < 0.3 ? 0.16 : -0.14));
   const lace = cleanColour(kit.art.lace, kit.lightness < 0.3 ? '#ece9e2' : '#fbfaf7');
+
   return {
     twin: true,
     ground: shapeFoot(),
@@ -117,7 +119,7 @@ const LOAFER_FOLDS: Fold[] = [
   [76, 250, 78, 300, 80, 360, 6],
   [156, 250, 154, 300, 154, 360, 6],
 ];
-/** The opening with its insole, the tongue and the strap with a slot. */
+
 const drawLoaferParts = (kit: Kit) =>
   drawFill(
     'M115 238C94 238 86 262 84 300C82 350 88 392 115 392C142 392 148 350 147 300C145 262 137 238 115 238Z',
@@ -145,6 +147,7 @@ const drawLoaferParts = (kit: Kit) =>
 
 export function drawLoafer(kit: Kit): Layer {
   const apron = 'M76 188C74 146 88 113 118 112C148 113 160 146 157 188';
+
   return {
     twin: true,
     ground: shapeFoot(0.95, 0.985),
@@ -169,21 +172,25 @@ export function drawLoafer(kit: Kit): Layer {
 }
 
 const INSOLE_FOLDS: Fold[] = [[90, 280, 88, 330, 96, 396, 12]];
+
 const STRAP_FOLDS: Fold[] = [
   [68, 156, 116, 136, 166, 154, 5],
   [74, 230, 116, 212, 160, 228, 5],
 ];
+
 const STRAP_HOLES = [84, 94, 104]
   .map(x => {
     const drop = (x - 82) * 0.3;
     return `M${x} ${format(166.5 - drop)}h.1M${x + 6} ${format(238.5 - drop)}h.1`;
   })
   .join('');
+
 export function drawSandal(): Layer[] {
   const strap = (y: number, inset: number) =>
     `M${50 + inset} ${y + 16}Q116 ${y - 26} ${183 - inset} ${y + 10}Q${185 - inset} ${y + 30} ${182 - inset} ${y + 50}Q116 ${y + 14} ${52 + inset} ${y + 56}Q${48 + inset} ${y + 36} ${50 + inset} ${y + 16}Z`;
   const buckle = (x: number, y: number) =>
     `<path d='M${x} ${y}h15v19h-15z' fill='none' stroke='#8f8468' stroke-width='4.2'/><path d='M${x} ${y}h15v19h-15zM${x + 1} ${y + 9.5}h17' fill='none' stroke='#cfc4a4' stroke-width='2.6'/>`;
+
   return [
     {
       twin: true,

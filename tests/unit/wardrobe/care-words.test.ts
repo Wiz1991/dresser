@@ -1,6 +1,5 @@
-// "Do not machine wash" must never end up in the machine, whatever a shop page says.
 import { describe, expect, it } from 'vitest';
-import { careIn } from '../../../server/modules/wardrobe/care-words.ts';
+import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
 
 describe('washing words on a shop page', () => {
   it.each([
@@ -14,6 +13,6 @@ describe('washing words on a shop page', () => {
     ['Do not machine wash above 40°', 'machine'],
     ['Machine wash at 30°. Do not tumble dry', 'machine'],
   ])('%s', (text, wash) => {
-    expect(careIn(text)?.wash).toBe(wash);
+    expect(parseCare(text)?.wash).toBe(wash);
   });
 });

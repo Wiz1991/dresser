@@ -1,0 +1,115 @@
+const MOST = 16;
+const PICTURE_FILE = /\.(?:jpe?g|png|webp|avif)(?:$|[?&/])/i;
+
+const NOT_A_PRODUCT_PICTURE =
+  /chip|swatch|\bnavi|navi_|thumb|sprite|icon|logo|video|poster|size[-_]?(?:chart|guide)|measure/i;
+
+const parseUrl = (address: string) => (URL.canParse(address) ? new URL(address) : null);
+
+const getMarksIn = (address: string) =>
+  parseUrl(address)
+    ?.pathname.split('/')
+    .flatMap(part => part.match(/\d{5,}|[0-9a-f]{8}-[0-9a-f-]{20,}|[0-9a-f]{16,}/gi) ?? []) ?? [];
+
+const pictureKey = ({ hostname, pathname }: URL) =>
+  hostname +
+  decodeURIComponent(pathname)
+    .replace(/([_-])(?:\d{2,4}x\d{0,4}|\d{2,4}w|small|medium|large|xl|zoom)(?=[_.-]|$)/gi, '')
+    .replace(/\/(?:w|h|t)_?\/?\d{2,4}(?=\/)/gi, '')
+    .toLowerCase();
+
+function getPictureKey(address: string) {
+  try {
+    return pictureKey(new URL(address));
+  } catch {
+    return null;
+  }
+}
+
+export function findSiblingPictures(
+  html: string,
+  images: string[],
+  named: string[] = [],
+  code?: string,
+): string[] {
+  const known = new Set(images.map(getPictureKey).filter(key => key !== null));
+  const found: string[] = [];
+
+  const add = (address: string) => {
+    const key = getPictureKey(address);
+    if (key === null || known.has(key)) {
+      return;
+    }
+
+    const { protocol, pathname } = new URL(address);
+    if (!/^https?:$/.test(protocol) || NOT_A_PRODUCT_PICTURE.test(decodeURIComponent(pathname))) {
+      return;
+    }
+
+    known.add(key);
+    found.push(address);
+  };
+
+  named.forEach(add);
+
+  const hosts = new Set(images.map(image => parseUrl(image)?.hostname));
+  const marks = [...images.slice(0, 3).flatMap(getMarksIn), ...(code?.match(/\d{5,}/g) ?? [])].map(
+    mark => mark.toLowerCase(),
+  );
+
+  const isOfThisProduct = (address: string) => {
+    const url = parseUrl(address);
+    const path = url?.pathname.toLowerCase();
+    return !!url && hosts.has(url.hostname) && marks.some(mark => path!.includes(mark));
+  };
+
+  if (!marks.length || !images.some(parseUrl)) {
+    return found.slice(0, MOST);
+  }
+
+  for (const address of getAddressesIn(html)) {
+    if (!PICTURE_FILE.test(address)) {
+      continue;
+    }
+    if (isOfThisProduct(address)) {
+      add(address);
+    }
+    if (found.length >= MOST) {
+      break;
+    }
+  }
+
+  return found;
+}
+
+function* getAddressesIn(html: string) {
+  const text = html
+    .replaceAll('\\u002F', '/')
+    .replaceAll('\\/', '/')
+    .replaceAll('&amp;', '&')
+    .replaceAll('&quot;', '"');
+
+  for (const [address] of text.matchAll(/(?:https?:)?\/\/[^\s"'<>\\(),]{12,600}/g)) {
+    yield address.startsWith('//') ? 'https:' + address : address;
+  }
+}
+
+export function filterByColourCode(url: string, images: string[], code?: string): string[] {
+  const product = code?.match(/\d{5,}/)?.[0];
+  if (!product) {
+    return [];
+  }
+
+  const colours = [...new URL(url).searchParams]
+    .filter(([name]) => /colou?r/i.test(name))
+    .map(([, value]) => value.replace(/^COL/i, ''))
+    .filter(value => /^\d{1,4}$/.test(value));
+
+  return colours.flatMap(colour => {
+    const colourBesideProduct = new RegExp(
+      `(?:^|[_/-])${colour}[_-]${product}(?:\\D|$)|(?:^|\\D)${product}[_-]${colour}(?:\\D|$)`,
+    );
+
+    return images.filter(image => colourBesideProduct.test(new URL(image).pathname));
+  });
+}

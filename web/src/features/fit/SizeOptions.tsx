@@ -1,4 +1,4 @@
-import type { Judged } from '../../lib/fitcheck/index.ts';
+import { type Judged } from '../../lib/fitcheck/judge.ts';
 import { VerdictIcon } from './Verdict.tsx';
 
 interface SizeOptionsProps {
@@ -7,7 +7,6 @@ interface SizeOptionsProps {
   onChoose: (index: number) => void;
 }
 
-/** Sizes next to each other, as on a product page. */
 export const SizeOptions = ({ sizes, chosenIndex, onChoose }: SizeOptionsProps) => (
   <div className="flex flex-wrap gap-2" role="group" aria-label="Size">
     {sizes.map(({ size, judged }, index) => (

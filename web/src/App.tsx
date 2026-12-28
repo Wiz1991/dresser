@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import { Suspense, useEffect, useLayoutEffect } from 'react';
-import type { State } from '../../shared/types.ts';
+import type { State } from '../../domain/types.ts';
 import { AppHeader, BottomTabs } from './app/AppBars.tsx';
 import { ScreenError } from './app/ScreenError.tsx';
 import { SCREENS } from './app/screens.ts';
@@ -16,33 +16,31 @@ import { cn } from './lib/cn.ts';
 import { InstallBar, offerInstall } from './lib/install.tsx';
 import { Reveal } from './lib/motion/moving.tsx';
 import { UpdateBar } from './lib/pwa.tsx';
-import { moved, useRoute } from './lib/route.ts';
+import { getNewAddress, useRoute } from './lib/route.ts';
 import { AppProvider, toasts, useApp } from './lib/store.tsx';
-import { useWide } from './lib/wide.ts';
+import { useWide } from './lib/use-is-wide.ts';
 
-/** Over the bar at the top, or under it, so it never covers the piece that is dealt with next. On a laptop at the bottom. Over an open sheet of a phone always at the very top: the sheet leaves that free. */
 const TOAST_PLACES = {
-  // between the clock and the wash, or beside the clock on an upright screen and on a phone, where a tap on the clock opens a page
   wall: 'top-[calc(.75rem+env(safe-area-inset-top,0px))] max-sm:right-2 max-sm:left-auto max-sm:w-auto max-sm:max-w-[calc(100vw-11rem)] max-sm:translate-x-0 sm:gap-6 sm:pl-6 sm:text-xl sm:[&_button]:h-14 sm:[&_button]:px-5 sm:landscape:top-[30%] sm:landscape:right-6 sm:landscape:left-auto sm:landscape:translate-x-0',
   bar: 'max-lg:top-[calc(2px+env(safe-area-inset-top,0px))] lg:bottom-[calc(1.5rem+var(--dock,0px))] lg:[--from:50%]',
   underBar:
     'max-lg:top-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:bottom-[calc(1.5rem+var(--dock,0px))] lg:[--from:50%]',
 };
 
-/** These have buttons in the bar at the top, which must stay free. */
 const SCREENS_WITH_BUTTONS = ['welcome', 'item', 'add', 'laundry', 'plan', 'trip', 'tryon', 'you'];
 
 function findPlace(screen: string): keyof typeof TOAST_PLACES {
   if (screen === 'wall') {
     return 'wall';
   }
+
   return SCREENS_WITH_BUTTONS.includes(screen) ? 'underBar' : 'bar';
 }
 
-/** What was just done, with Undo, or what went wrong. */
 function Toasts({ screen }: { screen: string }) {
   const { undo } = useApp();
   const { toasts } = Toast.useToastManager<{ undo?: string }>();
+
   return (
     <Toast.Portal>
       <Toast.Viewport>
@@ -51,7 +49,6 @@ function Toasts({ screen }: { screen: string }) {
             key={toast.id}
             id={toast.transitionStatus === 'ending' ? undefined : 'toast'}
             toast={toast}
-            // not a dialog: it asks for nothing
             role="group"
             aria-modal={undefined}
             swipeDirection="up"
@@ -76,10 +73,9 @@ function Toasts({ screen }: { screen: string }) {
     </Toast.Portal>
   );
 }
+
 const TOAST_BUTTON =
   'h-11 press px-3 font-medium underline-offset-4 hover:underline lg:pointer-fine:h-9';
-
-// The shape of the page while the wardrobe is on its way, so that nothing jumps when it comes.
 
 const Block = ({ className }: { className: string }) => (
   <div className={cn('animate-pulse bg-accent', className)} />
@@ -117,10 +113,10 @@ const LoadingPage = () => (
   </div>
 );
 
-/** One line under the bar at the top while there is no connection, or while something did not get to the server. */
 function OfflineLine() {
-  const { offline: isOffline, waiting } = useApp();
+  const { isOffline, waiting } = useApp();
   const parts = [isOffline && 'Offline', waiting > 0 && `${waiting} to send`].filter(Boolean);
+
   return (
     <Reveal>
       {parts.length > 0 && (
@@ -136,18 +132,18 @@ function OfflineLine() {
   );
 }
 
-function chooseScreen(wanted: string, state: State) {
+function chooseScreen(requested: string, state: State) {
   if (state.role === 'tablet') {
     return 'wall';
   }
-  if (!Object.hasOwn(SCREENS, wanted)) {
+  if (!Object.hasOwn(SCREENS, requested)) {
     return 'today';
   }
+
   const isNew = !state.settings.onboarded && !state.items.length;
-  return isNew && wanted === 'today' ? 'welcome' : wanted;
+  return isNew && requested === 'today' ? 'welcome' : requested;
 }
 
-/** A link to an event opens it in the list that is already there, and the views of one screen stay in place. */
 const SCREENS_THAT_STAY = ['plan', 'wardrobe', 'you', 'add'];
 
 function getTitle(screen: string) {
@@ -156,24 +152,21 @@ function getTitle(screen: string) {
   return screen === 'wall' ? title : `${title} · Komoda`;
 }
 
-/** Another place starts at the top. */
 function usePlaceStart(screen: string, id: string) {
   const isWide = useWide();
-  // the list stays where it is while pieces open beside it
   const keepsScroll = screen === 'plan' || (screen === 'add' && isWide);
   const place = keepsScroll ? screen : screen + id;
-  // before the page puts back how far it was scrolled
+
   useLayoutEffect(() => {
     scrollTo(0, 0);
     document.title = getTitle(screen);
   }, [place]);
 }
 
-/** Replaces an address of an older version, so that it is not the one that gets kept. */
 function useCurrentAddress() {
   useEffect(() => {
     const address = location.hash.slice(1);
-    const current = moved(address);
+    const current = getNewAddress(address);
     if (current !== address) {
       history.replaceState(history.state, '', `#${current}`);
     }
@@ -181,7 +174,7 @@ function useCurrentAddress() {
 }
 
 function Shell() {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const isTold = Toast.useToastManager().toasts.length > 0;
   const route = useRoute();
   const isTablet = state.role === 'tablet';
@@ -191,11 +184,13 @@ function Shell() {
   const hasBars = !isWall && name !== 'welcome';
   usePlaceStart(name, route.id);
   useCurrentAddress();
+
   useEffect(() => {
     if (!isTablet) {
       offerInstall();
     }
   }, [isTablet]);
+
   return (
     <>
       {hasBars && <AppHeader screen={name} />}
@@ -235,16 +230,20 @@ const Waiting = () => (
 export function App() {
   const { session, error, visit, check } = useSession();
   const route = useRoute();
+
   if (error && !session) {
     return <ServerDown onRetry={check} />;
   }
+
   const firstPicture = route.name === 'today' ? <LoadingPage /> : <Waiting />;
+
   if (!session) {
     return firstPicture;
   }
   if (!session.role) {
     return <SignInScreen session={session} onSignedIn={check} />;
   }
+
   return (
     <AppProvider key={visit} loading={firstPicture}>
       <Toast.Provider toastManager={toasts}>

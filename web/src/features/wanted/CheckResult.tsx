@@ -1,9 +1,10 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { copyText } from '../../lib/copy-text.ts';
-import { dropFullStop } from '../../lib/drop-full-stop.ts';
-import { parseSizes, writeQuestion } from '../../lib/fitcheck/index.ts';
+import { removeFullStop } from '../../lib/drop-full-stop.ts';
+import { parseSizes } from '../../lib/fitcheck/sizes.ts';
+import { writeQuestion } from '../../lib/fitcheck/wording.ts';
 import { useApp } from '../../lib/store.tsx';
 import { FitDetails } from '../fit/FitDetails.tsx';
 import { SizeOptions } from '../fit/SizeOptions.tsx';
@@ -24,12 +25,14 @@ export function CheckResult(props: CheckResultProps) {
   if (!advice) {
     return <UnknownFit {...props} />;
   }
+
   const best = sizes[advice.at];
+
   return (
     <>
       <Verdict
         verdict={best.judged.k}
-        text={best.size ? dropFullStop(advice.text) : best.judged.text}
+        text={best.size ? removeFullStop(advice.text) : best.judged.text}
       />
       {sizes.length > 1 && (
         <SizeOptions
@@ -47,15 +50,15 @@ export function CheckResult(props: CheckResultProps) {
   );
 }
 
-/** Nothing to judge by: why, and what can be done about it. */
 function UnknownFit({ check, verdict, name }: CheckResultProps) {
   const isBodyMissing = verdict.selected.judged.why === 'body';
+
   return (
     <>
       <Verdict verdict="unknown" text="Fit unknown" />
       {verdict.notes.map(note => (
         <p key={note} className="-mt-4 text-sm text-muted-foreground">
-          {dropFullStop(note)}
+          {removeFullStop(note)}
         </p>
       ))}
       {isBodyMissing ? (
@@ -85,14 +88,15 @@ const OtherWays = ({ change }: Pick<ShopCheckState, 'change'>) => (
   </div>
 );
 
-/** A question for the shop about the measurements, ready to send. */
 function ShopMessage({ check, name }: Pick<CheckResultProps, 'check' | 'name'>) {
-  const { say } = useApp();
+  const { showToast } = useApp();
   const question = writeQuestion(check.draft.type, parseSizes(check.draft.sizes), name);
+
   const copy = async () => {
     const isCopied = await copyText(question);
-    say(isCopied ? 'Copied' : 'Select and copy the text');
+    showToast(isCopied ? 'Copied' : 'Select and copy the text');
   };
+
   return (
     <div className="border-t">
       <Folded title="Message to the shop">

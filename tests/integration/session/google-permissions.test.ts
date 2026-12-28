@@ -1,7 +1,6 @@
-// Letting Dresser read order emails and the calendar at Google, from the button to the clothes and plans, and taking it back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { as, OWNER, pretend } from '../../../server/core/user.ts';
+import { OWNER, runAsUser, setTestUser } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
 import { type Account, startGoogle } from '../../fakes/google.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -17,9 +16,10 @@ let shop: FakeShop;
 let browser: Browser;
 
 beforeEach(async () => {
-  pretend();
+  setTestUser();
   withEnv(GOOGLE_ENV);
   shop = await startFakeShop();
+
   google = startGoogle([
     {
       sub: '100',
@@ -45,10 +45,12 @@ beforeEach(async () => {
       mail: [anOrderEmail('h1', 5, '2002', 'Oxford Shirt')],
     },
   ]);
+
   dresser = await startDresser({ modules: ['imports', 'system', 'planner'], jobs: true });
   browser = aBrowser();
   await browser.signIn(OWNER_EMAIL);
 });
+
 afterEach(async () => {
   await dresser.close();
   google.close();
@@ -57,24 +59,28 @@ afterEach(async () => {
 
 const aBrowser = () => new Browser(dresser.server, google);
 
-/** Connects a part and waits until what it leads to has been read. */
 async function connect(...choice: Parameters<Browser['connect']>) {
   const back = await browser.connect(...choice);
   await dresser.jobsDone();
   return back;
 }
+
 async function scanMail(from = browser) {
   const answer = await from.open('POST', '/api/mail/scan', {});
   await dresser.jobsDone();
   return answer;
 }
+
 async function disconnect(part: 'mail' | 'calendar') {
   await browser.open('DELETE', '/api/google/' + part);
   await dresser.jobsDone();
 }
+
 const mailIn = async (from: Browser) =>
   (await from.state()).integrations.find(one => one.id === 'mail');
+
 const foundClothes = async () => (await browser.state()).drafts.map(draft => draft.item.name);
+
 const plans = async () =>
   (await browser.state()).plans
     .sort((one, other) => one.at - other.at)
@@ -98,7 +104,7 @@ describe('Connect Gmail', () => {
 
     expect((await mailIn(browser))?.state).toBe('on');
     expect(await foundClothes()).toEqual(['Merino Crew Neck Jumper']);
-    expect(as(OWNER, () => dresser.server.store.kv('mail:address'))).toBe(OWNER_EMAIL);
+    expect(runAsUser(OWNER, () => dresser.server.store.getValue('mail:address'))).toBe(OWNER_EMAIL);
   });
 
   it('opens only messages of the shops on the list', async () => {
@@ -106,7 +112,6 @@ describe('Connect Gmail', () => {
 
     const opened = google.calls.filter(call => /messages\//.test(call));
     expect(opened.join()).not.toMatch(/g2/);
-    // its subject, not the message
     expect(opened.filter(call => call === 'gmail /messages/g3')).toHaveLength(1);
   });
 
@@ -114,9 +119,11 @@ describe('Connect Gmail', () => {
     await connect('mail', OWNER_EMAIL);
 
     const [account] = dresser.server.store.db.select().from(schema.accounts).all();
+
     expect(JSON.stringify([account.accessToken, account.refreshToken])).not.toMatch(
       /ya29|refresh-/,
     );
+
     expect(account.refreshToken).toBeTruthy();
   });
 
@@ -175,6 +182,7 @@ describe('a mailbox that cannot be read', () => {
       state: 'error',
       detail: expect.stringContaining('Connect Gmail again'),
     });
+
     google.state.revoked = false;
     await connect('mail', OWNER_EMAIL);
     expect((await mailIn(browser))!.state).toBe('on');
@@ -241,6 +249,7 @@ describe('Google Calendar beside Gmail', () => {
     expect(askedForMail.get('scope')).toMatch(/calendar\.events\.readonly/);
     expect(askedForMail.get('scope')).toContain('gmail.readonly');
     expect((await browser.state()).drafts).toHaveLength(1);
+
     expect((await browser.open('GET', '/api/secrets')).body.data.google).toMatchObject({
       ready: true,
       mail: true,
@@ -277,10 +286,10 @@ describe('Google Calendar beside Gmail', () => {
   });
 });
 
-/* ---------- what is in the accounts ---------- */
 function anOrderEmail(id: string, days: number, order: string, garment: string) {
   const from = 'noreply@uniqlo.eu';
   const subject = 'Your order confirmation';
+
   const raw = [
     `From: Uniqlo <${from}>`,
     `To: ${OWNER_EMAIL}`,
@@ -302,10 +311,10 @@ function anOrderEmail(id: string, days: number, order: string, garment: string) 
     'Total £39.90',
     '',
   ].join('\r\n');
+
   return { id, from, subject, days, raw };
 }
 
-/** Two dinners that are off, a place to work, one dinner, and a weekly repeat of which the second was moved. */
 function someEvents(): Account['events'] {
   const inDays = (days: number, hour: number) => {
     const date = new Date();
@@ -313,8 +322,10 @@ function someEvents(): Account['events'] {
     date.setHours(hour, 0, 0, 0);
     return date;
   };
+
   const at = (days: number, hour: number) => ({ dateTime: inDays(days, hour).toISOString() });
   const wholeDay = (days: number) => ({ date: inDays(days, 12).toLocaleDateString('sv') });
+
   return [
     {
       id: 'a',

@@ -1,5 +1,3 @@
-// Six digits from somebody's phone, on keys large enough for a finger on a wall. A keyboard works as well.
-
 import { clsx } from 'clsx';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
@@ -8,17 +6,15 @@ import { useBusy } from '../../lib/use-busy.ts';
 
 const LENGTH = 6;
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
 const KEY =
   'h-16 text-2xl font-normal sm:h-22 sm:text-[32px] pointer-fine:h-16 sm:pointer-fine:h-22';
 
 const keepDigits = (text: string) => text.replace(/\D/g, '').slice(0, LENGTH);
 
 interface CodePadProps {
-  /** What is filled in already. */
   start?: string;
-  /** Gives back what went wrong, in words, or nothing. */
   onSubmit: (code: string) => Promise<string | undefined>;
-  /** Under the keys. */
   children?: ReactNode;
 }
 
@@ -26,24 +22,29 @@ function useCode({ start = '', onSubmit }: CodePadProps) {
   const [code, setCode] = useState(keepDigits(start));
   const [problem, setProblem] = useState('');
   const [isBusy, run] = useBusy();
+
   const change = (next: string) => {
     setCode(keepDigits(next));
     setProblem('');
   };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const wrong = await run(() => onSubmit(code));
+
     if (wrong) {
       setProblem(wrong);
       setCode('');
     }
   };
+
   return { code, problem, isBusy, change, submit };
 }
 
 export function CodePad(props: CodePadProps) {
   const { code, problem, isBusy, change, submit } = useCode(props);
   const isComplete = code.length === LENGTH;
+
   return (
     <form onSubmit={submit} className="grid w-full max-w-[400px] gap-6">
       <div className="grid justify-items-center gap-2 text-center">
@@ -96,7 +97,6 @@ interface CodeFieldProps {
   onChange: (code: string) => void;
 }
 
-/** The six places, with a see-through field over them that takes the keyboard. */
 const CodeField = ({ code, hasProblem, onChange }: CodeFieldProps) => (
   <div className="relative mx-auto">
     <input
@@ -105,7 +105,6 @@ const CodeField = ({ code, hasProblem, onChange }: CodeFieldProps) => (
       autoFocus
       autoComplete="one-time-code"
       inputMode="none"
-      // one more than fits, so that a code pasted with a space goes in whole
       maxLength={LENGTH + 1}
       value={code}
       onChange={event => onChange(event.target.value)}
@@ -131,10 +130,10 @@ const CodeField = ({ code, hasProblem, onChange }: CodeFieldProps) => (
   </div>
 );
 
-/** The next one stands out, which also says where typing goes. */
 function chooseLine(code: string, index: number) {
   if (code[index]) {
     return 'border-transparent';
   }
+
   return index === code.length ? 'border-foreground' : 'border-muted-foreground/60';
 }

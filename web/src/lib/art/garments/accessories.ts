@@ -1,4 +1,3 @@
-// Things for the head, the hands and the waist, and a bag.
 import type { Fold, Kit, Layer } from '../layer.ts';
 import { drawTwice, format, movePath, repeat } from '../paths.ts';
 import {
@@ -18,17 +17,20 @@ const CROWN_FOLDS: Fold[] = [
   [150, 116, 200, 104, 250, 116, 12],
   [96, 262, 200, 244, 304, 262, 8],
 ];
+
 const BRIM_FOLDS: Fold[] = [
   [90, 288, 200, 266, 310, 288, 7],
   [96, 352, 200, 374, 304, 352, 7],
 ];
-/** Ribs that run together at the top, seven on each side of the middle one. */
+
 const BEANIE_RIBS = repeat(15, index => {
   const step = index - 7;
   return `M${format(200 + step * 14.6)} 290C${200 + step * 15} 200 ${200 + step * 9} 124 ${format(200 + step * 2.5)} 96`;
 });
+
 export function drawBeanie(kit: Kit): Layer[] {
   const isFine = ['rib', 'jersey', 'knit'].includes(kit.weave);
+
   return [
     {
       panels: [{ path: 'M94 292C88 170 130 92 200 92C270 92 312 170 306 292Z', turn: false }],
@@ -56,14 +58,17 @@ const CAP_FOLDS: Fold[] = [
   [258, 130, 280, 196, 276, 256, 15],
   [186, 116, 178, 180, 188, 240, 13],
 ];
+
 const PEAK_FOLDS: Fold[] = [
   [96, 286, 200, 236, 304, 286, 14],
   [90, 336, 200, 292, 310, 336, 8],
   [82, 300, 80, 318, 84, 334, 7],
 ];
+
 export function drawCap(kit: Kit): Layer[] {
   const curve = (y: number, half: number, rise: number) =>
     `M${200 - half} ${y}Q200 ${y - rise} ${200 + half} ${y}`;
+
   return [
     {
       panels: [{ path: 'M88 280C78 176 124 100 200 100C276 100 322 176 312 280Q200 236 88 280Z' }],
@@ -89,6 +94,7 @@ const BACK_END_FOLDS: Fold[] = [
   [234, 176, 262, 194, 292, 190, 5],
   [232, 296, 260, 314, 294, 306, 5],
 ];
+
 const FRONT_END_FOLDS: Fold[] = [
   [132, 70, 124, 200, 138, 376, 18],
   [190, 64, 202, 210, 186, 376, 18],
@@ -96,21 +102,24 @@ const FRONT_END_FOLDS: Fold[] = [
   [106, 158, 140, 180, 176, 184, 5],
   [226, 244, 190, 268, 150, 270, 5],
 ];
-/** Threads that hang a little askew, no two alike. */
+
 const makeFringe = (kit: Kit, left: number, right: number, y: number, length: number) => {
   const count = 13;
+
   return repeat(count, index => {
     const x = left + ((right - left) * (index + 0.5)) / count;
     const swing = (kit.random() - 0.5) * 5;
     return `M${Math.round(x)} ${y}Q${Math.round(x + swing)} ${y + length * 0.5} ${format(x + swing * 0.6)} ${Math.round(y + length - kit.random() * 4)}`;
   });
 };
+
 export function drawScarf(kit: Kit): Layer[] {
   const drawTassels = (path: string) =>
     drawLine(movePath(path, 2, 4), '#000', 5, 0.16) +
     drawLine(path, kit.tone(-0.3), 5.6, 1, ROUND_ENDS) +
     drawLine(path, kit.tone(0.05), 3.6, 1, ROUND_ENDS) +
     (kit.art.color2 ? drawLine(path, kit.secondColour, 3.6, 0.35, ROUND_ENDS) : '');
+
   return [
     {
       behind: drawTassels(makeFringe(kit, 196, 296, 398, 34)),
@@ -149,9 +158,11 @@ const GLOVE_FOLDS: Fold[] = [
   [134, 324, 110, 338, 84, 336, 4],
   [56, 330, 72, 346, 96, 350, 4],
 ];
+
 export function drawGloves(kit: Kit): Layer {
   const isKnitted = !['leather', 'satin'].includes(kit.weave);
   const band = 'M50 392Q94 401 138 392';
+
   return {
     twin: true,
     panels: [
@@ -176,8 +187,10 @@ const BELT_FOLDS: Fold[] = [
   [70, 276, 130, 340, 210, 342, 14],
   [340, 284, 300, 334, 244, 346, 11],
 ];
+
 export function drawBelt(kit: Kit): Layer {
   const frame = 'M169 306h60q5 0 5 5v52q0 5 -5 5h-60q-5 0 -5 -5v-52q0 -5 5 -5z';
+
   return {
     ground: 'M46 232C50 106 350 106 354 232L354 262C346 150 54 150 46 262Z',
     behind:
@@ -217,13 +230,16 @@ const BAG_FOLDS: Fold[] = [
   [70, 350, 90, 370, 94, 416, 5],
   [330, 346, 312, 370, 308, 416, 5],
 ];
+
 export function drawBag(kit: Kit): Layer {
   const handle = 'M138 196C136 60 264 60 262 196';
   const tab = 'M122 188L154 186L154 238L122 238Z';
+
   const drawCord = (path: string, tone: number) =>
     drawLine(path, kit.ink, 12.5, 0.7) +
     drawLine(path, kit.tone(tone), 11) +
     drawLine(movePath(path, -1.5, -1.5), '#fff', 2.5, kit.highlight * 0.5);
+
   return {
     behind:
       drawBlurred(kit, 's', movePath(handle, 5, 2), '#000', 11, 0.3) +

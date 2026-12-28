@@ -9,28 +9,28 @@ import { startTalk } from './talk.ts';
 import type { Subject } from './use-subject.ts';
 import { cancelListening, canHear, finishSentence, onLevel } from './voice.ts';
 
-/** How much the ring grows with the loudest voice. */
 const RING_GROWTH = 0.45;
 
 interface MicrophoneButtonProps {
   isListening: boolean;
-  /** Finding out what was said. */
   isReading: boolean;
 }
 
-/** While it listens a ring moves with the voice, so it is plain that it hears something. */
 function MicrophoneButton({ isListening, isReading }: MicrophoneButtonProps) {
   const ring = useRef<HTMLSpanElement>(null);
+
   useEffect(() => {
     if (!isListening) {
       return;
     }
+
     return onLevel(level => {
       if (ring.current) {
         ring.current.style.transform = `scale(${1 + level * RING_GROWTH})`;
       }
     });
   }, [isListening]);
+
   return (
     <span className="relative grid size-11 shrink-0 place-items-center">
       {isListening && (
@@ -64,6 +64,7 @@ function MicrophoneIcon({ isListening, isReading }: MicrophoneButtonProps) {
   if (isReading) {
     return <LoaderCircle size={18} strokeWidth={1.5} className="animate-spin" />;
   }
+
   return isListening ? (
     <Square size={12} fill="currentColor" strokeWidth={0} />
   ) : (
@@ -75,7 +76,6 @@ const LONGEST_MESSAGE = 2000;
 
 interface MessageBoxProps {
   field: RefObject<HTMLTextAreaElement | null>;
-  /** An answer is being made. The button stops it. */
   isBusy: boolean;
   onStop: () => void;
   subject: Subject | null;
@@ -86,12 +86,12 @@ function chooseExample({ subject, isPlanning }: Pick<MessageBoxProps, 'subject' 
   if (subject) {
     return subject.item ? 'A bit small now' : 'No boots';
   }
+
   return isPlanning ? 'Lisbon, 3 to 7 January' : "I'm wearing the grey jumper";
 }
 
-/** The field to write in, with the microphone beside it. It grows with the text. Enter sends, Shift and Enter starts a new line. */
 export function MessageBox({ field, isBusy, onStop, subject, isPlanning }: MessageBoxProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { text, voice, isTalking } = useAssistant();
   const hasMicrophone = !!canHear(state);
   const isListening = voice === 'on' || voice === 'asking';
@@ -99,37 +99,43 @@ export function MessageBox({ field, isBusy, onStop, subject, isPlanning }: Messa
 
   const write = (value: string) => {
     if (voice !== 'off') {
-      // somebody who types is not speaking
       cancelListening();
     }
+
     updateAssistant({ text: value, voiceProblem: '' });
   };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+
     if (isBusy) {
       onStop();
     } else {
       void sendMessage();
     }
   };
+
   const handleKey = (event: KeyboardEvent) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
+
       if (!isBusy) {
         void sendMessage();
       }
     } else if (event.key === 'Escape' && isBusy) {
-      // the sidebar stays open
       event.stopPropagation();
       onStop();
     }
   };
+
   const describePlaceholder = () => {
     if (isListening) {
       return 'Listening';
     }
+
     return isReading ? 'One moment' : chooseExample({ subject, isPlanning });
   };
+
   return (
     <form
       hidden={isTalking}
@@ -162,7 +168,6 @@ export function MessageBox({ field, isBusy, onStop, subject, isPlanning }: Messa
   );
 }
 
-/** Sends, or stops the answer. One button for both, so that it keeps the focus. */
 const SubmitButton = ({ isStop, isDisabled }: { isStop: boolean; isDisabled: boolean }) => (
   <Button
     type="submit"

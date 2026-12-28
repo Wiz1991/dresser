@@ -1,16 +1,14 @@
-// The stylist: looks at the photos of the person and at the clothes they wear most, and says what works on them. Only when asked.
-
 import { type ReactNode, useState } from 'react';
-import type { Item, State } from '../../../../shared/types.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { ToggleRow } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo, date as formatDate } from '../../lib/words.ts';
+import { formatFullDate, hasAbility } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 interface AdvisedPiece {
@@ -26,29 +24,34 @@ const listAdvisedPieces = ({ advice, items }: State): AdvisedPiece[] =>
   });
 
 export function StylistAdvice() {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const { advice } = state;
-  const canAsk = canDo(state, 'read');
+  const canAsk = hasAbility(state, 'read');
   const isBusy = state.notices.some(notice => notice.key === 'style:running');
   const failure = state.notices.find(notice => notice.key === 'style');
   const hasPhotos = state.bodyPhotos.some(({ kind }) => kind === 'face' || kind === 'front');
   const [choice, setChoice] = useState<boolean | null>(null);
-  // once is enough: what was seen is kept
   const sendsPhotos = hasPhotos && (choice ?? !advice);
   const service = usePhotoServices(canAsk && hasPhotos)?.read;
+
   if (!canAsk && !advice) {
     return null;
   }
+
   const pieces = listAdvisedPieces(state);
+
   return (
     <section aria-label="Advice">
-      <SectionHeading title="Advice" note={advice && !isBusy ? formatDate(advice.at) : undefined}>
+      <SectionHeading
+        title="Advice"
+        note={advice && !isBusy ? formatFullDate(advice.at) : undefined}
+      >
         {canAsk && (
           <Button
             variant="outline"
             size="sm"
             disabled={isBusy || (sendsPhotos && !service)}
-            onClick={() => act('POST', '/api/style/advice', { photos: sendsPhotos })}
+            onClick={() => submitChange('POST', '/api/style/advice', { photos: sendsPhotos })}
           >
             <AskText isBusy={isBusy}>{advice ? 'Update' : 'Get advice'}</AskText>
           </Button>
@@ -85,6 +88,7 @@ function PieceList({ title, pieces }: { title: string; pieces: AdvisedPiece[] })
   if (!pieces.length) {
     return null;
   }
+
   return (
     <div>
       <h3 className="mb-2 text-sm text-muted-foreground">{title}</h3>
@@ -92,7 +96,7 @@ function PieceList({ title, pieces }: { title: string; pieces: AdvisedPiece[] })
         {pieces.map(({ item, text }) => (
           <li key={item.id}>
             <a
-              href={linkToGarment(item)}
+              href={getGarmentLink(item)}
               className="flex items-center gap-3 py-2 text-sm no-underline"
             >
               <span className="h-14 w-11 shrink-0 bg-tile p-0.5 has-[.photo]:p-0">

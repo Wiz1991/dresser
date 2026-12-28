@@ -1,7 +1,5 @@
-// Parts that several cards share.
-
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 
@@ -9,7 +7,6 @@ export const GarmentTile = ({ item, width = 240 }: { item: Item; width?: number 
   <GarmentThumb item={item} width={width} className="aspect-[4/5] overflow-hidden p-1" />
 );
 
-/** A picture with the name and one line below it. */
 export const NamedTile = ({ item, note }: { item: Item; note: string }) => (
   <>
     <GarmentTile item={item} />
@@ -18,7 +15,6 @@ export const NamedTile = ({ item, note }: { item: Item; note: string }) => (
   </>
 );
 
-/** The top of a card, which leads to the page about it. Empty lines are left out. */
 export const CardLink = ({
   href,
   title,
@@ -46,7 +42,6 @@ export const CardLink = ({
 
 export const NoOutfit = () => <span className="text-[13px] text-muted-foreground">No outfit</span>;
 
-/** "Wash by Thu 16:00", then which pieces. */
 export const LabelledNote = ({ label, children }: { label: string; children: ReactNode }) => (
   <>
     <span className="text-muted-foreground">{label}</span> {children}

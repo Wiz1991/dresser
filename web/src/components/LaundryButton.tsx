@@ -1,4 +1,4 @@
-import type { Item } from '../../../shared/types.ts';
+import type { Item } from '../../../domain/types.ts';
 import { cn } from '../lib/cn.ts';
 import { useApp } from '../lib/store.tsx';
 import { Button } from './ui/button.tsx';
@@ -6,15 +6,12 @@ import { Icon } from './ui/Icon.tsx';
 
 interface LaundryButtonProps {
   item: Item;
-  /** The outing it was worn on. */
   outing?: string;
   className?: string;
   size?: 'sm' | 'default';
-  /** Called right after the tap. */
   onSent?: () => void;
 }
 
-/** Puts one piece in the laundry. What happens to the rest of an outfit is asked once, on the way home (`BackHome.tsx`). */
 export function LaundryButton({
   item,
   outing,
@@ -22,11 +19,13 @@ export function LaundryButton({
   size = 'sm',
   onSent,
 }: LaundryButtonProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
+
   const send = () => {
-    act('POST', '/api/piece', { id: item.id, to: 'basket', outing }, 'In laundry');
+    submitChange('POST', '/api/piece', { id: item.id, to: 'basket', outing }, 'In laundry');
     onSent?.();
   };
+
   return (
     <Button
       variant="outline"

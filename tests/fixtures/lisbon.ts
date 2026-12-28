@@ -1,7 +1,5 @@
-// A trip to Lisbon the way the model plans it: it looks first, saves the trip, then says something.
 import type { Call, Say } from '../fakes/ai.ts';
 
-/** What the model gives to save_trip. The merino top is worn again on the day after it was sweated in, which the rules do not allow. */
 export const LISBON = {
   place: 'Lisbon',
   from: '2027-01-03',
@@ -19,8 +17,10 @@ export const LISBON = {
   ],
   hand_luggage: true,
 };
+
 export const LISBON_IN_WORDS =
   'Lisbon from the 3rd to the 7th, two days of hiking, one nice dinner, hand luggage only';
+
 export const WORDS_ABOUT_LISBON = 'Jeans and jumper on most days, to save room.';
 
 const LOOKS_FIRST: Say = {
@@ -40,5 +40,6 @@ export function plansLisbon(call: Call): Say {
   if (call.results.length === 2) {
     return { use: [{ name: 'save_trip', input: { id: null, ...LISBON } }] };
   }
+
   return { say: WORDS_ABOUT_LISBON };
 }

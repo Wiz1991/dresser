@@ -1,17 +1,14 @@
-// A stand-in for the product lookup of Channel3, in the shape of its real answers (seen on 25 December 2026).
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 export interface FakeChannel3 {
   url: string;
   env: Record<string, string>;
-  /** What it knows, by the address of the product. A number is the status it answers with. */
   products: Record<string, object | number>;
   calls: { url: string; key?: string }[];
   close: () => Promise<void>;
 }
 
-/** One product as Channel3 describes it. */
 export const lookedUp = (domain: string, details: object = {}, price: object = {}) => ({
   id: 'w9PX7AF',
   title: 'SPODNIE Z PLISAMI',
@@ -52,27 +49,35 @@ export const lookedUp = (domain: string, details: object = {}, price: object = {
 export async function startFakeChannel3(): Promise<FakeChannel3> {
   const products: FakeChannel3['products'] = {};
   const calls: FakeChannel3['calls'] = [];
+
   const server = http.createServer(async (request, response) => {
     let body = '';
+
     for await (const chunk of request) {
       body += chunk;
     }
+
     const send = (status: number, answer: object) => {
       response.writeHead(status, { 'content-type': 'application/json' });
       response.end(JSON.stringify(answer));
     };
+
     if (request.method !== 'POST' || request.url !== '/v1/lookup') {
       return send(404, { detail: 'Not Found' });
     }
+
     const { url } = JSON.parse(body);
     calls.push({ url, key: request.headers['x-api-key'] as string | undefined });
     const known = products[url] ?? 404;
+
     return typeof known === 'number'
       ? send(known, { detail: 'made to fail' })
       : send(200, { product: known });
   });
+
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
   return {
     url,
     env: { CHANNEL3_BASE_URL: url, CHANNEL3_API_KEY: 'fake' },

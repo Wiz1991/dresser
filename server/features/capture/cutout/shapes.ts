@@ -1,0 +1,236 @@
+export function boxBlur(
+  source: Float32Array,
+  width: number,
+  height: number,
+  radius: number,
+): Float32Array {
+  return blurColumns(blurRows(source, width, height, radius), width, height, radius);
+}
+
+function blurRows(source: Float32Array, width: number, height: number, radius: number) {
+  const out = new Float32Array(source.length);
+
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let sum = 0;
+    let count = 0;
+
+    for (let x = 0; x < Math.min(radius, width); x++) {
+      sum += source[row + x];
+      count++;
+    }
+
+    for (let x = 0; x < width; x++) {
+      if (x + radius < width) {
+        sum += source[row + x + radius];
+        count++;
+      }
+
+      if (x - radius - 1 >= 0) {
+        sum -= source[row + x - radius - 1];
+        count--;
+      }
+
+      out[row + x] = sum / count;
+    }
+  }
+
+  return out;
+}
+
+function blurColumns(source: Float32Array, width: number, height: number, radius: number) {
+  const out = new Float32Array(source.length);
+  const sums = new Float64Array(width);
+  let count = 0;
+
+  for (let y = 0; y < Math.min(radius, height); y++) {
+    count++;
+
+    for (let x = 0; x < width; x++) {
+      sums[x] += source[y * width + x];
+    }
+  }
+
+  for (let y = 0; y < height; y++) {
+    if (y + radius < height) {
+      count++;
+      const entering = (y + radius) * width;
+
+      for (let x = 0; x < width; x++) {
+        sums[x] += source[entering + x];
+      }
+    }
+
+    if (y - radius - 1 >= 0) {
+      count--;
+      const leaving = (y - radius - 1) * width;
+
+      for (let x = 0; x < width; x++) {
+        sums[x] -= source[leaving + x];
+      }
+    }
+
+    const row = y * width;
+
+    for (let x = 0; x < width; x++) {
+      out[row + x] = sums[x] / count;
+    }
+  }
+
+  return out;
+}
+
+export function resample(
+  source: ArrayLike<number>,
+  sourceWidth: number,
+  sourceHeight: number,
+  width: number,
+  height: number,
+): Float32Array {
+  const out = new Float32Array(width * height);
+  const stepX = sourceWidth / width;
+  const stepY = sourceHeight / height;
+
+  for (let y = 0; y < height; y++) {
+    const fromY = Math.max(0, Math.min(sourceHeight - 1, (y + 0.5) * stepY - 0.5));
+    const above = fromY | 0;
+    const below = Math.min(sourceHeight - 1, above + 1);
+    const down = fromY - above;
+
+    for (let x = 0; x < width; x++) {
+      const fromX = Math.max(0, Math.min(sourceWidth - 1, (x + 0.5) * stepX - 0.5));
+      const left = fromX | 0;
+      const right = Math.min(sourceWidth - 1, left + 1);
+      const across = fromX - left;
+      const topLeft = source[above * sourceWidth + left];
+      const topRight = source[above * sourceWidth + right];
+      const bottomLeft = source[below * sourceWidth + left];
+      const bottomRight = source[below * sourceWidth + right];
+
+      out[y * width + x] =
+        (topLeft + (topRight - topLeft) * across) * (1 - down) +
+        (bottomLeft + (bottomRight - bottomLeft) * across) * down;
+    }
+  }
+
+  return out;
+}
+
+export interface Blob {
+  n: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface Blobs {
+  id: Int32Array;
+  list: Blob[];
+}
+
+export function findBlobs(on: Uint8Array, width: number, height: number): Blobs {
+  const id = new Int32Array(on.length);
+  const list: Blob[] = [{ n: 0, x0: 0, y0: 0, x1: 0, y1: 0 }];
+  const stack = new Int32Array(on.length);
+
+  for (let start = 0; start < on.length; start++) {
+    if (!on[start] || id[start]) {
+      continue;
+    }
+
+    const own = list.length;
+    const blob: Blob = { n: 0, x0: width, y0: height, x1: 0, y1: 0 };
+    list.push(blob);
+    let waiting = 0;
+
+    const visit = (pixel: number) => {
+      if (on[pixel] && !id[pixel]) {
+        id[pixel] = own;
+        stack[waiting++] = pixel;
+      }
+    };
+
+    visit(start);
+
+    while (waiting) {
+      const pixel = stack[--waiting];
+      const x = pixel % width;
+      const y = (pixel / width) | 0;
+      blob.n++;
+      blob.x0 = Math.min(blob.x0, x);
+      blob.x1 = Math.max(blob.x1, x);
+      blob.y0 = Math.min(blob.y0, y);
+      blob.y1 = Math.max(blob.y1, y);
+
+      if (x > 0) {
+        visit(pixel - 1);
+      }
+      if (x < width - 1) {
+        visit(pixel + 1);
+      }
+
+      visit(pixel - width);
+      visit(pixel + width);
+    }
+  }
+
+  return { id, list };
+}
+
+export const getFillShare = (blob: Blob) =>
+  blob.n / ((blob.x1 - blob.x0 + 1) * (blob.y1 - blob.y0 + 1));
+
+export const countTouchedSides = (blob: Blob, width: number, height: number) =>
+  [blob.x0 <= 1, blob.y0 <= 1, blob.x1 >= width - 2, blob.y1 >= height - 2].filter(Boolean).length;
+
+export const isEnclosed = (blob: Blob, width: number, height: number) =>
+  blob.x0 > 0 && blob.y0 > 0 && blob.x1 < width - 1 && blob.y1 < height - 1;
+
+const getPlace = (values: Float32Array, isOn: (value: number) => boolean) =>
+  Uint8Array.from(values, value => (isOn(value) ? 1 : 0));
+
+export const toMask = (values: Float32Array) => getPlace(values, value => value > 0.5);
+export const toInverseMask = (values: Float32Array) => getPlace(values, value => value <= 0.5);
+
+export function countAtEdge(shape: Uint8Array, width: number, height: number) {
+  let count = 0;
+
+  for (let x = 0; x < width; x++) {
+    count += shape[x] + shape[(height - 1) * width + x];
+  }
+
+  for (let y = 0; y < height; y++) {
+    count += shape[y * width] + shape[y * width + width - 1];
+  }
+
+  return count;
+}
+
+export function countOn(shape: Uint8Array) {
+  let count = 0;
+
+  for (const value of shape) {
+    count += value;
+  }
+
+  return count;
+}
+
+export function getOverlap(one: Uint8Array, other: Uint8Array) {
+  let both = 0;
+  let either = 0;
+
+  for (let i = 0; i < one.length; i++) {
+    both += one[i] & other[i];
+    either += one[i] | other[i];
+  }
+
+  return either ? both / either : 1;
+}
+
+export const growShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
+  getPlace(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1e-4);
+
+export const shrinkShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
+  getPlace(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1 - 1e-4);

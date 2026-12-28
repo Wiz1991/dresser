@@ -1,21 +1,23 @@
-// A stain from the moment it is marked until the piece is clean again.
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { HOUR } from '../../../shared/logic.ts';
-import { type Stain, stainOf } from '../../../shared/washing.ts';
+import { getStain, type Stain } from '../../../domain/laundry/stains.ts';
+import { HOUR } from '../../../domain/time.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 
 const { whiteTee, cableJumper, indigoJeans, trainers } = CLOTHES;
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   dresser = await startWithNothingOn();
 });
+
 afterEach(() => dresser.close());
 
 const mark = (id: string, stain: Stain | null, basket?: boolean) =>
   dresser.post('/api/laundry/stain', { id, stain, basket });
-const stainOn = async (id: string) => stainOf(await dresser.item(id));
+
+const stainOn = async (id: string) => getStain(await dresser.item(id));
 
 it('it goes in the laundry with the piece, and Undo takes back both', async () => {
   const { status } = await dresser.item(whiteTee);
@@ -51,9 +53,10 @@ it('it is gone once the piece is put away clean', async () => {
 it('it is gone when the clock makes the piece clean', async () => {
   await mark(whiteTee, 'drink', true);
   const { store } = dresser.server;
+
   store.change(() =>
-    store.put('item', {
-      ...store.need('item', whiteTee),
+    store.save('item', {
+      ...store.getOrFail('item', whiteTee),
       status: 'washing',
       washAt: Date.now() - 200 * HOUR,
     }),
@@ -61,7 +64,7 @@ it('it is gone when the clock makes the piece clean', async () => {
 
   const { items } = await dresser.state();
   const shown = items.find(({ id }) => id === whiteTee)!;
-  expect(stainOf(shown), 'before anything saves the piece again').toBeUndefined();
+  expect(getStain(shown), 'before anything saves the piece again').toBeUndefined();
 
   await mark(whiteTee, 'drink');
   expect(await stainOn(whiteTee), 'the same one can be marked again').toBe('drink');
@@ -74,6 +77,7 @@ it('the app does not learn from it that a jumper is always washed after one day'
     await dresser.post('/api/return', { to: { [cableJumper]: 'basket' } });
     await dresser.post('/api/laundry/dry', { ids: [cableJumper] });
   };
+
   const before = await dresser.item(cableJumper);
 
   await wearJumper();

@@ -1,6 +1,5 @@
-// The rows of the list on Laundry: a load that waits, or a wash that runs or dries.
-import type { Item } from '../../../../shared/types.ts';
-import type { Wash } from '../../../../shared/washing.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
+import type { Item } from '../../../../domain/types.ts';
 import type { Load, Run } from './loads.ts';
 
 interface EntryBase {
@@ -9,6 +8,7 @@ interface EntryBase {
   items: Item[];
   wash: Wash;
 }
+
 type RunEntry = EntryBase & { run: Run; load?: undefined };
 type LoadEntry = EntryBase & { load: Load; run?: undefined };
 export type LaundryEntry = RunEntry | LoadEntry;
@@ -20,6 +20,7 @@ const fromRun = (run: Run): RunEntry => ({
   wash: run.w,
   run,
 });
+
 const fromLoad = (load: Load): LoadEntry => ({
   id: load.w.id,
   name: load.w.name,
@@ -28,10 +29,8 @@ const fromLoad = (load: Load): LoadEntry => ({
   load,
 });
 
-/** Washing, or done and still in the machine. */
 export const isInMachine = (run: Run) => run.k === 'washing' || run.full;
 
-/** What is in the machine comes first, then what waits, then what dries. */
 export function listEntries(runs: Run[], loads: Load[]): LaundryEntry[] {
   const inMachine = runs.filter(isInMachine);
   const drying = runs.filter(run => !isInMachine(run));

@@ -1,0 +1,335 @@
+import { and, asc, count, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { AppError } from '../../domain/app-error.ts';
+import { getCurrentUserId, runAsUser } from '../current-user.ts';
+import { jobs, users } from '../database/schema/index.ts';
+import { createId } from '../database/store/id.ts';
+import type { Store } from '../database/store/store.ts';
+import { isStorageUnavailable } from '../storage/storage.ts';
+
+const SHARED_LANE = 'cpu';
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const POLL_EVERY = 5000;
+const KEEP_FINISHED_FOR = 14 * DAY;
+const WAIT_AT_STOP = 8000;
+
+export class Retry extends Error {
+  ms: number;
+
+  constructor(message: string, ms = MINUTE) {
+    super(message);
+    this.ms = ms;
+  }
+}
+
+type Job = typeof jobs.$inferSelect;
+type Log = Record<'error' | 'info', (...details: any[]) => void>;
+
+type Handler = {
+  run: (payload: any, job: { id: string; tries: number }) => Promise<void>;
+  tries: number;
+  lane: string;
+  dead?: (payload: any, error: string) => void;
+  retryOn?: string[];
+};
+
+interface HandlerOptions {
+  tries?: number;
+  lane?: string;
+  dead?: Handler['dead'];
+  retryOn?: string[];
+}
+
+const isJob = (job: Pick<Job, 'userId' | 'id'>) =>
+  and(eq(jobs.userId, job.userId), eq(jobs.id, job.id));
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+export class Jobs {
+  #handlers = new Map<string, Handler>();
+  #busyLanes = new Set<string>();
+  #running = new Set<Promise<void>>();
+  #nextLook?: NodeJS.Timeout;
+  #timers: NodeJS.Timeout[] = [];
+  #isStopped = false;
+  #lastServed = '';
+  store: Store;
+  log: Log;
+
+  constructor(store: Store, log: Log) {
+    this.store = store;
+    this.log = log;
+  }
+
+  on(kind: string, run: Handler['run'], options: HandlerOptions = {}) {
+    this.#handlers.set(kind, { tries: 3, lane: kind, ...options, run });
+  }
+
+  add(kind: string, payload: unknown = {}, options: { at?: number; key?: string } = {}) {
+    const jobId = options.key ?? createId('j');
+    const now = Date.now();
+
+    const fresh = {
+      state: 'queued' as const,
+      payload,
+      runAt: options.at ?? now,
+      tries: 0,
+      error: null,
+    };
+
+    this.store.db
+      .insert(jobs)
+      .values({ userId: getCurrentUserId(), id: jobId, kind, created: now, ...fresh })
+      .onConflictDoUpdate({
+        target: [jobs.userId, jobs.id],
+        set: fresh,
+        setWhere: inArray(jobs.state, ['done', 'failed']),
+      })
+      .run();
+
+    this.#lookSoon();
+    return jobId;
+  }
+
+  getOpenJobs(...kinds: string[]) {
+    return this.store.db
+      .select({ id: jobs.id, kind: jobs.kind, state: jobs.state, payload: jobs.payload })
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.userId, getCurrentUserId()),
+          inArray(jobs.state, ['queued', 'running']),
+          kinds.length ? inArray(jobs.kind, kinds) : undefined,
+        ),
+      )
+      .all() as { id: string; kind: string; state: 'queued' | 'running'; payload: any }[];
+  }
+
+  cancel(...names: string[]) {
+    this.store.db
+      .delete(jobs)
+      .where(
+        and(
+          eq(jobs.userId, getCurrentUserId()),
+          eq(jobs.state, 'queued'),
+          or(inArray(jobs.kind, names), inArray(jobs.id, names)),
+        ),
+      )
+      .run();
+  }
+
+  clear(key: string) {
+    this.store.db
+      .delete(jobs)
+      .where(
+        and(
+          isJob({ userId: getCurrentUserId(), id: key }),
+          inArray(jobs.state, ['queued', 'done', 'failed']),
+        ),
+      )
+      .run();
+  }
+
+  schedule(ms: number, work: () => unknown, first = 5000) {
+    const round = () => this.#forEverybody(work);
+
+    const start = setTimeout(() => {
+      void round();
+
+      if (!this.#isStopped) {
+        this.#timers.push(setInterval(round, ms).unref());
+      }
+    }, first);
+
+    this.#timers.push(start.unref());
+  }
+
+  async #forEverybody(work: () => unknown) {
+    const everybody = this.store.db
+      .select({ id: users.id })
+      .from(users)
+      .orderBy(asc(users.createdAt))
+      .all();
+
+    for (const user of everybody) {
+      if (this.#isStopped) {
+        return;
+      }
+
+      try {
+        await runAsUser(user.id, async () => work());
+      } catch (error) {
+        this.log.error(error);
+      }
+    }
+  }
+
+  start() {
+    this.store.db.update(jobs).set({ state: 'queued' }).where(eq(jobs.state, 'running')).run();
+    this.#forgetFinished();
+    this.#lookSoon();
+
+    this.#timers.push(
+      setInterval(() => this.#lookSoon(), POLL_EVERY).unref(),
+      setInterval(() => this.#forgetFinished(), DAY).unref(),
+    );
+  }
+
+  #forgetFinished() {
+    this.store.db
+      .delete(jobs)
+      .where(
+        and(
+          inArray(jobs.state, ['done', 'failed']),
+          lt(jobs.created, Date.now() - KEEP_FINISHED_FOR),
+        ),
+      )
+      .run();
+  }
+
+  #lookSoon() {
+    if (this.#nextLook || this.#isStopped) {
+      return;
+    }
+
+    this.#nextLook = setTimeout(() => {
+      this.#nextLook = undefined;
+      this.#startDue();
+    }, 5);
+  }
+
+  #startDue() {
+    const due = this.store.db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now())))
+      .orderBy(asc(jobs.runAt))
+      .limit(200)
+      .all();
+
+    const wasServedLast = (job: Job) => Number(job.userId === this.#lastServed);
+    due.sort((a, b) => wasServedLast(a) - wasServedLast(b));
+
+    for (const job of due) {
+      const handler = this.#handlers.get(job.kind);
+      if (!handler) {
+        continue;
+      }
+
+      const lane = handler.lane === SHARED_LANE ? SHARED_LANE : `${job.userId} ${handler.lane}`;
+      if (!this.#busyLanes.has(lane)) {
+        this.#startOne(job, handler, lane);
+      }
+    }
+  }
+
+  #startOne(job: Job, handler: Handler, lane: string) {
+    this.#busyLanes.add(lane);
+
+    if (lane === SHARED_LANE) {
+      this.#lastServed = job.userId;
+    }
+
+    this.store.db
+      .update(jobs)
+      .set({ state: 'running', tries: sql`${jobs.tries} + 1` })
+      .where(isJob(job))
+      .run();
+
+    const running = runAsUser(job.userId, async () => {
+      try {
+        await this.#perform(job, handler);
+      } finally {
+        this.#busyLanes.delete(lane);
+        this.#lookSoon();
+      }
+    }).catch(error => {
+      if (!this.#isStopped) {
+        throw error;
+      }
+    });
+
+    this.#running.add(running);
+    running.finally(() => this.#running.delete(running));
+  }
+
+  async #perform(job: Job, handler: Handler) {
+    try {
+      await handler.run(job.payload, { id: job.id, tries: job.tries + 1 });
+
+      this.store.db
+        .update(jobs)
+        .set({ state: 'done', done: Date.now(), error: null })
+        .where(isJob(job))
+        .run();
+    } catch (error) {
+      this.#afterFailure(job, handler, error);
+    }
+  }
+
+  #afterFailure(job: Job, handler: Handler, error: any) {
+    const isWaiting = isStorageUnavailable(error) && Date.now() - job.created < DAY;
+    const isFinal =
+      error?.final ||
+      (handler.retryOn && error instanceof AppError && !handler.retryOn.includes(error.code));
+    const willRetry = (isWaiting || job.tries + 1 < handler.tries) && !isFinal;
+    const message = String(error?.message ?? error);
+    this.log.error({ job: job.kind, err: message }, 'job failed');
+
+    this.store.db
+      .update(jobs)
+      .set({
+        state: willRetry ? 'queued' : 'failed',
+        runAt: Date.now() + (isWaiting ? MINUTE : retryDelay(job, error)),
+        error: message,
+        ...(isWaiting && { tries: job.tries }),
+      })
+      .where(isJob(job))
+      .run();
+
+    if (!willRetry) {
+      handler.dead?.(job.payload, message);
+    }
+  }
+
+  async stop() {
+    this.#isStopped = true;
+    clearTimeout(this.#nextLook);
+
+    for (const timer of this.#timers) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
+
+    await Promise.race([Promise.allSettled(this.#running), sleep(WAIT_AT_STOP)]);
+  }
+
+  async waitUntilIdle(ms = MINUTE) {
+    const end = Date.now() + ms;
+
+    while (Date.now() < end) {
+      if (!this.#hasWork()) {
+        return;
+      }
+
+      await sleep(30);
+    }
+
+    throw new Error('jobs still running');
+  }
+
+  #hasWork() {
+    const isDue = and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now() + 50));
+
+    const found = this.store.db
+      .select({ jobs: count() })
+      .from(jobs)
+      .where(or(eq(jobs.state, 'running'), isDue))
+      .get();
+
+    return found!.jobs > 0;
+  }
+}
+
+const retryDelay = (job: Job, error: unknown) =>
+  error instanceof Retry ? error.ms : 15_000 * 4 ** job.tries;

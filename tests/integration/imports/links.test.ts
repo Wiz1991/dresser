@@ -1,7 +1,6 @@
-// Links, codes and words through the real routes, with every outside service faked.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { tidyMedia } from '../../../server/modules/imports/intake/uploads.ts';
-import type { Draft } from '../../../shared/types.ts';
+import type { Draft } from '../../../domain/types.ts';
+import { deleteUnusedMedia } from '../../../server/features/imports/intake/uploads.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
@@ -9,13 +8,14 @@ const DAY = 864e5;
 const SHIRT = '/en_gb/productpage.1023456002.html';
 
 let dresser: Shopping;
+
 beforeEach(async () => {
   dresser = await startShopping();
 });
 
 const at = (path: string) => dresser.shop.url + path;
-const media = (id?: string) => dresser.server.media.row(id!);
-/** Sends a text the way the app does, and gives the draft once it is done. */
+const media = (id?: string) => dresser.server.media.getRow(id!);
+
 const lookUp = async (text: string, draft?: string): Promise<Draft> => {
   const reply = await dresser.post('/api/lookup', { text, ...(draft && { draft }) });
   expect(reply.status).toBe(200);
@@ -40,6 +40,7 @@ describe('a shared link', () => {
         src: { price: 'shop', comp: 'shop' },
       },
     });
+
     expect(draft.step).toBeUndefined();
     expect(draft.error).toBeUndefined();
     expect(draft.item.url).not.toContain('utm_');
@@ -64,7 +65,7 @@ describe('a shared link', () => {
     const { store } = dresser.server;
     const reply = await dresser.post('/api/lookup', { text: at('/boots') });
 
-    store.change(() => store.del('draft', reply.body.data.id));
+    store.change(() => store.delete('draft', reply.body.data.id));
 
     expect(await dresser.drafts()).toHaveLength(0);
   });
@@ -90,6 +91,7 @@ describe('a shop that keeps servers out', () => {
       state: 'ready',
       item: { type: 'knit', price: 120, colour: 'Navy', url: at('/walled') },
     });
+
     expect(draft.item.comp).toEqual([
       { fibre: 'wool', pct: 80 },
       { fibre: 'polyamide', pct: 20 },
@@ -98,6 +100,7 @@ describe('a shop that keeps servers out', () => {
 
   it('is looked up by a search when there is a key, and the draft says so', async () => {
     dresser.useAI();
+
     dresser.ai.answers['link:product'] = {
       found: true,
       name: 'Cable jumper',
@@ -115,10 +118,12 @@ describe('a shop that keeps servers out', () => {
     const draft = await lookUp(at('/walled'));
 
     expect(dresser.ai.calls.some(({ what, web }) => what === 'link:product' && web)).toBe(true);
+
     expect(draft).toMatchObject({
       state: 'ready',
       item: { name: 'Cable jumper', type: 'knit', price: 120 },
     });
+
     expect(draft.notes?.join(' ')).toContain('web search');
     expect(draft.item.photos?.shop).toBeTruthy();
   });
@@ -146,7 +151,9 @@ describe('a code or a few words', () => {
       code: null,
       why: '',
     });
+
     dresser.useAI();
+
     dresser.ai.answers['link:search'] = {
       matches: [
         {
@@ -180,6 +187,7 @@ describe('a code or a few words', () => {
       state: 'ready',
       item: { name: 'Regular Fit Oxford shirt', price: 19.99 },
     });
+
     expect(picked.candidates).toBeUndefined();
   });
 });
@@ -200,6 +208,7 @@ describe('what is refused', () => {
 
   it('refuses a draft that does not exist, and somebody who is not signed in', async () => {
     const unknown = await dresser.post('/api/lookup', { text: 'shirt', draft: 'nope' });
+
     const stranger = await dresser.call(
       'POST',
       '/api/lookup',
@@ -218,10 +227,10 @@ describe('pictures nobody uses any more', () => {
     const shop = (await lookUp(at('/boots'))).item.photos!.shop!;
     const stray = await server.media.save(await server.media.read(shop), 'receipt');
 
-    await tidyMedia(server);
+    await deleteUnusedMedia(server);
     expect(media(stray.id)).toBeTruthy();
 
-    await tidyMedia(server, Date.now() + 2 * DAY);
+    await deleteUnusedMedia(server, Date.now() + 2 * DAY);
     expect(media(stray.id)).toBeFalsy();
     expect(media(shop)).toBeTruthy();
   });

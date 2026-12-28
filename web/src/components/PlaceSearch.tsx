@@ -1,4 +1,3 @@
-// Type a town, pick it from the list. Used by the settings and the welcome steps.
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn.ts';
@@ -9,45 +8,48 @@ import { Input } from './ui/input.tsx';
 
 const MOST_PLACES = 6;
 const SHORTEST_QUERY = 2;
-/** So that not every letter is a question to the server. */
 const TYPING_PAUSE = 220;
 
-/** The town this device's clock is set to, for example London. Close enough to offer, never to assume. */
 function getClockTown() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (/^(Etc|UTC|GMT)/.test(zone ?? 'UTC')) {
     return '';
   }
+
   return zone.split('/').at(-1)!.replaceAll('_', ' ');
 }
 
 function useNearbyTown(isWanted?: boolean) {
   const [town, setTown] = useState<Place | null>(null);
+
   useEffect(() => {
     const name = isWanted && getClockTown();
+
     if (name) {
       findPlaces(name).then(
         places => setTown(places[0] ?? null),
-        () => {
-          /* only an offer: without it they type */
-        },
+        () => {},
       );
     }
   }, [isWanted]);
+
   return town;
 }
 
 type Answer = { places: Place[]; error?: string };
 
-/** What fits the name, a moment after it was typed. Null while there is no answer to it. */
 function usePlaces(name: string) {
   const [answer, setAnswer] = useState<Answer | null>(null);
+
   useEffect(() => {
     setAnswer(null);
+
     if (name.length < SHORTEST_QUERY) {
       return;
     }
+
     const request = new AbortController();
+
     const timer = setTimeout(
       () =>
         findPlaces(name, request.signal).then(
@@ -57,11 +59,13 @@ function usePlaces(name: string) {
         ),
       TYPING_PAUSE,
     );
+
     return () => {
       clearTimeout(timer);
       request.abort();
     };
   }, [name]);
+
   return answer;
 }
 
@@ -71,7 +75,6 @@ function describeRegion({ name, region, country }: Place) {
 
 interface PlaceSearchProps {
   onPick: (place: Place) => void;
-  /** Offers the town of this device's clock. */
   hasSuggestion?: boolean;
   hasAutoFocus?: boolean;
 }
@@ -84,19 +87,22 @@ export function PlaceSearch({ onPick, hasSuggestion, hasAutoFocus }: PlaceSearch
   const name = query.trim();
   const answer = usePlaces(name);
   const places = answer?.places ?? [];
-  /** Typed but not tapped: the marked match, or the first one as soon as the list is there. */
+
   const pickMarked = () => {
     const place = marked.current ?? places[0];
     isPickWaiting.current = !answer;
+
     if (place) {
       onPick(place);
     }
   };
+
   useEffect(() => {
     if (answer && isPickWaiting.current) {
       pickMarked();
     }
   }, [answer]);
+
   return (
     <Autocomplete.Root
       inline
@@ -170,6 +176,7 @@ export function PlaceSearch({ onPick, hasSuggestion, hasAutoFocus }: PlaceSearch
 
 function NearbyTown({ town, onPick }: { town: Place; onPick: (place: Place) => void }) {
   const region = describeRegion(town);
+
   return (
     <Button variant="outline" size="sm" className="max-w-full" onClick={() => onPick(town)}>
       <span className="truncate">

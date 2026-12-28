@@ -1,10 +1,8 @@
-import type { Integration, Settings } from '../../../../../shared/types.ts';
+import type { Integration, Settings } from '../../../../../domain/types.ts';
 
-/** Which accounts and addresses are connected. Never the passwords themselves. */
 export interface Connections {
   mail: { set: boolean; user?: string };
   google: {
-    /** Set up on this server. */
     ready: boolean;
     mail: boolean;
     calendar: boolean;
@@ -14,13 +12,12 @@ export interface Connections {
   ntfy: { set: boolean; host?: string };
 }
 
-/** The key that the Shortcut on an iPhone adds things with. It can't be read again, only replaced. */
 interface ShareKey {
   created: number;
   used: number | null;
 }
+
 export interface Sharing {
-  /** The Shortcut lies on this server. Without it there is nothing to set up. */
   hasShortcut: boolean;
   key: ShareKey | null;
 }
@@ -39,12 +36,11 @@ export const SETTINGS_SECTIONS = [
   'data',
   'account',
 ] as const;
+
 export type SettingsSectionName = (typeof SETTINGS_SECTIONS)[number];
 
-/** What opens over the settings. */
 export type SettingsSheetName = 'mail' | 'weather' | 'here' | 'tablet' | 'restore' | 'share';
 
-/** Null takes a setting away. */
 export type SettingsPatch = { [Name in keyof Settings]?: Settings[Name] | null };
 
 export const findIntegration = (integrations: Integration[], id: Integration['id']) =>

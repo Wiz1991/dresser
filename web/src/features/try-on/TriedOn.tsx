@@ -1,27 +1,27 @@
 import { type ReactNode, useMemo } from 'react';
-import type { TryOn } from '../../../../shared/types.ts';
+import type { TryOn } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { date as formatDate } from '../../lib/words.ts';
+import { formatFullDate } from '../../lib/words.ts';
 import { findItems, nameClothes } from './try-ons.ts';
 
 interface TriedOnProps {
   tried: TryOn;
   isChosen?: boolean;
-  /** For the box of the picture. */
   className: string;
   children?: ReactNode;
 }
 
-/** A try-on made before, as a small picture. Used by Try on and by the photos under You. */
 export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
+
   const name = useMemo(() => {
     const items = findItems(state, tried.ids);
     return items.length ? nameClothes(items) : 'Outfit';
   }, [state.items, tried.ids]);
+
   return (
     <>
       <span
@@ -43,7 +43,7 @@ export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) 
         )}
       </span>
       <span className="block truncate text-[13px]">{name}</span>
-      <span className="block text-xs text-muted-foreground">{formatDate(tried.created)}</span>
+      <span className="block text-xs text-muted-foreground">{formatFullDate(tried.created)}</span>
       {children}
     </>
   );

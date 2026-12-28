@@ -1,7 +1,6 @@
-// OpenRouter answers 402 when several requests at once have set aside all the credit there is.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ask } from '../../../server/ai/language.ts';
+import { askAI } from '../../../server/ai/ask.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';
@@ -15,34 +14,42 @@ afterEach(async () => {
   await router.close();
 });
 
-/** An OpenRouter that turns the first questions down, and answers after that. */
 async function startRouter(refusals: number, reason: string, retryAfter: string) {
   questions = 0;
+
   router = await startHttpServer((request, response) => {
     request.resume();
+
     if (request.method === 'GET') {
       response.writeHead(404).end();
       return;
     }
+
     questions++;
     const isRefused = questions <= refusals;
+
     response.writeHead(isRefused ? 402 : 200, {
       'content-type': 'application/json',
       ...(isRefused && { 'retry-after': retryAfter }),
     });
+
     response.end(JSON.stringify(isRefused ? refusal(reason) : ANSWER));
   });
+
   withEnv({
     AI_PROVIDER: 'openrouter',
     AI_MODEL: undefined,
     OPENROUTER_API_KEY: 'fake',
     OPENROUTER_BASE_URL: `${router.url}/v1`,
   });
+
   dresser = await startDresser();
 }
+
 const refusal = (reason: string) => ({
   error: { code: 402, message: 'Insufficient credits', metadata: { reason } },
 });
+
 const ANSWER = {
   id: 'one',
   object: 'chat.completion',
@@ -57,8 +64,9 @@ const ANSWER = {
   ],
   usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.001 },
 };
+
 const askForName = () =>
-  ask(dresser.server, { what: 'x', text: 'Hello', schema: z.object({ name: z.string() }) });
+  askAI(dresser.server, { what: 'x', text: 'Hello', schema: z.object({ name: z.string() }) });
 
 const IN_FLIGHT = 'in_flight_budget_exhausted';
 

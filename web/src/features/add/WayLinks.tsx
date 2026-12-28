@@ -5,7 +5,6 @@ export const WayLinks = ({ open }: { open?: Way }) => (
   <nav aria-label="Ways to add">
     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {WAYS.map(way => (
-        // the first is twice as wide on a phone, so that five of them fill two rows
         <li key={way.id} className="max-sm:first:col-span-2">
           <a
             href={`#add-${way.id}`}
@@ -21,7 +20,6 @@ export const WayLinks = ({ open }: { open?: Way }) => (
   </nav>
 );
 
-/** Below the photos, which are open already. */
 export const OtherWayLinks = () => (
   <nav aria-label="Ways to add">
     <ul className="grid grid-cols-4 gap-2">

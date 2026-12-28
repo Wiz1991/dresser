@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
-import type { State } from '../../../../shared/types.ts';
+import type { State } from '../../../../domain/types.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
-import { time } from '../../lib/words.ts';
+import { formatTimeOfDay } from '../../lib/words.ts';
 import { summariseWeather } from '../weather/forecast.ts';
 import { SkyIcon } from '../weather/SkyIcon.tsx';
 import type { Wall } from './use-wall.ts';
@@ -12,7 +12,6 @@ const formatDate = (at: number) =>
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 
-/** Whose wall this is. Nothing when it hangs there for one person, who knows. */
 function findOwnerName({ wall: people = [] }: State) {
   return people.length > 1 ? people.find(person => person.on)?.name : undefined;
 }
@@ -20,15 +19,14 @@ function findOwnerName({ wall: people = [] }: State) {
 interface HeaderProps {
   wall: Wall;
   isFit: boolean;
-  /** It stands in the column beside the outfit, not above it. */
   isBeside: boolean;
 }
 
-/** The clock, the date and the weather. */
 export function WallHeader({ wall, isFit, isBeside }: HeaderProps) {
   const { state } = wall;
   const ownerName = findOwnerName(state);
   const leave = !wall.isTablet && <LeaveButton />;
+
   return (
     <header
       className={clsx(
@@ -58,26 +56,24 @@ export function WallHeader({ wall, isFit, isBeside }: HeaderProps) {
       </div>
       {wall.isOffline && (
         <p className="text-base sm:text-2xl" role="status">
-          Offline since {time(wall.savedAt)}
+          Offline since {formatTimeOfDay(wall.savedAt)}
         </p>
       )}
     </header>
   );
 }
 
-/** A tap opens what belongs to the tablet itself. */
 const Clock = ({ now, onOpen }: { now: number; onOpen: () => void }) => (
   <button
     type="button"
     className="min-h-11 cursor-default text-5xl leading-none font-medium tracking-tight tabular-nums select-none [-webkit-touch-callout:none] sm:text-[88px] sm:leading-20"
-    aria-label={`${time(now)}. This tablet`}
+    aria-label={`${formatTimeOfDay(now)}. This tablet`}
     onClick={onOpen}
   >
-    {time(now)}
+    {formatTimeOfDay(now)}
   </button>
 );
 
-/** Only where somebody is signed in: a tablet on the wall has nowhere else to go. */
 const LeaveButton = () => (
   <IconButton
     icon="close"
@@ -95,6 +91,7 @@ interface WeatherProps {
 
 function Weather({ weather, iconSize, isBeside }: WeatherProps) {
   const range = weather.range && `${weather.range.low} to ${weather.range.high}`;
+
   return (
     <div className={isBeside ? 'w-full' : 'text-right'}>
       <p

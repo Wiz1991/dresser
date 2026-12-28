@@ -1,4 +1,3 @@
-// Clothes coming in: from photos, a shop, the mailbox and a receipt.
 import type { Page } from '@playwright/test';
 import {
   button,
@@ -21,10 +20,10 @@ const toReview = (page: Page) => page.getByRole('region', { name: ADDING.toRevie
 const chooseSeveral = (page: Page) => mainView(page).locator('input[type=file][multiple]').first();
 const saveFirst = (page: Page) => button(toReview(page), new RegExp(`^${WORDS.save}`)).first();
 
-/** One picture for the garment on screen: the next angle on a phone, its own tile elsewhere. A drawn picture may be doubted, and then it is used anyway. */
 async function addPhoto(page: Page, angle: Angle) {
   const photo = await asFile(angle, ANGLES[angle]());
   const tile = page.getByLabel(new RegExp(`^add ${ADDING[angle]} photo`, 'i'));
+
   if (await tile.count()) {
     await tile.first().setInputFiles(photo);
   } else {
@@ -43,7 +42,6 @@ async function addPhoto(page: Page, angle: Angle) {
 const openFirstReview = (page: Page) =>
   mainView(page).locator('a[href^="#add-review-"]').first().click();
 
-/** On some screens the review opens by itself, on others it is opened from the list. */
 async function openReviewUnlessOpen(page: Page) {
   if (!page.url().includes('add-review')) {
     await openScreen(page, 'add');
@@ -51,13 +49,14 @@ async function openReviewUnlessOpen(page: Page) {
   }
 }
 
-/** Check what was found and take it into the wardrobe. */
 async function accept(page: Page, type?: string) {
   const save = exactButton(page, WORDS.save);
   await expect(save).toBeEnabled({ timeout: 90_000 });
+
   if (type) {
     await chooseFromList(page, ADDING.type, type);
   }
+
   const review = page.url();
   await save.click();
   await expect(page, 'it goes on by itself').not.toHaveURL(review);
@@ -79,7 +78,6 @@ test.describe('starting from nothing', () => {
     test.setTimeout(150_000);
 
     await test.step('take three photos', async () => {
-      // with nothing on its way the photos are open already
       await openScreen(page, 'add');
       await addPhoto(page, 'front');
       await addPhoto(page, 'texture');
@@ -90,6 +88,7 @@ test.describe('starting from nothing', () => {
         state => state.drafts.find(draft => draft.state === 'ready'),
         90_000,
       );
+
       expect(draft.item.photos!.cut, 'the colour can be measured').toBeTruthy();
     });
 
@@ -102,6 +101,7 @@ test.describe('starting from nothing', () => {
     });
 
     const item = await dresser.until(state => state.items[0], 20_000);
+
     await test.step('what the photos say is kept, and the photo of the label', async () => {
       expect(item.type).toBe('shirt');
       expect(item.photos.front).toBeTruthy();
@@ -111,7 +111,6 @@ test.describe('starting from nothing', () => {
 
     await test.step('it is in the wardrobe with its picture', async () => {
       await openScreen(page, 'wardrobe');
-      // the plain photo, never the cut-out
       const picture = mainView(page).locator(`img[src*="${item.photos.front}"]`).first();
       await expect(picture).toBeVisible();
       expect(await widthOfPicture(picture)).toBeGreaterThan(50);
@@ -119,7 +118,6 @@ test.describe('starting from nothing', () => {
 
     await test.step('it has a page of its own', async () => {
       await page.goto(`/#item-${item.id}`);
-      // on a phone it stands in the bar at the top
       const heading = page.getByRole('heading', { name: item.name, exact: true }).first();
       await expect(heading).toBeVisible();
     });
@@ -130,39 +128,47 @@ test.describe('starting from nothing', () => {
     dresser,
   }) => {
     test.setTimeout(120_000);
-    // the second look, four seconds after opening, gets its answer from the disk six seconds late; meanwhile everything is sent
+
     await page.addInitScript(() => {
       const SLOW_LOOK = 2;
       const DELAY = 6000;
       const getAllKeys = IDBObjectStore.prototype.getAllKeys;
       let looks = 0;
+
       IDBObjectStore.prototype.getAllKeys = function (...args) {
         const request = getAllKeys.apply(this, args);
         looks++;
+
         if (looks === SLOW_LOOK) {
           const listen = request.addEventListener.bind(request);
+
           request.addEventListener = (type: string, onEvent: EventListener) =>
             listen(type, event => {
               (window as any).hasLooked = true;
+
               setTimeout(() => {
                 onEvent.call(request, event);
                 (window as any).hasAnswered = true;
               }, DELAY);
             });
         }
+
         return request;
       };
     });
+
     await page.route('**/api/drafts', async route => {
       await page.waitForFunction(() => (window as any).hasLooked);
       await route.continue();
     });
 
     await openScreen(page, 'add-photos');
+
     await chooseSeveral(page).setInputFiles([
       await asFile('a', garment('#2f5a86')),
       await asFile('b', garment('#7a2f3a')),
     ]);
+
     await button(page, ADDING.oneItemEach).click();
 
     await dresser.until(state => state.drafts.length === 2, 30_000);
@@ -178,13 +184,16 @@ test.describe('starting from nothing', () => {
 
     await test.step('each picture becomes a garment to review', async () => {
       await openScreen(page, 'add-photos');
+
       const pile = await Promise.all([
         asFile('blue', garment('#2f5a86')),
         asFile('red', garment('#7a2f3a')),
         asFile('sand', garment('#c9b28a')),
       ]);
+
       await chooseSeveral(page).setInputFiles(pile);
       await button(page, ADDING.oneItemEach).click();
+
       await dresser.until(
         state => state.drafts.filter(draft => draft.state === 'ready').length === 3,
         150_000,
@@ -222,6 +231,7 @@ test.describe('from a shop', () => {
     await accept(page);
 
     const item = await dresser.until(state => state.items.find(item => item.name === NAME));
+
     expect(item).toMatchObject({
       type: 'shirt',
       brand: 'H&M',
@@ -230,6 +240,7 @@ test.describe('from a shop', () => {
       currency: 'GBP',
       comp: [{ fibre: expect.stringMatching(/^cotton$/i), pct: 100 }],
     });
+
     expect(item.photos.shop).toBeTruthy();
     expect(item.src.comp).toBe('shop');
   });
@@ -260,6 +271,7 @@ test.describe('from the mailbox', () => {
     await test.step('connect the mailbox', async () => {
       const { port } = new URL(fakes().urls.imap);
       await dresser.openPassageTo(port);
+
       await dresser.call('PUT', '/api/mail', {
         host: '127.0.0.1',
         port: Number(port),
@@ -267,6 +279,7 @@ test.describe('from the mailbox', () => {
         pass: 'app-password',
         tls: false,
       });
+
       await dresser.until(
         state => state.integrations.find(({ id, state }) => id === 'mail' && state === 'on'),
         20_000,
@@ -275,15 +288,18 @@ test.describe('from the mailbox', () => {
 
     await test.step('the orders are found', async () => {
       await openScreen(page, 'add-email');
+
       if (!(await dresser.state()).drafts.length) {
         await button(page, ADDING.findOrders).click();
       }
+
       await dresser.until(
         ({ drafts }) =>
           drafts.some(draft => draft.from === 'mail' && draft.state === 'ready') &&
           !drafts.some(draft => draft.state === 'working'),
         60_000,
       );
+
       await expect(toReview(page)).toContainText(/oxford shirt/i);
     });
 
@@ -295,10 +311,12 @@ test.describe('from the mailbox', () => {
 
     await test.step('one tap adds the whole order', async () => {
       await saveFirst(page).click();
+
       await dresser.until(
         state => state.items.some(item => !item.sample && /merino/i.test(item.name)),
         30_000,
       );
+
       await expect.poll(async () => (await ownItem(/oxford/i))?.price).toBe(29.99);
       expect((await ownItem(/oxford/i))!.size).toBe('M');
     });
@@ -309,6 +327,7 @@ test.describe('from the mailbox', () => {
 
 test('a receipt as text is read without any key', async ({ page, dresser }) => {
   test.slow();
+
   const RECEIPT = [
     'UNIQLO',
     '12/12/2026',
@@ -320,10 +339,12 @@ test('a receipt as text is read without any key', async ({ page, dresser }) => {
   await openScreen(page, 'add-receipt');
   await page.getByRole('textbox', { name: ADDING.receiptText }).fill(RECEIPT);
   await exactButton(page, ADDING.read).click();
+
   await dresser.until(
     state => state.drafts.some(draft => draft.from === 'receipt' && draft.state === 'ready'),
     30_000,
   );
+
   await saveFirst(page).click();
 
   const item = await dresser.until(state => state.items.find(item => !item.sample));

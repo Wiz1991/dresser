@@ -1,7 +1,6 @@
-// Prices in the chosen currency, with the rates of the bank.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { forgetRates, readRates } from '../../../server/modules/planning/rates.ts';
-import { convert } from '../../../shared/logic.ts';
+import { convertPrice } from '../../../domain/prices.ts';
+import { clearRates, readRates } from '../../../server/features/planning/rates.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';
@@ -17,42 +16,45 @@ describe('the rates of the bank', () => {
   });
 
   it('convert from the euro, to the euro and between two others', () => {
-    expect(convert(39.9, 'EUR', 'GBP', rates)).toBe(33.36);
-    expect(convert(33.36, 'GBP', 'EUR', rates)).toBe(39.9);
-    expect(convert(10, 'USD', 'JPY', rates)).toBe(1617);
+    expect(convertPrice(39.9, 'EUR', 'GBP', rates)).toBe(33.36);
+    expect(convertPrice(33.36, 'GBP', 'EUR', rates)).toBe(39.9);
+    expect(convertPrice(10, 'USD', 'JPY', rates)).toBe(1617);
   });
 
   it('are not needed for the same currency', () => {
-    expect(convert(5, 'GBP', 'GBP')).toBe(5);
+    expect(convertPrice(5, 'GBP', 'GBP')).toBe(5);
   });
 
   it('give no price for an unknown currency, or when there are none', () => {
-    expect(convert(5, 'GBP', 'AED', rates)).toBeNull();
-    expect(convert(5, 'EUR', 'GBP')).toBeNull();
+    expect(convertPrice(5, 'GBP', 'AED', rates)).toBeNull();
+    expect(convertPrice(5, 'EUR', 'GBP')).toBeNull();
   });
 });
 
 describe('prices in the wardrobe', () => {
   let dresser: TestDresser;
   let bank: { url: string; close: () => Promise<void>; requests: number; isDown: boolean };
-  /** Longer than Dresser waits after a change before it looks whether rates are needed. */
   const AFTER_A_CHANGE = 900;
 
   beforeEach(async () => {
-    forgetRates();
+    clearRates();
+
     const server = await startHttpServer((_request, response) => {
       bank.requests++;
       response.writeHead(bank.isDown ? 503 : 200);
       response.end(RATES_XML);
     });
+
     bank = { ...server, requests: 0, isDown: false };
     withEnv({ RATES_URL: bank.url });
     dresser = await startDresser({ modules: ['planner'] });
   });
+
   afterEach(async () => {
     await dresser.close();
     await bank.close();
   });
+
   const addTee = async (name: string, price: number, currency?: string) =>
     (await dresser.post('/api/items', { type: 'tee', name, price, currency })).body.data;
   const ratesArrive = () => until(async () => (await dresser.state()).rates);
@@ -71,6 +73,7 @@ describe('prices in the wardrobe', () => {
 
     const { rates, items } = await dresser.state();
     expect(rates!.of.GBP).toBe(0.83609);
+
     expect(items.find(item => item.name === 'There')).toMatchObject({
       price: 39.9,
       currency: 'EUR',
@@ -112,7 +115,7 @@ describe('prices in the wardrobe', () => {
     await dresser.patch('/api/settings', { budget: 100 });
     await dresser.patch('/api/settings', { currency: 'JPY' });
     bank.isDown = true;
-    forgetRates();
+    clearRates();
 
     await dresser.patch('/api/settings', { currency: 'AED' });
 

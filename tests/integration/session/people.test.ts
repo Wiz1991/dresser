@@ -1,9 +1,8 @@
-// Several people on one server and in one database: nothing of one reaches another.
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { as, OWNER } from '../../../server/core/user.ts';
+import { OWNER, runAsUser } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
@@ -22,6 +21,7 @@ beforeEach(async () => {
   ann = await household.enterOwner();
   ben = await household.letIn('ben@example.com');
 });
+
 afterEach(() => household.close());
 
 describe('every route, called with everything that belongs to somebody else', () => {
@@ -32,20 +32,22 @@ describe('every route, called with everything that belongs to somebody else', ()
     'shows %s nothing of %s and changes nothing',
     async callerName => {
       const [caller, other] = callerName === 'Ben' ? [ben, ann] : [ann, ben];
+
       const thingsOf = {
         [ann.id]: await furnish(ann, 'annsecret'),
         [ben.id]: await furnish(ben, 'bensecret'),
       };
+
       const things = thingsOf[other.id];
-      const before = savedRowsOf(other.id);
+      const before = getSavedRows(other.id);
 
       const { leaks, accepted } = await callEveryRoute(caller, things);
 
       expect(routes.size).toBeGreaterThan(75);
       expect(leaks).toEqual([]);
-      expect(savedRowsOf(other.id)).toBe(before);
-      // what somebody else's id got into is this person's own list, and it leads nowhere
+      expect(getSavedRows(other.id)).toBe(before);
       expect(accepted.length).toBeGreaterThan(20);
+
       for (const route of [
         'PATCH /api/items/:id',
         'POST /api/undo/:token',
@@ -54,6 +56,7 @@ describe('every route, called with everything that belongs to somebody else', ()
       ]) {
         expect(accepted).not.toContain(route);
       }
+
       expect(JSON.stringify(await caller.state())).not.toContain(things.word);
     },
     60_000,
@@ -86,10 +89,10 @@ describe('without a user', () => {
     const { store, secrets, jobs } = household.server;
 
     for (const attempt of [
-      () => store.all('item'),
-      () => store.kv('settings'),
-      () => store.settings(),
-      () => store.change(() => store.setKv('x', 1)),
+      () => store.getAll('item'),
+      () => store.getValue('settings'),
+      () => store.getSettings(),
+      () => store.change(() => store.setValue('x', 1)),
       () => secrets.get('mail'),
       () => jobs.add('x'),
     ]) {
@@ -142,15 +145,15 @@ describe('who is calling', () => {
   });
 
   it('can only be refused, never let in, by what an open page says', async () => {
-    const statusOnPageOf = async (client: { post: Person['post'] }, pageOwner: string) => {
+    const getStatusOnPage = async (client: { post: Person['post'] }, pageOwner: string) => {
       const options = { headers: { 'x-dresser-who': pageOwner } };
       return (await client.post('/api/items', { type: 'tee', name: 'y' }, options)).status;
     };
 
-    expect(await statusOnPageOf(ben, OWNER), "Ben on Ann's page").toBe(409);
-    expect(await statusOnPageOf(ben, ben.id), 'Ben on his own page').toBe(200);
-    expect(await statusOnPageOf(ann, ben.id), "Ann on Ben's page").toBe(409);
-    expect(await statusOnPageOf(household.stranger, OWNER), "a stranger on Ann's page").toBe(401);
+    expect(await getStatusOnPage(ben, OWNER), "Ben on Ann's page").toBe(409);
+    expect(await getStatusOnPage(ben, ben.id), 'Ben on his own page').toBe(200);
+    expect(await getStatusOnPage(ann, ben.id), "Ann on Ben's page").toBe(409);
+    expect(await getStatusOnPage(household.stranger, OWNER), "a stranger on Ann's page").toBe(401);
   });
 });
 
@@ -160,38 +163,41 @@ describe('work in the background', () => {
     let running = 0;
     let mostAtOnce = 0;
     const order: string[] = [];
+
     const heavyWork = async ({ name }: { name: string }) => {
       running++;
       mostAtOnce = Math.max(mostAtOnce, running);
       order.push(name);
       await sleep(30);
-      store.change(() => store.setKv('done for', name));
+      store.change(() => store.setValue('done for', name));
       running--;
     };
+
     jobs.on('test.heavy', heavyWork, { lane: 'cpu' });
     jobs.start();
 
     for (let round = 0; round < 3; round++) {
-      as(ann.id, () => jobs.add('test.heavy', { name: 'a' }));
-      as(ben.id, () => jobs.add('test.heavy', { name: 'b' }));
+      runAsUser(ann.id, () => jobs.add('test.heavy', { name: 'a' }));
+      runAsUser(ben.id, () => jobs.add('test.heavy', { name: 'b' }));
     }
+
     await expect.poll(() => order.length, { timeout: 5000 }).toBe(6);
-    await jobs.idle();
+    await jobs.waitUntilIdle();
 
     expect(mostAtOnce).toBe(1);
     expect(order.join('')).toMatch(/^(ab){3}$|^(ba){3}$/);
-    expect(as(ann.id, () => store.kv('done for'))).toBe('a');
-    expect(as(ben.id, () => store.kv('done for'))).toBe('b');
+    expect(runAsUser(ann.id, () => store.getValue('done for'))).toBe('a');
+    expect(runAsUser(ben.id, () => store.getValue('done for'))).toBe('b');
   });
 
   it('that repeats runs once for each person, with their own data', async () => {
     const { jobs, store } = household.server;
-    as(ann.id, () => store.change(() => store.setKv('name', 'a')));
-    as(ben.id, () => store.change(() => store.setKv('name', 'b')));
+    runAsUser(ann.id, () => store.change(() => store.setValue('name', 'a')));
+    runAsUser(ben.id, () => store.change(() => store.setValue('name', 'b')));
     jobs.start();
 
     const turns: string[] = [];
-    jobs.every(6e5, () => turns.push(store.settings().country + store.kv('name')), 1);
+    jobs.schedule(6e5, () => turns.push(store.getSettings().country + store.getValue('name')), 1);
 
     await expect.poll(() => turns.join()).toBe('GBa,GBb');
   });
@@ -199,9 +205,10 @@ describe('work in the background', () => {
 
 describe('one washing machine for the home', () => {
   const offeredTo = async (person: Person) => (await person.get('/api/machine/home')).body.data;
+
   const giveAnnTheMachine = () => {
     const { store } = household.server;
-    as(ann.id, () => store.change(() => store.setKv('machine', MACHINE)));
+    runAsUser(ann.id, () => store.change(() => store.setValue('machine', MACHINE)));
   };
 
   it('is offered to the next person once somebody has it', async () => {
@@ -234,12 +241,10 @@ describe('one washing machine for the home', () => {
   });
 });
 
-/* ---------- a wardrobe with one of everything ---------- */
 type Things = Awaited<ReturnType<typeof furnish>>;
 
-/** One of everything, each with a word in it that must never turn up at somebody else's. Gives the ids that go into addresses and bodies. */
 const furnish = (person: Person, word: string) =>
-  as(person.id, async () => {
+  runAsUser(person.id, async () => {
     const { store } = household.server;
     const prefix = word.slice(0, 3);
     const photos = await savePhotos();
@@ -248,6 +253,7 @@ const furnish = (person: Person, word: string) =>
     saveWhatHasNoId(word);
     const changed = await person.patch(`/api/items/${ids.item}`, { brand: word });
     const tablet = await household.pairTablet(person, { name: word });
+
     return {
       ...ids,
       ...photos,
@@ -255,12 +261,13 @@ const furnish = (person: Person, word: string) =>
       user: person.id,
       undo: changed.body.undo as string,
       tablet: tablet.cookie,
-      tabletId: store.all('tablet')[0].id,
+      tabletId: store.getAll('tablet')[0].id,
     };
   });
 
 async function savePhotos() {
   const save = async (kind: string) => (await household.server.media.save(await aPhoto(), kind)).id;
+
   return {
     front: await save('front'),
     label: await save('label'),
@@ -277,6 +284,7 @@ function saveOneOfEach(
 ) {
   const { store } = household.server;
   const now = Date.now();
+
   const ids = {
     item: `${prefix}-item`,
     shoes: `${prefix}-shoes`,
@@ -290,9 +298,11 @@ function saveOneOfEach(
     watch: `${prefix}-watch`,
     notice: `${prefix}-notice`,
   };
-  const jumper = store.need('item', 's7');
+
+  const jumper = store.getOrFail('item', 's7');
+
   store.change(() => {
-    store.put('item', {
+    store.save('item', {
       ...jumper,
       id: ids.item,
       name: word,
@@ -300,21 +310,25 @@ function saveOneOfEach(
       photos: { front: photos.front, label: photos.label },
       sample: undefined,
     });
-    store.put('item', { ...jumper, id: ids.shoes, type: 'sneaker', name: word });
-    store.put('plan', {
+
+    store.save('item', { ...jumper, id: ids.shoes, type: 'sneaker', name: word });
+
+    store.save('plan', {
       id: ids.plan,
       title: word,
       occ: 'smartcasual',
       at: now + 36e5,
       source: 'you',
     });
-    store.put('outfit', {
+
+    store.save('outfit', {
       id: ids.outfit,
       name: word,
       ids: [ids.item, ids.shoes],
       created: now,
     });
-    store.put('trip', {
+
+    store.save('trip', {
       id: ids.trip,
       place: word,
       from: now,
@@ -323,7 +337,8 @@ function saveOneOfEach(
       packed: [ids.item],
       state: 'planned',
     });
-    store.put('draft', {
+
+    store.save('draft', {
       id: ids.draft,
       from: 'photos',
       state: 'ready',
@@ -331,14 +346,16 @@ function saveOneOfEach(
       unsure: [],
       created: now,
     });
-    store.put('flatlay', {
+
+    store.save('flatlay', {
       id: ids.flat,
       itemId: ids.item,
       state: 'ready',
       candidates: [{ media: photos.candidate, model: 'x', score: 1, checks: [] }],
       created: now,
     });
-    store.put('tryon', {
+
+    store.save('tryon', {
       id: ids.tryon,
       ids: [ids.item],
       photo: photos.body,
@@ -346,8 +363,10 @@ function saveOneOfEach(
       media: photos.tried,
       created: now,
     });
-    store.put('bodyphoto', { id: photos.body, kind: 'front', at: now });
-    store.put('deal', {
+
+    store.save('bodyphoto', { id: photos.body, kind: 'front', at: now });
+
+    store.save('deal', {
       id: ids.deal,
       title: word,
       shop: word,
@@ -360,20 +379,23 @@ function saveOneOfEach(
       verified: true,
       item: { type: 'tee', name: word },
     });
-    store.put('watch', {
+
+    store.save('watch', {
       id: ids.watch,
       url: 'https://shop.example/y',
       title: word,
       state: 'on',
     });
-    store.put('notice', { id: ids.notice, key: prefix, kind: 'wash', title: word, at: now });
+
+    store.save('notice', { id: ids.notice, key: prefix, kind: 'wash', title: word, at: now });
   });
+
   return ids;
 }
 
-/** Settings, the mailbox, the talk with the assistant and the washing machine: one per person. */
 function saveWhatHasNoId(word: string) {
   const { store, secrets } = household.server;
+
   store.change(() =>
     store.setSettings({
       adultConfirmed: true,
@@ -383,14 +405,17 @@ function saveWhatHasNoId(word: string) {
       look: { note: word },
     }),
   );
+
   secrets.set(
     'mail',
     JSON.stringify({ host: 'imap.example', port: 993, user: `${word}@example.com`, pass: word }),
   );
-  store.setKv('chat', {
+
+  store.setValue('chat', {
     messages: [{ id: 'c1', role: 'user', parts: [{ type: 'text', text: word }] }],
   });
-  store.setKv('machine', {
+
+  store.setValue('machine', {
     brand: word,
     model: word,
     spins: [],
@@ -402,14 +427,14 @@ function saveWhatHasNoId(word: string) {
   });
 }
 
-/** Every row of a person in every table, apart from what the app does by itself in the background. */
-function savedRowsOf(userId: string) {
+function getSavedRows(userId: string) {
   const BY_ITSELF = ['sessions', 'jobs', 'integrations'];
   const tables = Object.entries(schema as Record<string, any>).filter(
     ([name, table]) => table?.userId && !BY_ITSELF.includes(name),
   );
   const isByPerson = (row: { key?: string }) =>
     row.key !== 'rev' && !/^(deals|calendar|weather|washdays)/.test(row.key ?? '');
+
   const rows = tables.map(([name, table]) => [
     name,
     household.server.store.db
@@ -419,21 +444,20 @@ function savedRowsOf(userId: string) {
       .all()
       .filter(isByPerson),
   ]);
+
   return JSON.stringify(rows);
 }
 
-/* ---------- calling every route ---------- */
-/** They end the session, or never end. */
 const SKIPPED = ['POST /api/logout', 'GET /api/events', 'GET /api/auth/*', 'POST /api/auth/*'];
-/** A shop or a model that is not there. */
 const OUTSIDE_IS_AWAY = [502, 503];
 
-/** Every route there is, called by one person with everything in `things`. Gives what went wrong, and the routes that said yes. */
 async function callEveryRoute(caller: Person, things: Things) {
   const leaks: string[] = [];
   const accepted: string[] = [];
+
   for (const route of routesInOrder()) {
     const [method, url] = route.split(' ');
+
     for (const id of inUrl(url, things)) {
       const address = url.replace(/:\w+/g, id).replace('*', 'zz9');
       const body = method === 'GET' ? undefined : inBody(route, things);
@@ -444,6 +468,7 @@ async function callEveryRoute(caller: Person, things: Things) {
       if (status >= 500 && !OUTSIDE_IS_AWAY.includes(status)) {
         leaks.push(`${route}: ${status} ${text.slice(0, 200)}`);
       }
+
       const saysItBack = route === 'POST /api/lookup';
       const textWithoutBody = body ? text.replaceAll(JSON.stringify(body), '') : text;
       if (textWithoutBody.includes(things.word) && !saysItBack) {
@@ -454,22 +479,23 @@ async function callEveryRoute(caller: Person, things: Things) {
       }
     }
   }
+
   return { leaks, accepted };
 }
 
-/** By name, with deleting last: nothing can be changed after it was deleted. */
 function routesInOrder() {
   const isDeleting = (route: string) => Number(route.startsWith('DELETE'));
+
   return [...routes]
     .filter(route => !SKIPPED.includes(route))
     .sort((one, other) => isDeleting(one) - isDeleting(other) || one.localeCompare(other));
 }
 
-/** Which ids of the other person go into an address. */
 function inUrl(url: string, things: Things): string[] {
   if (url.startsWith('/media/')) {
     return [things.front, things.label, things.body, things.tried, things.candidate];
   }
+
   const idsByPart: [part: string, ids: string[]][] = [
     ['/items/', [things.item]],
     ['/outfits/', [things.outfit]],
@@ -486,12 +512,13 @@ function inUrl(url: string, things: Things): string[] {
     ['/undo/', [things.undo]],
     ['/integrations/', ['calendar', 'mail']],
   ];
+
   return idsByPart.find(([part]) => url.includes(part))?.[1] ?? ['zz9'];
 }
 
-/** What goes into the body of a route. One that takes ids needs a line here. */
 function inBody(route: string, things: Things): unknown {
   const { item, shoes, front, label } = things;
+
   const bodies: Record<string, unknown> = {
     'POST /api/items': { type: 'tee', name: 'Mine', photos: { front, label } },
     'PATCH /api/items/:id': { name: 'taken' },
@@ -532,30 +559,33 @@ function inBody(route: string, things: Things): unknown {
     'DELETE /api/push/subscribe': { endpoint: 'https://push.example/x' },
     'POST /api/lookup': { text: things.word },
   };
+
   return bodies[route] ?? { id: item, ids: [item], media: front, photo: things.body, text: item };
 }
 
-/* ---------- waiting and listening ---------- */
 const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
 
-/** Keeps /api/events open over a real connection. */
 async function listenToEvents(person: Person) {
   const { app } = household.server;
   await app.listen({ port: 0, host: '127.0.0.1' });
   const { port } = app.server.address() as AddressInfo;
   const connection = new AbortController();
+
   const response = await fetch(`http://127.0.0.1:${port}/api/events`, {
     headers: { cookie: person.cookie },
     signal: connection.signal,
   });
+
   const received: string[] = [];
+
   const read = async () => {
     const decoder = new TextDecoder();
+
     for await (const chunk of response.body!) {
       received.push(decoder.decode(chunk));
     }
   };
-  // it ends with an error when the connection is closed below
+
   read().catch(() => {});
   return { received, stop: () => connection.abort() };
 }

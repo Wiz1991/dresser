@@ -1,23 +1,23 @@
 import { useMemo, useState } from 'react';
-import { dryWhen, type Outfit, pieces, slot, wday } from '../../../../shared/logic.ts';
-import type { Item, Slot } from '../../../../shared/types.ts';
-import { type State } from '../../../../shared/types.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { formatDryTime } from '../../../../domain/laundry/availability.ts';
+import { getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
+import { getWardrobeDay } from '../../../../domain/time.ts';
+import type { Item, Slot } from '../../../../domain/types.ts';
+import { type State } from '../../../../domain/types.ts';
 import { findChosenTab, findCurrentKey, listStyleTabs } from '../../components/stage/style-tabs.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findCurrentTrip } from '../planning/current-trip.ts';
 import { findHomeOutfit } from '../today/home-outfit.ts';
-import { explainNothing } from '../today/nothing-to-wear.ts';
+import { explainNothing } from '../today/no-outfit-message.ts';
 import { askAgain } from '../today/suggestion-session.ts';
 import { useOutfitActions } from '../today/use-outfit-actions.ts';
 import { listToPutAway } from '../today/use-sorting.ts';
 import { type CurrentSuggestion, swapPiece, useSuggestion } from '../today/use-suggestion.ts';
 import { useMinute } from './use-minute.ts';
 
-// What stands on the wall: where somebody is, what they wear or could wear, and what has to be washed for it.
-
 type FindItem = (id: string) => Item | undefined;
 
-/** One of four: away, wearing something, the clothes for at home, or an outfit to put on. */
 type Mode = 'away' | 'wearing' | 'home' | 'choosing';
 
 function chooseMode(isAway: boolean, isWearing: boolean, tabKey: string): Mode {
@@ -27,14 +27,15 @@ function chooseMode(isAway: boolean, isWearing: boolean, tabKey: string): Mode {
   if (isWearing) {
     return 'wearing';
   }
+
   return tabKey === 'home' ? 'home' : 'choosing';
 }
 
 const isItem = (item: Item | undefined): item is Item => !!item;
 
-/** The outings of today that matter now. */
 function findOutings(state: State) {
-  const today = state.day.filter(outing => wday(outing.at) === wday(state.now));
+  const today = state.day.filter(outing => getWardrobeDay(outing.at) === getWardrobeDay(state.now));
+
   return {
     today,
     current: today.findLast(outing => !outing.end && !outing.home),
@@ -55,6 +56,7 @@ function describeWall(state: State, suggestion: CurrentSuggestion, findItem: Fin
   const mode = chooseMode(!!trip, !!current && tab.key === nowKey, tab.key);
 
   const suggested = mode === 'choosing' ? suggestion.outfit : null;
+
   const listItems = () => {
     if (mode === 'wearing') {
       return current!.ids.map(findItem).filter(isItem);
@@ -62,21 +64,24 @@ function describeWall(state: State, suggestion: CurrentSuggestion, findItem: Fin
     if (mode === 'home') {
       return home.items;
     }
-    return suggested ? pieces(suggested) : [];
+
+    return suggested ? getPieces(suggested) : [];
   };
+
   const items = listItems();
-  const outfit: Outfit = Object.fromEntries(items.map(item => [slot(item), item]));
+  const outfit: Outfit = Object.fromEntries(items.map(item => [getSlot(item), item]));
 
   const obstacle =
     mode === 'choosing' && !suggested
-      ? explainNothing(state, suggestion, at => dryWhen(at, state.now))
+      ? explainNothing(state, suggestion, at => formatDryTime(at, state.now))
       : null;
+
   const needsWash = suggested
     ? suggestion.needs.some(item => item.status === 'basket')
     : !!obstacle?.toWash?.length;
-  /** Of the clothes for at home: this one is not being worn. */
   const isOffAtHome = (item: Item) =>
     !current && (!home.on?.ids.includes(item.id) || !!home.on.did[item.id]);
+
   return {
     mode,
     outings,
@@ -94,7 +99,6 @@ function describeWall(state: State, suggestion: CurrentSuggestion, findItem: Fin
   };
 }
 
-/** What stands in the place of the outfit. `home` is a dialog over it. */
 type OpenPanel =
   | { kind: 'swap'; item: Item }
   | { kind: 'home-piece'; item?: Item }
@@ -102,22 +106,24 @@ type OpenPanel =
   | { kind: 'laundry' | 'home' | 'tablet' }
   | null;
 
-/** Everything the parts of the wall share: the state with a clock of its own, what is on it, and what is open. */
 export function useWall() {
-  const { s: saved, act, byId, offline: isOffline } = useApp();
+  const { state: saved, submitChange, getItem, isOffline } = useApp();
   const minute = useMinute();
   const state = useMemo(() => ({ ...saved, now: Math.max(saved.now, minute) }), [saved, minute]);
   const suggestion = useSuggestion(state);
   const [open, setOpen] = useState<OpenPanel>(null);
-  const view = describeWall(state, suggestion, byId);
+  const view = describeWall(state, suggestion, getItem);
   const close = () => setOpen(null);
 
   const actions = useOutfitActions(suggestion, close);
+
   const pickPiece = (place: Slot, current: Item | undefined, id: string | null) => {
     close();
+
     if (id === (current?.id ?? null)) {
       return;
     }
+
     if (view.mode === 'wearing') {
       actions.changeWorn(view.outings.current!, current, id);
     } else {
@@ -127,7 +133,6 @@ export function useWall() {
 
   return {
     state,
-    /** When the server was last heard. */
     savedAt: saved.now,
     minute,
     isOffline,
@@ -148,8 +153,15 @@ export function useWall() {
     stopWearing: actions.cancelWearing,
     sendToLaundry: (item: Item) => {
       const outing = view.home.on!.id;
-      return act('POST', '/api/piece', { id: item.id, to: 'basket', outing }, 'In laundry');
+
+      return submitChange(
+        'POST',
+        '/api/piece',
+        { id: item.id, to: 'basket', outing },
+        'In laundry',
+      );
     },
   };
 }
+
 export type Wall = ReturnType<typeof useWall>;

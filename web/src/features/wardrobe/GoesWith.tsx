@@ -1,7 +1,8 @@
 import { useDeferredValue, useMemo } from 'react';
-import { goesWith, type Match, matchLabel } from '../../../../shared/goes-with.ts';
-import { OCC, pieces } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import { getMatches, getMatchLabel, type Match } from '../../../../domain/outfits/goes-with.ts';
+import { getPieces } from '../../../../domain/outfits/outfit.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import type { Look } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';
@@ -11,7 +12,7 @@ const MOST_PICTURES = 5;
 const MatchText = ({ match }: { match: Match }) => (
   <span className="text-[13px] leading-[18px]">
     <span className="block text-sm group-hover:underline underline-offset-4">
-      {OCC[match.style].label}
+      {OCCASION_INFO[match.style].label}
     </span>
     <span className="block text-muted-foreground">
       {match.timesWorn ? `Worn ${match.timesWorn}×` : 'New'}
@@ -23,12 +24,13 @@ const MatchText = ({ match }: { match: Match }) => (
 );
 
 function MatchRow({ match, onOpen }: { match: Match; onOpen: (look: Look) => void }) {
-  const items = pieces(match.outfit);
+  const items = getPieces(match.outfit);
+
   return (
     <li>
       <button
         type="button"
-        aria-label={matchLabel(match)}
+        aria-label={getMatchLabel(match)}
         onClick={() => onOpen({ items, occ: match.style })}
         className="group flex min-h-16 w-full items-center justify-between gap-3 py-1 text-left"
       >
@@ -50,18 +52,18 @@ interface GoesWithProps {
   onOpen: (look: Look) => void;
 }
 
-/** Up to four outfits, really worn ones first. A tap opens the outfit. */
 export function GoesWith({ item, onOpen }: GoesWithProps) {
-  const { s: state } = useApp();
-  // the outfits take a moment to work out, so the piece itself is drawn first
+  const { state } = useApp();
   const isReady = useDeferredValue(true, false);
+
   const matches = useMemo(
-    () => (isReady ? goesWith(state, item) : []),
+    () => (isReady ? getMatches(state, item) : []),
     [state.items, state.log, state.settings, item, isReady],
   );
   if (!matches.length) {
     return null;
   }
+
   return (
     <section aria-label="Goes with" className="border-t pt-4">
       <h2 className="mb-1 text-sm font-medium">Goes with</h2>

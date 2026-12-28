@@ -1,8 +1,6 @@
-// The seven days of a week: columns on a laptop, rows on a phone.
-
-import { weatherAt } from '../../../../shared/logic.ts';
-import type { State } from '../../../../shared/types.ts';
-import { type Item } from '../../../../shared/types.ts';
+import { getWeatherAt } from '../../../../domain/planning/weather.ts';
+import type { State } from '../../../../domain/types.ts';
+import { type Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -10,8 +8,6 @@ import { cn } from '../../lib/cn.ts';
 import { getOutfitNote } from './outfit-note.ts';
 import type { WeekDay } from './use-week.ts';
 import { type DayOutfit, isToday } from './week.ts';
-
-// One outfit in the week: in the column of its day on a laptop, in the row of its day on a phone.
 
 const MOST_PICTURES = 5;
 
@@ -23,11 +19,11 @@ const OutfitPicture = ({ item, className }: { item: Item; className: string }) =
   />
 );
 
-/** One outfit fills the column, more of them stand under each other with smaller pictures. */
 function getPictureLayout(outfitCount: number) {
   if (outfitCount < 2) {
     return { columns: '', height: 'h-[102px]' };
   }
+
   return outfitCount < 3
     ? { columns: 'grid-cols-2', height: 'h-[76px]' }
     : { columns: 'grid-cols-3', height: 'h-12' };
@@ -35,15 +31,16 @@ function getPictureLayout(outfitCount: number) {
 
 interface ColumnOutfitProps {
   outfit: DayOutfit;
-  /** how many the day has */
   outfitCount: number;
   state: State;
   isOpen: boolean;
   onOpen: () => void;
 }
+
 function ColumnOutfit({ outfit, outfitCount, state, isOpen, onOpen }: ColumnOutfitProps) {
   const note = getOutfitNote(outfit, state);
   const { columns, height } = getPictureLayout(outfitCount);
+
   return (
     <button
       type="button"
@@ -77,8 +74,10 @@ function ColumnOutfit({ outfit, outfitCount, state, isOpen, onOpen }: ColumnOutf
 }
 
 type RowOutfitProps = Pick<ColumnOutfitProps, 'outfit' | 'state' | 'onOpen'>;
+
 function RowOutfit({ outfit, state, onOpen }: RowOutfitProps) {
   const note = getOutfitNote(outfit, state);
+
   return (
     <button type="button" onClick={onOpen} className="block w-full press-row text-left">
       <span className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -107,7 +106,7 @@ function RowOutfit({ outfit, state, onOpen }: RowOutfitProps) {
 
 const formatWeekday = (day: number) =>
   new Date(day).toLocaleDateString('en-GB', { weekday: 'short' });
-/** "Thu 24 Dec" */
+
 export const formatWeekDate = (day: number) =>
   new Date(day)
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -116,6 +115,7 @@ export const formatWeekDate = (day: number) =>
 const Weekday = ({ day, isNow }: { day: number; isNow: boolean }) => (
   <span className={isNow ? '' : 'text-muted-foreground'}>{formatWeekday(day)}</span>
 );
+
 const DayNumber = ({ day, isNow }: { day: number; isNow: boolean }) => (
   <span className={cn('tabular-nums', isNow && 'rounded-sm bg-foreground px-1.5 text-background')}>
     {new Date(day).getDate()}
@@ -125,10 +125,9 @@ const DayNumber = ({ day, isNow }: { day: number; isNow: boolean }) => (
 interface DayProps {
   weekDay: WeekDay;
   state: State;
-  /** Opens the outfit with this key; an empty key opens the day. */
   onOpen: (key: string) => void;
 }
-/** Still to come, or today, with nothing planned. */
+
 function isFreeDay({ day, outfits }: WeekDay, state: State) {
   return !outfits.length && (isToday(day, state.now) || day > state.now);
 }
@@ -137,6 +136,7 @@ function DayRow({ weekDay, state, onOpen }: DayProps) {
   const { day, outfits } = weekDay;
   const isNow = isToday(day, state.now);
   const isFree = isFreeDay(weekDay, state);
+
   return (
     <li
       aria-label={formatWeekDate(day)}
@@ -177,15 +177,16 @@ function DayRow({ weekDay, state, onOpen }: DayProps) {
 }
 
 interface DayColumnProps extends DayProps {
-  /** Its panel stands beside the week. */
   isShown: boolean;
   chosen?: DayOutfit;
 }
+
 function DayColumn({ weekDay, state, onOpen, isShown, chosen }: DayColumnProps) {
   const { day, outfits } = weekDay;
   const isNow = isToday(day, state.now);
-  const weather = weatherAt(state, day);
+  const weather = getWeatherAt(state, day);
   const hasWeather = weather.known && (isNow || day >= state.now);
+
   return (
     <li
       aria-label={formatWeekDate(day)}
@@ -235,11 +236,11 @@ interface WeekDaysProps {
   days: WeekDay[];
   state: State;
   isWide: boolean;
-  /** The day in the panel, and its outfit there. */
   shownDay?: number;
   chosen?: DayOutfit;
   onOpen: (day: number, key: string) => void;
 }
+
 export function WeekDays({ days, state, isWide, shownDay, chosen, onOpen }: WeekDaysProps) {
   if (!isWide) {
     return (
@@ -255,6 +256,7 @@ export function WeekDays({ days, state, isWide, shownDay, chosen, onOpen }: Week
       </ol>
     );
   }
+
   return (
     <ol aria-label="Week" className="grid grid-cols-7 gap-x-1 min-h-[calc(100dvh-14rem)]">
       {days.map(weekDay => (

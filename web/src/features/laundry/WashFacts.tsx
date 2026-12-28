@@ -1,13 +1,12 @@
-// What to set on the machine and the dryer, as a list. The largest text, because it is read at the machine.
 import type { ReactNode } from 'react';
+import type { Setting } from '../../../../domain/laundry/programmes.ts';
 import {
-  degrees,
-  minutesText,
-  type Setting,
-  settingOf,
-  settingText,
-  type Wash,
-} from '../../../../shared/washing.ts';
+  formatMinutes,
+  formatSetting,
+  formatTemperature,
+  getSetting,
+} from '../../../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
 import { keepTimesTogether } from '../planning/load-words.ts';
@@ -39,27 +38,28 @@ export function MachineFacts({ wash }: { wash: Wash }) {
   if (wash.k === 'clean' || wash.k === 'wipe') {
     return null;
   }
+
   return wash.set ? <SettingFacts setting={wash.set} /> : <LabelFacts wash={wash} />;
 }
 
 const SettingFacts = ({ setting: { programme, temp, spin } }: { setting: Setting }) => (
   <>
     <Fact name="Programme">{programme.name}</Fact>
-    <Fact name="Temperature">{degrees(temp)}</Fact>
+    <Fact name="Temperature">{formatTemperature(temp)}</Fact>
     {spin !== undefined && <Fact name="Spin">{spin ? `${spin} rpm` : 'Off'}</Fact>}
-    {programme.minutes && <Fact name="Time">{minutesText(programme.minutes)}</Fact>}
+    {programme.minutes && <Fact name="Time">{formatMinutes(programme.minutes)}</Fact>}
   </>
 );
 
-/** Without a machine, or when nothing on it is safe: what the care labels allow. */
 function LabelFacts({ wash }: { wash: Wash }) {
   const isByHand = !!wash.none || wash.k === 'hand';
+
   return (
     <>
-      <Fact name="Wash">{isByHand ? 'By hand' : settingText(wash).split(' · ')[0]}</Fact>
+      <Fact name="Wash">{isByHand ? 'By hand' : formatSetting(wash).split(' · ')[0]}</Fact>
       <Fact name="Temperature">
         {isByHand && 'Up to '}
-        {degrees(wash.temp ?? 30)}
+        {formatTemperature(wash.temp ?? 30)}
       </Fact>
       {!isByHand && wash.spin && <Fact name="Spin">Up to {wash.spin} rpm</Fact>}
     </>
@@ -79,17 +79,20 @@ export const DryerFacts = ({ wash }: { wash: Wash }) => (
 const roundKilos = (kilos: number) => String(Math.round(kilos * 10) / 10);
 
 export function OtherFacts({ wash }: { wash: Wash }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const extras = wash.tips.filter(tip => !tip.ids).map(tip => tip.text.toLowerCase());
   const drawer = wash.set && state.machine?.drawer.main;
+
   const detergent = wash.detergent && [
     wash.detergent.replaceAll(' · ', ', '),
     drawer && `drawer ${drawer}`,
     ...extras,
   ];
+
   const alternative = wash.also ?? wash.both;
   const limit = wash.set?.max;
   const isTooFull = !!limit && wash.kg > limit + 0.01;
+
   return (
     <>
       {detergent && (
@@ -104,7 +107,7 @@ export function OtherFacts({ wash }: { wash: Wash }) {
       )}
       {alternative && (
         <Fact name="Or" isSmall>
-          {keepTimesTogether(settingOf(alternative).join(', '))}
+          {keepTimesTogether(getSetting(alternative).join(', '))}
         </Fact>
       )}
     </>

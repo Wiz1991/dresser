@@ -1,4 +1,3 @@
-// Every screen, on every size, in light and dark: nothing sticks out, nothing too small to tap, nothing a screen reader trips over, no errors.
 import { mkdirSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { button } from './support/controls.ts';
@@ -10,7 +9,6 @@ import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
 import { WORDS } from './support/words.ts';
 
-/** In two halves, so that they can run at the same time. */
 const SCREENS = [
   [
     'today',
@@ -36,6 +34,7 @@ const SCREENS = [
     'wall',
   ],
 ];
+
 const EMPTY_SCREENS = [
   'today',
   'wardrobe',
@@ -48,7 +47,6 @@ const EMPTY_SCREENS = [
   'tryon',
 ];
 
-/** Where the pictures go, for somebody who wants to look at them all. */
 const PICTURES = 'test-results/screens';
 mkdirSync(PICTURES, { recursive: true });
 
@@ -91,6 +89,7 @@ for (const screen of ['today', 'wall']) {
       await takePicture(page, testInfo, name.replaceAll(' ', '-'));
       faults.push(...(await findFaults(page, name)));
     };
+
     const closeByButton = async () => {
       await button(sheet, WORDS.close).click();
       await expect(sheet).toBeHidden();
@@ -160,14 +159,13 @@ test.describe('an empty wardrobe', () => {
 });
 
 test.describe('a broken answer', () => {
-  // or the service worker asks the server itself, past the answer that is changed here
   test.use({ serviceWorkers: 'block' });
 
   test('a fault in one screen leaves the others open', async ({ page, problems }) => {
     problems.allow(/flatMap|undefined is not an object/);
+
     await page.route('**/api/state', async route => {
       const state = await (await route.fetch()).json();
-      // an outfit without its pieces, which no server sends
       await route.fulfill({ json: { ...state, outfits: [{ id: 'broken', name: 'Broken' }] } });
     });
 

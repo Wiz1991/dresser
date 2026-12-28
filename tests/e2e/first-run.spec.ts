@@ -1,4 +1,3 @@
-// Opening Dresser for the first time, with and without Google, and the steps that somebody new goes through.
 import type { Page } from '@playwright/test';
 import { posed } from '../fakes/drawn.ts';
 import { agreeIfAsked, button, choosePlace, exactButton, mainView } from './support/controls.ts';
@@ -14,7 +13,6 @@ const SIGN_IN = WORDS.signIn;
 const STEPS = WORDS.firstSteps;
 const BODY = WORDS.body;
 
-/** What a browser says while nobody is signed in. */
 const NOT_SIGNED_IN = [/^401 /, /console: .*401/];
 
 const stepTitle = (page: Page) => mainView(page).getByRole('heading', { level: 1 });
@@ -42,7 +40,6 @@ test.describe('a new server', () => {
     await expect(mainView(page)).toBeVisible();
     const title = page.getByRole('heading', { level: 1 });
 
-    // five short steps: photos, sizes, taste, where you live, and how to start
     await test.step('the five steps', async () => {
       await expect(title).toContainText('Photos');
       await button(page, STEPS.skip).click();
@@ -64,9 +61,11 @@ test.describe('a new server', () => {
 
     await test.step('the sample is there, and the answers are kept', async () => {
       await dresser.signInAsOwner();
+
       const { settings } = await dresser.untilState(
         ({ items }) => items.length > 20 && items.every(item => item.sample),
       );
+
       expect(settings.place?.name).toMatch(/lisbon/i);
       expect(settings.body.height, 'the sample does not replace it').toBe(182);
       await dresser.until(state => state.forecast, 20_000);
@@ -92,13 +91,14 @@ test.describe('a new server', () => {
       },
     });
 
-    /** Answers in place of Google. Gives what Google was asked. */
     async function standInForGoogle(page: Page) {
       let askedUrl = '';
+
       await page.route('https://accounts.google.com/**', route => {
         askedUrl = route.request().url();
         return route.fulfill({ contentType: 'text/html', body: '<h1>Google</h1>' });
       });
+
       return () => new URL(askedUrl).searchParams;
     }
 
@@ -175,7 +175,6 @@ test.describe('a server without Google', () => {
       expect(await findFaults(page, 'account')).toEqual([]);
       await button(page, WORDS.settings.signOut).click();
 
-      // the settings have a Name too
       await expect(exactButton(page, 'Sign in')).toBeVisible();
       await page.getByLabel(NAME, { exact: true }).fill('ann');
       await page.getByLabel(PASSWORD).fill('something else');
@@ -212,7 +211,7 @@ test.describe('a server without Google', () => {
 });
 
 test('signing out ends the session on the server', async ({ page, dresser, problems }) => {
-  problems.allow(/\b401\b/); // a request that was on its way is refused
+  problems.allow(/\b401\b/);
   await openScreen(page, 'today');
   await openScreen(page, 'you-account');
 
@@ -235,11 +234,13 @@ test.describe('someone starting from nothing', () => {
     await test.step('skip the five steps', async () => {
       const faults: string[] = [];
       await openScreen(page, 'today');
+
       for (let step = 1; step <= 5; step++) {
         await expect(mainView(page)).toContainText(`${step} of 5`);
         faults.push(...(await findFaults(page, `step ${step}`)));
         await button(page, STEPS.skip).click();
       }
+
       expect(faults).toEqual([]);
       await dresser.until(state => state.settings.onboarded);
     });
@@ -254,17 +255,20 @@ test.describe('someone starting from nothing', () => {
       'add',
       'you-settings',
     ];
+
     for (const screen of SCREENS) {
       await test.step(`${screen} offers something to do`, async () => {
         await openScreen(page, screen);
         const view = mainView(page);
         const textLength = async () => (await view.innerText()).trim().length;
         await expect.poll(textLength, screen).toBeGreaterThan(8);
+
         const somethingToDo = view
           .getByRole('button')
           .or(view.getByRole('link'))
           .filter({ visible: true })
           .first();
+
         await expect(somethingToDo, `${screen} offers something to do`).toBeVisible();
       });
     }
@@ -275,22 +279,24 @@ test.describe('someone starting from nothing', () => {
     dresser,
     problems,
   }) => {
-    problems.allow(/\b422\b/); // the photo with nobody on it
+    problems.allow(/\b422\b/);
     const title = stepTitle(page);
     const sheet = page.getByRole('dialog');
     const height = page.getByLabel(BODY.height);
     const shoes = page.getByLabel(BODY.shoes, { exact: true });
     const isTouch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
 
-    /** The way a person does it: a tap on the box, and on a phone the choice of its camera. */
     const giveFrontPhoto = async (photo: Awaited<ReturnType<typeof asFile>>) => {
       const chooser = page.waitForEvent('filechooser');
       await exactButton(page, BODY.front).click();
+
       if (isTouch) {
         await page.getByRole('menuitem', { name: BODY.takePhoto }).click();
       }
+
       await (await chooser).setFiles(photo);
     };
+
     const confirm = () =>
       exactButton(sheet.filter({ hasText: 'I am an adult' }), WORDS.confirm).click();
 
@@ -320,7 +326,6 @@ test.describe('someone starting from nothing', () => {
       await expect(title).toContainText(BODY.fit);
     });
 
-    // what was typed outlives a look at another screen and a reload, and going back shows the photo
     await test.step('what is typed outlives a reload and going back', async () => {
       await height.fill('168');
       await page.getByLabel(BODY.born).fill('1991');

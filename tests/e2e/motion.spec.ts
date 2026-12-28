@@ -5,67 +5,69 @@ import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
 
 const garments = (page: Page) => mainView(page).locator('[data-id]');
-/** What is on its way out. */
 const leaving = (page: Page) => page.locator('[data-leaving]');
 
-/** A finger that goes down over the middle of the sheet. WebKit has no way to send real ones. */
 const pullDown = (page: Page, distance: number) =>
   page.getByRole('dialog').evaluate(async (sheet, way) => {
     const { left, top, width } = sheet.getBoundingClientRect();
     const x = left + width / 2;
+
     const send = (type: string, y: number) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       const touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }];
       Object.defineProperty(event, 'touches', { value: touches });
       sheet.dispatchEvent(event);
     };
+
     const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
     const start = top + 20;
     send('touchstart', start);
+
     for (let step = 1; step <= 10; step++) {
       send('touchmove', start + (way * step) / 10);
       await nextFrame();
     }
-    // held still, so only how far it was pulled counts
+
     await new Promise(resolve => setTimeout(resolve, 120));
     send('touchend', start + way);
   }, distance);
 
-/** What goes when a sheet closes, from the lowest to the one on top. */
 const watchLeaving = (page: Page) =>
   page.evaluateHandle(() => {
     const seen: string[] = [];
+
     new MutationObserver(() => {
       const gone = document.querySelectorAll<HTMLElement>('body > [data-leaving] [data-slot]');
       if (gone.length) {
         seen.splice(0, seen.length, ...[...gone].map(({ dataset }) => dataset.slot ?? ''));
       }
     }).observe(document.body, { childList: true });
+
     return seen;
   });
 
-/** Where things stand on the screen, after a press and with every movement stopped at a moment of it. */
 interface Moment {
   tops: number[];
   scrolled: number;
 }
 
-/** Presses something and looks at the others at some moments of the movement, in milliseconds. A movement that is stopped does not depend on how fast the computer is. With `again` something else is pressed at the last of them, and what that starts is looked at as well. */
 const pressAndLook = (page: Page, press: string, others: string, moments: number[], again = '') =>
   page.evaluate(
     async ([press, others, moments, again]) => {
-      /** The page has changed by then, and nothing has been drawn yet: on a slow computer a movement could be over by the next task. */
       const waitForChange = async () => {
         for (let turn = 0; turn < 50; turn++) {
           await null;
         }
       };
+
       const look = (): Moment => {
         const all = [...document.querySelectorAll<HTMLElement>(others)];
         const tops = all.map(element => element.getBoundingClientRect().top);
         return { tops, scrolled: scrollY };
       };
+
       const stopped = new Set<Animation>();
+
       const stopAt = (time: number, isNew = (_: Animation) => true) => {
         for (const animation of document.getAnimations().filter(isNew)) {
           animation.pause();
@@ -73,32 +75,37 @@ const pressAndLook = (page: Page, press: string, others: string, moments: number
           stopped.add(animation);
         }
       };
+
       const seen = [look()];
+
       const pressOne = async (target: string) => {
         document.querySelector<HTMLElement>(target)!.click();
         await waitForChange();
       };
+
       await pressOne(press);
+
       for (const moment of moments) {
         stopAt(moment);
         seen.push(look());
       }
+
       if (again) {
         await pressOne(again);
-        // what began before stays where it was stopped
         stopAt(0, animation => !stopped.has(animation));
         seen.push(look());
       }
+
       for (const animation of document.getAnimations()) {
         animation.finish();
       }
+
       await waitForChange();
       return [...seen, look()];
     },
     [press, others, moments, again] as const,
   );
 
-/** Everything that can be seen is where it was a moment ago. */
 function expectSamePlaces(page: Page, one: Moment, other: Moment) {
   const { height } = page.viewportSize()!;
   const seen = one.tops.map((top, index) => ({ top, now: other.tops[index] }));
@@ -106,7 +113,6 @@ function expectSamePlaces(page: Page, one: Moment, other: Moment) {
   expect(leaps).toEqual([]);
 }
 
-/** Nothing goes further than its new place, and nothing turns round. */
 function expectOneWay(moments: Moment[]) {
   for (const index of moments[0].tops.keys()) {
     const tops = moments.map(moment => moment.tops[index]);
@@ -150,66 +156,83 @@ test('the clothes make room for the filters without a leap', async ({ page }) =>
   await openScreen(page, 'wardrobe');
   await expect(garments(page).first()).toBeVisible();
   const filter = page.getByRole('button', { name: /^Filter/ }).filter({ visible: true });
+
   await filter.first().evaluate(button => {
     button.dataset.pressed = '';
   });
+
   const press = '[data-pressed]';
   const [before, atStart, ...rest] = await pressAndLook(page, press, '[data-id]', [0, 50, 150]);
   expectSamePlaces(page, before, atStart);
   expectOneWay([atStart, ...rest]);
 });
 
-/** Where the sheet and its veil are seen just after something happened, and at some moments of the way out. */
 interface Exit {
   top: number;
   veil: number;
 }
+
 const watchExit = (page: Page, how: 'press' | 'pull', moments: number[]) =>
   page.evaluate(
     async ([how, moments]) => {
       const sheet = document.querySelector<HTMLElement>('[data-slot=sheet]')!;
       const veil = document.querySelector<HTMLElement>('[data-slot=veil]')!;
+
       const look = (): Exit => ({
         top: sheet.getBoundingClientRect().top,
         veil: Number(getComputedStyle(veil).opacity),
       });
+
       const { left, top, width, height } = sheet.getBoundingClientRect();
+
       const send = (type: string, y: number) => {
         const event = new Event(type, { bubbles: true, cancelable: true });
         const touches = type === 'touchend' ? [] : [{ clientX: left + width / 2, clientY: y }];
         Object.defineProperty(event, 'touches', { value: touches });
         sheet.dispatchEvent(event);
       };
+
       const way = height * 0.7;
       const start = top + 20;
+
       if (how === 'pull') {
         send('touchstart', start);
+
         for (let step = 1; step <= 10; step++) {
           send('touchmove', start + (way * step) / 10);
           await new Promise(resolve => requestAnimationFrame(resolve));
         }
+
         await new Promise(resolve => setTimeout(resolve, 120));
       }
+
       const before = look();
+
       if (how === 'pull') {
         send('touchend', start + way);
       } else {
         sheet.querySelector<HTMLElement>('[aria-label=Close]')!.click();
       }
+
       for (let turn = 0; turn < 50; turn++) {
         await null;
       }
+
       const leaving = document.getAnimations();
+
       const seen = moments.map(moment => {
         for (const animation of leaving) {
           animation.pause();
           animation.currentTime = moment;
         }
+
         return look();
       });
+
       for (const animation of leaving) {
         animation.finish();
       }
+
       return { before, seen, open: top, way };
     },
     [how, moments] as const,
@@ -225,7 +248,6 @@ for (const how of ['press', 'pull'] as const) {
 
     const { before, seen, open, way } = await watchExit(page, how, [0, 60, 150]);
     const [atStart, soon, later] = seen;
-    // the first few pixels only tell which way the finger goes
     const pulled = before.top - open;
     expect(pulled, 'as far as the finger, not further').toBeLessThanOrEqual(way + 1);
     expect(pulled).toBeGreaterThanOrEqual(how === 'pull' ? way - 30 : 0);
@@ -247,13 +269,12 @@ test('the button to close a sheet stays in sight, and a finger may slip on it', 
   await expect(sheet).toBeInViewport({ ratio: 0.99 });
   const close = sheet.getByRole('button', { name: 'Close', exact: true });
 
-  // the last piece: the button to close comes after everything
   await sheet.getByRole('button').nth(-2).scrollIntoViewIfNeeded();
   await expect(close).toBeInViewport({ ratio: 0.99 });
 
-  // when the Drawer takes a touch for a pull, it refuses it to the browser, and no press comes of it
   const isTaken = await close.evaluate(button => {
     const { left, top } = button.getBoundingClientRect();
+
     const send = (type: string, y: number) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       const touches = type === 'touchend' ? [] : [{ clientX: left + 20, clientY: y }];
@@ -261,11 +282,13 @@ test('the button to close a sheet stays in sight, and a finger may slip on it', 
       button.dispatchEvent(event);
       return event.defaultPrevented;
     };
+
     send('touchstart', top + 20);
     const taken = [3, 6, 9, 12].map(slip => send('touchmove', top + 20 + slip));
     send('touchend', top + 32);
     return taken.includes(true);
   });
+
   expect(isTaken).toBe(false);
 
   await close.tap();
@@ -277,7 +300,6 @@ test('a sheet on a phone is pulled down to close it', async ({ page }) => {
   await openScreen(page, 'wardrobe');
   await garments(page).first().click();
   const sheet = page.getByRole('dialog');
-  // one that is caught while it still comes in is so low that a little is enough
   await expect(sheet).toBeInViewport({ ratio: 0.99 });
 
   await test.step('a little is not enough: it springs back', async () => {
@@ -298,11 +320,13 @@ test('a sheet on a phone is pulled down to close it', async ({ page }) => {
 
 test('whoever is quick does not wait for a page to arrive', async ({ page }) => {
   await openScreen(page, 'today');
+
   await page.evaluate(() => {
     for (const address of ['wardrobe', 'laundry', 'plan', 'wardrobe']) {
       location.hash = address;
     }
   });
+
   await expect(page).toHaveURL(/#wardrobe$/);
   await expect(garments(page).first()).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-turn');

@@ -1,25 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import { dayOf } from '../../../shared/day/day.ts';
-import { DAY, look, outfitOf, resting } from '../../../shared/logic.ts';
-import type { State } from '../../../shared/types.ts';
+import { getDay } from '../../../domain/day/day.ts';
+import { createOutfit, getLookKey, getRestingOutfits } from '../../../domain/outfits/outfit.ts';
+import { DAY } from '../../../domain/time.ts';
+import type { State } from '../../../domain/types.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
 const OFFICE = ['s12', 's6', 's16', 's19'];
 let dresser: TestDresser;
 const state = () => dresser.state();
+
 const outfitFrom = (s: State, ids: string[]) =>
-  outfitOf(s.items.filter(item => ids.includes(item.id)));
+  createOutfit(s.items.filter(item => ids.includes(item.id)));
 
 beforeEach(async () => {
   dresser = await startDresser({ modules: ['outfits'], sample: true });
 });
+
 afterEach(() => dresser.close());
 
 describe('saved outfits', () => {
   it('can be saved, renamed and deleted, and undo brings one back', async () => {
     const saved = (await dresser.call('POST', '/api/outfits', { name: 'Friday', ids: OFFICE })).body
       .data;
+
     await dresser.call('PATCH', `/api/outfits/${saved.id}`, { name: 'Friday office' });
     expect((await state()).outfits[0]).toMatchObject({ name: 'Friday office', ids: OFFICE });
 
@@ -64,24 +68,28 @@ describe('outfits that were passed over', () => {
     await dresser.call('POST', '/api/skip', { ids: OFFICE });
     await dresser.call('POST', '/api/skip', { ids: OFFICE });
     const once = await state();
-    expect(resting(once)(outfitFrom(once, OFFICE))).toBe(false);
+    expect(getRestingOutfits(once)(outfitFrom(once, OFFICE))).toBe(false);
 
     const user = once.who!;
-    as(user, () =>
+
+    runAsUser(user, () =>
       dresser.server.store.change(() =>
-        dayOf(dresser.server.store).skip(OFFICE, Date.now() + 3 * DAY),
+        getDay(dresser.server.store).skip(OFFICE, Date.now() + 3 * DAY),
       ),
     );
 
     const twice = { ...(await state()), now: Date.now() + 4 * DAY };
-    expect(resting(twice)(outfitFrom(twice, OFFICE))).toBe(true);
-    expect(resting({ ...twice, now: twice.now + 30 * DAY })(outfitFrom(twice, OFFICE))).toBe(false);
+    expect(getRestingOutfits(twice)(outfitFrom(twice, OFFICE))).toBe(true);
+
+    expect(
+      getRestingOutfits({ ...twice, now: twice.now + 30 * DAY })(outfitFrom(twice, OFFICE)),
+    ).toBe(false);
   });
 
   it('count from the start again once worn', async () => {
     await dresser.call('POST', '/api/skip', { ids: OFFICE });
     const before = await state();
-    expect(Object.keys(before.skips!)).toEqual([look(outfitFrom(before, OFFICE))]);
+    expect(Object.keys(before.skips!)).toEqual([getLookKey(outfitFrom(before, OFFICE))]);
 
     await dresser.call('POST', '/api/wear', { ids: OFFICE, occ: 'smartcasual' });
 

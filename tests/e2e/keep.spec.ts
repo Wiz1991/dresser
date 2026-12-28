@@ -1,4 +1,3 @@
-// What the person sees of a restart, an update, a backup and a lost connection. The data itself is checked in server.spec.ts.
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { agreeIfAsked, mainView } from './support/controls.ts';
@@ -44,13 +43,13 @@ test('a first visit does not offer an update', async ({ dresser, browser }, test
   }
 });
 
-/** The way to a backup is a link or a button, and a change of its wording is no fault. */
 async function findBackupControl(page: Page) {
   const name = /back ?up|download|export/i;
   const link = page.getByRole('link', { name });
   const button = page.getByRole('button', { name });
   await expect(link.or(button).first()).toBeVisible();
   const visibleLink = link.filter({ visible: true });
+
   return (await visibleLink.count())
     ? visibleLink.first()
     : button.filter({ visible: true }).first();
@@ -59,11 +58,13 @@ async function findBackupControl(page: Page) {
 test('download a backup, then restore it on a new server', async ({ page, dresser, problems }) => {
   test.slow();
   problems.allow(/failed|console|401|50\d/);
+
   const { data: photo } = await dresser.call(
     'POST',
     '/api/media',
     await asForm(garment(), { kind: 'front' }),
   );
+
   await dresser.call('PATCH', `/api/items/${CLOTHES.whiteTee}`, {
     name: 'From the backup',
     photos: { front: photo.id },
@@ -82,6 +83,7 @@ test('download a backup, then restore it on a new server', async ({ page, dresse
 
   await test.step('restore it on a new server', async () => {
     const newServer = await new Dresser().start();
+
     try {
       await newServer.signInAsOwner();
       const form = new FormData();
@@ -129,14 +131,17 @@ test('pictures nobody has opened yet can be seen without a connection', async ({
 }, testInfo) => {
   problems.allow(/.*/);
   test.skip(!canCutConnection(testInfo.project.name), ONLY_CHROMIUM);
+
   const { data: photo } = await dresser.call(
     'POST',
     '/api/media',
     await asForm(garment(), { kind: 'front' }),
   );
+
   await dresser.call('PATCH', `/api/items/${CLOTHES.whiteTee}`, { photos: { front: photo.id } });
   await openScreen(page, 'plan');
   await waitForServiceWorker(page);
+
   await expect
     .poll(() => page.evaluate(id => caches.match(`/media/${id}?w=480`).then(Boolean), photo.id), {
       timeout: 20_000,
@@ -148,6 +153,7 @@ test('pictures nobody has opened yet can be seen without a connection', async ({
 
   const picture = page.locator(`img[src*="${photo.id}"]`).first();
   await expect(picture).toBeVisible();
+
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
@@ -161,14 +167,15 @@ test('a change made without a connection is kept and sent later', async ({
   test.slow();
   problems.allow(/.*/);
   test.skip(!canCutConnection(testInfo.project.name), ONLY_CHROMIUM);
+
   const isInLaundry = async () =>
     itemIn(await dresser.state(), CLOTHES.whiteTee)?.status === 'basket';
+
   await dresser.call('POST', '/api/laundry/basket', { ids: [CLOTHES.whiteTee], on: false });
   await openScreen(page, `item-${CLOTHES.whiteTee}`);
   await waitForServiceWorker(page);
 
   await dresser.stop();
-  // the other button of that name chooses what happens after wearing, and is pressed or not
   await page.locator('button:not([aria-pressed])', { hasText: /^Laundry$/ }).click();
   await expect(page.getByText('Offline · 1 to send')).toBeVisible();
 

@@ -5,21 +5,23 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { StateIcon } from '../../../components/ui/StateIcon.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { able as canDo } from '../../../lib/words.ts';
-import type { QueuedGarment } from '../photo-queue/index.ts';
+import { hasAbility } from '../../../lib/words.ts';
+import {
+  findFreeSlot,
+  getShotKind,
+  listSlots,
+  type QueuedGarment,
+  type ShotKind,
+  type ShotSlot,
+} from '../photo-queue/queue-types.ts';
 import {
   addMore,
   addShot,
   allowShot,
-  findFreeSlot,
   finishGarment,
-  kindOf,
-  listSlots,
   markNoLabel,
   removeShot,
-  type ShotKind,
-  type ShotSlot,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/take-photos.ts';
 import { PhotoCount } from './PhotoCount.tsx';
 import { PhotoVerdict } from './PhotoVerdict.tsx';
 import { ShotOutline } from './ShotOutline.tsx';
@@ -27,10 +29,8 @@ import { ShotPicker } from './ShotPicker.tsx';
 import { nameShot, needsDecision, SHOT_WORDS } from './shot-words.ts';
 import type { TakeFiles } from './use-arrivals.tsx';
 
-/** The back is optional, so nobody is asked for it. */
 const ASKED_FOR: ShotKind[] = ['front', 'texture', 'label'];
 
-/** Which photo is asked for now: the one that was tapped, one with a problem, or the next in line. */
 function useOneShot(garment: QueuedGarment | undefined, take: TakeFiles) {
   const [selected, setSelected] = useState<ShotSlot | null>(null);
   useEffect(() => setSelected(null), [garment?.id]);
@@ -41,17 +41,17 @@ function useOneShot(garment: QueuedGarment | undefined, take: TakeFiles) {
   );
   const next = ASKED_FOR.find(kind => !shots[kind] && !(kind === 'label' && garment?.noLabel));
   const slot = selected ?? unfinished ?? next ?? 'front';
-  const kind = kindOf(slot);
-  /** A label often has more parts, so that is offered before going on. */
+  const kind = getShotKind(slot);
   const canTakeMoreLabel = !!shots.label && !!findFreeSlot(garment, 'label');
 
-  /** Runs a change to the garment, and then goes on with the photo that is needed next. */
   const changeAndGoOn = (change: (garmentId: string) => void) => () => {
     if (garment) {
       change(garment.id);
     }
+
     setSelected(null);
   };
+
   return {
     slot,
     kind,
@@ -59,24 +59,24 @@ function useOneShot(garment: QueuedGarment | undefined, take: TakeFiles) {
     canTakeMoreLabel,
     canTakeMore: !!shots[slot] && !!findFreeSlot(garment, kind),
     isDone: !next && !unfinished && !selected,
-    /** One was tapped, so it is not the one that was asked for. */
     hasSelected: !!selected,
     select: setSelected,
     shoot: (files: File[]) => {
       setSelected(null);
+
       if (files.length > 1) {
         take(files, kind);
       } else {
         addShot(slot, files[0]);
       }
     },
-    /** Beside the ones of this kind that are there. */
     shootMore: (more: ShotKind, files: File[]) => {
       setSelected(null);
       addMore(more, files);
     },
     shootNextGarment: (files: File[]) => {
       changeAndGoOn(finishGarment)();
+
       if (files.length > 1) {
         take(files);
       } else {
@@ -93,14 +93,15 @@ interface OneShotProps {
   garment?: QueuedGarment;
   take: TakeFiles;
 }
+
 interface ShotProps {
   garment?: QueuedGarment;
   shot: ReturnType<typeof useOneShot>;
 }
 
-/** One photo at a time, for a phone. */
 export function OneShot({ garment, take }: OneShotProps) {
   const shot = useOneShot(garment, take);
+
   return (
     <div className="grid gap-4">
       <ShotPicture shot={shot} />
@@ -122,6 +123,7 @@ export function OneShot({ garment, take }: OneShotProps) {
 function ShotPicture({ shot }: Pick<ShotProps, 'shot'>) {
   const { slot, kind, photo } = shot;
   const name = nameShot(slot);
+
   return (
     <div className="relative h-[calc(100dvh-29rem)] max-h-[44dvh] min-h-48 overflow-hidden bg-tile">
       {photo?.url ? (
@@ -143,7 +145,8 @@ function ShotPicture({ shot }: Pick<ShotProps, 'shot'>) {
 }
 
 function ShotStatus({ garment, shot }: ShotProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
+
   if (shot.isDone) {
     return (
       <p className="flex items-center gap-2 text-sm" role="status">
@@ -152,11 +155,14 @@ function ShotStatus({ garment, shot }: ShotProps) {
       </p>
     );
   }
+
   if (shot.photo) {
     return <PhotoVerdict photo={shot.photo} />;
   }
+
   const { name, tip } = SHOT_WORDS[shot.kind];
-  const isKeptOnly = shot.kind === 'label' && !canDo(state, 'read');
+  const isKeptOnly = shot.kind === 'label' && !hasAbility(state, 'read');
+
   return (
     <p className="text-sm">
       {name}
@@ -188,9 +194,9 @@ const LibraryButton = ({ onFiles, isMultiple }: LibraryButtonProps) => (
   </FileButton>
 );
 
-/** The camera is always the first button, so that it keeps the focus from one photo to the next. */
 function ShotButtons({ garment, shot }: ShotProps) {
   const { photo } = shot;
+
   if (shot.isDone) {
     return (
       <>
@@ -204,6 +210,7 @@ function ShotButtons({ garment, shot }: ShotProps) {
       </>
     );
   }
+
   if (!photo) {
     return (
       <>
@@ -213,6 +220,7 @@ function ShotButtons({ garment, shot }: ShotProps) {
       </>
     );
   }
+
   if (needsDecision(photo)) {
     return (
       <>
@@ -226,6 +234,7 @@ function ShotButtons({ garment, shot }: ShotProps) {
       </>
     );
   }
+
   return (
     <>
       <CameraButton variant="outline" onFiles={shot.shoot}>
@@ -246,7 +255,6 @@ function ShotButtons({ garment, shot }: ShotProps) {
   );
 }
 
-/** Going on without the photo that is asked for. */
 function SkipButton({ garment, shot }: ShotProps) {
   if (shot.kind === 'label' && garment && !garment.noLabel) {
     return (
@@ -255,6 +263,7 @@ function SkipButton({ garment, shot }: ShotProps) {
       </Button>
     );
   }
+
   return (
     garment?.shots.front &&
     !shot.hasSelected && (

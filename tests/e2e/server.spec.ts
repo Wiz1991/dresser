@@ -1,7 +1,7 @@
-// What does not depend on any screen: the container itself, its data, and the rules of its API. Runs once, not per screen size.
 import { randomBytes } from 'node:crypto';
-import { dryHours, where } from '../../shared/logic.ts';
-import type { State } from '../../shared/types.ts';
+import { getLocation } from '../../domain/laundry/availability.ts';
+import { getDryHours } from '../../domain/laundry/wash-time.ts';
+import type { State } from '../../domain/types.ts';
 import { docker, IMAGE } from './support/docker.ts';
 import { Dresser, itemIn, outingsIn } from './support/dresser.ts';
 import { asForm, garment } from './support/pictures.ts';
@@ -16,18 +16,17 @@ const NOT_ON_THE_LIST = /not on the list/;
 const SIGNED_OUT = { status: 401 };
 
 type Part = keyof State;
-/** What a person would miss. */
 const HISTORY: Part[] = ['items', 'plans', 'trips', 'day', 'again', 'log'];
 const EVERYTHING: Part[] = [...HISTORY, 'wearing', 'settings'];
 
-/** What follows from the forecast is worked out in the background, so it is left out. */
 const withoutSky = ({ trips }: State) =>
   trips.map(({ temp: _temp, rain: _rain, how: _how, ...trip }) => trip);
-const partOf = (state: State, part: Part) => (part === 'trips' ? withoutSky(state) : state[part]);
+
+const getPart = (state: State, part: Part) => (part === 'trips' ? withoutSky(state) : state[part]);
 
 function expectSame(before: State, after: State, parts = EVERYTHING) {
   for (const part of parts) {
-    expect(partOf(after, part), part).toEqual(partOf(before, part));
+    expect(getPart(after, part), part).toEqual(getPart(before, part));
   }
 }
 
@@ -40,46 +39,50 @@ async function uploadPhoto(dresser: Dresser): Promise<string> {
   return data.id;
 }
 
-/** Pairs a tablet and gives its cookie. */
 async function pairTablet(dresser: Dresser) {
   const code = await makePairingCode(dresser);
+
   const answer = await fetch(`${dresser.url}/api/tablets/pair`, {
     method: 'POST',
     headers: { 'x-dresser': '1', 'content-type': 'application/json' },
     body: JSON.stringify({ code, name: 'Hall' }),
   });
+
   expect(answer.status).toBe(200);
   return answer.headers.getSetCookie()[0].split(';')[0];
 }
 
-/** A wardrobe with something in every corner: a photo, a day with two outfits, a wash, a key, a paired tablet. */
 async function furnish(dresser: Dresser) {
   const photoId = await uploadPhoto(dresser);
+
   await dresser.call('PATCH', `/api/items/${whiteTee}`, {
     name: 'Kept',
     photos: { front: photoId },
   });
+
   await dresser.call('PATCH', '/api/settings', { ntfy: 'https://ntfy.sh/kept-secret' });
+
   await dresser.call('POST', '/api/wear', {
     ids: [stripedTee, indigoJeans, trainers],
     occ: 'casual',
   });
+
   await dresser.call('POST', '/api/wear', { ids: [blackTee, indigoJeans], occ: 'smartcasual' });
   await dresser.call('POST', '/api/piece', { id: stripedTee, to: 'basket' });
   await dresser.call('POST', '/api/laundry/start', { load: 'dark', minutesAgo: 10 });
   const tabletCookie = await pairTablet(dresser);
-  // it is looked up in the background, and what a test compares must not change by itself
   await dresser.until(({ trips }) => trips.every(trip => trip.weather));
   return { photoId, tabletCookie };
 }
 
-/** A connection that is told of every change, the way an open screen holds one. */
 async function listenForChanges(dresser: Dresser) {
   const connection = new AbortController();
+
   const answer = await fetch(`${dresser.url}/api/events`, {
     headers: { cookie: dresser.cookie },
     signal: connection.signal,
   });
+
   return { answer, close: () => connection.abort() };
 }
 
@@ -95,6 +98,7 @@ test('tells Docker it is healthy, runs without rights, and writes only to its ow
 
   await test.step('without rights', async () => {
     expect(await docker('exec', dresser.name, 'id', '-u')).toBe('1000');
+
     const capabilities = await docker(
       'exec',
       dresser.name,
@@ -102,6 +106,7 @@ test('tells Docker it is healthy, runs without rights, and writes only to its ow
       '-c',
       'grep CapEff /proc/1/status',
     );
+
     expect(capabilities).toMatch(/0{16}$/);
   });
 
@@ -121,6 +126,7 @@ test('the sign-in link names the port outside the container, and signs in once',
   dresser,
 }) => {
   const { port, hostname } = new URL(dresser.url);
+
   const output = await docker(
     'exec',
     '-e',
@@ -129,8 +135,10 @@ test('the sign-in link names the port outside the container, and signs in once',
     'node',
     'server/sign-in.ts',
   );
+
   const link = /https?:\S+/.exec(output)![0];
   expect(new URL(link).port).toBe(port);
+
   const openLink = async () => {
     const answer = await fetch(link.replace('localhost', hostname), { redirect: 'manual' });
     return answer.headers.getSetCookie();
@@ -151,12 +159,14 @@ test('stops quickly and cleanly while a browser is connected', async ({ dresser 
   await dresser.stop();
 
   expect(Date.now() - begin, 'milliseconds to stop').toBeLessThan(6000);
+
   const end = await docker(
     'inspect',
     '-f',
     '{{.State.ExitCode}} {{.State.OOMKilled}}',
     dresser.name,
   );
+
   expect(end).toBe('0 false');
   close();
 });
@@ -186,6 +196,7 @@ test('a container that is killed in the middle loses nothing that was confirmed'
   dresser,
 }) => {
   test.slow();
+
   for (let change = 1; change <= 5; change++) {
     await nameWhiteTee(dresser, `Change ${change}`);
   }
@@ -203,6 +214,7 @@ test('a backup restores on a new server, and a damaged one changes nothing', asy
   test.slow();
   const { photoId } = await furnish(dresser);
   const before = await dresser.state();
+
   const restore = (to: Dresser, backup: Buffer) => {
     const form = new FormData();
     const file = new Blob([new Uint8Array(backup)], { type: 'application/zip' });
@@ -221,11 +233,13 @@ test('a backup restores on a new server, and a damaged one changes nothing', asy
   });
 
   const newServer = await new Dresser().start();
+
   try {
     await newServer.signInAsOwner();
 
     await restore(newServer, zip);
     const restored = await newServer.state();
+
     await test.step('it brings everything back', async () => {
       expectSame(before, restored, HISTORY);
       const photo = await newServer.get(`/media/${photoId}`, { cookie: newServer.cookie });
@@ -237,11 +251,13 @@ test('a backup restores on a new server, and a damaged one changes nothing', asy
       const withHole = Buffer.from(zip).fill(0, middle, middle + 400);
       const cutShort = zip.subarray(0, zip.length - 300);
       const noise = randomBytes(5000);
+
       for (const damaged of [withHole, cutShort, noise]) {
         await expect(restore(newServer, damaged)).rejects.toMatchObject({
           status: expect.any(Number),
         });
       }
+
       expectSame(restored, await newServer.state());
     });
   } finally {
@@ -289,6 +305,7 @@ test('nobody gets in without signing in, a foreign page cannot write, and a tabl
   dresser,
 }) => {
   const { photoId, tabletCookie } = await furnish(dresser);
+
   const renameItem = (headers: Record<string, string>) =>
     fetch(`${dresser.url}/api/items/${whiteTee}`, {
       method: 'PATCH',
@@ -306,6 +323,7 @@ test('nobody gets in without signing in, a foreign page cannot write, and a tabl
       '/%61pi/state',
       `/media/${photoId}`,
     ];
+
     for (const path of PRIVATE) {
       expect((await dresser.get(path)).status, path).toBe(401);
     }
@@ -319,6 +337,7 @@ test('nobody gets in without signing in, a foreign page cannot write, and a tabl
   await test.step('a tablet can only do its part', async () => {
     const answer = await renameItem({ cookie: tabletCookie, 'x-dresser': '1' });
     expect(answer.status, 'a tablet changing an item').toBe(403);
+
     for (const path of ['/api/secrets', '/api/export', '/api/system']) {
       const refused = await dresser.get(path, { cookie: tabletCookie });
       expect(refused.status, `tablet ${path}`).toBe(403);
@@ -337,6 +356,7 @@ test('nobody gets in without signing in, a foreign page cannot write, and a tabl
       '/.env',
       '/package.json',
     ];
+
     for (const path of CLIMBING_OUT) {
       const answer = await dresser.get(path, { cookie: dresser.cookie });
       const isFile = /better-sqlite3|SQLite format/.test(await answer.text());
@@ -363,6 +383,7 @@ test('guessing pairing codes is slowed down', async ({ dresser }) => {
   };
 
   const answers: number[] = [];
+
   for (let attempt = 0; attempt < 12; attempt++) {
     answers.push(await guess(`00000${attempt % 10}`));
   }
@@ -378,15 +399,16 @@ test('every change is announced to the other devices, and Undo takes it back', a
 }) => {
   const { answer, close } = await listenForChanges(dresser);
   let announced = '';
+
   const readAnnouncements = async () => {
     const decoder = new TextDecoder();
+
     for await (const part of answer.body!) {
       announced += decoder.decode(part);
     }
   };
-  readAnnouncements().catch(() => {
-    // closed at the end of the test
-  });
+
+  readAnnouncements().catch(() => {});
   const before = await dresser.state();
 
   const change = await nameWhiteTee(dresser, 'New name');
@@ -413,10 +435,12 @@ test('a whole day: two outfits, one tap per piece, and a wash that finishes by t
 
   await test.step('one tap per piece', async () => {
     await dresser.call('POST', '/api/piece', { id: blackTee, to: 'washing' });
+
     expect(await dresser.item(blackTee)).toMatchObject({
       status: 'washing',
       total: before.total + 1,
     });
+
     await dresser.call('POST', '/api/piece', { id: indigoJeans, to: 'again' });
     expect((await dresser.state()).again).toEqual([indigoJeans]);
     await comeHome();
@@ -424,15 +448,16 @@ test('a whole day: two outfits, one tap per piece, and a wash that finishes by t
   });
 
   await test.step('a wash that finishes by the clock', async () => {
-    const minutesUntilDry = ((dryHours(await dresser.item(blackTee)) + 3) * HOUR) / MINUTE;
+    const minutesUntilDry = ((getDryHours(await dresser.item(blackTee)) + 3) * HOUR) / MINUTE;
     await dresser.call('POST', '/api/laundry/basket', { ids: [blackTee], on: true });
+
     await dresser.call('POST', '/api/laundry/start', {
       ids: [blackTee],
-      // the server takes no more than a day
       minutesAgo: Math.min(DAY / MINUTE, minutesUntilDry),
     });
+
     const state = await dresser.state();
-    const { k: place } = where(itemIn(state, blackTee), state.now, state.settings);
+    const { k: place } = getLocation(itemIn(state, blackTee), state.now, state.settings);
     expect(place).toBe('ready');
   });
 
@@ -452,9 +477,9 @@ test('keys are encrypted on disk and nothing private is in the log', async ({ dr
   expect(await dresser.logs()).not.toMatch(
     /sk-ant-very-secret|session_token|magic-link\/verify\?token/,
   );
+
   const secrets = await dresser.call('GET', '/api/secrets');
   expect(JSON.stringify(secrets)).not.toContain('very-secret');
-  // grep fails when it finds nothing
   const search = docker('exec', dresser.name, 'grep', '-rl', PASSWORD, '/data');
   await expect(search).rejects.toThrow();
 });
@@ -475,11 +500,13 @@ test.describe('a server with little memory', () => {
       ({ drafts }) => drafts.find(({ id, state }) => id === added.id && state !== 'working'),
       80_000,
     );
+
     expect(draft.state).toBe('ready');
 
     const { data: item } = await dresser.change('POST', `/api/drafts/${added.id}/accept`, {
       item: { type: 'tee', name: 'Kept' },
     });
+
     expect(item.photos.front).toBe(photoId);
     const photo = await dresser.get(`/media/${photoId}`, { cookie: dresser.cookie });
     expect(photo.status).toBe(200);

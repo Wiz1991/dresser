@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- The code is written in one plain style: folders named by subject, plain names, no comments, reasons in `docs/`. Nothing changes in the app or in your data. The rules are in `docs/code-style.md`.
+
 ## [0.10.4] - 2026-12-28
 
 ### Fixed

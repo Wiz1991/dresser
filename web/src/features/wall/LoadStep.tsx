@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { CareSign, type CareSignName } from '../garment/CareSign.tsx';
 import { GarmentStrip } from '../planning/GarmentStrip.tsx';
@@ -10,7 +10,6 @@ const joinNames = (items: Item[]) => items.map(item => item.name).join(', ');
 interface LoadStepProps {
   icon: IconName | 'iron';
   title: string;
-  /** At the end of the title. */
   note?: ReactNode;
   children: ReactNode;
 }
@@ -34,12 +33,10 @@ interface LoadPartProps {
   sign?: CareSignName;
   title: string;
   detail?: string;
-  /** A figure that still has to be checked in the manual. */
   isUnsure?: boolean;
   items: Item[];
 }
 
-/** One thing to do with some of the pieces: which ones, by name and picture. */
 export const LoadPart = ({ sign, title, detail, isUnsure, items }: LoadPartProps) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
     {sign && <CareSign name={sign} className="h-8 w-10" />}
@@ -54,7 +51,6 @@ export const LoadPart = ({ sign, title, detail, isUnsure, items }: LoadPartProps
 );
 
 interface LoadWarningProps {
-  /** The pieces it is about. */
   items?: Item[];
   button?: ReactNode;
   children: ReactNode;

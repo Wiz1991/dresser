@@ -1,13 +1,11 @@
-// The pieces of an outfit, large. The picture is the button: a tap swaps that piece.
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { cn } from '../../lib/cn.ts';
 import { MovingGrid } from '../../lib/motion/moving.tsx';
-import { pictureOf } from '../../lib/motion/shared-picture.ts';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { GarmentPicture } from '../GarmentPicture.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
-/** For the tiles, and an `AddTile` after them. */
 export const OutfitGrid = ({ children }: { children: ReactNode }) => (
   <MovingGrid className="grid grid-cols-6 items-start gap-x-2 gap-y-2.5 sm:gap-y-4">
     {children}
@@ -18,30 +16,28 @@ const HALF_WIDTH = 'col-span-3 [--h:186px]';
 const HALF_WIDTH_OF_FIVE = 'col-span-3 [--h:176px]';
 const THIRD_WIDTH = 'col-span-2 [--h:122px]';
 
-/** Up to four pieces two by two, five as two large and three small, more in threes. */
 function getPhoneSize(count: number, index: number) {
   if (count < 5) {
     return HALF_WIDTH;
   }
+
   return count === 5 && index < 2 ? HALF_WIDTH_OF_FIVE : THIRD_WIDTH;
 }
 
 interface OutfitTileProps {
   item: Item;
-  /** How many there are, and which one this is. */
   count: number;
   index: number;
   note?: string;
   isFaded?: boolean;
   onOpen?: () => void;
-  /** It is being swapped. */
   isOpen?: boolean;
 }
 
 export function OutfitTile(props: OutfitTileProps) {
   const { item, count, index, onOpen, isOpen } = props;
-  // on anything wider than a phone always three across
   const className = `min-w-0 text-left ${getPhoneSize(count, index)} sm:col-span-2 sm:[--h:clamp(220px,30vw,306px)]`;
+
   if (!onOpen) {
     return (
       <div className={className}>
@@ -49,6 +45,7 @@ export function OutfitTile(props: OutfitTileProps) {
       </div>
     );
   }
+
   return (
     <button
       type="button"
@@ -65,7 +62,7 @@ export function OutfitTile(props: OutfitTileProps) {
 const TileContent = ({ item, note, isFaded, isOpen }: OutfitTileProps) => (
   <>
     <span
-      {...pictureOf(item.id)}
+      {...getPictureName(item.id)}
       className={cn(
         'block h-(--h) bg-tile p-2.5 has-[.photo]:p-0 sm:p-4 sm:has-[.photo]:p-0 [&_.photo]:object-contain!',
         isOpen && 'outline-2 outline-offset-2 outline-foreground',
@@ -91,7 +88,6 @@ const TileContent = ({ item, note, isFaded, isOpen }: OutfitTileProps) => (
   </>
 );
 
-/** The free place beside the clothes for at home. */
 export const AddTile = ({ onOpen }: { onOpen: () => void }) => (
   <button
     type="button"

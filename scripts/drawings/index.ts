@@ -1,4 +1,3 @@
-// Every drawing of the app: the same chest of drawers, in the state that the page is in. The name is the file in web/src/components/drawings.
 import type { DrawingName } from '../../web/src/components/Drawing.tsx';
 import { CHEST_TOP, chest, type Drawers, knobOnFloor } from './chest.ts';
 import { FLOOR, garment } from './shapes.ts';
@@ -13,7 +12,6 @@ const TAN: Folded = { colour: '#b7a27f' };
 const GREEN: Folded = { colour: '#5b6247' };
 
 const MIDDLE = 160;
-/** Pulled out like stairs, so that all three can be looked into. */
 const ALL_OPEN: Drawers = [{ open: 8 }, { open: 18 }, { open: 30 }];
 const topOpen = (clothes?: string): Drawers => [{ open: 24, clothes }, {}, {}];
 
@@ -91,7 +89,6 @@ const drawings = {
 export const DRAWING_WIDTH = 292;
 export const DRAWING_HEIGHT = 274;
 
-/** Every drawing as SVG, by its name. */
 export const drawAll = () =>
   Object.entries(drawings).map(([name, draw]) => ({
     name,

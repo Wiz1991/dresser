@@ -1,4 +1,3 @@
-// Looking up towns.
 import { api } from './api.ts';
 
 export interface Place {
@@ -7,7 +6,6 @@ export interface Place {
   lon: number;
   country?: string;
   region?: string;
-  /** Two letters. */
   code?: string;
 }
 

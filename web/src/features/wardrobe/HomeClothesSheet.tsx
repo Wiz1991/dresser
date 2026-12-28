@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { statusText } from '../../lib/words.ts';
+import { getStatusText } from '../../lib/words.ts';
 import { findHomeOutfit } from '../today/home-outfit.ts';
 import { DIALOG_GRID, GarmentBox } from './GarmentChoices.tsx';
 import { listHomeClothes } from './home-clothes.ts';
@@ -13,37 +13,38 @@ import { findNotReady } from './looks.ts';
 
 const MOST_PIECES = 8;
 
-/** Which pieces are ticked, and how they are saved. */
 function useHomeSet() {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const wornItems = findHomeOutfit(state).items;
   const wornIds = wornItems.map(item => item.id);
   const [chosenIds, setChosenIds] = useState(wornIds);
-  // stays part of it, in the laundry, unless somebody taps it on again
   const [wetIds] = useState(() => findNotReady(wornItems, state).map(item => item.id));
   const [touchedIds, setTouchedIds] = useState<string[]>([]);
 
   const toggle = (id: string) => {
     setTouchedIds(before => [...before, id]);
+
     setChosenIds(
       chosenIds.includes(id)
         ? chosenIds.filter(other => other !== id)
         : [...chosenIds, id].slice(-MOST_PIECES),
     );
   };
+
   const save = () => {
     const ids = chosenIds.filter(id => !wetIds.includes(id) || touchedIds.includes(id));
-    return act('POST', '/api/home', { ids, set: chosenIds }, 'At home');
+    return submitChange('POST', '/api/home', { ids, set: chosenIds }, 'At home');
   };
+
   return { wornIds, chosenIds, toggle, save };
 }
 
-/** What is worn at home, from now on until it is changed. */
 export function HomeClothesSheet({ close }: { close: () => void }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { wornIds, chosenIds, toggle, save } = useHomeSet();
   const all = useMemo(() => listHomeClothes(state.items, wornIds), [state.items]);
-  const describe = (item: Item) => statusText(item, state.settings) || item.colour;
+  const describe = (item: Item) => getStatusText(item, state.settings) || item.colour;
+
   if (!all.length) {
     return (
       <Sheet title="At home" close={close} isWide>
@@ -56,6 +57,7 @@ export function HomeClothesSheet({ close }: { close: () => void }) {
       </Sheet>
     );
   }
+
   return (
     <Sheet
       title="At home"

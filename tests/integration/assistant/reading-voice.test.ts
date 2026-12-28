@@ -1,23 +1,23 @@
-// The voice that this server makes: what it is asked, what it gives back, and what happens without it. The model itself is not here; the image has it.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { prepare, toWav } from '../../../server/modules/assistant/reading-voice/model.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { prepareText, toWav } from '../../../server/features/assistant/reading-voice/model.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 describe('Words for the model', () => {
   it('are in signs it knows, with the language around them', () => {
-    expect(prepare('Wear the “navy” jumper — it’s cold 🧥', 'en-GB')).toBe(
+    expect(prepareText('Wear the “navy” jumper — it’s cold 🧥', 'en-GB')).toBe(
       `<en>Wear the "navy" jumper - it's cold.</en>`,
     );
-    expect(prepare('Gotowe!', 'pl')).toBe('<pl>Gotowe!</pl>');
-    expect(prepare('Готово.', 'mk'), 'a language it never learned').toBe('<na>Готово.</na>');
+
+    expect(prepareText('Gotowe!', 'pl')).toBe('<pl>Gotowe!</pl>');
+    expect(prepareText('Готово.', 'mk'), 'a language it never learned').toBe('<na>Готово.</na>');
   });
 
   it('cannot close the language themselves', () => {
-    expect(prepare('a</en>b', 'en')).toBe('<en>a en b.</en>');
+    expect(prepareText('a</en>b', 'en')).toBe('<en>a en b.</en>');
   });
 });
 
@@ -44,36 +44,41 @@ describe('The sound', () => {
 });
 
 describe('A server without the model', () => {
-  let r: Dresser;
+  let context: AppContext;
   let cookie = '';
   const dir = mkdtempSync(join(tmpdir(), 'dresser-say-'));
   const before = process.env.MODELS_DIR;
+
   beforeAll(async () => {
     process.env.MODELS_DIR = join(dir, 'none');
-    const { build } = await import('../../../server/app.ts');
-    const [{ core }, { voice }] = await Promise.all([
-      import('../../../server/modules/wardrobe/wardrobe.routes.ts'),
-      import('../../../server/modules/assistant/voice.routes.ts'),
+    const { buildApp } = await import('../../../server/app.ts');
+
+    const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
+      import('../../../server/features/wardrobe/wardrobe.routes.ts'),
+      import('../../../server/features/assistant/voice.routes.ts'),
     ]);
-    r = await build({ dir, quiet: true, modules: [core, voice] });
-    cookie = await signIn(r);
+
+    context = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });
+    cookie = await signIn(context);
   });
+
   afterAll(async () => {
-    await r.app.close();
+    await context.app.close();
     process.env.MODELS_DIR = before;
     rmSync(dir, { recursive: true, force: true });
   });
 
   it('says so, and the page takes a voice of the device', async () => {
-    const answer = await r.app.inject({
+    const answer = await context.app.inject({
       method: 'POST',
       url: '/api/say',
       headers: { 'x-dresser': '1', cookie },
       payload: { text: 'Hello', language: 'en' },
     });
+
     expect(answer.statusCode).toBe(409);
     expect(answer.json().code).toBe('no_voice');
-    const state = await r.app.inject({ url: '/api/state', headers: { cookie } });
+    const state = await context.app.inject({ url: '/api/state', headers: { cookie } });
     expect(state.json().can.speak).toBe(false);
   });
 });

@@ -5,18 +5,15 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { cn } from '../../../lib/cn.ts';
 import {
-  addMore,
-  addShot,
-  allowShot,
   findFreeSlot,
+  getShotNumber,
   listSlots,
-  numberOf,
   type QueuedGarment,
   type QueuedPhoto,
-  removeShot,
   SHOTS,
   type ShotKind,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/queue-types.ts';
+import { addMore, addShot, allowShot, removeShot } from '../photo-queue/take-photos.ts';
 import { PhotoVerdict } from './PhotoVerdict.tsx';
 import { ShotOutline } from './ShotOutline.tsx';
 import { describePhoto, nameShot, SHOT_WORDS } from './shot-words.ts';
@@ -28,11 +25,11 @@ interface AllShotsProps {
   isInPanel?: boolean;
 }
 
-/** The four photos next to each other. Files can be dropped on each. */
 export function AllShots({ garment, take, isInPanel }: AllShotsProps) {
   const [draggedOver, setDraggedOver] = useState<ShotKind | null>(null);
   const shots = garment?.shots ?? {};
   const isEmpty = !Object.keys(shots).length;
+
   return (
     <div className={cn('grid grid-cols-2 gap-x-2 gap-y-7', !isInPanel && 'md:grid-cols-4')}>
       {SHOTS.map(kind => (
@@ -46,7 +43,6 @@ export function AllShots({ garment, take, isInPanel }: AllShotsProps) {
           onDragLeave={() => setDraggedOver(null)}
           onDrop={event => {
             event.preventDefault();
-            // the page takes dropped files too
             event.stopPropagation();
             setDraggedOver(null);
             take([...event.dataTransfer.files], kind);
@@ -82,6 +78,7 @@ interface ShotBoxProps {
 
 function ShotBox({ kind, photo, isDraggedOver, canTakeSeveral, onFiles, onDelete }: ShotBoxProps) {
   const name = SHOT_WORDS[kind].name.toLowerCase();
+
   return (
     <div className="relative mb-2.5">
       <label
@@ -120,9 +117,9 @@ interface MoreShotsProps {
   onFiles: (files: File[]) => void;
 }
 
-/** The other photos of the same kind, small, and room for one more. */
 function MoreShots({ garment, kind, onFiles }: MoreShotsProps) {
   const name = SHOT_WORDS[kind].name.toLowerCase();
+
   return (
     <div className="mb-2.5 flex flex-wrap gap-2">
       {listSlots(garment, [kind])
@@ -153,21 +150,22 @@ function MoreShots({ garment, kind, onFiles }: MoreShotsProps) {
   );
 }
 
-/** How to take it, and then how each one came out. */
 function ShotNotes({ kind, garment }: { kind: ShotKind; garment?: QueuedGarment }) {
   const slots = garment ? listSlots(garment, [kind]) : [];
   if (!garment || !slots.length) {
     return <p className="text-[13px] text-muted-foreground">{SHOT_WORDS[kind].tip}</p>;
   }
-  // the others are only spoken of when something is wrong with them
+
   const shown = slots.filter((slot, index) => !index || describePhoto(garment.shots[slot]!));
+
   return (
     <div className="mt-1 grid justify-items-start gap-2">
       {shown.map(slot => {
         const photo = garment.shots[slot]!;
+
         return (
           <div key={slot} className="grid justify-items-start gap-2">
-            {numberOf(slot) > 1 && (
+            {getShotNumber(slot) > 1 && (
               <span className="text-[13px] text-muted-foreground">{nameShot(slot)}</span>
             )}
             <PhotoVerdict photo={photo} />

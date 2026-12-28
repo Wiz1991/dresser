@@ -1,16 +1,14 @@
-// The settings under You, all on one page. Only what belongs to the person or this device: connections, alerts, tablets, backup. The washing machine is in Laundry, and everything about the server in its .env.
-// Every choice is saved as it is made. #you-alerts scrolls to that part, #you-weather opens that sheet straight away.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type State, type Tablet } from '../../../../../shared/types.ts';
+import { type State, type Tablet } from '../../../../../domain/types.ts';
 import { Button } from '../../../components/ui/button.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { copyText } from '../../../lib/copy-text.ts';
 import { disablePush } from '../../../lib/push.ts';
 import { isIos } from '../../../lib/pwa.tsx';
+import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { leaving } from '../../../lib/who.ts';
-import { date, time } from '../../../lib/words.ts';
+import { formatFullDate, formatTimeOfDay } from '../../../lib/words.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { AlertSettings } from './AlertSettings.tsx';
 import { ConnectionSettings } from './ConnectionSettings.tsx';
@@ -33,14 +31,14 @@ import { TabletNameField } from './TabletNameField.tsx';
 import { TownSheet } from './TownSheet.tsx';
 import { useFetched } from './use-fetched.ts';
 
-/** The address that the Shortcut sends to. Made straight away when there is none yet, so that one tap copies it: Safari only lets a page copy during the tap. */
 function useShareAddress() {
   const [address, setAddress] = useState('');
-  /** There is one already, on some phone. It can't be shown, and a new one would end it. */
   const [isInUse, setIsInUse] = useState(false);
   const [error, setError] = useState('');
+
   const make = async () => {
     setError('');
+
     try {
       const { data } = await api<{ data: { key: string } }>('POST', '/api/share-key');
       setAddress(`${location.origin}/api/share/${data.key}`);
@@ -49,26 +47,29 @@ function useShareAddress() {
       setError((problem as Error).message);
     }
   };
+
   useEffect(() => {
     api<{ data: Sharing }>('GET', '/api/share-key').then(
       ({ data }) => (data.key ? setIsInUse(true) : make()),
       problem => setError(problem.message),
     );
   }, []);
+
   return { address, isInUse, error, make };
 }
 
 const SHORTCUT_FILE = '/api/shortcut/Komoda.shortcut';
 
-/** Puts Komoda in the share menu of an iPhone, or takes it out again. */
 function ShareSheet({ close }: { close: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const { address, isInUse, error, make } = useShareAddress();
+
   const turnOff = async () => {
-    if (await act('DELETE', '/api/share-key', undefined, 'Sharing turned off')) {
+    if (await submitChange('DELETE', '/api/share-key', undefined, 'Sharing turned off')) {
       close();
     }
   };
+
   return (
     <Sheet title="iPhone share menu" close={close}>
       {isInUse && (
@@ -92,11 +93,13 @@ function ShareSheet({ close }: { close: () => void }) {
 }
 
 function SetupSteps({ address }: { address: string }) {
-  const { say } = useApp();
+  const { showToast } = useApp();
+
   const copy = async () => {
     const isCopied = await copyText(address);
-    say(isCopied ? 'Copied' : 'Could not copy', { bad: !isCopied });
+    showToast(isCopied ? 'Copied' : 'Could not copy', { bad: !isCopied });
   };
+
   return (
     <>
       {!isIos() && <SheetNote>Open this page on your iPhone.</SheetNote>}
@@ -130,18 +133,21 @@ const Step = (props: { title: string; note: string; children?: ReactNode }) => (
   </li>
 );
 
-/** A tablet that asked something this recently is still on. */
 const ONLINE_WITHIN = 15 * 60_000;
 
 function describeLastSeen({ seen }: Tablet, now: State['now']) {
   if (!seen) {
     return 'Never used';
   }
-  return now - seen < ONLINE_WITHIN ? 'Online' : `Last seen ${date(seen)} ${time(seen)}`;
+
+  return now - seen < ONLINE_WITHIN
+    ? 'Online'
+    : `Last seen ${formatFullDate(seen)} ${formatTimeOfDay(seen)}`;
 }
 
 function TabletSettings({ onOpen }: { onOpen: (sheet: SettingsSheetName) => void }) {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
+
   return (
     <SettingRows>
       <SettingRow title="Tablet view" note="Today and laundry in large">
@@ -163,7 +169,9 @@ function TabletSettings({ onOpen }: { onOpen: (sheet: SettingsSheetName) => void
         <SettingRow key={tablet.id} title={tablet.name} note={describeLastSeen(tablet, state.now)}>
           <SettingButton
             label={`Remove ${tablet.name}`}
-            onClick={() => act('DELETE', `/api/tablets/${tablet.id}`, undefined, 'Tablet removed')}
+            onClick={() =>
+              submitChange('DELETE', `/api/tablets/${tablet.id}`, undefined, 'Tablet removed')
+            }
           >
             Remove
           </SettingButton>
@@ -173,11 +181,12 @@ function TabletSettings({ onOpen }: { onOpen: (sheet: SettingsSheetName) => void
   );
 }
 
-/** This browser stops being somebody's own and only shows the tablet view. The way back is signing in again. */
 function UseAsTabletSheet({ close }: { close: () => void }) {
   const [name, setName] = useState('');
+
   const turnIntoTablet = async () => {
-    const stay = leaving();
+    const stay = startSignOut();
+
     try {
       await disablePush().catch(() => {});
       const { code } = await api<{ code: string }>('POST', '/api/tablets/code');
@@ -190,6 +199,7 @@ function UseAsTabletSheet({ close }: { close: () => void }) {
       throw error;
     }
   };
+
   return (
     <Sheet title="Use as tablet" close={close} onDo={turnIntoTablet} action="Use as tablet">
       <p className="text-sm">
@@ -210,22 +220,21 @@ const GROUP_TITLES: Record<SettingsSectionName, string> = {
 };
 
 interface SettingsSectionProps {
-  /** The part to scroll to. */
   group?: SettingsSectionName;
-  /** Open straight away. */
   sheet?: SettingsSheetName;
 }
 
 export function SettingsSection({ group, sheet }: SettingsSectionProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const [openSheet, setOpenSheet] = useState<SettingsSheetName | null>(sheet ?? null);
   const connections = useFetched<Connections>('/api/secrets', state.rev);
   const server = useFetched<ServerInfo>('/api/system', state.rev);
   const asked = useRef<HTMLElement>(null);
-  // what is fetched can still make room above it
+
   useEffect(() => {
     asked.current?.scrollIntoView({ block: 'start' });
   }, [!!connections, !!server]);
+
   return (
     <div className="grid gap-8 lg:gap-10">
       {SETTINGS_SECTIONS.map(name => (

@@ -1,13 +1,13 @@
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { cn } from '../../../lib/cn.ts';
 import {
-  kindOf,
+  getShotKind,
   listSlots,
   type QueuedGarment,
   type QueuedPhoto,
   SHOTS,
   type ShotSlot,
-} from '../photo-queue/index.ts';
+} from '../photo-queue/queue-types.ts';
 import { ShotOutline } from './ShotOutline.tsx';
 import { describePhoto, nameShot, needsDecision } from './shot-words.ts';
 
@@ -17,7 +17,6 @@ interface ShotPickerProps {
   onSelect: (slot: ShotSlot) => void;
 }
 
-/** The four kinds, and every further photo of one, small, under the one that is being taken. */
 export const ShotPicker = ({ garment, selected, onSelect }: ShotPickerProps) => (
   <div
     className="-m-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
@@ -42,7 +41,6 @@ export const ShotPicker = ({ garment, selected, onSelect }: ShotPickerProps) => 
 interface ShotButtonProps {
   slot: ShotSlot;
   photo?: QueuedPhoto;
-  /** The garment has no label. */
   isMissing: boolean;
   isSelected: boolean;
   onClick: () => void;
@@ -55,11 +53,13 @@ function describeState(photo: QueuedPhoto | undefined, isMissing: boolean) {
   if (needsDecision(photo)) {
     return `, ${describePhoto(photo)}`;
   }
+
   return photo.state === 'checking' ? ', checking' : ', done';
 }
 
 function ShotButton({ slot, photo, isMissing, isSelected, onClick }: ShotButtonProps) {
   const name = nameShot(slot);
+
   return (
     <button
       type="button"
@@ -72,7 +72,10 @@ function ShotButton({ slot, photo, isMissing, isSelected, onClick }: ShotButtonP
         {photo?.url ? (
           <img src={photo.url} alt="" className="size-full object-cover" />
         ) : (
-          <ShotOutline kind={kindOf(slot)} className={cn('size-12', isMissing && 'opacity-30')} />
+          <ShotOutline
+            kind={getShotKind(slot)}
+            className={cn('size-12', isMissing && 'opacity-30')}
+          />
         )}
         {photo && photo.state !== 'checking' && <PhotoMark isBad={needsDecision(photo)} />}
       </span>

@@ -1,9 +1,8 @@
-// Labels and photos read with Claude, against the stand-in: what is doubted, nothing readable, and Claude being away.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LabelAnswer } from '../../../server/modules/capture/care-label/care-label.schema.ts';
-import { stopCutout } from '../../../server/modules/capture/cutout.ts';
-import type { Fibre, Item, ItemPhotos } from '../../../shared/types.ts';
+import type { Fibre, Item, ItemPhotos } from '../../../domain/types.ts';
+import type { LabelAnswer } from '../../../server/features/capture/care-label.schema.ts';
+import { stopCutout } from '../../../server/features/capture/cutout.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -14,13 +13,16 @@ let claude: FakeAI;
 
 beforeEach(async () => {
   claude = await startFakeAI({ label: aLabelAnswer() });
+
   withEnv({
     MODELS_DIR: '/no-models-here',
     ANTHROPIC_BASE_URL: claude.url,
     ANTHROPIC_API_KEY: 'fake',
   });
+
   dresser = await startDresser({ modules: ['capture'], jobs: true });
 });
+
 afterEach(async () => {
   stopCutout();
   await dresser.close();
@@ -36,18 +38,18 @@ const LABEL = [
   'SIZE M',
 ];
 
-function pictureOf(lines: string[]) {
+function getPicture(lines: string[]) {
   const text = lines.map(
     (line, i) =>
       `<text x="70" y="${110 + i * 80}" font-family="Helvetica,Arial,sans-serif" font-size="46" fill="#222">${line}</text>`,
   );
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${lines.length * 80 + 120}"><rect width="100%" height="100%" fill="#f4f1e8"/>${text.join('')}</svg>`;
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Stores a picture of these words and gives its id. */
 async function savePicture(kind: string, lines = LABEL) {
-  const { id } = await dresser.server.media.save(await pictureOf(lines), kind);
+  const { id } = await dresser.server.media.save(await getPicture(lines), kind);
   return id;
 }
 
@@ -59,21 +61,21 @@ async function addItem(details: Partial<Item>): Promise<Item> {
 const scanLabel = async ({ id }: Item, lines = LABEL) =>
   dresser.post(`/api/items/${id}/label`, { media: await savePicture('label', lines) });
 
-/** Makes a draft and waits until it is read. */
 async function readDraft(photos: ItemPhotos) {
   const started = await dresser.post('/api/drafts', { photos });
   await dresser.jobsDone();
-  return dresser.server.store.need('draft', started.body.data.id);
+  return dresser.server.store.getOrFail('draft', started.body.data.id);
 }
 
 const claudeReads = (details: Partial<LabelAnswer>) =>
   Object.assign(claude.answers, { label: aLabelAnswer(details) });
-const shellOf = (...fibres: Fibre[]): LabelAnswer['parts'] => [{ part: 'shell', fibres }];
+
+const getShell = (...fibres: Fibre[]): LabelAnswer['parts'] => [{ part: 'shell', fibres }];
+
 const cottonAndElastane = (cotton: number, elastane: number) =>
-  shellOf({ fibre: 'cotton', pct: cotton }, { fibre: 'elastane', pct: elastane });
+  getShell({ fibre: 'cotton', pct: cotton }, { fibre: 'elastane', pct: elastane });
 
 describe('a label scanned for a garment', () => {
-  // fibres stay a guess until the person has checked them, and a guess does not replace a sure reading
   const claudeReadsAll = () =>
     claudeReads({
       parts: cottonAndElastane(98, 2),
@@ -128,7 +130,7 @@ describe('a label on which nothing can be read', () => {
 
     expect(scanned.status).toBe(422);
     expect(scanned.body.code).toBe('unreadable');
-    expect(dresser.server.store.need('item', item.id).size).toBe('M');
+    expect(dresser.server.store.getOrFail('item', item.id).size).toBe('M');
   });
 
   it('gives a draft the same note', async () => {
@@ -158,6 +160,7 @@ describe('a draft read with Claude', () => {
       state: 'ready',
       item: { type: 'shirt', name: 'Oxford shirt', src: { type: 'photo', name: 'guess' } },
     });
+
     expect(draft.unsure).toContain('name');
     expect(draft.unsure).not.toContain('type');
     expect(draft.item.comp).toBeUndefined();

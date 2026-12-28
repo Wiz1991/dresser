@@ -1,11 +1,10 @@
-// Notices in the app, and which of them reach a phone.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addNotice,
   type NewNotice,
-  notify,
-  unnotify,
-} from '../../../server/modules/notifications/notifications.ts';
-import { updateReminders } from '../../../server/modules/planning/reminders.ts';
+  removeNotice,
+} from '../../../server/features/notifications/notifications.ts';
+import { updateReminders } from '../../../server/features/planning/reminders.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -24,15 +23,18 @@ beforeEach(async () => {
   withEnv({ DRESSER_URL: 'https://dresser.example.com/' });
   dresser = await startDresser({ modules: ['planner'] });
 });
+
 afterEach(() => dresser.close());
 
 const subscribe = (phone: object) => dresser.post('/api/push/subscribe', phone);
+
 const push = (key: string, details: Partial<NewNotice> = {}) =>
-  notify(
+  addNotice(
     dresser.server,
     { key, kind: 'wash', title: 'About ' + key, link: '#laundry', ...details },
     { push: true },
   );
+
 const pushedKeys = () => pushService.sent.map(({ body }) => body.tag);
 
 describe('switching notifications on', () => {
@@ -73,6 +75,7 @@ describe('a notice', () => {
     const aboutShirt = notices.filter(notice => notice.key === 'shirt');
     expect(aboutShirt.map(notice => notice.body)).toEqual(['two']);
     expect(pushService.sent).toHaveLength(1);
+
     expect(pushService.sent[0].body).toMatchObject({
       title: 'About shirt',
       body: 'one',
@@ -97,11 +100,12 @@ describe('a notice', () => {
     for (const key of ['first', 'second', 'third']) {
       await push(key);
     }
+
     pushService.sent = [];
     setClock(december(22, 23));
     await push('night');
     await push('stale');
-    unnotify(dresser.server, 'stale');
+    removeNotice(dresser.server, 'stale');
 
     setClock(december(23, 7));
     await updateReminders(dresser.server);
@@ -128,7 +132,7 @@ describe('the test notification', () => {
     const answer = await sendTest();
 
     expect(answer.body.data.sent).toBe(1);
-    const phones = dresser.server.store.kv<{ endpoint: string }[]>('push:subs')!;
+    const phones = dresser.server.store.getValue<{ endpoint: string }[]>('push:subs')!;
     expect(phones.map(phone => phone.endpoint)).toEqual(['https://push.example.com/2']);
   });
 
@@ -145,13 +149,16 @@ describe('the test notification', () => {
 
   it('reaches phones and ntfy, with the password of the topic in a header and an absolute link', async () => {
     const posts: object[] = [];
+
     const ntfy = await startHttpServer(async (request, response) => {
       const body = Buffer.concat(await request.toArray()).toString();
       const { authorization } = request.headers;
       posts.push({ url: request.url, authorization, ...JSON.parse(body) });
       response.end('{}');
     });
+
     await subscribe(aPhone());
+
     await dresser.patch('/api/settings', {
       ntfy: ntfy.url.replace('//', '//me:pw@') + '/my-topic',
     });
@@ -160,6 +167,7 @@ describe('the test notification', () => {
     await ntfy.close();
 
     expect(answer.body.data.sent).toBe(2);
+
     expect(posts[0]).toMatchObject({
       url: '/',
       topic: 'my-topic',

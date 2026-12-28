@@ -3,9 +3,7 @@ import type { ReactNode } from 'react';
 interface SettingRowProps {
   icon?: ReactNode;
   title: ReactNode;
-  /** One muted line under the title. */
   note?: ReactNode;
-  /** The control at the other end. */
   children?: ReactNode;
 }
 

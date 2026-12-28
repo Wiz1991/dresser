@@ -1,9 +1,9 @@
-// Names and colours from shops, in the language of the person.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 let dresser: Shopping;
+
 const answer = (...garments: { name?: string; colour?: string }[]) => {
   dresser.ai.answers.words = {
     garments: garments.map(({ name = null, colour = null }, index) => ({
@@ -13,12 +13,15 @@ const answer = (...garments: { name?: string; colour?: string }[]) => {
     })),
   };
 };
+
 const asked = () => dresser.ai.calls.filter(call => call.what === 'words');
+
 const keep = (details: Parameters<typeof anItem>[0]) => {
   const item = anItem(details);
-  dresser.server.store.change(() => dresser.server.store.put('item', item));
+  dresser.server.store.change(() => dresser.server.store.save('item', item));
   return item.id;
 };
+
 const wordAll = async () => {
   dresser.server.jobs.add('item.words', {}, { key: 'item.words' });
   await dresser.jobsDone();
@@ -44,11 +47,13 @@ describe('a shop link', () => {
 
     const [{ state, item }] = await dresser.drafts();
     expect(state).toBe('ready');
+
     expect(item).toMatchObject({
       name: 'Linen shirt',
       colour: 'Navy',
       words: { name: { from: 'Regular Fit Oxford shirt', to: 'Linen shirt', lang: 'en' } },
     });
+
     expect(asked()).toHaveLength(1);
   });
 
@@ -93,6 +98,7 @@ describe('clothes that are there already', () => {
       name: 'Leinenhemd',
       words: { name: { from: 'Koszula lniana', lang: 'de' } },
     });
+
     expect(asked().at(-1)!.text).toContain('Koszula lniana');
   });
 

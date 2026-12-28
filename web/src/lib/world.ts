@@ -1,6 +1,3 @@
-// Countries with their money, so choosing a place settles both.
-
-/** Country and currency, two and three letters. */
 const COUNTRY_CURRENCIES = `
   AE:AED AL:ALL AM:AMD AR:ARS AT:EUR AU:AUD AZ:AZN BA:BAM BE:EUR BG:EUR BH:BHD
   BO:BOB BR:BRL CA:CAD CH:CHF CL:CLP CN:CNY CO:COP CR:CRC CY:EUR CZ:CZK DE:EUR
@@ -13,16 +10,17 @@ const COUNTRY_CURRENCIES = `
   SM:EUR SN:XOF TH:THB TN:TND TR:TRY TT:TTD TW:TWD TZ:TZS UA:UAH UG:UGX US:USD
   UY:UYU UZ:UZS VN:VND ZA:ZAR ZM:ZMW
 `;
+
 const PAIRS = COUNTRY_CURRENCIES.trim()
   .split(/\s+/)
   .map(pair => pair.split(':') as [country: string, currency: string]);
+
 const CURRENCY_OF = new Map(PAIRS);
 const REGION_NAMES = new Intl.DisplayNames('en-GB', { type: 'region' });
 const CURRENCY_NAMES = new Intl.DisplayNames('en-GB', { type: 'currency' });
 
-export const currencyOf = (country: string) => CURRENCY_OF.get(country);
+export const getCurrency = (country: string) => CURRENCY_OF.get(country);
 
-/** The code itself when nobody knows it, which `of` throws at. */
 function nameOf(names: Intl.DisplayNames, code: string) {
   try {
     return names.of(code) ?? code;
@@ -31,26 +29,27 @@ function nameOf(names: Intl.DisplayNames, code: string) {
   }
 }
 
-const countryName = (code: string) => nameOf(REGION_NAMES, code);
-const currencyName = (code: string) => nameOf(CURRENCY_NAMES, code);
+const getCountryName = (code: string) => nameOf(REGION_NAMES, code);
+const getCurrencyName = (code: string) => nameOf(CURRENCY_NAMES, code);
 
-/** Each code once, by name. `own` is what the person has, which the list may lack. */
 function listByName(codes: string[], findName: (code: string) => string, own?: string) {
   const all = new Set(own ? [...codes, own] : codes);
+
   return [...all]
     .map((code): [code: string, name: string] => [code, findName(code)])
     .sort(([, one], [, other]) => one.localeCompare(other));
 }
 
-export const countries = (own?: string) =>
+export const getCountries = (own?: string) =>
   listByName(
     PAIRS.map(([country]) => country),
-    countryName,
+    getCountryName,
     own,
   );
-export const currencies = (own?: string) =>
+
+export const getCurrencies = (own?: string) =>
   listByName(
     PAIRS.map(([, currency]) => currency),
-    currencyName,
+    getCurrencyName,
     own,
   );

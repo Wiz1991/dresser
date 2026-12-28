@@ -1,11 +1,10 @@
-// "The green shirt": which piece is meant, and when nobody can be sure.
 import { describe, expect, it } from 'vitest';
-import { find } from '../../../shared/find.ts';
-import type { Item } from '../../../shared/types.ts';
+import { findItems } from '../../../domain/clothes/find-items.ts';
+import type { Item } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
-/** Without a fabric, so that only what a test names can be found. */
 const aPiece = (details: Partial<Item>) => anItem({ size: '', comp: [], ...details });
+
 const WARDROBE = [
   aPiece({
     id: 'greenshirt',
@@ -76,7 +75,8 @@ const WARDROBE = [
   }),
   aPiece({ id: 'boots', type: 'boot', colour: 'Brown', hex: '#5a3a22', name: 'Chelsea boots' }),
 ];
-const idsOf = (found: ReturnType<typeof find>) => found.hits.map(hit => hit.item.id);
+
+const getIds = (found: ReturnType<typeof findItems>) => found.hits.map(hit => hit.item.id);
 
 describe('one piece clearly fits', () => {
   it.each([
@@ -92,51 +92,51 @@ describe('one piece clearly fits', () => {
     ['linen shirt', 'greenshirt'],
     ['stone chinos', 'chinos'],
   ])('%s', (words, id) => {
-    const found = find(words, WARDROBE);
+    const found = findItems(words, WARDROBE);
 
-    expect(idsOf(found)[0]).toBe(id);
+    expect(getIds(found)[0]).toBe(id);
     expect(found.sure).toBe(true);
   });
 
   it('when they are at home, and one of two is for at home', () => {
-    const found = find('the white t-shirt', WARDROBE, { home: [] });
+    const found = findItems('the white t-shirt', WARDROBE, { home: [] });
 
-    expect(idsOf(found)[0]).toBe('whitetee1');
+    expect(getIds(found)[0]).toBe('whitetee1');
     expect(found.sure).toBe(true);
   });
 
   it('when there are two of the same', () => {
     const [shirt] = WARDROBE;
 
-    const found = find('green shirt', [shirt, { ...shirt, id: 'twin' }]);
+    const found = findItems('green shirt', [shirt, { ...shirt, id: 'twin' }]);
 
     expect(found.sure).toBe(true);
   });
 
   it('when they say only the kind, and there is one of it', () => {
-    expect(find('the boots', WARDROBE).sure).toBe(true);
+    expect(findItems('the boots', WARDROBE).sure).toBe(true);
   });
 });
 
 describe('nobody can be sure', () => {
   it('when several fit', () => {
-    const found = find('the white t-shirt', WARDROBE);
+    const found = findItems('the white t-shirt', WARDROBE);
 
     expect(found.sure).toBe(false);
-    expect(idsOf(found).sort()).toEqual(['whitetee1', 'whitetee2']);
+    expect(getIds(found).sort()).toEqual(['whitetee1', 'whitetee2']);
   });
 
   it('when the nearest is something else than what was said', () => {
     const withoutIt = WARDROBE.filter(item => item.id !== 'greenshirt');
 
-    const found = find('the green shirt', withoutIt);
+    const found = findItems('the green shirt', withoutIt);
 
     expect(found.sure).toBe(false);
-    expect(idsOf(found)[0]).toBe('greentee');
+    expect(getIds(found)[0]).toBe('greentee');
   });
 
   it('when nothing explains one of the words', () => {
-    const found = find('the pirate t-shirt', WARDROBE);
+    const found = findItems('the pirate t-shirt', WARDROBE);
 
     expect(found.sure).toBe(false);
     expect(found.missed).toEqual(['pirate']);
@@ -144,20 +144,20 @@ describe('nobody can be sure', () => {
   });
 
   it('when they say only the kind, and there are several of it', () => {
-    expect(find('the t-shirt', WARDROBE).sure).toBe(false);
+    expect(findItems('the t-shirt', WARDROBE).sure).toBe(false);
   });
 
   it('when there is nothing of the sort', () => {
-    expect(find('the purple ski helmet', WARDROBE).sure).toBe(false);
+    expect(findItems('the purple ski helmet', WARDROBE).sure).toBe(false);
   });
 
   it.each(['a scarf', 'that one'])('and finds nothing for "%s"', words => {
-    expect(find(words, WARDROBE).hits).toEqual([]);
+    expect(findItems(words, WARDROBE).hits).toEqual([]);
   });
 });
 
 describe('a word that every object in JavaScript knows', () => {
   it('is an ordinary word', () => {
-    expect(() => find('the constructor shirt', WARDROBE)).not.toThrow();
+    expect(() => findItems('the constructor shirt', WARDROBE)).not.toThrow();
   });
 });

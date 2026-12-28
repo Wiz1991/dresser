@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import type { Integration } from '../../../../../shared/types.ts';
+import type { Integration } from '../../../../../domain/types.ts';
 import { ConnectGoogle } from '../../../components/ConnectGoogle.tsx';
 import { CalendarMark, GmailMark } from '../../../components/GoogleMarks.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { date, time } from '../../../lib/words.ts';
+import { formatFullDate, formatTimeOfDay } from '../../../lib/words.ts';
 import { describeFault } from './describe-fault.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
@@ -19,15 +19,15 @@ import { useFetched } from './use-fetched.ts';
 import { useSaveSettings } from './use-save-settings.ts';
 
 interface ConnectionSettingsProps {
-  /** Null until they are read. */
   connections: Connections | null;
   onOpen: (sheet: SettingsSheetName) => void;
 }
 
 export function ConnectionSettings({ connections, onOpen }: ConnectionSettingsProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const mail = findIntegration(state.integrations, 'mail');
   const google = connections?.google;
+
   return (
     <SettingRows>
       <GmailRow google={google} mail={mail} onOpen={onOpen} />
@@ -55,7 +55,6 @@ interface GoogleControlProps {
   part: 'mail' | 'calendar';
   google?: Google;
   integration?: Integration;
-  /** Stands there while it is connected and works. */
   children: ReactNode;
 }
 
@@ -63,10 +62,10 @@ function GoogleControl({ part, google, integration, children }: GoogleControlPro
   if (!google?.[part]) {
     return <ConnectGoogle part={part} isReady={!!google?.ready} />;
   }
+
   return integration?.state === 'error' ? <ConnectGoogle part={part} isAgain /> : children;
 }
 
-/** What stands under a service that is not connected. */
 const describeOffer = (google: Google | undefined, offer: string) =>
   google && !google.ready ? 'Not set up on this server' : offer;
 
@@ -80,6 +79,7 @@ function GmailRow({ google, mail, onOpen }: GmailRowProps) {
   const note = google?.mail
     ? (describeFault(mail) ?? google.user ?? 'Connected')
     : describeOffer(google, 'Finds clothes you bought online');
+
   return (
     <SettingRow icon={<GmailMark />} title="Gmail" note={note}>
       <GoogleControl part="mail" google={google} integration={mail}>
@@ -91,9 +91,9 @@ function GmailRow({ google, mail, onOpen }: GmailRowProps) {
   );
 }
 
-/** A mailbox that is read with a password instead of through Google. */
 function MailboxRow({ user, mail }: { user?: string; mail?: Integration }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
+
   return (
     <SettingRow
       icon={<Icon name="mail" />}
@@ -102,7 +102,7 @@ function MailboxRow({ user, mail }: { user?: string; mail?: Integration }) {
     >
       <SettingButton
         label="Remove mailbox"
-        onClick={() => act('DELETE', '/api/mail', undefined, 'Mailbox removed')}
+        onClick={() => submitChange('DELETE', '/api/mail', undefined, 'Mailbox removed')}
       >
         Remove
       </SettingButton>
@@ -111,16 +111,19 @@ function MailboxRow({ user, mail }: { user?: string; mail?: Integration }) {
 }
 
 function GoogleCalendarRow({ google, calendar }: { google?: Google; calendar?: Integration }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const note = google?.calendar
     ? (describeFault(calendar) ?? 'Connected')
     : describeOffer(google, 'Outfits for your plans');
+
   return (
     <SettingRow icon={<CalendarMark />} title="Google Calendar" note={note}>
       <GoogleControl part="calendar" google={google} integration={calendar}>
         <SettingButton
           label="Disconnect Google Calendar"
-          onClick={() => act('DELETE', '/api/google/calendar', undefined, 'Calendar disconnected')}
+          onClick={() =>
+            submitChange('DELETE', '/api/google/calendar', undefined, 'Calendar disconnected')
+          }
         >
           Disconnect
         </SettingButton>
@@ -133,6 +136,7 @@ function CalendarLinkRows({ calendars }: { calendars: string[] }) {
   const save = useSaveSettings();
   const remove = (index: number) =>
     save({ calendars: calendars.filter((_, other) => other !== index) }, 'Calendar removed');
+
   return calendars.map((address, index) => (
     <SettingRow
       key={address}
@@ -155,6 +159,7 @@ interface WeatherRowProps {
 
 function WeatherRow({ town, weather, onOpen }: WeatherRowProps) {
   const hasTown = town !== undefined;
+
   return (
     <SettingRow
       icon={<Icon name="sun" />}
@@ -172,15 +177,18 @@ function WeatherRow({ town, weather, onOpen }: WeatherRowProps) {
   );
 }
 
-/** Android has Komoda in its share menu by itself. An iPhone needs a Shortcut for that. */
 function ShareRow({ onOpen }: { onOpen: (sheet: SettingsSheetName) => void }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const sharing = useFetched<Sharing>('/api/share-key', state.rev);
   if (!sharing?.hasShortcut && !sharing?.key) {
     return null;
   }
+
   const { key } = sharing;
-  const use = key?.used ? `Last used ${date(key.used)} ${time(key.used)}` : 'Not used yet';
+  const use = key?.used
+    ? `Last used ${formatFullDate(key.used)} ${formatTimeOfDay(key.used)}`
+    : 'Not used yet';
+
   return (
     <SettingRow
       icon={<Icon name="share" />}

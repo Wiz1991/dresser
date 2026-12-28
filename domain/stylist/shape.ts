@@ -1,0 +1,88 @@
+import type { Body, Build, Settings } from '../types.ts';
+
+export interface Shape {
+  tall?: 'short' | 'average' | 'tall';
+  build?: Build;
+  legs?: 'short' | 'average' | 'long';
+  line?: 'v' | 'straight' | 'hourglass' | 'hips';
+}
+
+const AVERAGE_HEIGHT: Record<Settings['dept'], [number, number]> = {
+  women: [160, 173],
+  men: [171, 186],
+  any: [165, 181],
+};
+
+function getTallness(height: number, department: Settings['dept']): Shape['tall'] {
+  const [lowest, highest] = AVERAGE_HEIGHT[department] ?? AVERAGE_HEIGHT.any;
+  if (height < lowest) {
+    return 'short';
+  }
+
+  return height > highest ? 'tall' : 'average';
+}
+
+function getLegLength(height: number, inseam: number): Shape['legs'] {
+  const share = inseam / height;
+  if (share < 0.435) {
+    return 'short';
+  }
+
+  return share > 0.487 ? 'long' : 'average';
+}
+
+function getBuild(height: number, waist: number, chest?: number): Build {
+  const share = waist / height;
+  if (share > 0.57) {
+    return 'full';
+  }
+  if (share > 0.505) {
+    return 'broad';
+  }
+  if (chest && chest - waist >= 20 && chest / height > 0.545) {
+    return 'athletic';
+  }
+
+  return share < 0.435 ? 'slim' : 'average';
+}
+
+function getLine(chest: number, waist: number, hip: number): Shape['line'] {
+  const widerAbove = chest - hip;
+  if (Math.min(chest, hip) - waist >= 20 && Math.abs(widerAbove) < 8) {
+    return 'hourglass';
+  }
+  if (widerAbove >= 4 && chest - waist >= 16) {
+    return 'v';
+  }
+
+  return widerAbove <= -8 ? 'hips' : 'straight';
+}
+
+export function getBodyShape({
+  body,
+  look,
+  dept: department,
+}: Pick<Settings, 'body' | 'look' | 'dept'>): Shape {
+  const { height, inseam, waist, chest, hip }: Body = body ?? {};
+  const shape: Shape = {};
+
+  if (height) {
+    shape.tall = getTallness(height, department);
+  }
+  if (height && inseam) {
+    shape.legs = getLegLength(height, inseam);
+  }
+  if (height && waist) {
+    shape.build = getBuild(height, waist, chest);
+  }
+  if (chest && waist && hip) {
+    shape.line = getLine(chest, waist, hip);
+  }
+
+  const isOnlyFromPhoto = look?.src?.build === 'photo';
+  if (look?.build && !(shape.build && isOnlyFromPhoto)) {
+    shape.build = look.build;
+  }
+
+  return shape;
+}

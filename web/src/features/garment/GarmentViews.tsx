@@ -1,5 +1,8 @@
+import Lightbox from 'yet-another-react-lightbox';
+import Zoom from 'yet-another-react-lightbox/plugins/zoom';
+import 'yet-another-react-lightbox/styles.css';
 import { useState } from 'react';
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { DeletePhotoButton } from '../../components/DeletePhotoButton.tsx';
 import { FileButton } from '../../components/FileButton.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -7,11 +10,69 @@ import { Sheet } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';
 import { drawGarment, getMediaUrl } from '../../lib/garment.ts';
-import { pictureOf } from '../../lib/motion/shared-picture.ts';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import type { GarmentView } from './garment-views.ts';
-import { PictureZoom } from './PictureZoom.tsx';
 import type { GarmentPictures } from './use-garment-views.ts';
-import { labelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
+import { getLabelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
+
+interface PictureZoomProps {
+  views: GarmentView[];
+  isOpen: boolean;
+  index: number;
+  garmentName: string;
+  onStep: (index: number) => void;
+  onClose: () => void;
+}
+
+const HIDDEN = () => null;
+const SHADE = { backgroundColor: 'rgb(0 0 0 / 0.6)', borderRadius: 999, filter: 'none', margin: 8 };
+
+function PictureZoom({ views, isOpen, index, garmentName, onStep, onClose }: PictureZoomProps) {
+  const hasMore = views.length > 1;
+  const view = views[index];
+
+  return (
+    <Lightbox
+      open={isOpen}
+      close={onClose}
+      index={index}
+      slides={views.map(({ id, name }) => ({
+        src: getMediaUrl(id, 1920),
+        alt: `${garmentName}, ${name.toLowerCase()}`,
+      }))}
+      on={{
+        view: shown => onStep(shown.index),
+        exiting: () => onStep(index),
+      }}
+      plugins={[Zoom]}
+      zoom={{ scrollToZoom: true, maxZoomPixelRatio: 3 }}
+      carousel={{ finite: !hasMore, padding: 0, imageProps: { className: 'bg-tile' } }}
+      controller={{ closeOnPullDown: true }}
+      styles={{ button: SHADE }}
+      labels={{ Previous: 'Previous picture', Next: 'Next picture', Lightbox: garmentName }}
+      render={{
+        iconClose: () => <Icon name="close" />,
+        iconPrev: () => <Icon name="back" />,
+        iconNext: () => <Icon name="next" />,
+        buttonZoom: HIDDEN,
+        ...(!hasMore && { buttonPrev: HIDDEN, buttonNext: HIDDEN }),
+        controls: () =>
+          view && (
+            <p
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 bottom-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-center text-sm text-white"
+            >
+              <span className="rounded-full bg-black/60 px-3 py-1.5">
+                {view.name}
+                {view.kind === 'flat' && ', AI image'}
+                {hasMore && ` ${index + 1} of ${views.length}`}
+              </span>
+            </p>
+          ),
+      }}
+    />
+  );
+}
 
 const PHOTOS: { kind: PhotoKind; name: string; tip: string }[] = [
   { kind: 'front', name: 'Front', tip: 'Whole garment, flat or on a hanger' },
@@ -23,26 +84,25 @@ const PHOTOS: { kind: PhotoKind; name: string; tip: string }[] = [
 interface AddPhotosSheetProps {
   item: Item;
   onPick: (kind: PhotoKind, files: File[]) => void;
-  /** Another one beside the one that is there. */
   onPickMore: (kind: PhotoKind, files: File[]) => void;
   onDeleteLabel: (media: string) => void;
   close: () => void;
 }
 
-/** The photos worth having of a garment, each with a place to add or replace it. */
 function AddPhotosSheet({ item, onPick, onPickMore, onDeleteLabel, close }: AddPhotosSheetProps) {
   const closeAnd = (add: AddPhotosSheetProps['onPick'], kind: PhotoKind) => (files: File[]) => {
     close();
     add(kind, files);
   };
+
   return (
     <Sheet title="Photos" close={close}>
       <ul className="divide-y">
         {PHOTOS.map(({ kind, name, tip }) => {
           const photo = item.photos[kind];
-          // the parts of a label are read together, so a new photo never takes the place of one
           const isLabel = kind === 'label';
           const verb = photo && !isLabel ? 'Replace' : 'Add';
+
           return (
             <li
               key={kind}
@@ -84,7 +144,7 @@ function AddPhotosSheet({ item, onPick, onPickMore, onDeleteLabel, close }: AddP
               </span>
               {isLabel && photo && (
                 <div className="col-span-full flex flex-wrap gap-2">
-                  {labelPhotos(item).map((id, index) => (
+                  {getLabelPhotos(item).map((id, index) => (
                     <span key={id} className="relative h-17 w-14 overflow-hidden bg-tile">
                       <img className="size-full object-cover" src={getMediaUrl(id, 160)} alt="" />
                       <DeletePhotoButton
@@ -111,21 +171,22 @@ export interface GarmentViewsProps {
   pictures: GarmentPictures;
 }
 
-/** The large picture, swiped through. Until there is one, the drawing. */
 export function GarmentViews({ item, pictures }: GarmentViewsProps) {
   const { views, index, goTo, setPicked, isAdding, setIsAdding } = pictures;
   const { step, upload, addMore, deleteLabel } = usePhotoUpload(item);
   const [isZoomed, setIsZoomed] = useState(false);
+
   const openZoom = (target: number) => {
     setPicked(target);
     setIsZoomed(true);
   };
+
   return (
     <>
       {views.length > 0 ? (
         <PictureTrack item={item} pictures={pictures} onOpen={openZoom} />
       ) : (
-        <div {...pictureOf(item.id)} className={FRAME}>
+        <div {...getPictureName(item.id)} className={FRAME}>
           <img
             src={drawGarment(item)}
             className="size-full object-contain p-[9%] max-md:p-4"
@@ -164,7 +225,7 @@ interface PictureTrackProps {
 }
 
 const PictureTrack = ({ item, pictures, onOpen }: PictureTrackProps) => (
-  <div {...pictureOf(item.id)} className={FRAME}>
+  <div {...getPictureName(item.id)} className={FRAME}>
     <div
       className="flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
       ref={pictures.track}

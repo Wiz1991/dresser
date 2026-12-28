@@ -1,25 +1,27 @@
 import { type ReactNode, useMemo } from 'react';
-import { slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
-import { canCheckFit, findReference, judgeFit, type RefSlot } from '../../lib/fitcheck/index.ts';
+import { judgeFit } from '../../lib/fitcheck/judge.ts';
+import { canCheckFit, findReference, type RefSlot } from '../../lib/fitcheck/reference.ts';
 import { useApp } from '../../lib/store.tsx';
 import { FitDetails } from './FitDetails.tsx';
 import { useSaveBestFit } from './use-save-best-fit.ts';
 import { Verdict } from './Verdict.tsx';
 
-/** The fit of an owned piece, on its page. The children are more buttons. */
 export function OwnFit({ item, children }: { item: Item; children?: ReactNode }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const saveBestFit = useSaveBestFit();
   const { body } = state.settings;
-  const kind = slot(item) as RefSlot;
+  const kind = getSlot(item) as RefSlot;
   const isBestFit = body.refs?.[kind] === item.id;
+
   const judged = useMemo(
     () => judgeFit(item, body, findReference(state, item)),
     [item, body, state.items],
   );
+
   return (
     <>
       {judged.k !== 'unknown' && (

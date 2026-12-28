@@ -1,4 +1,3 @@
-// One repeat of every cloth.
 import { addOpacity, shadeColour } from './colour.ts';
 import type { Kit } from './layer.ts';
 import { format, HEIGHT, movePath, repeat, WIDTH } from './paths.ts';
@@ -9,7 +8,6 @@ export interface Tile {
   width: number;
   height: number;
   markup: string;
-  /** the x inside the repeat that should sit on the middle of a panel */
   middle?: number;
 }
 
@@ -32,17 +30,17 @@ interface Flecks {
   isDown: boolean;
   from?: number;
 }
-/** Irregular flecks for very few bytes: one line running up and down (or to and fro) the repeat, dashed unevenly. */
+
 function drawFlecks({ size, gap, colour, width, opacity, dashes, isDown, from = 0 }: Flecks) {
   const [along, aside] = isDown ? ['v', 'h'] : ['h', 'v'];
   const count = Math.floor((size - from) / gap);
   const path =
     `M${isDown ? `${from} 0` : `0 ${from}`}` +
     repeat(count, index => `${along}${index % 2 ? -size : size}${aside}${gap}`);
+
   return drawLine(path, colour, width, opacity, `stroke-dasharray='${dashes}'`);
 }
 
-/** Cloth whose stripes run down, not across. */
 const UPRIGHT_STRIPES = new Set([
   'shirt',
   'blazer',
@@ -53,7 +51,7 @@ const UPRIGHT_STRIPES = new Set([
   'jeans',
   'jumpsuit',
 ]);
-/** How far down the second colour of a two-coloured garment reaches. */
+
 const BLOCK_HEIGHTS: Record<string, number> = {
   jeans: 270,
   chinos: 270,
@@ -144,6 +142,7 @@ export const WEAVES: Record<string, (kit: Kit) => Tile> = {
   print: weavePrint,
   colourblock: ({ art, secondColour, ink }) => {
     const height = BLOCK_HEIGHTS[art.type] ?? 190;
+
     return {
       width: WIDTH,
       height: HEIGHT,
@@ -158,8 +157,10 @@ function weaveCable({ ink, shadow, highlight, tone }: Kit): Tile {
     drawLine(path, ink, 11, shadow * 0.8) +
     drawLine(path, tone(0.07), 8.6) +
     drawLine(movePath(path, -1.6, 0), '#fff', 2.4, highlight * 0.55);
+
   const drawRidge = (x: number) =>
     drawBar(x, 0, 4, 30, tone(0.07), 1) + drawBar(x + 4, 0, 1.6, 30, ink, shadow * 0.45);
+
   return {
     width: 42,
     height: 30,
@@ -175,13 +176,16 @@ function weaveCable({ ink, shadow, highlight, tone }: Kit): Tile {
 
 function weaveDenim({ highlight, shadow, ink }: Kit): Tile {
   const size = 56;
+
   const diagonals = repeat(27, index =>
     index < 14
       ? `M0 ${index * 4 + 4}L${index * 4 + 4} 0`
       : `M${index * 4 - 52} 56L56 ${index * 4 - 52}`,
   );
+
   const light = { colour: '#fff', width: 0.8, opacity: highlight * 0.55 };
   const dark = { colour: ink, width: 0.9, opacity: shadow * 0.42 };
+
   return {
     width: size,
     height: size,
@@ -195,12 +199,14 @@ function weaveDenim({ highlight, shadow, ink }: Kit): Tile {
 function weaveMelange({ highlight, shadow, ink }: Kit): Tile {
   const flecks = { size: 58, gap: 2.3, width: 0.9, isDown: true };
   const dark = { colour: ink, opacity: shadow * 0.5, dashes: '1.6 5.3 .9 8.1 2.2 4.7 1.3 11.9' };
+
   const light = {
     colour: '#fff',
     opacity: highlight * 0.6,
     dashes: '1.2 7.7 2.1 5.9 .8 10.3 1.7 4.1',
     from: 1.1,
   };
+
   return {
     width: 58,
     height: 58,
@@ -215,6 +221,7 @@ function weaveFleece({ highlight, shadow, ink }: Kit): Tile {
       index =>
         `M${(index % 2) * -3} ${format(top + index * 5.25)}q2 -4 4 0t4 0 4 0 4 0 4 0 4 0 4 0 4 0 4 0 4 0 4 0`,
     );
+
   return {
     width: 40,
     height: 42,
@@ -226,12 +233,14 @@ function weaveFleece({ highlight, shadow, ink }: Kit): Tile {
 
 function weaveLeather({ highlight, shadow, ink }: Kit): Tile {
   const random = makeRandom(8);
+
   const drawCracks = (count: number) =>
     repeat(count, () => {
       const start = `${Math.round(random() * 48)} ${Math.round(random() * 52)}`;
       const bend = `${format(random() * 4)} ${format(random() * 4 - 2)}`;
       return `M${start}q${bend} ${format(2 + random() * 4)} ${format(random() * 6 - 3)}`;
     });
+
   return {
     width: 56,
     height: 56,
@@ -247,6 +256,7 @@ function weaveLinen({ highlight, shadow, ink }: Kit): Tile {
   const light = { size, colour: '#fff', width: 0.9, opacity: highlight * 0.42 };
   const down = { gap: 2.9, isDown: true };
   const across = { gap: 3.1, isDown: false };
+
   return {
     width: size,
     height: size,
@@ -260,6 +270,7 @@ function weaveLinen({ highlight, shadow, ink }: Kit): Tile {
 
 function weaveCheck({ lightness, secondColour, ink }: Kit): Tile {
   const thin = lightness > 0.6 ? secondColour : '#fff';
+
   return {
     width: 46,
     height: 46,
@@ -278,14 +289,16 @@ function weavePrint({ lightness, secondColour }: Kit): Tile {
   const leaf = shadeColour(secondColour, lightness > 0.5 ? 0.35 : -0.3);
   const leaves =
     'M27 15Q34 5 42 9Q37 18 27 15ZM8 29Q0 36 5 43Q13 38 8 29ZM56 33Q49 24 52 17Q60 23 56 33ZM33 52Q25 59 19 55Q23 47 33 52Z';
+
   const petalsAt = (x: number, y: number, firstAngle: number) =>
     repeat(5, index => {
       const angle = firstAngle + index * Math.PI * 0.4;
       return `M${format(x + 5.6 * Math.cos(angle))} ${format(y + 5.6 * Math.sin(angle))}h.1`;
     });
-  /** a line of almost no length with round ends is a dot */
+
   const drawDots = (path: string, colour: string, size: number) =>
     drawLine(path, colour, size, 1, ROUND_ENDS);
+
   return {
     width: 60,
     height: 60,

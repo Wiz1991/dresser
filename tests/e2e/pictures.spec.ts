@@ -1,4 +1,3 @@
-// Pictures that a service makes: product pictures and try-ons.
 import { button, exactButton, mainView, widthOfPicture } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
 import { asFile, asForm, face, garment, person } from './support/pictures.ts';
@@ -11,7 +10,6 @@ const PRODUCT_PICTURE = WORDS.productPicture;
 const TRY_ON = WORDS.tryOn;
 const { whiteShirt } = CLOTHES;
 
-/** Puts a photo of a garment on the server and gives its id. */
 async function uploadPhoto(dresser: Dresser): Promise<string> {
   const photo = await asForm(garment(), { kind: 'front' });
   const { data } = await dresser.call('POST', '/api/media', photo);
@@ -27,6 +25,7 @@ test.describe('with a picture service', () => {
   }) => {
     test.setTimeout(150_000);
     const photoId = await uploadPhoto(dresser);
+
     await dresser.call('PATCH', `/api/items/${whiteShirt}`, {
       photos: { front: photoId },
       hex: '#2f5a86',
@@ -35,11 +34,13 @@ test.describe('with a picture service', () => {
     await test.step('it is made', async () => {
       await openItem(page, whiteShirt);
       await button(page, PRODUCT_PICTURE.make).click();
+
       const made = await dresser.until(
         ({ flatlays }) =>
           flatlays.find(({ itemId, state }) => itemId === whiteShirt && state !== 'working'),
         120_000,
       );
+
       expect(made.error, 'it worked').toBeFalsy();
     });
 
@@ -54,11 +55,12 @@ test.describe('with a picture service', () => {
 
   test('see an outfit on me, with the calculated fit beside it', async ({ page, dresser }) => {
     test.setTimeout(150_000);
-    // a drawing is not enough to try on
     const photoId = await uploadPhoto(dresser);
+
     for (const { id } of (await dresser.state()).items) {
       await dresser.call('PATCH', `/api/items/${id}`, { photos: { front: photoId } });
     }
+
     const go = exactButton(page, TRY_ON.go);
     const picture = page.getByAltText(TRY_ON.onYou);
 
@@ -77,7 +79,7 @@ test.describe('with a picture service', () => {
       expect(settings.adultConfirmed, 'nobody says it for them').toBeFalsy();
 
       await exactButton(question, WORDS.confirm).click();
-      // the photo was kept and went on by itself
+
       await dresser.until(
         ({ settings, bodyPhotos }) => settings.adultConfirmed && bodyPhotos.length,
       );
@@ -86,10 +88,12 @@ test.describe('with a picture service', () => {
     await test.step('the picture is made, with the fit beside it', async () => {
       await expect(go).toBeEnabled();
       await go.click();
+
       const tryOn = await dresser.until(
         ({ tryons }) => tryons.find(({ state }) => state !== 'working'),
         120_000,
       );
+
       expect(tryOn.error, 'it worked').toBeFalsy();
       await expect(picture).toBeVisible();
       expect(await widthOfPicture(picture)).toBeGreaterThan(200);
@@ -138,6 +142,7 @@ test('without a service for pictures the tools are not offered anywhere', async 
   const tryOn = exactButton(page, TRY_ON.go).or(
     page.getByRole('link', { name: TRY_ON.go, exact: true }),
   );
+
   for (const screen of ['you-photos', 'tryon', `item-${whiteShirt}`, 'today']) {
     await openScreen(page, screen);
     await expect(tryOn, screen).toHaveCount(0);

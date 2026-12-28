@@ -1,11 +1,10 @@
-import type { Item } from '../../../../shared/types.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { cn } from '../../lib/cn.ts';
 
 interface GarmentStripProps {
   items: Item[];
   isBig?: boolean;
-  /** One outfit, always in one row, small. */
   isRow?: boolean;
   max?: number;
   className?: string;
@@ -15,13 +14,14 @@ function getBoxSize({ isBig, isRow }: Pick<GarmentStripProps, 'isBig' | 'isRow'>
   if (isRow) {
     return 'aspect-[4/5] w-11 min-w-0';
   }
+
   return isBig ? 'h-20 w-16' : 'h-14 w-11';
 }
 
-/** Small pictures in a line. What does not fit under `max` is counted. */
 export function GarmentStrip({ items, isBig, isRow, max = 99, className }: GarmentStripProps) {
   const box = cn(getBoxSize({ isBig, isRow }), 'block bg-tile p-0.5 has-[.photo]:p-0');
   const moreCount = items.length - max;
+
   return (
     <span
       className={cn('flex', !isRow && 'flex-wrap', 'gap-1', className)}

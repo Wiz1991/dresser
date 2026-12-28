@@ -1,8 +1,7 @@
-// Who may come in: only the addresses in OWNER_EMAIL and ALLOWED_EMAILS, decided on the server alone.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../../server/core/schema.ts';
-import { OWNER } from '../../../server/core/user.ts';
-import { oneTime } from '../../../server/modules/session/auth.ts';
+import { OWNER } from '../../../server/current-user.ts';
+import * as schema from '../../../server/database/schema/index.ts';
+import { createOneTimeToken } from '../../../server/features/session/auth.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';
@@ -14,6 +13,7 @@ beforeEach(async () => {
   household = await startHousehold();
   ann = await household.enterOwner();
 });
+
 afterEach(() => household.close());
 
 const itemNames = async (person: Person) => (await person.state()).items.map(item => item.name);
@@ -22,7 +22,7 @@ describe('the list of addresses', () => {
   it('keeps out an address that is not on it', async () => {
     await expect(household.enter('eve@example.com')).rejects.toThrow('was not signed in');
 
-    expect(household.server.people.all()).toHaveLength(1);
+    expect(household.server.people.getAll()).toHaveLength(1);
   });
 
   it('may have capitals, spaces, commas and semicolons, and words that are no address let nobody in', async () => {
@@ -31,6 +31,7 @@ describe('the list of addresses', () => {
     const ben = await household.enter('ben@example.com');
 
     expect((await ben.get('/api/state')).status).toBe(200);
+
     for (const word of ['not', 'an', 'address', '']) {
       await expect(household.enter(word), word).rejects.toThrow();
     }
@@ -50,10 +51,12 @@ describe('the list of addresses', () => {
 
 describe('somebody who is taken off the list', () => {
   let ben: Person;
+
   beforeEach(async () => {
     ben = await household.letIn('ben@example.com');
     await ben.post('/api/items', { type: 'tee', name: 'Ben tee' });
   });
+
   const takeBenOff = () => withEnv({ ALLOWED_EMAILS: 'zoe@example.com' });
 
   it('is out with the next request', async () => {
@@ -121,7 +124,7 @@ describe('a link from the server', () => {
   const linksLeft = () => household.server.store.db.select().from(schema.verifications).all();
 
   it('signs in once', async () => {
-    const token = await oneTime(household.server.auth, OWNER_EMAIL);
+    const token = await createOneTimeToken(household.server.auth, OWNER_EMAIL);
     const open = () =>
       household.stranger.get(`/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`);
 

@@ -1,13 +1,13 @@
-// One form for everything known about a garment. Used to edit an item and to review something that is about to be added.
-
 import { type ReactNode, useEffect, useState } from 'react';
-import { OCC, OCCASIONS, stylesOf, warmth } from '../../../../../shared/logic.ts';
+import { getWarmth } from '../../../../../domain/clothes/cloth.ts';
+import { OCCASION_INFO, OCCASIONS } from '../../../../../domain/clothes/occasions.ts';
+import { getStyles } from '../../../../../domain/outfits/style-match.ts';
 import {
   type Item,
   type Occasion,
   type Pattern,
   type Texture,
-} from '../../../../../shared/types.ts';
+} from '../../../../../domain/types.ts';
 import { Folded } from '../../../components/ui/collapsible.tsx';
 import { Field, ToggleRow } from '../../../components/ui/field.tsx';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl.tsx';
@@ -30,6 +30,7 @@ const PATTERNS: [Pattern, string][] = [
   ['print', 'Print'],
   ['colourblock', 'Colour block'],
 ];
+
 const TEXTURES: [Texture, string][] = [
   ['jersey', 'Jersey'],
   ['rib', 'Rib'],
@@ -46,13 +47,13 @@ const TEXTURES: [Texture, string][] = [
   ['satin', 'Satin'],
   ['linen', 'Linen'],
 ];
+
 const USES = [
   ['rain', 'Rainproof'],
   ['sport', 'Sport'],
   ['home', 'Home only'],
 ] as const;
 
-/** How it looks, when it is worn and how warm it is. */
 const StyleFields = ({ form }: { form: GarmentFormState }) => (
   <div className="grid gap-2 border-t pt-5">
     <div className={FIELD_GRID}>
@@ -87,21 +88,23 @@ const StyleFields = ({ form }: { form: GarmentFormState }) => (
   </div>
 );
 
-/** Any number of them. Until the person chose, the ones that go with the garment are on. */
 function StylePicker({ form: { item, change } }: { form: GarmentFormState }) {
-  const styles = item.styles?.length ? item.styles : stylesOf(item);
+  const styles = item.styles?.length ? item.styles : getStyles(item);
+
   const toggle = (style: Occasion) => {
     const isOn = (other: Occasion) =>
       other === style ? !styles.includes(style) : styles.includes(other);
+
     change({ styles: OCCASIONS.filter(isOn) });
   };
+
   return (
     <div className="grid gap-1.5" role="group" aria-label="Styles">
       <span className="text-sm font-medium">Styles</span>
       <div className="flex flex-wrap gap-2">
         {OCCASIONS.map(style => (
           <OptionButton key={style} isOn={styles.includes(style)} onClick={() => toggle(style)}>
-            {OCC[style].label}
+            {OCCASION_INFO[style].label}
           </OptionButton>
         ))}
       </div>
@@ -111,19 +114,20 @@ function StylePicker({ form: { item, change } }: { form: GarmentFormState }) {
 
 type WarmthChoice = 'light' | 'usual' | 'warm';
 
-/** Kept as a number, asked as lighter or warmer than such a garment usually is. */
 const WARMTH_FACTORS = { light: 0.7, warm: 1.35 };
 
-const getUsualWarmth = (item: Item) => warmth({ ...item, warm: undefined });
+const getUsualWarmth = (item: Item) => getWarmth({ ...item, warm: undefined });
 
 function compareWarmth(item: Item): WarmthChoice {
   const usual = getUsualWarmth(item);
+
   if (item.warm === undefined) {
     return 'usual';
   }
   if (item.warm < usual * 0.9) {
     return 'light';
   }
+
   return item.warm > usual * 1.1 ? 'warm' : 'usual';
 }
 
@@ -133,9 +137,11 @@ function WarmthLine({ form: { item, change } }: { form: GarmentFormState }) {
       change({ warm: undefined });
       return;
     }
+
     const warm = Math.round(getUsualWarmth(item) * WARMTH_FACTORS[choice] * 100) / 100;
     change({ warm });
   };
+
   return (
     <FormLine label="Warmth">
       <SegmentedControl
@@ -152,7 +158,6 @@ function WarmthLine({ form: { item, change } }: { form: GarmentFormState }) {
   );
 }
 
-/** The fields that are folded away under More. */
 const FOLDED_FIELDS = [
   'care',
   'code',
@@ -168,30 +173,29 @@ const FOLDED_FIELDS = [
   'tags',
 ];
 
-/** Opens by itself when a field inside asks for a look. */
 function useFold({ needsCheck }: GarmentFormState) {
   const hiddenDoubts = FOLDED_FIELDS.filter(needsCheck).join();
   const [isOpen, setIsOpen] = useState(!!hiddenDoubts);
+
   useEffect(() => {
     if (hiddenDoubts) {
       setIsOpen(true);
     }
   }, [hiddenDoubts]);
+
   return [isOpen, setIsOpen] as const;
 }
 
 interface GarmentFormProps extends GarmentFormOptions {
-  /** Sizes the shop sells. */
   sizes?: string[];
-  /** Goes under Material. */
   extra?: ReactNode;
-  /** It has a page of its own, where the tags, the notes and what happens after wearing are changed directly, so they are not here a second time. */
   hasOwnPage?: boolean;
 }
 
 export function GarmentForm({ sizes, extra, hasOwnPage, ...options }: GarmentFormProps) {
   const form = useGarmentForm(options);
   const [isOpen, setIsOpen] = useFold(form);
+
   return (
     <div className="grid gap-2">
       <MainFields form={form} sizes={sizes} extra={extra} />

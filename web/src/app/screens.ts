@@ -1,4 +1,3 @@
-// Every screen is a file of its own, loaded when it is first opened.
 import { type LoadedLater, loadLater } from '../lib/load-later.ts';
 
 interface ScreenProps {

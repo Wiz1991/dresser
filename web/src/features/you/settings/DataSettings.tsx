@@ -6,13 +6,11 @@ import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { api } from '../../../lib/api.ts';
 import { MovingList } from '../../../lib/motion/moving.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { n } from '../../../lib/words.ts';
+import { formatCount } from '../../../lib/words.ts';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { formatBytes } from './setting-text.ts';
 import type { ServerInfo, SettingsSheetName } from './setting-types.ts';
-
-// What the assistant remembers about the person, each with a way to delete it. Shows nothing while there is nothing.
 
 interface Memory {
   id: string;
@@ -20,21 +18,20 @@ interface Memory {
 }
 
 function Remembered() {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const [memories, setMemories] = useState<Memory[]>([]);
-  // every change on the server raises the number, an Undo as well
+
   useEffect(() => {
     api<{ data: Memory[] }>('GET', '/api/memory').then(
       answer => setMemories(answer.data),
-      () => {
-        /* offline: what is on the page stays */
-      },
+      () => {},
     );
   }, [state.rev]);
 
   if (!memories.length) {
     return null;
   }
+
   return (
     <section aria-label="Remembered">
       <SectionHeading title="Remembered" />
@@ -47,7 +44,9 @@ function Remembered() {
               label={`Delete ${memory.text}`}
               title="Delete"
               iconSize={18}
-              onClick={() => void act('DELETE', `/api/memory/${memory.id}`, undefined, 'Deleted')}
+              onClick={() =>
+                void submitChange('DELETE', `/api/memory/${memory.id}`, undefined, 'Deleted')
+              }
             />
           </li>
         ))}
@@ -56,13 +55,14 @@ function Remembered() {
   );
 }
 
-/** "24 items, 80 pictures, 12 MB". Without the pictures while there are none, or they are not counted yet. */
 function describeBackup(itemCount: number, pictures?: ServerInfo['pictures']) {
-  const items = n(itemCount, 'item');
+  const items = formatCount(itemCount, 'item');
+
   if (!pictures?.n) {
     return items;
   }
-  return `${items}, ${n(pictures.n, 'picture')}, ${formatBytes(pictures.bytes)}`;
+
+  return `${items}, ${formatCount(pictures.n, 'picture')}, ${formatBytes(pictures.bytes)}`;
 }
 
 interface DataSettingsProps {
@@ -71,7 +71,8 @@ interface DataSettingsProps {
 }
 
 export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
+
   return (
     <>
       <SettingRows>
@@ -101,20 +102,21 @@ export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
 }
 
 function SampleRow({ count }: { count: number }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
+
   return (
-    <SettingRow title="Sample wardrobe" note={count ? n(count, 'item') : undefined}>
+    <SettingRow title="Sample wardrobe" note={count ? formatCount(count, 'item') : undefined}>
       {count ? (
         <SettingButton
           label="Remove sample wardrobe"
-          onClick={() => act('DELETE', '/api/sample', undefined, 'Sample removed')}
+          onClick={() => submitChange('DELETE', '/api/sample', undefined, 'Sample removed')}
         >
           Remove
         </SettingButton>
       ) : (
         <SettingButton
           label="Add sample wardrobe"
-          onClick={() => act('POST', '/api/sample', undefined, 'Sample added')}
+          onClick={() => submitChange('POST', '/api/sample', undefined, 'Sample added')}
         >
           Add
         </SettingButton>

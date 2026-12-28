@@ -1,5 +1,4 @@
-// The picture that shows where to measure a body.
-import type { Body } from '../../../../shared/types.ts';
+import type { Body } from '../../../../domain/types.ts';
 import {
   completeBody,
   type Department,
@@ -13,6 +12,7 @@ import { FONT, SPACE_ABOVE } from './figure-notes.ts';
 import { drawWhole, format } from './paths.ts';
 
 export type BodyKey = keyof FullBody;
+
 export const BODY_PARTS: [BodyKey, string, string][] = [
   ['height', 'Height', 'Barefoot, against a wall'],
   ['chest', 'Chest', 'Around the fullest part, tape level'],
@@ -23,7 +23,6 @@ export const BODY_PARTS: [BodyKey, string, string][] = [
   ['inseam', 'Inside leg', 'Crotch to floor'],
 ];
 
-/** One measurement: the line to follow with the tape, and where its number stands. */
 interface Measurement {
   key: BodyKey;
   path: string;
@@ -35,6 +34,7 @@ export function drawBodyGuide(body: Body, active: BodyKey | null, department?: D
   const floor = SPACE_ABOVE + marks.height;
   const toScreen = (y: number) => format(floor - y);
   const side = marks.armAt(marks.armLength + 18, 4)[0] + 8;
+
   const measurements = [
     measureHeight(marks, side, toScreen),
     measureShoulders(marks, toScreen),
@@ -44,6 +44,7 @@ export function drawBodyGuide(body: Body, active: BodyKey | null, department?: D
     measureArm(marks, toScreen),
     measureInseam(marks, toScreen),
   ];
+
   const skin = [drawWhole(outlineBody(marks)), drawHead(marks)]
     .map(path => `<path d="${path}" fill="#d9d9d9" stroke="#a3a3a3" stroke-width=".5"/>`)
     .join('');
@@ -69,7 +70,6 @@ function measureShoulders({ shoulderHalf, shoulder }: Landmarks, toScreen: ToScr
   return { key: 'shoulder', path, tag: [shoulderHalf + 5, shoulder + 6] };
 }
 
-/** A tape round the body, sagging a little in front. */
 function measureRound(key: BodyKey, y: number, half: number, floor: number): Measurement {
   const tapeY = format(floor - y);
   const sagY = format(floor - y + 3.4);
@@ -80,6 +80,7 @@ function measureRound(key: BodyKey, y: number, half: number, floor: number): Mea
 function measureArm(marks: Landmarks, toScreen: ToScreen): Measurement {
   const [topX, topY] = marks.armAt(0, marks.upperArm + 3.5);
   const [endX, endY] = marks.armAt(marks.armLength, marks.wrist + 4.5);
+
   return {
     key: 'arm',
     path: `M${format(-topX)} ${toScreen(topY)}L${format(-endX)} ${toScreen(endY)}`,

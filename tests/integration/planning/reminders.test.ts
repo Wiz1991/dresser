@@ -1,6 +1,5 @@
-// When Dresser reminds somebody, in what words, and when it takes that back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { updateReminders } from '../../../server/modules/planning/reminders.ts';
+import { updateReminders } from '../../../server/features/planning/reminders.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';
@@ -22,19 +21,21 @@ beforeEach(async () => {
   setClock(NOW);
   dresser = await startDresser({ modules: ['planner'] });
 });
+
 afterEach(() => dresser.close());
 
 const remindAt = async (time: number) => {
   setClock(time);
   await updateReminders(dresser.server);
 };
+
 const noticesAbout = async (key: RegExp) =>
   (await dresser.state()).notices.filter(notice => key.test(notice.key));
 
-/** One outfit for a dinner: a white shirt, jeans, boots and a coat. */
 const ownAnOutfit = (shirt: 'clean' | 'dirty') => {
   const { store } = dresser.server;
   const isDirty = shirt === 'dirty';
+
   const items = [
     anItem({
       id: 'shirt',
@@ -72,28 +73,34 @@ const ownAnOutfit = (shirt: 'clean' | 'dirty') => {
       f: 4,
     }),
   ];
-  store.change(() => items.forEach(item => store.put('item', item)));
+
+  store.change(() => items.forEach(item => store.save('item', item)));
 };
+
 const planDate = (at: number, details: { id?: string; title?: string } = {}) => {
   const { store } = dresser.server;
-  store.change(() => store.put('plan', aPlan({ title: 'Dinner date', at, ...details })));
+  store.change(() => store.save('plan', aPlan({ title: 'Dinner date', at, ...details })));
 };
+
 const setWashDays = (washDays: number[]) => {
   const { store } = dresser.server;
   store.change(() => store.setSettings({ washDays }));
 };
+
 const wearTheOutfit = (planId?: string) =>
   dresser.post('/api/wear', { ids: ['shirt', 'jeans', 'boots'], occ: 'smartcasual', planId });
 
 describe('the last clean T-shirt', () => {
   const setTees = (...statuses: ('ready' | 'basket')[]) => {
     const { store } = dresser.server;
+
     store.change(() =>
       statuses.forEach((status, index) =>
-        store.put('item', anItem({ id: `tee${index}`, type: 'tee', status })),
+        store.save('item', anItem({ id: `tee${index}`, type: 'tee', status })),
       ),
     );
   };
+
   const notices = () => noticesAbout(/^last:/);
 
   it('is mentioned once, in the evening, and taken back after the wash', async () => {
@@ -103,6 +110,7 @@ describe('the last clean T-shirt', () => {
 
     await remindAt(december(22, 18, 5));
     const [first] = await notices();
+
     expect(first).toMatchObject({
       title: 'One clean T-shirt left',
       body: '3 are in the laundry.',
@@ -111,6 +119,7 @@ describe('the last clean T-shirt', () => {
     setTees('basket', 'basket', 'basket', 'basket');
     await remindAt(december(23, 9));
     const later = await notices();
+
     expect(later, 'the same one, with new words').toMatchObject([
       { id: first.id, key: first.key, title: 'No clean T-shirts left' },
     ]);
@@ -127,8 +136,9 @@ describe('a dirty shirt that is needed on Friday evening', () => {
     ownAnOutfit('dirty');
     planDate(december(25, 19, 30));
   });
+
   const EVENING_BEFORE = december(23, 18, 5);
-  /** The moment the wash has to be started by, as the first reminder gives it. */
+
   const deadline = async () => {
     await remindAt(EVENING_BEFORE);
     return (await noticesAbout(/^wash/))[0].due!;
@@ -147,11 +157,13 @@ describe('a dirty shirt that is needed on Friday evening', () => {
 
     const notices = await noticesAbout(/^wash/);
     expect(notices).toHaveLength(1);
+
     expect(notices[0]).toMatchObject({
       title: 'Wash the white Oxford shirt today',
       body: 'You need it for Dinner date on Friday.',
       link: '#laundry',
     });
+
     expect(pushService.sent).toHaveLength(1);
   });
 
@@ -180,7 +192,7 @@ describe('a dirty shirt that is needed on Friday evening', () => {
   it('comes with the programme to select when the machine is on file', async () => {
     const by = await deadline();
     const { store } = dresser.server;
-    store.change(() => store.setKv('machine', MACHINE));
+    store.change(() => store.setValue('machine', MACHINE));
 
     await remindAt(by - 1.9 * HOUR);
 
@@ -291,7 +303,7 @@ describe('Komoda keeps quiet', () => {
   it('about laundry while somebody is away', async () => {
     const { store } = dresser.server;
     const trip = aTrip({ place: 'Oslo', from: december(22, 8), days: 4, state: 'away' });
-    store.change(() => store.put('trip', trip));
+    store.change(() => store.save('trip', trip));
 
     await remindAt(december(23, 9));
 
@@ -303,6 +315,7 @@ describe('a trip that nobody finished', () => {
   it('is asked about once it is over, and other reminders come again', async () => {
     const { store } = dresser.server;
     const shirt = anItem({ name: 'Blue shirt', type: 'shirt', status: 'packed' });
+
     const trip = aTrip({
       place: 'Oslo',
       from: december(18, 8),
@@ -310,11 +323,13 @@ describe('a trip that nobody finished', () => {
       state: 'away',
       packed: [shirt.id],
     });
+
     store.change(() => {
-      store.put('item', shirt);
-      store.put('trip', trip);
+      store.save('item', shirt);
+      store.save('trip', trip);
+
       for (let i = 0; i < 14; i++) {
-        store.put('item', anItem({ type: 'hoodie', hex: '#222222', status: 'basket', wears: 1 }));
+        store.save('item', anItem({ type: 'hoodie', hex: '#222222', status: 'basket', wears: 1 }));
       }
     });
 
@@ -325,9 +340,11 @@ describe('a trip that nobody finished', () => {
     expect(await noticesAbout(/^back:/)).toHaveLength(0);
 
     await remindAt(december(23, 11));
+
     expect(await noticesAbout(/^back:/)).toMatchObject([
       { title: 'Back from Oslo?', link: `#trip-${trip.id}` },
     ]);
+
     expect(await noticesAbout(/^basket:/)).toHaveLength(1);
   });
 });
@@ -337,18 +354,21 @@ describe('wash days', () => {
 
   it('are when a full basket is mentioned, and no other day', async () => {
     const { store } = dresser.server;
+
     store.change(() => {
       for (let i = 0; i < 14; i++) {
         const type = i % 2 ? 'hoodie' : 'tee';
-        store.put('item', anItem({ type, hex: '#222222', status: 'basket', wears: 1 }));
+        store.save('item', anItem({ type, hex: '#222222', status: 'basket', wears: 1 }));
       }
     });
+
     setWashDays([WEDNESDAY, SATURDAY]);
 
     await remindAt(december(22, 11));
     expect(await noticesAbout(/^basket/), 'Tuesday').toHaveLength(0);
 
     await remindAt(december(23, 9, 5));
+
     expect((await noticesAbout(/^basket/))[0], 'Wednesday').toMatchObject({
       title: 'Darks make a full load',
       body: '14 things in the basket, and today is a wash day.',
@@ -388,6 +408,7 @@ describe('wash days', () => {
 
 describe('the outfit in the morning', () => {
   let weather: Awaited<ReturnType<typeof startFakeWeather>>;
+
   beforeEach(async () => {
     weather = await startFakeWeather();
     withEnv(weather.env);
@@ -397,6 +418,7 @@ describe('the outfit in the morning', () => {
     ownAnOutfit('clean');
     planDate(december(23, 9));
   });
+
   afterEach(() => weather.close());
 
   it('comes with the weather and the plan it is for', async () => {
@@ -422,6 +444,7 @@ describe('packing for a trip', () => {
   beforeEach(() => {
     ownAnOutfit('clean');
     const { store } = dresser.server;
+
     const trip = aTrip({
       from: december(24, 8),
       days: 2,
@@ -429,7 +452,8 @@ describe('packing for a trip', () => {
       temp: 14,
       rain: false,
     });
-    store.change(() => store.put('trip', trip));
+
+    store.change(() => store.save('trip', trip));
   });
 
   it('is not mentioned in the morning of the day before', async () => {

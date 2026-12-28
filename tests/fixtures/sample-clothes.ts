@@ -1,4 +1,3 @@
-// The ids of clothes in the sample wardrobe (shared/sample.ts), by what they are.
 export const SAMPLE = {
   whiteTee: 's1',
   blackTee: 's2',

@@ -1,4 +1,3 @@
-// Several people on one server: only addresses on the owner's list come in, both keep to their own things, one tablet shows both, and whoever is taken off the list is out.
 import type { Page } from '@playwright/test';
 import { button, exactButton, mainView } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
@@ -23,7 +22,6 @@ test.use({ env: { ALLOWED_EMAILS: BEN } });
 const BENS_TEE = { type: 'tee', name: 'Ben tee', hex: '#26324a' };
 const bensTeeOn = (page: Page) => page.getByText(BENS_TEE.name).first();
 
-/** Ben, let in the way the owner would do it. Gives back his cookie. */
 async function letBenIn(dresser: Dresser) {
   const cookie = await dresser.signIn(BEN);
   await dresser.call('PATCH', '/api/settings', { onboarded: true, name: 'Ben' }, cookie);
@@ -79,23 +77,25 @@ test('somebody on the list of the server gets a wardrobe of their own, and is ou
   });
 });
 
-/** Everything that Dresser has put in the storage of the browser, as text. */
 const readStorage = (page: Page) =>
   page.evaluate(() =>
     JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
   );
-/** The same, and every answer that the service worker has kept. */
+
 const readStorageAndCaches = (page: Page) =>
   page.evaluate(async () => {
     const texts = [...Object.entries(localStorage), ...Object.entries(sessionStorage)].flat();
     const cacheNames = 'caches' in window ? await caches.keys() : [];
+
     for (const name of cacheNames.filter(name => /^dresser-(data|media)/.test(name))) {
       const cache = await caches.open(name);
+
       for (const request of await cache.keys()) {
         const answer = (await cache.match(request))!;
         texts.push(await answer.text());
       }
     }
+
     return texts.join('\n');
   });
 
@@ -109,6 +109,7 @@ test('one browser, two people: nothing of the one before is left', async ({
 
   await test.step('Ann leaves things behind in the browser', async () => {
     await openScreen(page, 'wardrobe');
+
     await page.evaluate(() => {
       localStorage.setItem('dresser.draft-edits', '{"d1":{"name":"annsecret"}}');
       sessionStorage.setItem('dresser.receipt', 'annsecret');
@@ -128,10 +129,10 @@ test('one browser, two people: nothing of the one before is left', async ({
     await openScreen(page, 'wardrobe');
     await expect(bensTeeOn(page)).toBeVisible();
 
-    const kept = await readStorageAndCaches(page);
-    expect(kept).not.toContain('annsecret');
-    expect(kept).not.toContain('Oxford shirt');
-    expect(kept, 'the theme belongs to the device').toContain('dark');
+    const stored = await readStorageAndCaches(page);
+    expect(stored).not.toContain('annsecret');
+    expect(stored).not.toContain('Oxford shirt');
+    expect(stored, 'the theme belongs to the device').toContain('dark');
   });
 });
 
@@ -173,7 +174,6 @@ test('a tablet for two shows one wall at a time', async ({ dresser, browser }, t
   await test.step("Ben takes himself off; Ann's wall stays", async () => {
     const [bensTablet] = (await dresser.state(bensCookie)).tablets;
     await dresser.call('DELETE', `/api/tablets/${bensTablet.id}`, undefined, bensCookie);
-    // with one person left there is no name beside the clock
     await expect(annsWall).toHaveCount(0);
     await expect(styleTab(tablet, 'casual')).toBeVisible();
     expect((await dresser.state()).tablets).toHaveLength(1);

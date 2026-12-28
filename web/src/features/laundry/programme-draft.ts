@@ -1,5 +1,4 @@
-// The rules of the form for one programme: what a new one starts with, what can be chosen, and what is saved.
-import type { Machine, Programme } from '../../../../shared/types.ts';
+import type { Machine, Programme } from '../../../../domain/types.ts';
 import type { Which } from './machine-text.ts';
 
 const TEMPERATURES = [0, 20, 30, 40, 60, 90];
@@ -7,7 +6,6 @@ const SPINS = [0, 400, 600, 800, 1000, 1200, 1400, 1600];
 
 const sortNumbers = (numbers: number[]) => [...new Set(numbers)].sort((a, b) => a - b);
 
-/** Everything but a dryer programme has water, a temperature and a spin. */
 export const canWash = ({ use }: Programme) => use !== 'dry';
 export const canDry = ({ use }: Programme) => use === 'dry' || use === 'washdry';
 
@@ -39,10 +37,10 @@ export function canSave(programme: Programme) {
   if (programme.use === 'other') {
     return true;
   }
+
   return programme.fabrics.length > 0 && (!canWash(programme) || programme.temps.length > 0);
 }
 
-/** Without what does not belong to its use. Saving says that the figures are right. */
 export const finishProgramme = (programme: Programme): Programme => ({
   ...programme,
   name: programme.name.trim(),

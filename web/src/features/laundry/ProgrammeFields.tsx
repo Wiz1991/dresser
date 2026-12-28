@@ -1,8 +1,6 @@
-// The fields of the form for one programme. What could not be read for certain is marked "Check".
-
 import type { ReactNode } from 'react';
-import type { Action, Dryness, Fabric, Machine, Programme } from '../../../../shared/types.ts';
-import { degrees } from '../../../../shared/washing.ts';
+import { formatTemperature } from '../../../../domain/laundry/wash-words.ts';
+import type { Action, Dryness, Fabric, Machine, Programme } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
@@ -27,17 +25,20 @@ const FABRIC_NAMES: Record<Fabric, string> = {
   down: 'Down',
   towels: 'Towels',
 };
+
 const USE_NAMES: Record<Programme['use'], string> = {
   wash: 'Wash',
   dry: 'Dry',
   washdry: 'Wash and dry',
   other: 'Other',
 };
+
 const MOVEMENTS: [Action, string][] = [
   ['normal', 'Normal'],
   ['mild', 'Gentle'],
   ['verymild', 'Very gentle'],
 ];
+
 const HEATS: ['mild' | 'normal', string][] = [
   ['mild', 'Low'],
   ['normal', 'Normal'],
@@ -48,7 +49,6 @@ interface FieldProps {
   change: (part: Partial<Programme>) => void;
 }
 
-/** Several that can be on at once. */
 const ChipGroup = ({
   label,
   isUnsure,
@@ -104,10 +104,10 @@ export const FabricsField = ({ draft, change }: FieldProps) => (
   </ChipGroup>
 );
 
-/** How the drum moves. For a dryer the same figure is the heat. */
 export function ActionField({ draft, change }: FieldProps) {
   const isMovement = canWash(draft);
   const label = isMovement ? 'Movement' : 'Heat';
+
   return (
     <div className="grid justify-items-start gap-2">
       <p className="text-sm font-medium">{label}</p>
@@ -149,7 +149,7 @@ export const TemperaturesField = ({ draft, change }: FieldProps) => (
         isOn={draft.temps.includes(temperature)}
         onClick={() => change({ temps: toggleIn(draft.temps, temperature) })}
       >
-        {degrees(temperature)}
+        {formatTemperature(temperature)}
       </Chip>
     ))}
   </ChipGroup>

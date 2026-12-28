@@ -1,16 +1,11 @@
-// What the words of shops, labels and receipts say about a garment.
 import { describe, expect, it } from 'vitest';
-import {
-  careIn,
-  colourIn,
-  describe as describeGarment,
-  fibresIn,
-  hexOf,
-  moneyIn,
-  notClothes,
-  sizeIn,
-  typeOf,
-} from '../../../server/modules/wardrobe/garment-words.ts';
+import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
+import { findColour, getColourHex } from '../../../server/features/wardrobe/colour-words.ts';
+import { parseFibres } from '../../../server/features/wardrobe/fabric-words.ts';
+import { parseGarmentWords } from '../../../server/features/wardrobe/garment-words.ts';
+import { findType, isNotClothing } from '../../../server/features/wardrobe/kind-words.ts';
+import { findPrices } from '../../../server/features/wardrobe/price-words.ts';
+import { findSize } from '../../../server/features/wardrobe/size-words.ts';
 
 describe('the name of a garment', () => {
   it.each([
@@ -36,7 +31,7 @@ describe('the name of a garment', () => {
     ['Shacket', 'overshirt'],
     ['Fig jumper', 'knit'],
   ])('"%s" says that it is: %s', (name, type) => {
-    expect(typeOf(name)).toBe(type);
+    expect(findType(name)).toBe(type);
   });
 
   it.each([
@@ -58,12 +53,12 @@ describe('the name of a garment', () => {
     ['T-shirt z motywem jeansów', 'tee'],
     ['plaszcz-z-welny', 'coat'],
   ])('"%s" says in Polish that it is: %s', (name, type) => {
-    expect(typeOf(name)).toBe(type);
+    expect(findType(name)).toBe(type);
   });
 
   it('says nothing for something else', () => {
-    expect(typeOf('Gift card')).toBeNull();
-    expect(typeOf('Kubek w paski')).toBeNull();
+    expect(findType('Gift card')).toBeNull();
+    expect(findType('Kubek w paski')).toBeNull();
   });
 });
 
@@ -79,7 +74,7 @@ describe('things that are not clothes', () => {
     'Woda perfumowana 50 ml',
     'Skarpetki w paski',
   ])('include: %s', name => {
-    expect(notClothes(name)).toBe(true);
+    expect(isNotClothing(name)).toBe(true);
   });
 
   it.each([
@@ -90,16 +85,16 @@ describe('things that are not clothes', () => {
     'Koszula z poduszkami na ramionach',
     'Spodnie z lampasami',
   ])('do not include: %s', name => {
-    expect(notClothes(name)).toBe(false);
+    expect(isNotClothing(name)).toBe(false);
   });
 });
 
 describe('colours', () => {
   it('are found in a name, but not where a word only looks like one', () => {
-    expect(colourIn('Slim jeans in dark blue')).toBe('Dark blue');
-    expect(colourIn('Trench coat')).toBeNull();
-    expect(colourIn('Jasnoszara bluza z kapturem')).toBe('Jasnoszara');
-    expect(colourIn('Spodnie w różne wzory')).toBeNull();
+    expect(findColour('Slim jeans in dark blue')).toBe('Dark blue');
+    expect(findColour('Trench coat')).toBeNull();
+    expect(findColour('Jasnoszara bluza z kapturem')).toBe('Jasnoszara');
+    expect(findColour('Spodnie w różne wzory')).toBeNull();
   });
 
   it.each([
@@ -111,16 +106,17 @@ describe('colours', () => {
     ['Złamana biel', '#f3f2ee'],
     ['Zebra', null],
   ])('"%s" has the swatch %s', (name, hex) => {
-    expect(hexOf(name)).toBe(hex);
+    expect(getColourHex(name)).toBe(hex);
   });
 
   it('give a garment its swatch, and its name gives the type and the pattern', () => {
-    expect(describeGarment('Breton stripe tee', 'Ecru and navy')).toMatchObject({
+    expect(parseGarmentWords('Breton stripe tee', 'Ecru and navy')).toMatchObject({
       type: 'tee',
       pattern: 'stripe',
       hex: '#f3f2ee',
     });
-    expect(describeGarment('SPÓDNICA ZE SZTRUKSU W KRATĘ', 'Brązowy')).toMatchObject({
+
+    expect(parseGarmentWords('SPÓDNICA ZE SZTRUKSU W KRATĘ', 'Brązowy')).toMatchObject({
       type: 'skirt',
       pattern: 'check',
       texture: 'cord',
@@ -131,37 +127,39 @@ describe('colours', () => {
 
 describe('fibres', () => {
   it('are those of the outer fabric', () => {
-    expect(fibresIn('Outer shell: 80% wool, 20% polyamide. Lining: 100% polyester')).toEqual([
+    expect(parseFibres('Outer shell: 80% wool, 20% polyamide. Lining: 100% polyester')).toEqual([
       { fibre: 'wool', pct: 80 },
       { fibre: 'polyamide', pct: 20 },
     ]);
   });
 
   it('are read in other languages, with the percentage before or after', () => {
-    expect(fibresIn('95% coton biologique, 5% élasthanne')).toEqual([
+    expect(parseFibres('95% coton biologique, 5% élasthanne')).toEqual([
       { fibre: 'organic cotton', pct: 95 },
       { fibre: 'elastane', pct: 5 },
     ]);
-    expect(fibresIn('Baumwolle 100 %')).toEqual([{ fibre: 'cotton', pct: 100 }]);
+
+    expect(parseFibres('Baumwolle 100 %')).toEqual([{ fibre: 'cotton', pct: 100 }]);
   });
 
   it('are read in Polish, in any case and with or without Polish letters', () => {
-    expect(fibresIn('80% bawełny organicznej, 15% wełny z merynosów, 5% elastanu')).toEqual([
+    expect(parseFibres('80% bawełny organicznej, 15% wełny z merynosów, 5% elastanu')).toEqual([
       { fibre: 'organic cotton', pct: 80 },
       { fibre: 'merino wool', pct: 15 },
       { fibre: 'elastane', pct: 5 },
     ]);
-    expect(fibresIn('50% WISKOZA, 26% POLIESTER, 24% POLIAMID').map(({ fibre }) => fibre)).toEqual([
-      'viscose',
-      'polyester',
-      'polyamide',
-    ]);
-    expect(fibresIn('Skład: len 55%, bawelna 45%').map(({ fibre }) => fibre)).toEqual([
+
+    expect(
+      parseFibres('50% WISKOZA, 26% POLIESTER, 24% POLIAMID').map(({ fibre }) => fibre),
+    ).toEqual(['viscose', 'polyester', 'polyamide']);
+
+    expect(parseFibres('Skład: len 55%, bawelna 45%').map(({ fibre }) => fibre)).toEqual([
       'linen',
       'cotton',
     ]);
+
     expect(
-      fibresIn('Podszewka: 100% poliester. Materiał zewnętrzny: 70% wełna, 30% kaszmir'),
+      parseFibres('Podszewka: 100% poliester. Materiał zewnętrzny: 70% wełna, 30% kaszmir'),
     ).toEqual([
       { fibre: 'wool', pct: 70 },
       { fibre: 'cashmere', pct: 30 },
@@ -169,20 +167,21 @@ describe('fibres', () => {
   });
 
   it('are not used when they do not add up', () => {
-    expect(fibresIn('30% off cotton')).toEqual([]);
+    expect(parseFibres('30% off cotton')).toEqual([]);
   });
 });
 
 describe('care, money and sizes', () => {
   it('reads washing instructions', () => {
-    expect(careIn('Machine wash at 30°C. Do not tumble dry. Iron at 110°C')).toEqual({
+    expect(parseCare('Machine wash at 30°C. Do not tumble dry. Iron at 110°C')).toEqual({
       wash: 'machine',
       temp: 30,
       tumble: false,
       iron: 1,
       bleach: false,
     });
-    expect(careIn('Dry clean only')?.wash).toBe('dryclean');
+
+    expect(parseCare('Dry clean only')?.wash).toBe('dryclean');
   });
 
   it.each([
@@ -203,15 +202,15 @@ describe('care, money and sizes', () => {
     ['Nie prać w pralce w temperaturze powyżej 40°C', { wash: 'machine', temp: 40 }],
     ['Prać w 40 stopniach. Można suszyć w suszarce', { wash: 'machine', temp: 40, tumble: true }],
   ])('reads Polish instructions: %s', (text, care) => {
-    expect(careIn(text)).toMatchObject(care);
+    expect(parseCare(text)).toMatchObject(care);
   });
 
   it('does not take an ordinary Polish word for washing', () => {
-    expect(careIn('Pracownia w Łodzi, praca i prasa')).toBeUndefined();
+    expect(parseCare('Pracownia w Łodzi, praca i prasa')).toBeUndefined();
   });
 
   it('reads amounts with their currency, however they are written', () => {
-    const amounts = moneyIn('Total 1.299,00 € or £29.99');
+    const amounts = findPrices('Total 1.299,00 € or £29.99');
 
     expect(amounts.map(({ price, currency }) => [price, currency])).toEqual([
       [1299, 'EUR'],
@@ -224,6 +223,6 @@ describe('care, money and sizes', () => {
     ['Size W32 L34', '32/34'],
     ['Taille : M', 'M'],
   ])('reads "%s" as size %s', (text, size) => {
-    expect(sizeIn(text)).toBe(size);
+    expect(findSize(text)).toBe(size);
   });
 });

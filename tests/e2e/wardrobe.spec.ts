@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
-import type { ItemStatus } from '../../shared/types.ts';
+import type { ItemStatus } from '../../domain/types.ts';
 import { button, exactButton, mainView, undo } from './support/controls.ts';
 import { asForm } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';
@@ -45,11 +45,13 @@ test('find something, open it, and come back to the same place', async ({ page, 
 
 test('every picture has a box of the same size, whatever its shape', async ({ page, dresser }) => {
   const { items } = await dresser.state();
+
   const shapes = [
     { width: 400, height: 1200 },
     { width: 1200, height: 400 },
     { width: 600, height: 600 },
   ];
+
   for (const [index, shape] of shapes.entries()) {
     const picture = await sharp({ create: { ...shape, channels: 3, background: '#26304f' } })
       .jpeg()
@@ -58,14 +60,16 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
     const { data } = await dresser.call('POST', '/api/media', form);
     await dresser.call('PATCH', `/api/items/${items[index].id}`, { photos: { shop: data.id } });
   }
+
   await openScreen(page, 'wardrobe');
   await expect(garments(page)).toHaveCount(items.length);
   await expect(garments(page).locator('img.photo')).toHaveCount(shapes.length);
-  // a picture loads once its card is near the screen; before that there is nothing in the card to scroll to
+
   for (const card of await garments(page)
     .filter({ has: page.locator('img.photo') })
     .all()) {
     await card.scrollIntoViewIfNeeded();
+
     await expect
       .poll(() => card.locator('img.photo').evaluate(img => (img as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
@@ -76,6 +80,7 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
     .evaluateAll(boxes =>
       boxes.map(box => `${(box as HTMLElement).offsetWidth}x${(box as HTMLElement).offsetHeight}`),
     );
+
   expect([...new Set(sizes)]).toHaveLength(1);
 });
 
@@ -83,6 +88,7 @@ test('kinds, filters and sorting', async ({ page, dresser }) => {
   const { items } = await dresser.state();
   const press = (group: string, name: string) =>
     exactButton(page.getByRole('group', { name: group, exact: true }), name).click();
+
   await openScreen(page, 'wardrobe');
 
   await test.step('one kind', async () => {
@@ -113,6 +119,7 @@ test('kinds, filters and sorting', async ({ page, dresser }) => {
 test('change several at once, and undo', async ({ page, dresser }) => {
   const bar = page.getByRole('region', { name: WARDROBE.selected });
   const toLaundry = button(bar, WORDS.toLaundry);
+
   const untilBoth = (status: ItemStatus) =>
     dresser.until(({ items }) => {
       const chosen = items.filter(({ name }) => /^(merino crew|zip-free hoodie)$/i.test(name));
@@ -150,6 +157,7 @@ test('turning a tablet keeps what is being selected', async ({ page }) => {
   await openScreen(page, 'wardrobe');
   await exactButton(page, WARDROBE.select).click();
   await button(mainView(page), /^merino crew/i).click();
+
   for (const size of [landscape, upright, landscape]) {
     await page.setViewportSize(size);
     await expect(bar).toContainText('1 selected');

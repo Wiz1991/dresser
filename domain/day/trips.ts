@@ -1,0 +1,84 @@
+import { getStatusAfterWearing } from '../clothes/cloth.ts';
+import type { Item, Trip } from '../types.ts';
+import type { Day } from './day.ts';
+import type { DayStore } from './day-store.ts';
+import { applyPatch, type Patch } from './patch.ts';
+
+export function changeTrip(store: DayStore, day: Day, tripId: string, patch: Patch<Trip>) {
+  const trip = store.getOrFail('trip', tripId);
+  const next = applyPatch(trip, patch);
+  const isLeaving = patch.state === 'away' && trip.state !== 'away';
+  const isBack = patch.state === 'done' && trip.state === 'away';
+
+  if (isLeaving) {
+    day.endHome();
+    pack(store, day, next.packed);
+  }
+
+  if (isBack) {
+    for (const item of stillPacked(store, next.packed)) {
+      day.save(getWornOnTrip(item, store.now()));
+    }
+  }
+
+  const saved = store.save('trip', next);
+
+  if (isBack) {
+    dressForHome(day);
+  }
+
+  return saved;
+}
+
+export function deleteTrip(store: DayStore, day: Day, tripId: string) {
+  const trip = store.getOrFail('trip', tripId);
+  const isAway = trip.state === 'away';
+
+  if (isAway) {
+    for (const item of stillPacked(store, trip.packed)) {
+      day.save({ ...item, status: 'ready' });
+    }
+  }
+
+  store.delete('trip', trip.id);
+
+  if (isAway) {
+    dressForHome(day);
+  }
+}
+
+function pack(store: DayStore, day: Day, itemIds: string[]) {
+  for (const itemId of itemIds) {
+    const item = store.get('item', itemId);
+    if (item) {
+      day.save({ ...day.settle(item), status: 'packed' });
+    }
+  }
+}
+
+function* stillPacked(store: DayStore, itemIds: string[]) {
+  for (const itemId of itemIds) {
+    const item = store.get('item', itemId);
+    if (item?.status === 'packed') {
+      yield item;
+    }
+  }
+}
+
+function getWornOnTrip(item: Item, now: number): Item {
+  const goesTo = getStatusAfterWearing(item);
+
+  return {
+    ...item,
+    status: goesTo === 'laundry' ? 'basket' : 'ready',
+    wears: goesTo === 'wardrobe' ? 0 : item.wears + 1,
+    total: item.total + 1,
+    last: now,
+  };
+}
+
+function dressForHome(day: Day) {
+  if (!day.current(day.today())) {
+    day.home();
+  }
+}

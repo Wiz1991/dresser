@@ -1,5 +1,3 @@
-// The controls that stand in a row of the settings.
-
 import { type ComponentProps, type KeyboardEvent, useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/button.tsx';
 import { Input } from '../../../components/ui/input.tsx';
@@ -7,7 +5,6 @@ import { ChoiceSelect } from '../../../components/ui/select.tsx';
 import { Switch } from '../../../components/ui/switch.tsx';
 
 interface SettingButtonProps extends ComponentProps<typeof Button> {
-  /** For a screen reader, where the word on the button is not enough without the row. */
   label?: string;
 }
 
@@ -21,7 +18,6 @@ interface SettingSwitchProps {
   onChange: (isOn: boolean) => void;
 }
 
-/** The label is part of the target, so a finger does not have to hit the switch itself. */
 export const SettingSwitch = ({ label, isOn, onChange }: SettingSwitchProps) => (
   <label className="-my-1 flex h-11 cursor-pointer items-center pl-4 pointer-fine:h-9">
     <span className="sr-only">{label}</span>
@@ -42,16 +38,17 @@ interface SettingInputProps extends Omit<ComponentProps<'input'>, 'value'> {
   onSave: (value: string) => void;
 }
 
-/** Text that is saved when the person leaves the field or presses Enter. */
 export function SettingInput({ label, value, onSave, ...rest }: SettingInputProps) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
+
   const save = () => {
     const typed = text.trim();
     if (typed !== value) {
       onSave(typed);
     }
   };
+
   const handleKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.currentTarget.blur();
@@ -60,6 +57,7 @@ export function SettingInput({ label, value, onSave, ...rest }: SettingInputProp
       setText(value);
     }
   };
+
   return (
     <Input
       {...rest}

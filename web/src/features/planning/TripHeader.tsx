@@ -5,12 +5,12 @@ import { IconButton } from '../../components/ui/IconButton.tsx';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import type { TripActions, TripView } from './use-trip.ts';
 
-/** The menu has to be gone before the page is printed. */
 const printPage = () => setTimeout(() => print(), 50);
 
 function TripMenu({ view, actions }: { view: TripView; actions: TripActions }) {
   const { trip, isPlanned } = view;
   const canReset = isPlanned && !!trip.swaps && !trip.packed.length;
+
   return (
     <MoreMenu className="shrink-0">
       {canReset && (
@@ -29,9 +29,9 @@ interface TripHeaderProps {
   view: TripView;
   actions: TripActions;
   isWide: boolean;
-  /** The main button. On a phone it stands at the bottom instead. */
   nextStep: ReactNode;
 }
+
 export const TripHeader = ({ view, actions, isWide, nextStep }: TripHeaderProps) => (
   <ScreenHeader isAlone>
     <IconButton icon="back" label="Plan" href="#plan" className="-ml-3 shrink-0" />

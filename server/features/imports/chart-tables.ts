@@ -1,0 +1,123 @@
+import { load } from 'cheerio';
+import { isSize } from './chart-sizes.ts';
+
+export interface Table {
+  rows: string[][];
+  around: string;
+}
+
+export const parseTables = (source: string, isHtml: boolean): Table[] =>
+  isHtml ? getTablesInHtml(source) : getTablesInText(source);
+
+const onOneLine = (text: string) => text.replace(/\s+/g, ' ');
+
+function getTablesInHtml(html: string): Table[] {
+  const $ = load(html);
+  type Element = ReturnType<typeof tableElements>[number];
+  const tableElements = () => $('table').toArray().slice(0, 30);
+
+  const getRows = (table: Element) =>
+    $(table)
+      .find('tr')
+      .toArray()
+      .map(row =>
+        $(row)
+          .find('th,td')
+          .toArray()
+          .map(cell => onOneLine($(cell).text()).trim()),
+      )
+      .filter(cells => cells.length > 1);
+
+  const wordsAround = (table: Element) => {
+    const caption = $(table).find('caption').text();
+
+    const inParents = $(table)
+      .parents()
+      .slice(0, 3)
+      .toArray()
+      .map(parent => $(parent).clone().children('table,div:has(table)').remove().end().text())
+      .join(' ')
+      .slice(0, 700);
+
+    const before = $(table).prevAll().slice(0, 3).text();
+    return onOneLine(`${caption} ${inParents} ${before}`);
+  };
+
+  return tableElements()
+    .map(table => ({ rows: getRows(table), around: wordsAround(table) }))
+    .filter(table => table.rows.length > 1);
+}
+
+function getTablesInText(text: string): Table[] {
+  const found: Table[] = [];
+  let rows: string[][] = [];
+  let before = '';
+
+  const endTable = () => {
+    if (rows.length > 1) {
+      found.push({ rows, around: before.slice(-500) });
+    }
+
+    rows = [];
+  };
+
+  for (const line of text.split('\n')) {
+    const cells = line
+      .trim()
+      .split(/\s*\|\s*|\t+|\s{2,}|\s*;\s*/)
+      .map(cell => cell.trim())
+      .filter(Boolean);
+
+    if (cells.length > 1) {
+      rows.push(cells);
+      continue;
+    }
+
+    const words = /\d/.test(line) ? line.trim().split(/\s+/) : cells;
+
+    if (rows.length && words.length > 2 && words.length >= rows[0].length) {
+      rows.push(getLabelAndValues(words, rows[0].length - 1));
+      continue;
+    }
+
+    endTable();
+    before += ' ' + line;
+  }
+
+  endTable();
+  return found.length ? found : getTableOfWords(text);
+}
+
+const getLabelAndValues = (words: string[], count: number) => [
+  words.slice(0, -count).join(' '),
+  ...words.slice(-count),
+];
+
+function getTableOfWords(text: string): Table[] {
+  const lines = text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => line.split(/\s+/));
+
+  const headAt = lines.findIndex(words => words.filter(isSize).length > 1);
+  if (headAt < 0) {
+    return [];
+  }
+
+  const sizes = lines[headAt].filter(isSize);
+
+  const body = lines
+    .slice(headAt + 1)
+    .filter(
+      words =>
+        words.length > sizes.length && words.slice(-sizes.length).every(word => /\d/.test(word)),
+    )
+    .map(words => getLabelAndValues(words, sizes.length));
+  if (!body.length) {
+    return [];
+  }
+
+  const around = lines.slice(0, headAt).flat().join(' ').slice(-500);
+  return [{ rows: [['', ...sizes], ...body], around }];
+}

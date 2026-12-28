@@ -1,35 +1,35 @@
 import { useState } from 'react';
-import { SLOT_NAMES, slot } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
+import { getSlot, SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
+import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { PickGarmentSheet } from '../../components/PickGarmentSheet.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { FIT_SLOTS, type RefSlot } from '../../lib/fitcheck/index.ts';
+import { FIT_SLOTS, type RefSlot } from '../../lib/fitcheck/reference.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useSaveBestFit } from './use-save-best-fit.ts';
 
-/** The measured ones first, then what is worn most. */
 const listCandidates = (items: Item[], kind: RefSlot) =>
   items
-    .filter(item => slot(item) === kind)
+    .filter(item => getSlot(item) === kind)
     .sort((one, other) => +!!other.fit - +!!one.fit || (other.total || 0) - (one.total || 0));
 
-/** The piece that fits best for each part of the body. Without measurements everything else is compared with it. */
 export function BestFits() {
-  const { s: state, byId } = useApp();
+  const { state, getItem } = useApp();
   const [picking, setPicking] = useState<RefSlot | null>(null);
   const refs = state.settings.body.refs ?? {};
-  const kinds = FIT_SLOTS.filter(kind => state.items.some(item => slot(item) === kind));
+  const kinds = FIT_SLOTS.filter(kind => state.items.some(item => getSlot(item) === kind));
   if (!kinds.length) {
     return null;
   }
+
   const findBest = (kind: RefSlot) => {
     const id = refs[kind];
-    return id ? byId(id) : undefined;
+    return id ? getItem(id) : undefined;
   };
+
   return (
     <section aria-label="Fits you best">
       <SectionHeading title="Fits you best" />
@@ -94,12 +94,14 @@ interface BestFitPickerProps {
 }
 
 function BestFitPicker({ kind, chosenId, close }: BestFitPickerProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const saveBestFit = useSaveBestFit();
+
   const save = async (id?: string) => {
     await saveBestFit(kind, id);
     close();
   };
+
   return (
     <PickGarmentSheet
       title={SLOT_NAMES[kind]}

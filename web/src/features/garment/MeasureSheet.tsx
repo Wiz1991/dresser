@@ -1,9 +1,7 @@
-// Flat measurements of one garment, with a drawing that shows where the tape goes.
-
 import { useState } from 'react';
-import { kindOf } from '../../../../shared/logic.ts';
-import type { Item } from '../../../../shared/types.ts';
-import { type GarmentFit, type GarmentType } from '../../../../shared/types.ts';
+import { getKindName } from '../../../../domain/clothes/names.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { type GarmentFit, type GarmentType } from '../../../../domain/types.ts';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
@@ -23,10 +21,8 @@ import {
   toTape,
 } from './measurements.ts';
 
-/** Half of the small stroke at each end of a line. */
 const END_STROKE = 6;
 
-/** How far along its line the letter stands, so that no two letters touch. In the middle when it is not here. */
 const LETTER_AT: Partial<Record<Measure, number>> = {
   length: 0.72,
   inseam: 0.72,
@@ -42,6 +38,7 @@ function drawTape([x1, y1, x2, y2]: TapeLine) {
   const acrossY = ((x2 - x1) / length) * END_STROKE;
   const drawEnd = (x: number, y: number) =>
     `M${x - acrossX} ${y - acrossY}l${acrossX * 2} ${acrossY * 2}`;
+
   return `M${x1} ${y1}L${x2} ${y2}${drawEnd(x1, y1)}${drawEnd(x2, y2)}`;
 }
 
@@ -53,26 +50,26 @@ function findLetterSpot(measure: Measure, [x1, y1, x2, y2]: TapeLine) {
 interface MeasureDiagramProps {
   type: GarmentType;
   measures: Measure[];
-  /** The one being filled in: the others step back. */
   active: Measure | null;
   onPick: (measure: Measure) => void;
 }
 
-/** Where the tape goes, with a letter for each field. */
 function MeasureDiagram({ type, measures, active, onPick }: MeasureDiagramProps) {
   const outline = findOutline(type)!;
+
   return (
     <svg
       className="block w-full bg-tile"
       viewBox="0 0 300 300"
       role="img"
-      aria-label={`Where to measure ${kindOf({ type })}`}
+      aria-label={`Where to measure ${getKindName({ type })}`}
     >
       <path d={outline.path} fill="#fff" stroke="#111" strokeWidth="1.6" strokeLinejoin="round" />
       {measures.map((measure, index) => {
         const line = outline.lines[measure]!;
         const letter = findLetterSpot(measure, line);
         const isActive = active === measure;
+
         return (
           <g
             key={measure}
@@ -98,7 +95,6 @@ function MeasureDiagram({ type, measures, active, onPick }: MeasureDiagramProps)
   );
 }
 
-/** The same brand, kind and size, already measured. */
 const findMeasuredTwin = (item: Item, items: Item[]) =>
   items.find(
     other =>
@@ -110,9 +106,8 @@ const findMeasuredTwin = (item: Item, items: Item[]) =>
       other.brand.toLowerCase() === item.brand.toLowerCase(),
   );
 
-/** The measurements while they are being filled in: by hand, from a twin, or from the size chart of the shop. */
 function useMeasurements(item: Item) {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const [fit, setFit] = useState<GarmentFit>(item.fit ?? {});
   const [source, setSource] = useState<'you' | 'shop'>('you');
   const [isReading, setIsReading] = useState(false);
@@ -121,38 +116,53 @@ function useMeasurements(item: Item) {
 
   const setMeasure = (measure: Measure, size: number | undefined) =>
     setFit({ ...fit, [measure]: size });
+
   const typeMeasure = (measure: Measure, size: number | undefined) => {
     setSource('you');
     setMeasure(measure, size);
   };
+
   const copyTwin = () => {
     setFit({ ...twin?.fit });
     setSource('you');
   };
+
   const readSizeChart = async () => {
     setIsReading(true);
     const { url, type, size } = item;
-    const answer = await act<{ fit: GarmentFit; note?: string }>('POST', '/api/fit/sizechart', {
-      url,
-      type,
-      size,
-    });
+
+    const answer = await submitChange<{ fit: GarmentFit; note?: string }>(
+      'POST',
+      '/api/fit/sizechart',
+      {
+        url,
+        type,
+        size,
+      },
+    );
+
     setIsReading(false);
+
     if (!answer?.data) {
       return;
     }
+
     const found = keepFilledIn(answer.data.fit);
     setFit({ ...fit, ...found });
+
     if (Object.keys(found).length) {
       setSource('shop');
     }
+
     setNote(answer.data.note ?? '');
   };
+
   const save = async () => {
     const filledIn = keepFilledIn(fit);
     const change = { fit: Object.keys(filledIn).length ? filledIn : null, src: { fit: source } };
-    return act('PATCH', `/api/items/${item.id}`, change, 'Measurements saved');
+    return submitChange('PATCH', `/api/items/${item.id}`, change, 'Measurements saved');
   };
+
   return { fit, note, twin, isReading, setMeasure, typeMeasure, copyTwin, readSizeChart, save };
 }
 
@@ -162,6 +172,7 @@ export function MeasureSheet({ item, close }: { item: Item; close: () => void })
   const measures = listMeasures(item);
   const form = useMeasurements(item);
   const [active, setActive] = useState<Measure | null>(null);
+
   return (
     <Sheet title="Measurements" close={close} isWide onDo={form.save}>
       <div className="grid items-start gap-6 sm:grid-cols-[minmax(0,.9fr)_minmax(0,1fr)]">
@@ -200,12 +211,12 @@ export function MeasureSheet({ item, close }: { item: Item; close: () => void })
 
 type MeasurementsForm = ReturnType<typeof useMeasurements>;
 
-/** Ways not to measure at all. */
 function Shortcuts({ item, form }: { item: Item; form: MeasurementsForm }) {
   const hasSizeChart = !!item.url && !!item.size;
   if (!form.twin && !hasSizeChart) {
     return null;
   }
+
   return (
     <div className="flex flex-wrap gap-2">
       {form.twin && (
@@ -231,8 +242,9 @@ interface MeasureFieldProps {
 
 function MeasureField({ measure, letter, form, onActive }: MeasureFieldProps) {
   const guide = MEASURE_GUIDES[measure];
-  const kept = form.fit[measure];
-  const half = suggestHalf(measure, kept);
+  const stored = form.fit[measure];
+  const half = suggestHalf(measure, stored);
+
   const hint = half ? (
     <button
       type="button"
@@ -244,13 +256,14 @@ function MeasureField({ measure, letter, form, onActive }: MeasureFieldProps) {
   ) : (
     guide.how
   );
+
   return (
     <Field label={`${letter} ${guide.name}`} hint={hint}>
       <span className="relative block">
         <NumberInput
           id={getFieldId(measure)}
           className="pr-10"
-          value={toTape(measure, kept)}
+          value={toTape(measure, stored)}
           onFocusCapture={() => onActive(true)}
           onBlurCapture={() => onActive(false)}
           onChange={onTape => form.typeMeasure(measure, fromTape(measure, onTape))}

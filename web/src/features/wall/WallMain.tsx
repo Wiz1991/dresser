@@ -1,12 +1,14 @@
 import { clsx } from 'clsx';
 import { useMemo } from 'react';
-import { after, OCC, SLOT_NAMES, slot } from '../../../../shared/logic.ts';
-import type { Item, Outing } from '../../../../shared/types.ts';
+import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
+import { getSlot, SLOT_NAMES } from '../../../../domain/clothes/kinds.ts';
+import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
+import type { Item, Outing } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { date, wornNote } from '../../lib/words.ts';
+import { formatFullDate, getWornNote } from '../../lib/words.ts';
 import { showWhatIsOn } from '../today/suggestion-session.ts';
 import { useSorting } from '../today/use-sorting.ts';
 import { useHomeChoices } from '../wardrobe/use-home-choices.ts';
@@ -26,7 +28,6 @@ interface ComingHomeProps {
   onSaved: () => void;
 }
 
-/** Coming home: every piece is one target that changes between Keep and Laundry. Coats and shoes go back on the hanger. */
 function ComingHome({ outing, isFit, close, onSaved }: ComingHomeProps) {
   const { items, getDestination, choose, feeling, toggleFeeling, save, isBusy } = useSorting(
     outing,
@@ -35,9 +36,10 @@ function ComingHome({ outing, isFit, close, onSaved }: ComingHomeProps) {
       onSaved();
     },
   );
+
   return (
     <WallPanel
-      title={outing.end ? OCC[outing.occ].label : 'Back home'}
+      title={outing.end ? OCCASION_INFO[outing.occ].label : 'Back home'}
       tools={
         <SegmentedControl
           isBig
@@ -55,7 +57,8 @@ function ComingHome({ outing, isFit, close, onSaved }: ComingHomeProps) {
       <WallTiles isFit={isFit}>
         {items.map((item, index) => {
           const isWashed = getDestination(item) === 'basket';
-          const isFixed = after(item) === 'wardrobe';
+          const isFixed = getStatusAfterWearing(item) === 'wardrobe';
+
           return (
             <GarmentTile
               key={item.id}
@@ -82,10 +85,10 @@ function chooseLook(isWashed: boolean, isFixed: boolean) {
   if (isWashed) {
     return 'bg-foreground text-background';
   }
+
   return isFixed ? MUTED : 'border';
 }
 
-/** Where a piece goes, drawn as a button inside its tile. */
 const Destination = ({ isWashed, isFixed }: { isWashed: boolean; isFixed: boolean }) => (
   <span
     className={clsx(
@@ -100,7 +103,6 @@ const Destination = ({ isWashed, isFixed }: { isWashed: boolean; isFixed: boolea
 
 interface PiecePanelProps {
   title: string;
-  /** The one to replace is left out. */
   current?: Item;
   ready: Item[];
   isFit: boolean;
@@ -112,6 +114,7 @@ interface PiecePanelProps {
 
 function PiecePanel({ title, current, ready, onTakeOff, close, ...choice }: PiecePanelProps) {
   const choices = ready.filter(item => item.id !== current?.id);
+
   return (
     <WallPanel
       title={title}
@@ -133,26 +136,29 @@ function PiecePanel({ title, current, ready, onTakeOff, close, ...choice }: Piec
   );
 }
 
-/** Another piece for one part of the outfit. */
 function SwapPanel({ wall, tapped, isFit }: { wall: Wall; tapped: Item; isFit: boolean }) {
-  const place = slot(tapped);
-  const { s: state } = useApp();
+  const place = getSlot(tapped);
+  const { state } = useApp();
   const { suggestion, view, close, pickPiece } = wall;
-  // two accessories share a place: the one that was tapped is the one to change
   const worn = view.items.find(item => item.id === tapped.id);
   const outfit = view.suggested ?? (worn ? { ...view.outfit, [place]: worn } : view.outfit);
   const wornFor = view.mode === 'wearing' ? view.outings.current!.occ : undefined;
+
   const context = useMemo(
     () => (wornFor ? { ...suggestion.context, occ: wornFor, at: undefined } : suggestion.context),
     [suggestion.context, wornFor],
   );
+
   const { ready } = useSlotChoices(place, outfit, context, suggestion.items);
   const current = outfit[place];
+
   const describe = (item: Item) => {
     const plan = wornFor ? undefined : suggestion.kept.get(item.id);
-    return plan ? `Planned ${date(plan.at)}` : wornNote(item, state);
+    return plan ? `Planned ${formatFullDate(plan.at)}` : getWornNote(item, state);
   };
+
   const canTakeOff = !!current && OPTIONAL_SLOTS.includes(place);
+
   return (
     <PiecePanel
       title={SLOT_NAMES[place]}
@@ -168,23 +174,22 @@ function SwapPanel({ wall, tapped, isFit }: { wall: Wall; tapped: Item; isFit: b
 }
 
 interface HomePiecePanelProps {
-  /** The one to replace. Without it one more is put on. */
   current?: Item;
   isFit: boolean;
   close: () => void;
 }
 
-/** Another piece for at home, or one more. */
 function HomePiecePanel({ current, isFit, close }: HomePiecePanelProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { ready, pick, takeOff } = useHomeChoices(current, close);
+
   return (
     <PiecePanel
-      title={current ? SLOT_NAMES[slot(current)] : 'Add'}
+      title={current ? SLOT_NAMES[getSlot(current)] : 'Add'}
       current={current}
       ready={ready}
       isFit={isFit}
-      describe={item => wornNote(item, state)}
+      describe={item => getWornNote(item, state)}
       onPick={pick}
       onTakeOff={takeOff}
       close={close}
@@ -198,11 +203,12 @@ interface WallMainProps {
   onDarken: () => void;
 }
 
-/** The outfit, or what was opened in its place. */
 export function WallMain({ wall, isFit, onDarken }: WallMainProps) {
   const { view, open, suggestion, close } = wall;
+
   if (open?.kind === 'coming-home') {
     const outing = view.outings.today.find(({ id }) => id === open.outingId);
+
     if (outing) {
       return (
         <ComingHome
@@ -215,6 +221,7 @@ export function WallMain({ wall, isFit, onDarken }: WallMainProps) {
       );
     }
   }
+
   if (open?.kind === 'laundry') {
     return (
       <WallPanel title="Laundry" close={close}>
@@ -222,18 +229,22 @@ export function WallMain({ wall, isFit, onDarken }: WallMainProps) {
       </WallPanel>
     );
   }
+
   if (open?.kind === 'tablet') {
     const darken = () => {
       close();
       onDarken();
     };
+
     return <ThisTablet close={close} onDarken={darken} />;
   }
+
   if (open?.kind === 'swap' && view.items.length > 0 && view.mode !== 'home') {
     return <SwapPanel key={open.item.id} wall={wall} tapped={open.item} isFit={isFit} />;
   }
   if (open?.kind === 'home-piece' && view.mode === 'home') {
     return <HomePiecePanel key={open.item?.id} current={open.item} isFit={isFit} close={close} />;
   }
+
   return <OutfitView wall={wall} isFit={isFit} />;
 }

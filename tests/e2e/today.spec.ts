@@ -1,7 +1,7 @@
-// Today: what is on, getting dressed, coming home, and the clothes for at home.
 import type { Page } from '@playwright/test';
-import { slot, after as whereItGoes } from '../../shared/logic.ts';
-import type { Item, State } from '../../shared/types.ts';
+import { getStatusAfterWearing } from '../../domain/clothes/cloth.ts';
+import { getSlot } from '../../domain/clothes/kinds.ts';
+import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
 import { openSignedInDevice } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';
@@ -30,13 +30,11 @@ const { sweatpants, oldTee } = CLOTHES;
 const openToday = (page: Page) => openScreen(page, 'today');
 const namesOnStage = (page: Page) => namesOfPieces(stage(page));
 
-/** Home is picked, and exactly these pieces are shown. */
 async function expectAtHome(page: Page, names: string[]) {
   await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await namesOnStage(page)).sort()).toEqual(names.toSorted());
 }
 
-/** Something worn at home goes in the laundry from where it is changed. */
 async function putInLaundry(page: Page, name: string) {
   await changeButton(page, name).click();
   const sheet = page.getByRole('dialog');
@@ -44,7 +42,7 @@ async function putInLaundry(page: Page, name: string) {
   await expect(sheet).toBeHidden();
 }
 
-const totalOf = (state: State, id: string) => itemIn(state, id).total;
+const getTotal = (state: State, id: string) => itemIn(state, id).total;
 const washingIn = (state: State) => state.items.filter(item => item.status === 'washing');
 
 test('home comes first, and a tap on a style shows a whole outfit in the same place', async ({
@@ -52,8 +50,8 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
   dresser,
 }) => {
   const { items } = await dresser.state();
-  const slotsOf = (names: string[]) =>
-    new Set(names.flatMap(name => items.filter(item => item.name === name).map(slot)));
+  const getSlots = (names: string[]) =>
+    new Set(names.flatMap(name => items.filter(item => item.name === name).map(getSlot)));
 
   await test.step('home comes first', async () => {
     await openToday(page);
@@ -71,7 +69,7 @@ test('home comes first, and a tap on a style shows a whole outfit in the same pl
       await expect(wearThis(page)).toBeVisible();
       await expect(button(page, WORDS.differentOutfit)).toBeVisible();
 
-      const slots = slotsOf(await namesOnStage(page));
+      const slots = getSlots(await namesOnStage(page));
       expect(slots, style).toContain('bottom');
       expect(slots, style).toContain('shoes');
       expect(slots.has('top') || slots.has('mid'), style).toBe(true);
@@ -109,10 +107,11 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
     await expect(mainView(page)).toBeVisible();
     await comeHome(page);
     const after = await dresser.untilState(state => !state.wearing);
+
     for (const id of outfit.ids) {
       const item = itemIn(before, id);
-      const status = whereItGoes(item) === 'laundry' ? 'basket' : 'ready';
-      expect(totalOf(after, id), item.name).toBe(item.total + 1);
+      const status = getStatusAfterWearing(item) === 'laundry' ? 'basket' : 'ready';
+      expect(getTotal(after, id), item.name).toBe(item.total + 1);
       expect(itemIn(after, id).status, item.name).toBe(status);
     }
   });
@@ -121,8 +120,9 @@ test('get dressed, come home, the right things go in the basket, and undo', asyn
     await undo(page);
     const undone = await dresser.untilState(state => state.wearing);
     expect(undone.wearing!.ids).toEqual(outfit.ids);
+
     for (const id of outfit.ids) {
-      expect(totalOf(undone, id), itemIn(before, id).name).toBe(totalOf(before, id));
+      expect(getTotal(undone, id), itemIn(before, id).name).toBe(getTotal(before, id));
     }
   });
 });
@@ -131,7 +131,6 @@ test('not wearing it after all: nothing is counted, and home is on again', async
   page,
   dresser,
 }) => {
-  /** How often everything was worn outside. */
   const totals = (state: State) => state.items.map(item => [item.id, item.home ? 0 : item.total]);
   const before = await dresser.state();
   await openToday(page);
@@ -155,11 +154,10 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
   const outfit = await dresser.until(state => state.wearing);
   const before = await dresser.state();
   const pieces = outfit.ids.map(id => itemIn(before, id));
-  /** A coat or a shoe hangs in the wardrobe again without a question. */
-  const hung = pieces.filter(item => whereItGoes(item) === 'wardrobe');
+  const hung = pieces.filter(item => getStatusAfterWearing(item) === 'wardrobe');
   const asked = pieces.filter(item => !hung.includes(item));
   const [changed, ...others] = asked;
-  const usual = (item: Item) => (whereItGoes(item) === 'laundry' ? 'toLaundry' : 'keep');
+  const usual = (item: Item) => (getStatusAfterWearing(item) === 'laundry' ? 'toLaundry' : 'keep');
   const changedTo = usual(changed) === 'toLaundry' ? 'keep' : 'toLaundry';
 
   await test.step('outside there is nothing to sort', async () => {
@@ -170,15 +168,19 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
   });
 
   const sheet = page.getByRole('dialog', { name: WORDS.backHome });
+
   await test.step('every piece is already sorted by its kind', async () => {
     await backHome(page).click();
+
     for (const item of asked) {
       const choice = sortingButton(sheet, item.name, usual(item));
       await expect(choice).toHaveAttribute('aria-pressed', 'true');
     }
+
     for (const item of hung) {
       const row = sheet.getByRole('listitem').filter({ hasText: item.name });
       await expect(row).toContainText(WORDS.keep);
+
       await expect(
         sortingButton(sheet, item.name, 'toLaundry'),
         'a coat or a shoe is never asked about',
@@ -200,13 +202,16 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
       await sortingButton(openSheet, changed.name, changedTo).click();
       await button(openSheet, WORDS.tooCold).click();
     });
+
     const after = await dresser.untilState(state => !state.wearing);
     const [outing] = outingsIn(after);
     expect(outing.did[changed.id]).toBe(changedTo === 'keep' ? 'worn' : 'basket');
+
     for (const item of [...others, ...hung]) {
-      const place = whereItGoes(item) === 'laundry' ? 'basket' : 'worn';
+      const place = getStatusAfterWearing(item) === 'laundry' ? 'basket' : 'worn';
       expect(outing.did[item.id], item.name).toBe(place);
     }
+
     expect(after.settings.warm, 'warmer next time').toBeCloseTo(before.settings.warm + 0.08);
     const entry = after.log.find(worn => worn.id === `w${outing.id}`)!;
     expect(entry.feel).toBe('cold');
@@ -218,15 +223,18 @@ test('one load and one plan below the clothes, and the rest where it belongs', a
   dresser,
 }) => {
   const { whiteShirt, woolTrousers, chelseaBoots } = CLOTHES;
+
   await dresser.call('POST', '/api/plans', {
     title: 'Concert',
     occ: 'smartcasual',
     at: new Date(Date.now() + 3 * DAY).setHours(19, 0, 0, 0),
     ids: [whiteShirt, woolTrousers, chelseaBoots],
   });
+
   await dresser.call('PATCH', '/api/settings', {
     place: { name: 'Lisbon', lat: 38.72, lon: -9.14 },
   });
+
   await dresser.until(state => state.forecast, 20_000);
   const next = page.getByRole('list', { name: 'Next' });
   const startWash = button(next, new RegExp(`^${WORDS.laundry.startWash}, `));
@@ -288,9 +296,11 @@ test('swap one piece of the outfit', async ({ page, dresser }) => {
     await changeButton(page, swapped).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
+
     const others = sheet
       .locator('button:has(img):not([aria-pressed=true]):not([disabled])')
       .filter({ visible: true });
+
     expect(await others.count()).toBeGreaterThan(0);
     await others.first().click();
     await expect(sheet).toBeHidden();
@@ -331,6 +341,7 @@ test('a plan of today has a tab of its own', async ({ page, dresser }) => {
     occ: 'smart',
     at: new Date().setHours(19, 0, 0, 0),
   });
+
   await openToday(page);
   const tab = button(styleTabs(page), /^Concert, 19:00/);
   const concertBelow = page.getByRole('list', { name: 'Next' }).getByText('Concert');
@@ -353,7 +364,7 @@ test('a stain at Back home sends the piece to the laundry', async ({ page, dress
   await getDressed(page);
   const { ids } = await dresser.until(state => state.wearing);
   const state = await dresser.state();
-  const trousers = ids.map(id => itemIn(state, id)).find(item => slot(item) === 'bottom')!;
+  const trousers = ids.map(id => itemIn(state, id)).find(item => getSlot(item) === 'bottom')!;
   const home = page.getByRole('dialog', { name: WORDS.backHome });
   const stain = page.getByRole('dialog', { name: WORDS.laundry.stain });
 
@@ -363,15 +374,18 @@ test('a stain at Back home sends the piece to the laundry', async ({ page, dress
   await button(stain, WORDS.laundry.coffee).click();
   await button(stain, WORDS.save).click();
   await expect(stain).toBeHidden();
+
   await expect(sortingButton(home, trousers.name, 'toLaundry')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+
   await button(home, WORDS.done).click();
 
   const after = await dresser.untilState(
     current => itemIn(current, trousers.id).status === 'basket',
   );
+
   expect(itemIn(after, trousers.id).tags).toContain('stain: drink');
 });
 
@@ -384,23 +398,25 @@ test('two outfits in one day', async ({ page, dresser }) => {
   await getDressed(page, 'smartcasual');
   const changed = await dresser.untilState(state => outingsIn(state).length === 2);
   const [first, second] = outingsIn(changed);
+
   await test.step('the second one is on', async () => {
     expect(first.ids).toEqual(wearingFirst.ids);
     expect(second.occ).toBe('smartcasual');
     expect(changed.wearing!.ids).toEqual(second.ids);
   });
 
-  // the first one is still there to put away, piece by piece; what was put on again belongs to the second
   const toSort = first.ids
     .filter(id => !second.ids.includes(id))
     .map(id => itemIn(changed, id))
-    .filter(item => whereItGoes(item) !== 'wardrobe');
+    .filter(item => getStatusAfterWearing(item) !== 'wardrobe');
+
   const [piece] = toSort;
+
   await test.step('the first one is put away, piece by piece', async () => {
     expect(toSort.length, 'the second outfit is another one').toBeGreaterThan(0);
     const putAway = button(page, WORDS.putAway);
     const sheet = page.getByRole('dialog');
-    const unusual = whereItGoes(piece) === 'laundry' ? 'keep' : 'toLaundry';
+    const unusual = getStatusAfterWearing(piece) === 'laundry' ? 'keep' : 'toLaundry';
     await putAway.click();
     await sortingButton(sheet, piece.name, unusual).click();
     await exactButton(sheet, WORDS.done).click();
@@ -411,6 +427,7 @@ test('two outfits in one day', async ({ page, dresser }) => {
       const { ids, did } = outingsIn(state)[0];
       return ids.every(id => did[id]);
     });
+
     const { did } = outingsIn(sorted)[0];
     expect(did[piece.id]).toBe(unusual === 'keep' ? 'worn' : 'basket');
     expect(sorted.wearing!.ids, 'the second one stays on').toEqual(second.ids);
@@ -420,15 +437,16 @@ test('two outfits in one day', async ({ page, dresser }) => {
     await comeHome(page);
     const after = await dresser.untilState(state => !state.wearing);
     expect(outingsIn(after)).toHaveLength(2);
+
     for (const id of [...second.ids, piece.id]) {
-      expect(totalOf(after, id), itemIn(after, id).name).toBe(totalOf(before, id) + 1);
+      expect(getTotal(after, id), itemIn(after, id).name).toBe(getTotal(before, id) + 1);
     }
+
     await expect(mainView(page)).not.toContainText(/NaN|undefined|Invalid/);
   });
 });
 
 test.describe('on a slow connection', () => {
-  // what goes through it cannot be slowed down
   test.use({ serviceWorkers: 'block' });
 
   for (const screen of ['today', 'wall']) {
@@ -438,6 +456,7 @@ test.describe('on a slow connection', () => {
       let slowAnswers = 0;
       await openScreen(page, screen);
       await expect(styleTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
+
       await page.route('**/api/state', async route => {
         slowAnswers++;
         await pause(700);
@@ -475,6 +494,7 @@ test('a change on one device shows on the other by itself', async ({ page, dress
   await dresser.call('PATCH', `/api/items/${CLOTHES.whiteTee}`, {
     name: 'Tee from the other phone',
   });
+
   await expect(otherPage.getByText('Tee from the other phone').first()).toBeVisible();
 
   await openToday(otherPage);
@@ -492,10 +512,12 @@ test('the clothes for at home are chosen once, and are on again after going out 
   const CHOSEN = [CLOTHES.chinos, CLOTHES.cableJumper];
   const isOn = (state: State) => homeOutfitIn(state)?.ids.toSorted().join() === CHOSEN.join();
   const sheet = page.getByRole('dialog');
+
   const choose = async (name: string) => {
     await button(sheet, new RegExp(`^${name}`)).click();
     await expect(sheet).toBeHidden();
   };
+
   await openToday(page);
   await expectAtHome(page, [SWEATPANTS, OLD_TEE]);
 
@@ -573,7 +595,7 @@ test('what goes in the laundry at home makes room for a clean one of the same ki
     expect(itemIn(undone, oldTee).status).toBe('ready');
     expect(homeOutfitIn(undone)!.ids.toSorted()).toEqual([sweatpants, oldTee]);
     expect(undone.settings.homeSet).toEqual(before.settings.homeSet);
-    expect(totalOf(undone, nextId)).toBe(totalOf(before, nextId));
+    expect(getTotal(undone, nextId)).toBe(getTotal(before, nextId));
     await expectAtHome(page, [SWEATPANTS, OLD_TEE]);
   });
 });
@@ -581,10 +603,12 @@ test('what goes in the laundry at home makes room for a clean one of the same ki
 test('without a clean one it says where the piece is', async ({ page, dresser }) => {
   const { items } = await dresser.state();
   const otherTees = items.filter(item => item.type === 'tee' && item.id !== oldTee);
+
   await dresser.call('POST', '/api/laundry/basket', {
     ids: otherTees.map(item => item.id),
     on: true,
   });
+
   await openToday(page);
   await putInLaundry(page, OLD_TEE);
   await dresser.until(state => itemIn(state, oldTee).status === 'basket');

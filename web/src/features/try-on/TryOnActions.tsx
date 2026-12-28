@@ -1,9 +1,9 @@
-import type { Item, TryOn } from '../../../../shared/types.ts';
+import type { Item, TryOn } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
-import { go } from '../../lib/route.ts';
+import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { able as canDo } from '../../lib/words.ts';
+import { hasAbility } from '../../lib/words.ts';
 
 interface TryOnActionsProps {
   tried: TryOn;
@@ -14,22 +14,26 @@ interface TryOnActionsProps {
 }
 
 export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: TryOnActionsProps) {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   if (tried.state === 'working') {
     return null;
   }
+
   const isReady = tried.state === 'ready';
+
   const wear = async () => {
     const outfit = { ids: items.map(item => item.id), occ: state.wearing?.occ ?? 'casual' };
-    if (await act('POST', '/api/wear', outfit, 'Wearing')) {
-      go('today');
+    if (await submitChange('POST', '/api/wear', outfit, 'Wearing')) {
+      navigate('today');
     }
   };
+
   const remove = async () => {
-    if (await act('DELETE', `/api/tryon/${tried.id}`, undefined, 'Deleted')) {
+    if (await submitChange('DELETE', `/api/tryon/${tried.id}`, undefined, 'Deleted')) {
       onDeleted();
     }
   };
+
   return (
     <div className="grid grid-cols-2 gap-2">
       {isReady && <KeepButton tried={tried} />}
@@ -39,7 +43,7 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
           Wear this
         </Button>
       )}
-      {canDo(state, 'tryon') && (
+      {hasAbility(state, 'tryon') && (
         <Button variant={isReady ? 'outline' : 'default'} disabled={isSending} onClick={onRetry}>
           <Icon name="refresh" size={18} />
           Try again
@@ -54,10 +58,11 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
 }
 
 function KeepButton({ tried }: { tried: TryOn }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const isKept = !!tried.keep;
   const toggle = () =>
-    act('PATCH', `/api/tryon/${tried.id}`, { keep: !isKept }, isKept ? 'Removed' : 'Kept');
+    submitChange('PATCH', `/api/tryon/${tried.id}`, { keep: !isKept }, isKept ? 'Removed' : 'Kept');
+
   return (
     <Button variant={isKept ? 'default' : 'outline'} aria-pressed={isKept} onClick={toggle}>
       <Icon name={isKept ? 'ok' : 'heart'} size={18} />

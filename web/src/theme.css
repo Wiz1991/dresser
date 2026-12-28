@@ -1,4 +1,3 @@
-/* The look of the app: a plain shop. White, black and greys, one hairline border, no accent colour. Components are shadcn/ui on Tailwind. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @custom-variant dark { @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *) { @slot; } } &:where([data-theme=dark] *) { @slot; } }
@@ -14,10 +13,9 @@
   color-scheme: light dark;
   --background: light-dark(#fff, #0a0a0a); --foreground: light-dark(#111, #fafafa); --card: light-dark(#fff, #141414); --muted: light-dark(#f5f5f5, #1f1f1f); --muted-foreground: light-dark(#6b6b6b, #a3a3a3);
   --border: light-dark(#e5e5e5, #2b2b2b); --input: light-dark(#c9c9c9, #454545); --ring: light-dark(#111, #fafafa); --destructive: light-dark(#c81e1e, #f87171); --good: light-dark(#15803d, #4ade80); --warn: light-dark(#a15c00, #fbbf24);
-  --tile: light-dark(#f4f4f4, #e9e9e9); /* clothes always lie on something light, or black jeans vanish in the dark theme */
+  --tile: light-dark(#f4f4f4, #e9e9e9);
 }
 :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
-/* a bar of buttons at the bottom lifts what floats there: the offers to install and to update */
 :root:has(#dock) { --dock: 4rem; }
 @layer base {
   * { border-color: var(--border); min-width: 0; }
@@ -31,64 +29,50 @@
   html.locked { overflow: hidden; }
   @media (min-width: 1280px) { html.beside #view { padding-right: 28rem; } }
 }
-/* short words that are links or tabs: the finger gets more room than the eye sees. `hit-x` only sideways, for strips that scroll */
 @utility hit { position: relative; &::after { content: ''; position: absolute; inset: -11px -15px; } }
 @utility hit-x { position: relative; &::after { content: ''; position: absolute; inset: 0 -15px; } }
-/* the ring of a tab in a strip that scrolls: such a strip cuts off what stands outside it, so the ring stays inside its height */
 @utility tab-ring { &:focus-visible { outline: none; } &:focus-visible::before { content: ''; position: absolute; inset: 6px -6px; outline: 2px solid var(--ring); } &:first-child:focus-visible::before { left: 0; right: -8px; } }
 
-/* ---- How things move. The rules are in docs/UI.md. A spring is a list of points and a time ---- */
 :root {
   --move: linear(0, 0.0351, 0.1163, 0.2182, 0.325, 0.4278, 0.5217, 0.6048, 0.6764, 0.737, 0.7877, 0.8296, 0.8638, 0.8917, 0.9141, 0.9322, 0.9466, 0.958, 0.9671, 0.9743, 0.9799, 0.9844, 0.9878, 0.9906, 0.9927, 0.9943, 0.9956, 0.9966, 0.9974, 0.998, 0.9984, 0.9988, 1); --move-time: 475ms;
   --snap: linear(0, 0.0309, 0.1071, 0.2084, 0.3201, 0.4323, 0.5382, 0.6339, 0.7175, 0.7883, 0.8468, 0.8937, 0.9304, 0.9584, 0.9791, 0.9937, 1.0037, 1.0099, 1.0134, 1.015, 1.0151, 1.0143, 1.0129, 1.0113, 1.0096, 1.0079, 1.0064, 1.005, 1.0038, 1.0028, 1.002, 1.0014, 1); --snap-time: 408ms;
   --page: linear(0, 0.0354, 0.1172, 0.2196, 0.3269, 0.4301, 0.5242, 0.6073, 0.6788, 0.7393, 0.7898, 0.8315, 0.8655, 0.8932, 0.9154, 0.9333, 0.9475, 0.9588, 0.9678, 0.9748, 0.9804, 0.9847, 0.9881, 0.9908, 0.9929, 0.9945, 0.9957, 0.9967, 0.9975, 0.9981, 0.9985, 0.9988, 1); --page-time: 567ms;
   --sheet: linear(0, 0.0352, 0.1168, 0.219, 0.326, 0.429, 0.5231, 0.6061, 0.6777, 0.7383, 0.7889, 0.8306, 0.8648, 0.8925, 0.9148, 0.9328, 0.9471, 0.9585, 0.9675, 0.9746, 0.9802, 0.9846, 0.988, 0.9907, 0.9928, 0.9944, 0.9957, 0.9967, 0.9974, 0.998, 0.9985, 0.9988, 1); --sheet-time: 625ms;
 }
-/* Safari before 17.2 knows no list of points. Without this nothing moves there, and code that reads a spring fails */
 @supports not (transition-timing-function: linear(0, 1)) {
   :root { --move: cubic-bezier(.32, .72, 0, 1); --snap: var(--move); --page: var(--move); --sheet: var(--move); }
 }
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { opacity: 0; transform: scale(.94); } }
 @keyframes tick { from { opacity: 0; transform: scale(.4); } }
-/* the hanger of the mark, while somebody talks with the assistant */
 @keyframes swing { from { rotate: calc(-1 * var(--swing)); } to { rotate: var(--swing); } }
 @utility animate-swing { --swing: 5deg; animation: swing .45s ease-in-out infinite alternate; }
 @utility animate-swing-slow { --swing: 14deg; animation: swing 1.1s ease-in-out infinite alternate; }
 @keyframes from-bottom { from { transform: translateY(100%); } }
-/* `translate` and not `transform`: the keyboard of a phone moves the sidebar with that one */
 @keyframes from-right { from { translate: 100% 0; } }
-/* what can be pressed gives way under the finger, at once, and comes back when it is let go. `press-picture`: only the picture of a card does */
 @utility press { -webkit-tap-highlight-color: transparent; transition: scale var(--snap-time) var(--snap); &:active { scale: .97; transition-duration: .1s; } }
 @utility press-picture { -webkit-tap-highlight-color: transparent; & .bg-tile { transition: scale var(--snap-time) var(--snap); } &:active .bg-tile { scale: .97; transition-duration: .1s; } }
-/* the mark behind what is chosen in a row slides to the next choice. A browser that cannot tie one thing to another colours the choice itself */
 @utility slides {
   position: relative; isolation: isolate; anchor-scope: --chosen;
   & > :is([aria-pressed=true], [aria-selected=true], [aria-current]) { anchor-name: --chosen; @supports not (anchor-name: --a) { background: var(--slide, var(--foreground)); } }
   &::after { content: ''; position: absolute; position-anchor: --chosen; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); z-index: -1; border-radius: var(--radius-md); background: var(--slide, var(--foreground)); transition: inset var(--move-time) var(--move); }
 }
 @utility slides-line { --slide: linear-gradient(var(--foreground), var(--foreground)) bottom / 100% 1px no-repeat; &::after { border-radius: 0; } }
-/* a row of a list dims when it is hit, and comes back slowly */
 @utility press-row { -webkit-tap-highlight-color: transparent; transition: opacity .35s ease-out; &:active { opacity: .5; transition-duration: 0s; } }
-/* put back for its way out (lib/motion/keep-for-exit.ts), nothing in it starts to come in again */
 [data-leaving], [data-leaving] * { animation: none !important; transition: none !important; }
-/* how much quicker a sheet goes that was thrown away: the Drawer measures it, and less than this would be a jump */
 [data-leaving], [data-leaving] [data-slot] { --thrown: max(.4, var(--drawer-swipe-strength, 1)); }
-/* by its slot and not by its class: that one is called `max-sm:animate-sheet` */
 [data-leaving].animate-sheet, [data-leaving] [data-slot=sheet] { animation: to-bottom calc(var(--sheet-time) * var(--thrown)) var(--sheet) forwards !important; }
 [data-leaving].animate-side { animation: to-right var(--sheet-time) var(--sheet) forwards !important; }
 [data-leaving] [data-slot=veil] { animation: fade-away calc(var(--move-time) * var(--thrown)) var(--move) forwards !important; }
 @media (min-width: 640px) { [data-leaving] [data-slot=sheet] { animation: shrink var(--move-time) var(--move) forwards !important; } }
 details { interpolate-size: allow-keywords; &::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--move-time) var(--move), opacity .2s, content-visibility var(--move-time) allow-discrete; } &[open]::details-content { height: auto; opacity: 1; } }
 
-/* One page gives way to the next (app/turn-page.ts). The bars stay where they are, and what is new can be used at once. */
 ::view-transition { pointer-events: none; }
 html[data-turn] { & #bar { view-transition-name: bar; } & #offline { view-transition-name: offline; } & nav[data-tabs] { view-transition-name: tabs; } & #toast { view-transition-name: toast; } & #assistant { view-transition-name: assistant; } }
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; }
 ::view-transition-group(picture) { animation-duration: var(--page-time); animation-timing-function: var(--page); }
 ::view-transition-image-pair(picture) { background: var(--tile); overflow: clip; }
 ::view-transition-old(picture), ::view-transition-new(picture) { height: 100%; object-fit: contain; mix-blend-mode: normal; }
-/* the new one comes over the old one: with both half there, the tile behind them would show */
 ::view-transition-old(picture) { animation: none; } ::view-transition-new(picture) { animation: fade .2s ease-out both; }
 ::view-transition-old(sheet):only-child { animation: to-bottom var(--sheet-time) var(--sheet) both; }
 html[data-turn=push], html[data-turn=pop] {
@@ -104,7 +88,6 @@ html[data-turn=pop] { &::view-transition-old(root) { animation-name: go-away; bo
 @keyframes to-right { to { translate: 100% 0; } }
 @keyframes shrink { to { opacity: 0; transform: scale(.96); } }
 
-/* Less motion: things still show where they come from, but they fade instead of moving */
 @media (prefers-reduced-motion: reduce) {
   *, ::after { animation: none !important; transition: none !important; }
   [data-leaving][data-leaving], [data-leaving] [data-slot] { animation: fade-away .2s forwards !important; }

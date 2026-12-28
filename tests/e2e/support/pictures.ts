@@ -1,40 +1,36 @@
-// Pictures for the tests, drawn here so nobody's photos are needed: a shirt on a bed, its cloth close up, its care label, a drawn person, a receipt.
-//   node tests/e2e/support/pictures.ts <folder>      by hand: writes them there, to look at
 import { writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 
 type Picture = Promise<Buffer>;
 
-/* ---------- how a drawing becomes a photo ---------- */
-
 interface Drawing {
   width: number;
   height: number;
-  /** What stands between <svg> and </svg>. */
   svg: string;
-  /** How strong the noise is, 0 to 1. */
   noise?: number;
 }
 
 const drawn = new Map<string, Picture>();
-/** Draws a picture the first time it is asked for. */
+
 function once(name: string, draw: () => Picture) {
   if (!drawn.has(name)) {
     drawn.set(name, draw());
   }
+
   return drawn.get(name)!;
 }
 
-/** Even, repeatable noise: real cloth and real cameras are never perfectly flat. */
 function drawGrain(width: number, height: number, amount: number) {
   const pixels = Buffer.alloc(width * height * 3);
   let random = 7;
+
   for (let pixel = 0; pixel < width * height; pixel++) {
     random = (random * 1103515245 + 12345) & 0x7fffffff;
     const deviation = ((random >> 16) % 255) - 127;
     const grey = Math.max(0, Math.min(255, 128 + deviation * amount));
     pixels.fill(grey, pixel * 3, pixel * 3 + 3);
   }
+
   return sharp(pixels, { raw: { width, height, channels: 3 } })
     .png()
     .toBuffer();
@@ -43,6 +39,7 @@ function drawGrain(width: number, height: number, amount: number) {
 async function photograph({ width, height, svg, noise = 0.1 }: Drawing) {
   const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${svg}</svg>`;
   const grain = await drawGrain(width, height, noise);
+
   return sharp(Buffer.from(drawing))
     .resize(width, height)
     .composite([{ input: grain, blend: 'soft-light' }])
@@ -50,13 +47,11 @@ async function photograph({ width, height, svg, noise = 0.1 }: Drawing) {
     .toBuffer();
 }
 
-/* ---------- a garment ---------- */
-
 const BLUE = '#2f5a86';
+
 const TEE_OUTLINE =
   'M560 380 L420 430 L190 760 L390 900 L470 800 L470 1720 L1130 1720 L1130 800 L1210 900 L1410 760 L1180 430 L1040 380 Q800 520 560 380Z';
 
-/** A garment laid flat on a pale sheet. */
 export const garment = (colour = BLUE) =>
   once(`garment ${colour}`, () =>
     photograph({
@@ -87,7 +82,6 @@ export const garment = (colour = BLUE) =>
     }),
   );
 
-/** The cloth from close by. */
 export const texture = () =>
   once('texture', () =>
     photograph({
@@ -106,8 +100,6 @@ export const texture = () =>
     }),
   );
 
-/* ---------- things to read ---------- */
-
 interface TextBlock {
   lines: string[];
   size: number;
@@ -116,6 +108,7 @@ interface TextBlock {
   lineHeight: number;
   weight?: number;
 }
+
 const writeLines = ({ lines, size, x, y, lineHeight, weight = 400 }: TextBlock) =>
   lines
     .map(
@@ -185,9 +178,6 @@ export const receipt = () =>
     }),
   );
 
-/* ---------- somebody ---------- */
-
-/** A drawn figure standing front on, for try-on. */
 export const person = () =>
   once('person', () =>
     photograph({
@@ -218,7 +208,6 @@ export const person = () =>
     }),
   );
 
-/** The colours of the drawn face are known, so what the app measures can be checked. */
 export const FACE = { skin: '#c98f6b', hair: '#3b2a1e', eyes: '#4f7a4a' };
 
 const drawEye = (x: number) => `
@@ -227,7 +216,6 @@ const drawEye = (x: number) => `
   <circle cx="${x}" cy="760" r="15" fill="#0c0c0c"/>
   <path d="M${x - 85} 680Q${x} 640 ${x + 85} 680" stroke="${FACE.hair}" stroke-width="20" fill="none"/>`;
 
-/** A drawn face in even light with a white card beside it. */
 export const face = () =>
   once('face', () =>
     photograph({
@@ -253,22 +241,19 @@ export const face = () =>
     }),
   );
 
-/* ---------- handing them over ---------- */
-
-/** What a file chooser wants. */
 export const asFile = async (name: string, picture: Picture) => ({
   name: `${name}.jpg`,
   mimeType: 'image/jpeg',
   buffer: await picture,
 });
 
-/** What the API wants. */
 export async function asForm(picture: Picture, fields: Record<string, string> = {}) {
   const form = new FormData();
+
   for (const [name, value] of Object.entries(fields)) {
     form.set(name, value);
   }
-  // the fields come first: the server reads the form from top to bottom
+
   form.set('file', new Blob([new Uint8Array(await picture)], { type: 'image/jpeg' }), 'photo.jpg');
   return form;
 }
@@ -276,6 +261,7 @@ export async function asForm(picture: Picture, fields: Record<string, string> = 
 if (import.meta.main) {
   const folder = process.argv[2] ?? '.';
   const pictures = { garment, texture, label, person, face, receipt };
+
   for (const [name, draw] of Object.entries(pictures)) {
     writeFileSync(`${folder}/${name}.jpg`, await draw());
   }

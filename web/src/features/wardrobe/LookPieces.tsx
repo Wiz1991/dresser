@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../shared/types.ts';
-import { linkToGarment } from '../../lib/garment.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { sortCoatDown } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';
 
@@ -31,13 +31,15 @@ function LookPiece({ item, note, isFaded, hasNoteBelow, onSwap }: LookPieceProps
       </span>
     </>
   );
+
   if (!onSwap) {
     return (
-      <a href={linkToGarment(item)} className={ROW}>
+      <a href={getGarmentLink(item)} className={ROW}>
         {content}
       </a>
     );
   }
+
   return (
     <button type="button" aria-label={`Swap ${item.name}`} className={ROW} onClick={onSwap}>
       {content}
@@ -49,13 +51,10 @@ interface LookPiecesProps {
   items: Item[];
   describe: (item: Item) => ReactNode;
   isFaded?: (item: Item) => boolean;
-  /** For notes that are longer than a word or two. */
   hasNotesBelow?: boolean;
-  /** Changes a piece; without it a tap opens its page. */
   onSwap?: (item: Item) => void;
 }
 
-/** The pieces of an outfit, from the coat down. */
 export const LookPieces = ({
   items,
   describe,

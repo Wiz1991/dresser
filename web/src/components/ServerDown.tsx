@@ -1,4 +1,3 @@
-// The server did not answer. A tablet on the wall has nobody to press the button, so it also tries by itself.
 import { useEffect } from 'react';
 import { Drawing } from './Drawing.tsx';
 import { Button } from './ui/button.tsx';
@@ -11,6 +10,7 @@ export function ServerDown({ onRetry }: { onRetry: () => void }) {
     const timer = setInterval(onRetry, SECONDS_BETWEEN_TRIES * 1000);
     return () => clearInterval(timer);
   }, [onRetry]);
+
   return (
     <main className="grid min-h-dvh place-content-center justify-items-center gap-5 p-6 text-center">
       <Drawing name="broken" />

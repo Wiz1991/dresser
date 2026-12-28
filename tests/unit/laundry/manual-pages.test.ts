@@ -1,6 +1,5 @@
-// Finds the pages of a manual that speak about a question, without a model.
 import { describe, expect, it } from 'vitest';
-import { findPages } from '../../../server/modules/laundry/manual-pages.ts';
+import { findPages } from '../../../server/features/laundry/manual-pages.ts';
 
 const MANUAL = [
   'Contents. Safety, programmes, cleaning, faults.',
@@ -9,6 +8,7 @@ const MANUAL = [
   'Cleaning the drain pump. Open the flap, let the water out and clean the filter.',
   'Faults. E18: the drain pump is blocked. Clean the pump. E17: no water comes in.',
 ];
+
 const pagesFor = (question: string) => findPages(MANUAL, question).map(found => found.page);
 
 describe('Finding pages in a manual', () => {

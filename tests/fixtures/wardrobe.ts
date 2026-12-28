@@ -1,7 +1,5 @@
-// Clothes, plans and trips for tests. Each builder gives something valid; name only what the test is about.
-import type { Care, GarmentType, Item, Plan, Trip } from '../../shared/types.ts';
+import type { Care, GarmentType, Item, Plan, Trip } from '../../domain/types.ts';
 
-/** Tuesday 22 December 2026, 11:00. Tests that depend on the clock start here. */
 export const NOW = new Date(2026, 11, 22, 11).getTime();
 
 let count = 0;
@@ -29,7 +27,6 @@ export const anItem = (details: Partial<Item> & { type?: GarmentType } = {}): It
   ...details,
 });
 
-/** Machine wash at 40°, no dryer, warm iron. */
 export const aCareLabel = (details: Partial<Care> = {}): Care => ({
   wash: 'machine',
   temp: 40,

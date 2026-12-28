@@ -1,23 +1,69 @@
-// The photos of the person that try-ons and the stylist work from. They stay on this server until one of the two is asked for.
-
 import { type Ref, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { DropdownMenu, DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
-import { type ApiFail } from '../../lib/api.ts';
+import { Spinner } from '../../components/ui/Spinner.tsx';
+import { api, type RequestError } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
-import type { Kind } from '../../lib/pose/index.ts';
+import { prepareUpload } from '../../lib/photo/files.ts';
+import { type Kind, POSES, type Pose } from '../../lib/photo/outlines.ts';
 import { useApp } from '../../lib/store.tsx';
 import { usePhotoConsent } from '../you/use-photo-consent.tsx';
 import { findLatestPhoto, PHOTO_KINDS, PHOTO_NAMES } from './body-photos.ts';
-import { PhotoBusy } from './PhotoBusy.tsx';
-import { PosePicture } from './PoseOutline.tsx';
-import { saveBodyPhoto } from './save-body-photo.ts';
 
-/** A photo the server is not sure about, and why. */
+const BUST =
+  'M0 243.5C20 238.5 57 229 62 213.5C65 204 62.5 180 59.5 160H140.5C137.5 180 135 204 138 213.5C143 229 180 238.5 200 243.5V300H0Z';
+
+const PosePicture = ({ kind }: { kind: Kind }) => (
+  <svg
+    viewBox="0 0 200 300"
+    preserveAspectRatio={kind === 'face' ? 'xMidYMax slice' : undefined}
+    className="absolute inset-0 size-full"
+    fill="none"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    {kind === 'face' ? <FaceFigure /> : <StandingFigure pose={POSES[kind]} />}
+  </svg>
+);
+
+const FaceFigure = () => (
+  <>
+    <path d={BUST} fill="#cfcfcf" />
+    <path d={POSES.face.edge} fill="#dcdcdc" stroke="#a6a6a6" strokeWidth="1.5" />
+    <path d="M78 118H90M110 118H122" stroke="#a6a6a6" strokeWidth="1.5" />
+  </>
+);
+
+const StandingFigure = ({ pose }: { pose: Pose }) => (
+  <>
+    <path d="M30 281H170" stroke="#a6a6a6" strokeOpacity=".6" strokeWidth="1.2" />
+    <path d={pose.edge} fill="#cfcfcf" stroke="#a6a6a6" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d={pose.inner} stroke="#a6a6a6" strokeWidth="1.2" />
+  </>
+);
+
+async function saveBodyPhoto(kind: Kind, file: Blob, isAccepted: boolean) {
+  const form = new FormData();
+  form.append('kind', kind);
+
+  if (isAccepted) {
+    form.append('anyway', '1');
+  }
+
+  form.append('file', await prepareUpload(file), `${kind}.jpg`);
+  await api('POST', '/api/body/photos', form);
+}
+
+const PhotoBusy = () => (
+  <span className="absolute inset-0 grid place-items-center bg-white/80 [&_*]:text-neutral-900">
+    <Spinner />
+  </span>
+);
+
 interface DoubtfulPhoto {
   kind: Kind;
   file: File;
@@ -25,26 +71,31 @@ interface DoubtfulPhoto {
 }
 
 function useAddPhoto() {
-  const { say, refresh } = useApp();
+  const { showToast, refresh } = useApp();
   const [sending, setSending] = useState<Kind | null>(null);
   const [doubt, setDoubt] = useState<DoubtfulPhoto | null>(null);
+
   const add = async (kind: Kind, file: File, isAccepted = false) => {
     setDoubt(null);
     setSending(kind);
+
     try {
       await saveBodyPhoto(kind, file, isAccepted);
       await refresh();
-      say('Added');
+      showToast('Added');
     } catch (error) {
-      const failure = error as ApiFail;
+      const failure = error as RequestError;
+
       if (failure.code === 'photo_check') {
         setDoubt({ kind, file, reason: failure.message });
       } else {
-        say(failure.message, { bad: true });
+        showToast(failure.message, { bad: true });
       }
     }
+
     setSending(null);
   };
+
   return { sending, doubt, dropDoubt: () => setDoubt(null), add };
 }
 
@@ -59,6 +110,7 @@ export function BodyPhotos({
 }: BodyPhotosProps) {
   const { askFirst, sheet: consentSheet } = usePhotoConsent();
   const { sending, doubt, dropDoubt, add } = useAddPhoto();
+
   return (
     <>
       <ul className={cn('grid gap-x-2 gap-y-1', className)}>
@@ -84,12 +136,10 @@ export function BodyPhotos({
   );
 }
 
-/** A laptop has no camera app, so there a file is chosen at once. */
 const hasPhoneCamera = () => matchMedia('(pointer: coarse)').matches;
 
 interface PhotoInputProps {
   ref: Ref<HTMLInputElement>;
-  /** Opens the camera of the phone, on the side of the screen. It can be turned round there. */
   isCamera?: boolean;
   label: string;
   isDisabled: boolean;
@@ -107,8 +157,8 @@ const PhotoInput = ({ ref, isCamera, label, isDisabled, onFile }: PhotoInputProp
     {...(isCamera && { capture: 'user' as const })}
     onChange={event => {
       const file = event.target.files?.[0];
-      // or choosing the same file again would do nothing
       event.target.value = '';
+
       if (file) {
         onFile(file);
       }
@@ -119,25 +169,25 @@ const PhotoInput = ({ ref, isCamera, label, isDisabled, onFile }: PhotoInputProp
 interface PhotoBoxProps {
   kind: Kind;
   isBusy: boolean;
-  /** Another photo is being sent. */
   isLocked: boolean;
   onAdd: (file: File) => void;
 }
 
 function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
-  const { s: state, act } = useApp();
+  const { state, submitChange } = useApp();
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const photo = findLatestPhoto(state.bodyPhotos, kind);
   const name = PHOTO_NAMES[kind];
-  const remove = (id: string) => act('DELETE', `/api/body/photos/${id}`, undefined, 'Deleted');
+  const remove = (id: string) =>
+    submitChange('DELETE', `/api/body/photos/${id}`, undefined, 'Deleted');
+
   const box = (
     <button
       type="button"
       className="relative block aspect-[2/3] w-full overflow-hidden bg-tile text-neutral-900"
       aria-label={`${name} photo`}
       disabled={isLocked}
-      // with a camera to choose from, the menu takes the tap
       onClick={hasPhoneCamera() ? undefined : () => library.current?.click()}
     >
       {photo ? (
@@ -152,6 +202,7 @@ function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
       {isBusy && <PhotoBusy />}
     </button>
   );
+
   return (
     <li>
       {hasPhoneCamera() ? (
@@ -192,7 +243,6 @@ function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
   );
 }
 
-/** The pose as an example, with a camera on it. */
 const EmptyPhoto = ({ kind }: { kind: Kind }) => (
   <>
     <PosePicture kind={kind} />

@@ -1,11 +1,10 @@
-// The colour of the clothes in a try-on, measured against the picture of each garment.
 import { describe, expect, test } from 'vitest';
+import type { Item } from '../../../domain/types.ts';
 import {
   checkWornColours,
-  clothColour,
-  inPlainSight,
-} from '../../../server/modules/pictures/worn-colour.ts';
-import type { Item } from '../../../shared/types.ts';
+  getMainClothColour,
+  getVisibleGarments,
+} from '../../../server/features/pictures/worn-colour.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 
 const NAVY = '#2f4a78';
@@ -63,7 +62,7 @@ describe('the colour of the clothes in a try-on', () => {
   });
 
   test('takes the colour that covers most of a garment', async () => {
-    const [lightness, , blueness] = (await clothColour(await shirt({ fill: NAVY })))!;
+    const [lightness, , blueness] = (await getMainClothColour(await shirt({ fill: NAVY })))!;
 
     expect(lightness).toBeLessThan(40);
     expect(blueness).toBeLessThan(-15);
@@ -74,7 +73,7 @@ describe('which garments are measured', () => {
   test('the outermost layer and the bottom', () => {
     const outfit = ['tee', 'jeans', 'knit', 'trainers'].map(piece);
 
-    const measured = inPlainSight(outfit).map(item => item.type);
+    const measured = getVisibleGarments(outfit).map(item => item.type);
 
     expect(measured).toEqual(['knit', 'jeans']);
   });
@@ -82,7 +81,7 @@ describe('which garments are measured', () => {
   test('no bottom under a coat, which may hide it', () => {
     const outfit = ['tee', 'jeans', 'coat'].map(piece);
 
-    const measured = inPlainSight(outfit).map(item => item.type);
+    const measured = getVisibleGarments(outfit).map(item => item.type);
 
     expect(measured).toEqual(['coat']);
   });

@@ -1,20 +1,20 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import type { Media } from '../../../server/core/media.ts';
-import { studioPrompt } from '../../../server/modules/pictures/try-on/studio.prompt.ts';
+import { STUDIO_POSES } from '../../../domain/photos/studio.ts';
+import type { Item } from '../../../domain/types.ts';
+import { buildStudioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
 import {
-  cutOf,
   cutWords,
-  sizeWords,
+  getCut,
+  getSizeWords,
   tryPrompt,
-} from '../../../server/modules/pictures/try-on/try-on.prompt.ts';
-import { clothCloseup } from '../../../server/modules/pictures/try-ons.ts';
-import { blank } from '../../../server/modules/wardrobe/garment-fields.ts';
-import { STUDIO_POSES } from '../../../shared/studio.ts';
-import type { Item } from '../../../shared/types.ts';
-import { photoForAnother } from '../../../web/src/features/try-on/try-ons.ts';
+} from '../../../server/features/pictures/try-on/try-on.prompt.ts';
+import { getClothCloseup } from '../../../server/features/pictures/try-ons.ts';
+import { optionalField } from '../../../server/features/wardrobe/garment-fields.ts';
+import type { Media } from '../../../server/storage/media.ts';
+import { getPhotoForNextTryOn } from '../../../web/src/features/try-on/try-ons.ts';
 
-const garment = (more: Partial<Item>): Item => ({ ...blank(1), name: 'T-shirt', ...more });
+const garment = (more: Partial<Item>): Item => ({ ...optionalField(1), name: 'T-shirt', ...more });
 
 describe('the cut of a garment', () => {
   it.each([
@@ -27,17 +27,17 @@ describe('the cut of a garment', () => {
     ['Tight weave shirt', undefined],
     ['Wide stripe shirt', undefined],
   ])('is read from the name: %s', (name, cut) => {
-    expect(cutOf(garment({ name }))).toBe(cut);
+    expect(getCut(garment({ name }))).toBe(cut);
   });
 
   it('is taken from the tags of the person before what was seen in a photo', () => {
     const tee = garment({ tags: ['slim'], labels: { kinds: ['oversized tee'] } });
 
-    expect(cutOf(tee)).toBe('slim');
+    expect(getCut(tee)).toBe('slim');
   });
 
   it('is taken from the description when nobody named it', () => {
-    expect(cutOf(garment({ labels: { kinds: ['oversized tee'] } }))).toBe('oversized');
+    expect(getCut(garment({ labels: { kinds: ['oversized tee'] } }))).toBe('oversized');
   });
 
   it('is described for legs in another way than for a shirt', () => {
@@ -59,7 +59,7 @@ describe('the size beside the usual one', () => {
     ['40', 'M', ''],
     ['M', '', ''],
   ])('%s for somebody who wears %s', (size, top, words) => {
-    expect(sizeWords(garment({ size }), { top })).toBe(words);
+    expect(getSizeWords(garment({ size }), { top })).toBe(words);
   });
 });
 
@@ -86,14 +86,14 @@ describe('what the picture model is asked for', () => {
   });
 
   it('for a studio photo asks for another pose each time one is chosen', () => {
-    const prompts = STUDIO_POSES.map(pose => studioPrompt({}, { pose }));
+    const prompts = STUDIO_POSES.map(pose => buildStudioPrompt({}, { pose }));
 
     expect(new Set(prompts).size).toBe(STUDIO_POSES.length);
-    expect(studioPrompt({}, { pose: 'walking' })).toMatch(/Pose: walking/);
+    expect(buildStudioPrompt({}, { pose: 'walking' })).toMatch(/Pose: walking/);
   });
 
   it('for a studio photo keeps the build and takes the face from the close photo', () => {
-    const prompt = studioPrompt({ height: 177 }, { side: 3 });
+    const prompt = buildStudioPrompt({ height: 177 }, { side: 3 });
 
     expect(prompt).toMatch(/Picture 2 is a close-up/);
     expect(prompt).toMatch(/Picture 3 shows them turned/);
@@ -108,12 +108,13 @@ describe('the close-up of the cloth', () => {
       .extend({ top: 40, bottom: 40, left: 40, right: 40, background: '#00000000' })
       .png()
       .toBuffer();
+
   const noFiles = { exists: async () => false } as unknown as Media;
 
   it('is cut out of the picture of a ribbed garment', async () => {
     const buf = await draw(1000);
 
-    const piece = await clothCloseup(noFiles, garment({ texture: 'rib' }), { buf, plain: true });
+    const piece = await getClothCloseup(noFiles, garment({ texture: 'rib' }), { buf, plain: true });
 
     const { width, height } = await sharp(piece!).metadata();
     expect([width, height]).toEqual([400, 400]);
@@ -126,7 +127,7 @@ describe('the close-up of the cloth', () => {
   ] as const)('is left out for %s', async (_, texture, width, plain) => {
     const buf = await draw(width);
 
-    expect(await clothCloseup(noFiles, garment({ texture }), { buf, plain })).toBeNull();
+    expect(await getClothCloseup(noFiles, garment({ texture }), { buf, plain })).toBeNull();
   });
 });
 
@@ -135,7 +136,9 @@ describe('the photo for another picture of the same clothes', () => {
     { id: 'f', kind: 'front' as const, at: 1 },
     { id: 's', kind: 'side' as const, at: 1 },
   ];
-  const after = (photo: string) => photoForAnother({ bodyPhotos } as never, { photo } as never);
+
+  const after = (photo: string) =>
+    getPhotoForNextTryOn({ bodyPhotos } as never, { photo } as never);
 
   it('stays the same for another side', () => {
     expect(after('s')).toBe('s');

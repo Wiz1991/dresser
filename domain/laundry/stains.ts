@@ -1,0 +1,60 @@
+import { isSilk, isWipedClean, isWool } from '../clothes/cloth.ts';
+import type { Item } from '../types.ts';
+import { getCareRules } from './care.ts';
+
+interface Treatment {
+  label: string;
+  first: string;
+  gently: string;
+}
+
+const DETERGENT = 'Liquid detergent on it, 10 min';
+const WOOL_DETERGENT = 'Dab with wool detergent';
+const COLD_SOAK = { first: 'Soak in cold water, 30 min', gently: 'Dab with cold water' };
+
+export const STAINS = {
+  grease: { label: 'Grease', first: DETERGENT, gently: WOOL_DETERGENT },
+  food: { label: 'Food', first: 'Rinse cold, liquid detergent on it', gently: WOOL_DETERGENT },
+  drink: { label: 'Coffee or wine', ...COLD_SOAK },
+  blood: { label: 'Blood', ...COLD_SOAK },
+  sweat: { label: 'Sweat', first: DETERGENT, gently: WOOL_DETERGENT },
+  grass: { label: 'Grass', first: 'Stain remover on it, 10 min', gently: WOOL_DETERGENT },
+  mud: {
+    label: 'Mud',
+    first: 'Let dry, brush off, liquid detergent on it',
+    gently: 'Let dry, brush off',
+  },
+  makeup: { label: 'Make-up', first: DETERGENT, gently: WOOL_DETERGENT },
+  ink: { label: 'Ink', first: 'Dab with alcohol from the back', gently: 'Ask a cleaner' },
+  other: { label: 'Other', first: DETERGENT, gently: WOOL_DETERGENT },
+} satisfies Record<string, Treatment>;
+
+export type Stain = keyof typeof STAINS;
+export const STAIN_NAMES = Object.keys(STAINS) as [Stain, ...Stain[]];
+
+const PREFIX = 'stain: ';
+
+const isStainTag = (tag: string) =>
+  tag.startsWith(PREFIX) && Object.hasOwn(STAINS, tag.slice(PREFIX.length));
+
+export const getStain = (item: Item): Stain | undefined =>
+  item.tags.find(isStainTag)?.slice(PREFIX.length) as Stain | undefined;
+
+export const setStainTag = (tags: string[], stain?: Stain | null) => [
+  ...tags.filter(tag => !isStainTag(tag)),
+  ...(stain ? [PREFIX + stain] : []),
+];
+
+export const canTreatStain = (item: Item) =>
+  !isWipedClean(item) && getCareRules(item).wash !== 'wipe';
+
+export function getStainTreatment(item: Item, stain: Stain): string {
+  if (getCareRules(item).wash === 'dryclean') {
+    return 'Show it to the cleaner';
+  }
+
+  const { first, gently } = STAINS[stain];
+  const isDelicate = isWool(item) || isSilk(item) || getCareRules(item).wash === 'wool';
+  const isAcetate = item.comp.some(({ fibre }) => /acetat/i.test(fibre));
+  return isDelicate || (stain === 'ink' && isAcetate) ? gently : first;
+}

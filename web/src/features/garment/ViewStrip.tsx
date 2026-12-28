@@ -6,10 +6,10 @@ import { useApp } from '../../lib/store.tsx';
 import type { GarmentViewsProps } from './GarmentViews.tsx';
 import type { GarmentView } from './garment-views.ts';
 
-/** All pictures small, a place to add one, and which one the wardrobe shows. */
 export function ViewStrip({ item, pictures }: GarmentViewsProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const { views, index: openIndex, goTo, setIsAdding } = pictures;
+
   return (
     <>
       <div
@@ -69,22 +69,24 @@ const AddPictureButton = ({ onClick }: { onClick: () => void }) => (
   </button>
 );
 
-/** Only when there is more than one picture to choose from. */
 function MainPictureLine({ item, pictures: { views, view } }: GarmentViewsProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
+
   if (!view?.shownAs || views.filter(({ shownAs }) => shownAs).length < 2) {
     return null;
   }
   if (view.shownAs === findShownPhoto(item)?.kind) {
     return <p className="text-[13px] text-muted-foreground">{view.name}, main picture</p>;
   }
+
   const change = { photos: { shown: view.shownAs } };
+
   return (
     <Button
       variant="link"
       size="sm"
       className="justify-self-start px-0"
-      onClick={() => act('PATCH', `/api/items/${item.id}`, change, 'Main picture changed')}
+      onClick={() => submitChange('PATCH', `/api/items/${item.id}`, change, 'Main picture changed')}
     >
       Use as main picture
     </Button>

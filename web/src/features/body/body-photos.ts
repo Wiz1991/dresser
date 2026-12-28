@@ -1,5 +1,5 @@
-import type { BodyPhoto } from '../../../../shared/types.ts';
-import type { Kind } from '../../lib/pose/index.ts';
+import type { BodyPhoto } from '../../../../domain/types.ts';
+import { type Kind } from '../../lib/photo/outlines.ts';
 
 export const PHOTO_KINDS: Kind[] = ['front', 'threequarter', 'side', 'back', 'face'];
 
@@ -11,7 +11,6 @@ export const PHOTO_NAMES: Record<Kind, string> = {
   face: 'Face',
 };
 
-/** The newest photo of each kind is the one that counts. */
 export const findLatestPhoto = (
   photos: BodyPhoto[],
   kind: BodyPhoto['kind'],

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';
 import { FAMILIES, type Family } from '../../lib/colour.ts';
-import { cap } from '../../lib/words.ts';
+import { capitalise } from '../../lib/words.ts';
 import { type ClothesView, SORT_ORDERS, STATUS_FILTERS, toggleIn } from './clothes-view.ts';
 
 interface ColourSwatchProps {
@@ -10,6 +10,7 @@ interface ColourSwatchProps {
   isOn: boolean;
   onClick: () => void;
 }
+
 const ColourSwatch = ({ name, hex, isOn, onClick }: ColourSwatchProps) => (
   <button
     type="button"
@@ -35,7 +36,6 @@ const ChipGroup = ({ label, children }: { label: string; children: ReactNode }) 
 interface ClothesFiltersProps {
   view: ClothesView;
   change: (changes: Partial<ClothesView>) => void;
-  /** Only colours that are in the wardrobe can be chosen. */
   colours: Set<Family>;
 }
 
@@ -63,7 +63,7 @@ export const ClothesFilters = ({ view, change, colours }: ClothesFiltersProps) =
       {FAMILIES.filter(([colour]) => colours.has(colour)).map(([colour, hex]) => (
         <ColourSwatch
           key={colour}
-          name={cap(colour)}
+          name={capitalise(colour)}
           hex={hex}
           isOn={view.colours.includes(colour)}
           onClick={() => change({ colours: toggleIn(view.colours, colour) })}

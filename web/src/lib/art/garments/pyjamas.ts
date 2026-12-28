@@ -1,4 +1,3 @@
-// Pyjamas: a piped jacket over trousers.
 import type { Fold, Kit, Layer, Panel } from '../layer.ts';
 import { drawTwice, mirrorPath } from '../paths.ts';
 import {
@@ -26,6 +25,7 @@ const PYJAMA_LEG_FOLDS: Fold[] = [
   [122, 410, 150, 424, 180, 418, 4],
   [280, 418, 252, 426, 222, 408, 4],
 ];
+
 const PYJAMA_TOP_FOLDS: Fold[] = [
   [146, 130, 138, 220, 150, 330, 18],
   [262, 140, 254, 230, 258, 330, 16],
@@ -37,7 +37,7 @@ const PYJAMA_TOP_FOLDS: Fold[] = [
   [318, 194, 334, 214, 352, 220, 4],
   [320, 222, 336, 238, 352, 256, 4],
 ];
-/** The back of the collar and the inside of the jacket. */
+
 const drawPyjamaNeck = (kit: Kit) =>
   drawFill('M168 27Q200 21 232 27L238 80L200 156L162 80Z', kit.tone(-0.12), 1, inkEdge(kit, 0.6)) +
   drawFill('M166 42Q200 54 234 42L238 80L200 156L162 80Z', kit.tone(-0.32), 1, inkEdge(kit, 0.4)) +
@@ -52,6 +52,7 @@ const PYJAMA_LEGS: LegCut = {
   inner: 187,
   hem: 450,
 };
+
 const PYJAMA_JACKET: Cut = {
   ...LONG_SLEEVED,
   neckHalf: 34,
@@ -64,25 +65,30 @@ const PYJAMA_JACKET: Cut = {
   hemY: 336,
   hemMiddleY: 342,
 };
+
 const PYJAMA_BUTTONS = [
   [200, 164],
   [200, 207],
   [200, 250],
   [200, 293],
 ];
+
 export function drawPyjamas(kit: Kit): Layer[] {
   const piping = kit.lightness > 0.55 ? kit.tone(-0.5) : kit.tone(0.75);
   const leaf =
     'M170 27C162 27 158 33 155 40C148 54 142 66 139 80L158 88L149 99C162 122 182 140 199.5 152C190 120 177 78 170 27Z';
   const edgeLine = 'M155 40C148 54 142 66 139 80L158 88L149 99C162 122 182 140 199.5 152';
+
   const leaves: Panel[] = [
     { path: leaf, turn: 12, tone: 0.04, flat: true },
     { path: mirrorPath(leaf), turn: -12, tone: 0.04, flat: true },
   ];
+
   const placketAndPocket = drawPatch(
     kit,
     'M193.5 146L206.5 146L206.5 342L193.5 342ZM232 168L274 168L274 210L232 210Z',
   );
+
   const panels = [
     ...makeSleevedPanels(
       shapeTorso(PYJAMA_JACKET, 'M200 150C188 116 176 76 166 40'),
@@ -90,6 +96,7 @@ export function drawPyjamas(kit: Kit): Layer[] {
     ),
     ...layLeavesOver(leaves, placketAndPocket),
   ];
+
   return [
     {
       panels: makeLegPanels(PYJAMA_LEGS, 0),

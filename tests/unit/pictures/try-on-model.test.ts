@@ -1,8 +1,7 @@
-// Which model makes a try-on: the best one for own clothes, a cheap one for a shop find, another one after a wrong colour.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Dresser } from '../../../server/core/context.ts';
-import { pickModel } from '../../../server/modules/pictures/try-on-model.ts';
-import type { Item, TryOn } from '../../../shared/types.ts';
+import type { Item, TryOn } from '../../../domain/types.ts';
+import type { AppContext } from '../../../server/context.ts';
+import { pickModel } from '../../../server/features/pictures/try-on-model.ts';
 
 const SUNBURST = 'openai/gpt-image-2.5-sunburst';
 const NANO_BANANA = 'google/gemini-nano-banana-3';
@@ -11,7 +10,8 @@ const tee = { id: 'tee', type: 'tee' } as Item;
 const jeans = { id: 'jeans', type: 'jeans' } as Item;
 
 const dresserWith = (...tryons: TryOn[]) =>
-  ({ store: { all: () => tryons } }) as unknown as Dresser;
+  ({ store: { getAll: () => tryons } }) as unknown as AppContext;
+
 const finished = (more: Partial<TryOn>): TryOn => ({
   id: 't1',
   ids: ['tee'],
@@ -31,9 +31,9 @@ beforeEach(() => {
 
 describe('the model for a try-on', () => {
   test('is the most faithful one for own clothes, alone or as an outfit', () => {
-    const dresser = dresserWith();
+    const context = dresserWith();
 
-    const models = [[tee], [tee, jeans]].map(items => pickModel(dresser, items, { photo: 'me' }));
+    const models = [[tee], [tee, jeans]].map(items => pickModel(context, items, { photo: 'me' }));
 
     expect(models.map(model => model.id)).toEqual([SUNBURST, SUNBURST]);
   });
@@ -46,6 +46,7 @@ describe('the model for a try-on', () => {
 
   test('is another one after a picture with a wrong colour', () => {
     const own = pickModel(dresserWith(finished({})), [tee], { photo: 'me' });
+
     const find = pickModel(dresserWith(finished({ deal: 'd1', ids: [], model: MUSE })), [tee], {
       photo: 'me',
       deal: 'd1',
@@ -76,9 +77,9 @@ describe('the model for a try-on', () => {
 
   test('is always the one named on the server', () => {
     vi.stubEnv('IMAGE_MODEL', 'bytedance-seed/seedream-5-0-flash');
-    const dresser = dresserWith(finished({ model: 'bytedance-seed/seedream-5-0-flash' }));
+    const context = dresserWith(finished({ model: 'bytedance-seed/seedream-5-0-flash' }));
 
-    const model = pickModel(dresser, [tee], { photo: 'me', deal: 'd1' });
+    const model = pickModel(context, [tee], { photo: 'me', deal: 'd1' });
 
     expect(model.id).toBe('bytedance-seed/seedream-5-0-flash');
   });

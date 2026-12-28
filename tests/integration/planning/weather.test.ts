@@ -1,8 +1,6 @@
-// The forecast for home and for trips, against the stand-in for Open-Meteo.
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { tripWeather } from '../../../server/modules/planning/trip-temperature.ts';
-import type { Trip } from '../../../shared/types.ts';
+import type { Trip } from '../../../domain/types.ts';
+import { getTripWeather } from '../../../server/features/planning/trip-temperature.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -21,6 +19,7 @@ beforeEach(async () => {
   withEnv(weather.env);
   dresser = await startDresser({ modules: ['planner'] });
 });
+
 afterEach(async () => {
   await dresser.close();
   await weather.close();
@@ -78,6 +77,7 @@ describe('places', () => {
     const found = await find('lis');
 
     expect(found).toHaveLength(2);
+
     expect(found[0]).toMatchObject({
       name: 'Lisbon',
       country: 'Portugal',
@@ -95,10 +95,12 @@ describe('the weather of a trip', () => {
   const addTrip = (trip: Partial<Trip>) => dresser.post('/api/trips', trip);
   const tripTo = async (place: string) =>
     (await dresser.state()).trips.find(trip => trip.place === place)!;
+
   const refreshTrips = async () => {
     dresser.server.jobs.add('weather');
     await dresser.jobsDone();
   };
+
   const toLisbon = { place: 'Lisbon', lat: 38.72, lon: -9.14, from: december(28, 8), days: 4 };
 
   it('is filled in for a trip with a known place, and only there', async () => {
@@ -113,6 +115,7 @@ describe('the weather of a trip', () => {
       rain: true,
       weather: { kind: 'forecast' },
     });
+
     expect((await tripTo('Nowhere')).temp).toBeUndefined();
   });
 
@@ -159,7 +162,8 @@ describe('the weather of a trip', () => {
   });
 
   it('keeps following the forecast when a trip is saved with the numbers that were looked up', async () => {
-    const found = await tripWeather(null, 52.52, 13.41, december(27, 8), 2);
+    const found = await getTripWeather(null, 52.52, 13.41, december(27, 8), 2);
+
     await addTrip({
       place: 'Berlin',
       lat: 52.52,
@@ -169,6 +173,7 @@ describe('the weather of a trip', () => {
       temp: found.temp,
       rain: found.rain,
     });
+
     await refreshTrips();
 
     weather.sky.temp = 3;

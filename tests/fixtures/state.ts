@@ -1,5 +1,4 @@
-// What the web app loads, and what the rules in shared/ work on. Empty, so that a test names all that matters to it.
-import type { Settings, State } from '../../shared/types.ts';
+import type { Settings, State } from '../../domain/types.ts';
 import { NOW } from './wardrobe.ts';
 
 export const someSettings = (details: Partial<Settings> = {}): Settings => ({

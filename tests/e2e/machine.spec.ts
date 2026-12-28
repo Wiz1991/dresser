@@ -1,8 +1,8 @@
-// The washing machine and the dryer: from their manual, typed in, and as an example.
 import type { Page } from '@playwright/test';
-import { where } from '../../shared/logic.ts';
-import type { State } from '../../shared/types.ts';
-import { selectOf, type Wash } from '../../shared/washing.ts';
+import { getLocation } from '../../domain/laundry/availability.ts';
+import { getMachineSteps } from '../../domain/laundry/wash-words.ts';
+import type { Wash } from '../../domain/laundry/washes.ts';
+import type { State } from '../../domain/types.ts';
 import { button, chooseFromList, exactButton, mainView } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';
@@ -15,7 +15,6 @@ import { WORDS } from './support/words.ts';
 
 const LAUNDRY = WORDS.laundry;
 
-/** The loads for which the machine has a programme. */
 const loadsWithProgramme = (state: State) => loadsIn(state).filter(load => load.set);
 
 const removeMachine = (dresser: Dresser) => dresser.call('DELETE', '/api/machine');
@@ -27,15 +26,16 @@ async function fillInMachine(page: Page) {
 
 const programmes = (page: Page) =>
   mainView(page).getByRole('list', { name: LAUNDRY.programmes, exact: true });
+
 const dryingProgrammes = (page: Page) =>
   mainView(page).getByRole('list', { name: LAUNDRY.dryingProgrammes });
 
-/** What is open: beside the list on a laptop, in it on a phone. */
 function openedLoad(page: Page, load: Wash) {
   const beside = page.getByRole('region', { name: load.name, exact: true });
   const inTheList = loadList(page)
     .getByRole('listitem')
     .filter({ has: page.locator('[aria-expanded=true]') });
+
   return beside.or(inTheList).first();
 }
 
@@ -59,12 +59,14 @@ test.describe('with a key', () => {
       await expect(dryingProgrammes(page)).toContainText('Cupboard Dry');
 
       const machine = (await dresser.state()).machine!;
+
       expect(machine).toMatchObject({
         state: 'ready',
         kg: 8,
         dryKg: 5,
         manual: { file: true, pages: 40 },
       });
+
       expect(machine.programmes.every(programme => !programme.unsure.length)).toBe(true);
     });
 
@@ -74,16 +76,18 @@ test.describe('with a key', () => {
       await expect(manualPage).toHaveAttribute('href', '/api/machine/manual#page=14');
       await sheet.getByLabel('Minutes').fill('55');
       await exactButton(sheet, WORDS.save).click();
+
       await dresser.until(({ machine }) => {
         const wool = machine!.programmes.find(programme => programme.name === 'Wool')!;
         return wool.minutes === 55;
       });
+
       await expect(programmes(page), 'back in the list').toBeVisible();
       await expect(sheet).toBeHidden();
     });
 
     await openScreen(page, 'laundry');
-    await page.reload(); // without the message on top
+    await page.reload();
     const loads = loadsWithProgramme(await dresser.state());
     expect(loads.length).toBeGreaterThan(0);
     const [firstLoad] = loads;
@@ -94,12 +98,14 @@ test.describe('with a key', () => {
         const opened = openedLoad(page, load);
         await expect(opened).toContainText(load.set!.programme.name);
         await expect(opened).toContainText(`${load.set!.temp}°`);
+
         for (const { programme } of load.tumble) {
           if (programme) {
             await expect(opened).toContainText(programme.name);
           }
         }
       }
+
       await expect(loadList(page)).toContainText(firstLoad.name);
       await openLoad(page, firstLoad.name);
       await expect(openedLoad(page, firstLoad)).toContainText('drawer II');
@@ -107,22 +113,26 @@ test.describe('with a key', () => {
 
     await test.step('the same on the wall, and the time of the programme counts', async () => {
       await openScreen(page, 'wall');
-      // with its number: the clothes for at home have a Laundry button each
       await button(page, /^Laundry \d/).click();
-      for (const setting of selectOf(firstLoad)) {
+
+      for (const setting of getMachineSteps(firstLoad)) {
         await expect(sheet).toContainText(setting);
       }
+
       await button(sheet, `${LAUNDRY.startWash}, ${firstLoad.name}`).click();
 
       const idsOfLoad = firstLoad.items.map(item => item.id);
+
       const [washing] = await dresser.until(({ items }) => {
         const inMachine = items.filter(
           ({ id, status }) => status === 'washing' && idsOfLoad.includes(id),
         );
+
         return inMachine.length === idsOfLoad.length ? inMachine : null;
       });
+
       expect(washing.washMin).toBe(firstLoad.set!.programme.minutes);
-      const timeLeft = where(washing).until! - Date.now();
+      const timeLeft = getLocation(washing).until! - Date.now();
       expect(timeLeft).toBeLessThan((washing.washMin! + 1) * MINUTE);
     });
   });
@@ -135,6 +145,7 @@ test('without a key the programmes are typed in, and the way back leads to the l
   await removeMachine(dresser);
   const main = mainView(page);
   const form = page.getByRole('dialog', { name: 'Programme' });
+
   const press = async (...names: string[]) => {
     for (const name of names) {
       await exactButton(form, name).click();
@@ -179,6 +190,7 @@ test('without a key the programmes are typed in, and the way back leads to the l
     const darks = loadsWithProgramme(await dresser.state()).find(
       load => load.set!.programme.name === 'Cottons' && load.tumble.length,
     )!;
+
     await openLoad(page, darks.name);
     await expect(openedLoad(page, darks)).toContainText('Cottons');
     await expect(openedLoad(page, darks)).toContainText('Low Dry, 1 h 10');
@@ -190,10 +202,10 @@ test('the example machine shows every step, and leaves with the sample wardrobe'
   dresser,
 }) => {
   const state = await dresser.state();
-  /** The one with the white shirt, which has a stain. */
   const load = loadsWithProgramme(state).find(({ items }) =>
     items.some(item => item.id === CLOTHES.whiteShirt),
   )!;
+
   expect(state.machine!.sample).toBe(true);
   expect(load.set!.programme.by).toBe('example');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -204,10 +216,12 @@ test('the example machine shows every step, and leaves with the sample wardrobe'
     await openLoad(page, load.name);
 
     const opened = openedLoad(page, load);
+
     for (const name of ['Programme', 'Temperature', 'Spin', 'Time', 'Detergent', 'Weight']) {
       const term = opened.getByRole('term').filter({ hasText: new RegExp(`^${name}$`) });
       await expect(term).toHaveCount(1);
     }
+
     await expect(opened).toContainText(/treat stain/i);
     const leaveOutButtons = button(opened, new RegExp(`^${LAUNDRY.leaveOut} `));
     await expect(leaveOutButtons).toHaveCount(load.items.length);

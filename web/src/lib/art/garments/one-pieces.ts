@@ -1,4 +1,3 @@
-// Skirts, dresses and jumpsuits.
 import type { Fold, Kit, Layer } from '../layer.ts';
 import { closeHalf, drawTwice, mirrorPath, movePath } from '../paths.ts';
 import { drawButtons, drawLabel, drawPatch } from '../strokes.ts';
@@ -13,10 +12,10 @@ import {
 import { followHems, makeGathers, makeLegPanels, shapeWaistband } from './legs.ts';
 import { drawCollar, drawNeckband } from './trim.ts';
 
-/** Folds that fan out from the waist. */
 const makePleats = (top: number, hemY: number, hemX: number, places: [number, number][]): Fold[] =>
   places.map(([x, width]) => {
     const side = (x - 200) / 100;
+
     return [
       200 + side * 48,
       top + (Math.abs(x - 190) % 13),
@@ -47,8 +46,8 @@ const SLIM_SKIRT_FOLDS: Fold[] = [
   [284, 154, 254, 172, 230, 200, 5],
 ];
 
-/** How far out the hem starts, for each cut. */
 type HemPlaces = Record<'slim' | 'straight' | 'wide', number>;
+
 const findHemX = ({ art }: Kit, places: HemPlaces) =>
   art.cut === 'slim' || art.cut === 'wide' ? places[art.cut] : places.straight;
 
@@ -60,6 +59,7 @@ export function drawSkirt(kit: Kit): Layer[] {
   const wave = isSlim ? 0 : 7;
   const hem = (up: number) =>
     `M${hemX} ${hemY - 8 - up}Q${hemX + 26} ${hemY + wave - up} ${hemX + 48} ${hemY + 2 - up}Q${hemX + 74} ${hemY - 4 + wave * 2 - up} 200 ${hemY + 8 - up}`;
+
   return [
     {
       behind: band.behind + drawLabel(200, 62, 22, 9),
@@ -87,6 +87,7 @@ const BODICE_FOLDS: Fold[] = [
   [94, 78, 84, 100, 88, 130, 6],
   [306, 78, 318, 102, 314, 130, 6],
 ];
+
 export function drawDress(kit: Kit): Layer {
   const hemX = findHemX(kit, { slim: 114, straight: 82, wide: 64 });
   const hemY = 442;
@@ -97,6 +98,7 @@ export function drawDress(kit: Kit): Layer {
   const body = closeHalf(
     `M200 100C190 82 170 60 163 36Q142 40 122 48C127 80 128 100 116 128C120 154 129 170 134 188C122 224 ${hemX + 14} 344 ${hem(0).slice(1)}`,
   );
+
   const neck = drawNeckband(kit, {
     front: 'M163 38C170 60 190 82 200 100C210 82 230 60 237 38',
     left: 163,
@@ -105,6 +107,7 @@ export function drawDress(kit: Kit): Layer {
     tone: 0.02,
     pitch: 2.8,
   });
+
   return {
     ...neck,
     panels: [
@@ -128,12 +131,14 @@ const JUMPSUIT_LEG_FOLDS: Fold[] = [
   [184, 336, 158, 350, 124, 352, 4],
   [217, 342, 246, 354, 278, 350, 4],
 ];
+
 const JUMPSUIT_TOP_FOLDS: Fold[] = [
   [124, 124, 146, 146, 152, 190, 6],
   [276, 122, 256, 148, 246, 190, 6],
   [96, 80, 90, 100, 96, 128, 5],
   [304, 80, 312, 100, 306, 128, 5],
 ];
+
 const drawBuckle = (kit: Kit) => {
   const frame = `<path d='M187 191h26v22h-26z' fill='none'`;
   const colour = kit.tone(kit.lightness < 0.3 ? 0.4 : -0.45);
@@ -153,6 +158,7 @@ const JUMPSUIT: Cut = {
   hemY: 202,
   hemMiddleY: 208,
 };
+
 const JUMPSUIT_BUTTONS = [
   [200, 76],
   [200, 100],
@@ -160,6 +166,7 @@ const JUMPSUIT_BUTTONS = [
   [200, 148],
   [200, 172],
 ];
+
 export function drawJumpsuit(kit: Kit): Layer[] {
   const legs = {
     waistHalf: 72,
@@ -170,27 +177,26 @@ export function drawJumpsuit(kit: Kit): Layer[] {
     inner: 185,
     hem: 448,
   };
+
   const sleeve = shapeShortSleeve(JUMPSUIT, { outer: [74, 116], inner: [108, 138] });
   const collar = drawCollar(kit, { top: 24, neckHalf: 22, tipY: 80, tipX: 158, meetY: 66 });
   const pocket = 'M136 214L123 252';
   const pouch = 'M142 100L176 100L176 128L159 134L142 128Z';
   const belt = 'M126 188Q200 199 274 188L275 207Q200 218 125 207Z';
   const placketAndPouches = drawPatch(kit, `M193 64L207 64L207 208L193 208Z${drawTwice(pouch)}`);
+
   const panels = [
     ...makeSleevedPanels(shapeTorso(JUMPSUIT), sleeve, 24),
     ...layLeavesOver(collar.leaves, placketAndPouches),
     { path: belt, turn: 90, tone: 0.06, flat: true } as const,
   ];
+
   return [
     {
       panels: makeLegPanels(legs, 6),
       seams: `M200 214L200 262` + drawTwice(pocket),
       stitches: drawTwice(movePath(pocket, 4, 1)) + followHems(legs, 9),
-      folds: [
-        ...JUMPSUIT_LEG_FOLDS,
-        // only the two in the middle, the pockets are where the others would be
-        ...makeGathers({ ...legs, top: 186 }, 24).slice(2, 4),
-      ],
+      folds: [...JUMPSUIT_LEG_FOLDS, ...makeGathers({ ...legs, top: 186 }, 24).slice(2, 4)],
     },
     {
       behind: collar.behind,

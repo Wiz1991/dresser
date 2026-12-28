@@ -1,5 +1,4 @@
-// Which function draws which garment.
-import type { GarmentType } from '../../../../../shared/types.ts';
+import type { GarmentType } from '../../../../../domain/types.ts';
 import { cleanColour, shadeColour } from '../colour.ts';
 import type { Kit, Layer } from '../layer.ts';
 import { type Fold } from '../layer.ts';
@@ -31,8 +30,6 @@ import {
   drawTrousers,
 } from './trousers.ts';
 
-// Boots and heels, drawn from the side.
-
 const BOOT_FOLDS: Fold[] = [
   [126, 84, 120, 154, 118, 230, 10],
   [204, 84, 202, 130, 218, 158, 6],
@@ -40,15 +37,17 @@ const BOOT_FOLDS: Fold[] = [
   [232, 170, 256, 190, 260, 220, 4],
   [144, 184, 152, 210, 148, 238, 5],
 ];
-/** The elastic at the ankle, with its lines spreading a little towards the foot. */
+
 const ELASTIC_LINES = [74, 80, 86, 92, 98]
   .map(x => `M${x} 41C${x} 80 ${x + 2} 110 ${x + 8} ${138 - Math.abs(x - 86) * 0.3}`)
   .join('');
+
 function drawBoot(kit: Kit): Layer {
   const place = (path: string) => movePath(path, 78, 24);
   const sole =
     'M26 222L268 220C275 226 275 234 268 239L116 240L112 254L30 254C24 246 22 234 26 222Z';
   const gore = 'M68 40L104 40C104 80 106 112 114 134Q96 146 80 136C70 108 68 74 68 40Z';
+
   return {
     again: [-66, 176],
     ground: place(sole),
@@ -91,12 +90,14 @@ const HEEL_FOLDS: Fold[] = [
   [110, 118, 150, 146, 196, 190, 7],
   [232, 142, 226, 166, 210, 190, 6],
 ];
+
 function drawHeel(kit: Kit): Layer {
   const place = (path: string) => movePath(path, 58, 40);
   const sole = cleanColour(kit.art.sole, shadeColour(kit.colour, -0.55));
   const spike = 'M29 106C33 146 42 186 46 212L54 212C56 180 66 152 101 134L108 112Z';
   const under =
     'M94 124C128 140 160 180 204 204C238 215 290 215 322 207L322 212C290 220 238 220 202 210C156 188 128 150 94 132Z';
+
   return {
     again: [-46, 186],
     ground: place(spike) + place(under),
@@ -130,8 +131,6 @@ function drawHeel(kit: Kit): Layer {
   };
 }
 
-// Swimming trunks, and a swimsuit for the slim cut.
-
 const TRUNKS_FOLDS: Fold[] = [
   [122, 200, 116, 270, 128, 320, 16],
   [280, 200, 280, 270, 270, 320, 16],
@@ -140,10 +139,12 @@ const TRUNKS_FOLDS: Fold[] = [
   [193, 256, 176, 270, 152, 300, 5],
   [208, 258, 226, 278, 248, 296, 4],
 ];
+
 function drawSwimwear(kit: Kit): Layer | Layer[] {
   if (kit.art.cut === 'slim') {
     return drawSwimsuit(kit);
   }
+
   const cut = {
     waistHalf: 84,
     top: 118,
@@ -153,6 +154,7 @@ function drawSwimwear(kit: Kit): Layer | Layer[] {
     inner: 190,
     hem: 326,
   };
+
   const waist = makeElasticWaist(
     kit,
     cut,
@@ -160,8 +162,10 @@ function drawSwimwear(kit: Kit): Layer | Layer[] {
     drawDrawcord(kit, cut.top + 20, 52, '#f3f0e8') +
       `<path d='M183 ${cut.top + 66}h4.5v8h-4.5zM212 ${cut.top + 60}h4.5v8h-4.5z' fill='#b4b2ab' stroke='#00000066' stroke-width='.7'/>`,
   );
+
   const left = 200 - cut.waistHalf;
   const pocket = `M${left + 22} ${cut.top + 28}L${209 - cut.hipHalf} ${cut.top + 86}`;
+
   return [
     {
       behind: waist.behind,
@@ -185,6 +189,7 @@ const SWIMSUIT_FOLDS: Fold[] = [
   [118, 162, 142, 180, 156, 206, 5],
   [282, 162, 260, 182, 246, 204, 5],
 ];
+
 function drawSwimsuit(kit: Kit): Layer {
   return {
     behind: drawFill(

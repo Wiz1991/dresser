@@ -1,11 +1,9 @@
-// Clothes on a body, drawn to scale from centimetres. It shows size honestly, which generated try-on pictures do not.
-// All shapes are in centimetres with y going up from the floor; one group flips them for the screen.
-// The markup only ever contains numbers, checked #rrggbb colours and the fixed words below, never text from an item.
-import { type FitRow, slot } from '../../../../shared/logic.ts';
-import type { Body, Item } from '../../../../shared/types.ts';
-import { type GarmentType, type Slot } from '../../../../shared/types.ts';
+import type { FitRow } from '../../../../domain/clothes/fit.ts';
+import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import type { Body, Item } from '../../../../domain/types.ts';
+import { type GarmentType, type Slot } from '../../../../domain/types.ts';
 import { lightness, shadeColour } from '../art/colour.ts';
-import { drawWeaveTile } from '../art/index.ts';
+import { drawWeaveTile } from '../art/draw.ts';
 import {
   completeBody,
   type Department,
@@ -38,12 +36,9 @@ import { type FullFit, guessFit } from './typical-fit.ts';
 import type { Unit } from './units.ts';
 import { drawUpper } from './upper.ts';
 
-// Which clothes of an outfit are drawn, in what order, and how they are worn over each other.
-
-/** From the first thing drawn to the last. */
 const DRAWING_ORDER: Slot[] = ['shoes', 'bottom', 'top', 'full', 'mid', 'outer'];
-/** From the skin outwards. */
 const UPPER_LAYERS: Slot[] = ['top', 'full', 'mid', 'outer'];
+
 const OPENS_AT_THE_FRONT: GarmentType[] = [
   'coat',
   'jacket',
@@ -52,60 +47,64 @@ const OPENS_AT_THE_FRONT: GarmentType[] = [
   'cardigan',
   'gilet',
 ];
-/** Worn over a tucked-in shirt without hiding that it is tucked in. */
+
 const SHOWS_THE_WAIST: GarmentType[] = ['blazer', 'cardigan', 'overshirt'];
 
-/** One piece for each part of the body, tops first drawn below the waistband when they are tucked in. */
 function arrangeOutfit(items: Item[], focusId?: string): Item[] {
-  const worn = DRAWING_ORDER.map(part => items.find(item => slot(item) === part)).filter(
+  const worn = DRAWING_ORDER.map(part => items.find(item => getSlot(item) === part)).filter(
     item => item !== undefined,
   );
   if (!isTuckedIn(worn, focusId)) {
     return worn;
   }
-  const shoes = worn.filter(item => slot(item) === 'shoes');
-  const tops = worn.filter(item => slot(item) === 'top');
+
+  const shoes = worn.filter(item => getSlot(item) === 'shoes');
+  const tops = worn.filter(item => getSlot(item) === 'top');
   return [...shoes, ...tops, ...worn.filter(item => !shoes.includes(item) && !tops.includes(item))];
 }
 
-/** Shirts and roll necks go into anything but jeans. The piece that is looked at stays out, so its length can be seen. */
 function isTuckedIn(worn: Item[], focusId?: string): boolean {
-  const hasSmartBottom = worn.some(item => slot(item) === 'bottom' && item.type !== 'jeans');
-  const isCovered = worn.some(item => slot(item) === 'mid' && !SHOWS_THE_WAIST.includes(item.type));
+  const hasSmartBottom = worn.some(item => getSlot(item) === 'bottom' && item.type !== 'jeans');
+  const isCovered = worn.some(
+    item => getSlot(item) === 'mid' && !SHOWS_THE_WAIST.includes(item.type),
+  );
+
   const hasTuckableTop = worn.some(
     item =>
-      slot(item) === 'top' &&
+      getSlot(item) === 'top' &&
       item.id !== focusId &&
       (item.type === 'roll' || item.type === 'shirt'),
   );
+
   return hasSmartBottom && hasTuckableTop && !isCovered;
 }
 
-/** The measurements of a piece as it is worn: whatever is over it holds it in. */
 function findWornFit(item: Item, worn: Item[], body: FullBody): FullFit {
   const fit = completeFit(item, body);
-  const layer = UPPER_LAYERS.indexOf(slot(item));
+  const layer = UPPER_LAYERS.indexOf(getSlot(item));
   if (layer < 0) {
     return fit;
   }
-  for (const over of worn.filter(other => UPPER_LAYERS.indexOf(slot(other)) > layer)) {
+
+  for (const over of worn.filter(other => UPPER_LAYERS.indexOf(getSlot(other)) > layer)) {
     const overFit = completeFit(over, body);
     fit.chest = Math.min(fit.chest, overFit.chest - 1.5);
     fit.shoulder = Math.min(fit.shoulder, overFit.shoulder - 0.6);
+
     if (overFit.sleeve > 4) {
       fit.sleeve = 0;
     }
   }
+
   return fit;
 }
 
 const completeFit = (item: Item, body: FullBody) =>
   ({ ...guessFit(item, body), ...item.fit }) as FullFit;
 
-/** A coat over something is worn open, so both can be seen. */
 const isWornOpen = (item: Item, worn: Item[]) =>
   OPENS_AT_THE_FRONT.includes(item.type) &&
-  worn.some(other => other !== item && ['top', 'full', 'mid'].includes(slot(other)));
+  worn.some(other => other !== item && ['top', 'full', 'mid'].includes(getSlot(other)));
 
 function drawSkirt({ fit, body, marks, colour }: GarmentInput): DrawnGarment {
   const top = marks.waist - 1;
@@ -125,25 +124,30 @@ function drawSkirt({ fit, body, marks, colour }: GarmentInput): DrawnGarment {
     [hemHalf - 0.2, hem, 1],
     [0, hem - 0.9],
   ];
+
   const band = drawWhole([
     [0, top - 0.8],
     [waistHalf, top, 1],
     [mix(waistHalf, hipHalf, 0.12), top - 3.4, 1],
     [0, top - 4.2],
   ]);
+
   const pleatAt = (share: number): Point[] => [
     [waistHalf * share, top - 5],
     [hipHalf * share, marks.hip],
     [hemHalf * share * 1.02, hem + 2.6],
   ];
+
   const pleats = [0.2, 0.5, 0.8]
     .map(share => drawBothSides(drawLine(pleatAt(share), 0.55, 0.17)))
     .join('');
+
   const hemLine: Point[] = [
     [-hemHalf, hem + 2],
     [0, hem + 1.4],
     [hemHalf, hem + 2],
   ];
+
   return {
     cloth: [drawWhole(outline)],
     details: `${pleats}<path d="${band}" fill="${shadeColour(colour, 0.05)}" stroke="#000" stroke-opacity=".38" stroke-width=".3"/>${drawLine(hemLine, 0.24, 0.4, '#000', STITCHES)}`,
@@ -153,7 +157,7 @@ function drawSkirt({ fit, body, marks, colour }: GarmentInput): DrawnGarment {
 
 function drawGarment(input: GarmentInput): DrawnGarment {
   const { type } = input.item;
-  const worn = slot(input.item);
+  const worn = getSlot(input.item);
   if (worn === 'shoes') {
     return drawShoes(input);
   }
@@ -163,6 +167,7 @@ function drawGarment(input: GarmentInput): DrawnGarment {
   if (worn === 'bottom') {
     return drawLegs(input);
   }
+
   return type === 'jumpsuit' ? drawJumpsuit(input) : drawUpper(input);
 }
 
@@ -170,11 +175,13 @@ function drawJumpsuit(input: GarmentInput): DrawnGarment {
   const { waist, waistHalf } = input.marks;
   const upper = drawUpper({ ...input, isOpen: false });
   const legs = drawLegs(input);
+
   const waistSeam: Point[] = [
     [-waistHalf - 1, waist - 1.4],
     [0, waist - 2.2],
     [waistHalf + 1, waist - 1.4],
   ];
+
   return {
     cloth: [...legs.cloth, ...upper.cloth],
     details: legs.details + upper.details + drawLine(waistSeam, 0.5, 0.5),
@@ -183,7 +190,6 @@ function drawJumpsuit(input: GarmentInput): DrawnGarment {
 }
 
 interface FigureOpts {
-  /** makes ids unique on the page */
   uid: string;
   dept?: Department;
   rows?: FitRow[];
@@ -193,7 +199,6 @@ interface FigureOpts {
   ruler?: boolean;
 }
 
-/** The whole picture as SVG markup. Pieces without measurements are drawn in a typical size for this body. */
 export function drawFigure(items: Item[], body: Body, options: FigureOpts): string {
   const fullBody = completeBody(body, options.dept);
   const marks = findLandmarks(fullBody);
@@ -219,7 +224,6 @@ const drawFloorShadow = (marks: Landmarks, page: Page) =>
 const defineRib = (prefix: string) =>
   `<pattern id="${prefix}-r" width="1.1" height="4" patternUnits="userSpaceOnUse"><rect width=".45" height="4" fill="#000" opacity=".22"/><rect x=".6" width=".25" height="4" fill="#fff" opacity=".14"/></pattern>`;
 
-/** Light and shade from left to right, which makes every piece look round. */
 const defineShading = (prefix: string) =>
   `<linearGradient id="${prefix}-s"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".2" stop-color="#000" stop-opacity=".03"/><stop offset=".42" stop-color="#fff" stop-opacity=".07"/><stop offset=".75" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient>`;
 
@@ -231,7 +235,6 @@ const drawSkin = (marks: Landmarks, prefix: string) =>
     )
     .join('');
 
-/** The body as a dashed line over the clothes, so what is inside them stays visible. */
 function drawBodyOutline(marks: Landmarks): string {
   const half = outlineBody(marks).slice(NECK_POINTS);
   const outline = drawPath([...half, ...mirror(half.slice(0, -1)).reverse()], false);
@@ -245,6 +248,7 @@ interface PieceContext {
   focus?: string;
   index: number;
 }
+
 interface Piece {
   item: Item;
   weave: string;
@@ -257,6 +261,7 @@ interface Piece {
 function drawPiece(item: Item, outfit: Item[], context: PieceContext): Piece {
   const { body, marks, prefix, index } = context;
   const colour = cleanHex(item.hex);
+
   const drawn = drawGarment({
     item,
     fit: findWornFit(item, outfit, body),
@@ -265,13 +270,15 @@ function drawPiece(item: Item, outfit: Item[], context: PieceContext): Piece {
     colour,
     isOpen: isWornOpen(item, outfit),
   });
+
   const weaveId = `${prefix}-t${index}`;
   const weave = drawWeave(item, colour, weaveId);
-  const isGuessed = !item.fit && slot(item) !== 'shoes' && item.id === context.focus;
+  const isGuessed = !item.fit && getSlot(item) !== 'shoes' && item.id === context.focus;
   const cloth = drawn.cloth
     .map(path => drawCloth(path, colour, prefix, weave ? weaveId : null))
     .join('');
   const details = drawn.details.replaceAll(RIB_PLACEHOLDER, `#${prefix}-r`);
+
   return {
     item,
     weave,
@@ -282,7 +289,6 @@ function drawPiece(item: Item, outfit: Item[], context: PieceContext): Piece {
   };
 }
 
-/** Too fine to be seen at this size. */
 const SMOOTH_WEAVES = ['jersey', 'oxford'];
 
 function drawWeave(item: Item, colour: string, id: string): string {
@@ -291,10 +297,11 @@ function drawWeave(item: Item, colour: string, id: string): string {
   if (!weave || SMOOTH_WEAVES.includes(weave)) {
     return '';
   }
+
   const tile = drawWeaveTile(
     {
       ...item.art,
-      tex: slot(item) === 'shoes' ? 'leather' : weave,
+      tex: getSlot(item) === 'shoes' ? 'leather' : weave,
       color: colour,
       color2: cleanHex(
         item.art?.color2,
@@ -303,6 +310,7 @@ function drawWeave(item: Item, colour: string, id: string): string {
     },
     id,
   );
+
   return tile.replace('scale(.5)', 'scale(.13)');
 }
 

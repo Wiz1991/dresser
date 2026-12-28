@@ -1,18 +1,13 @@
-// The pile, the loads that wait, what is in the machine, and by when something has to be washed. Laundry, Today and the wall show the same.
-import {
-  availability,
-  DAY,
-  isWorn,
-  type LoadKey,
-  loadOf,
-  type Planned,
-  runningOut,
-  washOn,
-  washTasks,
-  where,
-} from '../../../../shared/logic.ts';
-import type { Item, State } from '../../../../shared/types.ts';
-import { drying, type Wash, washes } from '../../../../shared/washing.ts';
+import { checkAvailability, getLocation, isWorn } from '../../../../domain/laundry/availability.ts';
+import { planDrying } from '../../../../domain/laundry/dryer.ts';
+import { getLoad, type LoadKey } from '../../../../domain/laundry/loads.ts';
+import { getWashStart } from '../../../../domain/laundry/wash-time.ts';
+import { sortIntoWashes, type Wash } from '../../../../domain/laundry/washes.ts';
+import type { Planned } from '../../../../domain/planning/planned-use.ts';
+import { getRunningOut } from '../../../../domain/planning/running-out.ts';
+import { getWashTasks } from '../../../../domain/planning/wash-tasks.ts';
+import { DAY } from '../../../../domain/time.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import type { useApp } from '../../lib/store.tsx';
 
 const PLAN_DAYS = 10;
@@ -21,49 +16,54 @@ export interface Due {
   by: number;
   for: string;
 }
+
 export interface Load {
   w: Wash;
   due?: Due;
 }
+
 export interface Run {
   id: string;
   items: Item[];
   w: Wash;
   name: string;
   k: 'washing' | 'drying';
-  /** The machine is done and nobody has emptied it. */
   full: boolean;
 }
-/** Nobody runs a machine for one shirt: the rest of that load in the basket goes with it. */
+
 export function findLoadMates(all: Item[], items: Item[]): Item[] {
-  const loads = new Set<LoadKey>(items.map(loadOf));
+  const loads = new Set<LoadKey>(items.map(getLoad));
   const ids = new Set(items.map(item => item.id));
+
   if (loads.has('clean')) {
     return [];
   }
+
   return all.filter(
-    item => item.status === 'basket' && !ids.has(item.id) && loads.has(loadOf(item)),
+    item => item.status === 'basket' && !ids.has(item.id) && loads.has(getLoad(item)),
   );
 }
 
-/** Everything on the worn pile, last worn first. What is being worn right now is not on it. */
 export function listWornPile(state: State): Item[] {
   const outings = state.day.filter(outing => !outing.end);
   const wornNow = new Set(outings.flatMap(outing => outing.ids.filter(id => !outing.did[id])));
+
   return state.items
     .filter(item => isWorn(item, state.now, state.settings) && !wornNow.has(item.id))
     .sort((one, other) => (other.last ?? 0) - (one.last ?? 0));
 }
 
-type Act = ReturnType<typeof useApp>['act'];
+type Act = ReturnType<typeof useApp>['submitChange'];
 
-/** What is wiped clean needs no machine and is done at once. */
 export function startLoad(act: Act, load: Pick<Wash, 'k' | 'items' | 'set'>, minutesAgo = 0) {
   const ids = load.items.map(item => item.id);
+
   if (load.k === 'wipe') {
     return act('POST', '/api/laundry/dry', { ids }, 'Clean');
   }
+
   const minutes = load.set?.programme.minutes;
+
   return act(
     'POST',
     '/api/laundry/start',
@@ -72,7 +72,6 @@ export function startLoad(act: Act, load: Pick<Wash, 'k' | 'items' | 'set'>, min
   );
 }
 
-/** By when each piece has to be in the machine. The cleaner needs days and the machine hours, so every piece has its own deadline. */
 export function findDeadlines(
   state: State,
   coming: Planned[],
@@ -80,37 +79,39 @@ export function findDeadlines(
 ): Map<string, Due> {
   const { now, settings } = state;
   const end = now + within;
-  const isInTime = (by: number) =>
-    by < end || (washOn(by, now, settings.washDays) ?? Infinity) < end;
+  const isInTime = (deadline: number) =>
+    deadline < end || (getWashStart(deadline, now, settings.washDays) ?? Infinity) < end;
   const deadlines = new Map<string, Due>();
-  for (const task of washTasks(state, PLAN_DAYS, coming)) {
+
+  for (const task of getWashTasks(state, PLAN_DAYS, coming)) {
     for (const item of task.items) {
-      const by = availability(item, task.at, now, settings).by ?? task.by;
-      if (!deadlines.has(item.id) && isInTime(by)) {
-        deadlines.set(item.id, { by, for: task.title });
+      const deadline = checkAvailability(item, task.at, now, settings).by ?? task.by;
+      if (!deadlines.has(item.id) && isInTime(deadline)) {
+        deadlines.set(item.id, { by: deadline, for: task.title });
       }
     }
   }
-  for (const { items, by, many } of runningOut(state)) {
+
+  for (const { items, by: deadline, many } of getRunningOut(state)) {
     for (const item of items) {
       if (!deadlines.has(item.id)) {
-        deadlines.set(item.id, { by, for: `clean ${many}` });
+        deadlines.set(item.id, { by: deadline, for: `clean ${many}` });
       }
     }
   }
+
   return deadlines;
 }
 
 const compareDeadlines = (one?: Due, other?: Due) => {
-  const by = one?.by ?? Infinity;
+  const deadline = one?.by ?? Infinity;
   const otherBy = other?.by ?? Infinity;
-  return by === otherBy ? 0 : by - otherBy;
+  return deadline === otherBy ? 0 : deadline - otherBy;
 };
 
 const isInBasket = (item: Item, state: State) =>
-  where(item, state.now, state.settings).k === 'basket';
+  getLocation(item, state.now, state.settings).k === 'basket';
 
-/** What is in the laundry, sorted into washes for this machine, the urgent one first. */
 export function sortIntoLoads(
   state: State,
   deadlines: Map<string, Due>,
@@ -119,12 +120,14 @@ export function sortIntoLoads(
   const urgentFirst = [...items].sort((one, other) =>
     compareDeadlines(deadlines.get(one.id), deadlines.get(other.id)),
   );
+
   const findFirstDeadline = (wash: Wash) =>
     wash.items
       .map(item => deadlines.get(item.id))
       .filter(due => !!due)
       .sort(compareDeadlines)[0];
-  return washes(urgentFirst, state.machine, state.settings)
+
+  return sortIntoWashes(urgentFirst, state.machine, state.settings)
     .map(wash => ({ w: wash, due: findFirstDeadline(wash) }))
     .sort(
       (one, other) =>
@@ -132,15 +135,16 @@ export function sortIntoLoads(
     );
 }
 
-/** What is in the machine and what is drying, one entry for each wash, the oldest first. */
 export function listRuns(state: State, now = state.now): Run[] {
-  const getPlace = (item: Item) => where(item, now, state.settings).k;
+  const getPlace = (item: Item) => getLocation(item, now, state.settings).k;
   const wet = state.items.filter(item => ['washing', 'drying'].includes(getPlace(item)));
   const groups = Map.groupBy(wet, item => item.load ?? String(item.washAt));
+
   return [...groups]
     .sort(([, [one]], [, [other]]) => one.washAt! - other.washAt!)
     .map(([id, items]) => {
       const isWashing = items.some(item => getPlace(item) === 'washing');
+
       return {
         id,
         items,
@@ -151,12 +155,13 @@ export function listRuns(state: State, now = state.now): Run[] {
     });
 }
 
-/** Pieces that would not have been sorted together were washed together all the same. */
 function describeRun(state: State, items: Item[]): Pick<Run, 'w' | 'name'> {
-  const sorted = washes(items, state.machine, state.settings);
+  const sorted = sortIntoWashes(items, state.machine, state.settings);
   const [first] = sorted;
+
   if (sorted.length > 1) {
-    return { w: { ...first, items, ...drying(items, state.settings) }, name: 'Mixed' };
+    return { w: { ...first, items, ...planDrying(items, state.settings) }, name: 'Mixed' };
   }
+
   return { w: first, name: first.name.replace(/ \d+$/, '') };
 }

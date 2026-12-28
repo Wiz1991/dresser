@@ -1,6 +1,5 @@
-// A wash that runs, or dries: when it is ready, and what to do then.
-import type { State } from '../../../../shared/types.ts';
-import { stainOf } from '../../../../shared/washing.ts';
+import { getStain } from '../../../../domain/laundry/stains.ts';
+import type { State } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
@@ -14,7 +13,6 @@ import { describeCare, describeDrying } from './wash-text.ts';
 
 interface RunDetailsProps {
   run: Run;
-  /** With the time as it is now. */
   state: State;
   onEmptied: () => void;
   onDone: () => void;
@@ -22,6 +20,7 @@ interface RunDetailsProps {
 
 export function RunDetails({ run, state, onEmptied, onDone }: RunDetailsProps) {
   const isWashing = run.k === 'washing';
+
   return (
     <div className="grid gap-4">
       <p className="text-[28px] leading-9 font-medium tabular-nums">{describeRun(run, state)}</p>
@@ -42,23 +41,28 @@ function RunButtons({ run, onEmptied, onDone }: Omit<RunDetailsProps, 'state'>) 
   const { putInLaundry, putAway, emptyMachine } = useLaundryActions();
   const isAtCleaner = run.w.k === 'clean';
   const canEmpty = !isAtCleaner && isInMachine(run);
+
   const empty = async () => {
     if (await emptyMachine(run.id)) {
       onEmptied();
     }
   };
+
   const finish = async () => {
     if (await putAway(run.items)) {
       onDone();
     }
   };
+
   const undo = async () => {
     if (await putInLaundry(run.items, 'In laundry')) {
       onDone();
     }
   };
+
   const finishWord = isAtCleaner ? 'Picked up' : 'Put away';
   const word = canEmpty ? 'Emptied' : finishWord;
+
   return (
     <div className="flex gap-2">
       <Button
@@ -85,11 +89,11 @@ function RunButtons({ run, onEmptied, onDone }: Omit<RunDetailsProps, 'state'>) 
 function RunPieces({ run }: { run: Run }) {
   const { putAway } = useLaundryActions();
   const { w: wash, items } = run;
-  const stained = items.filter(stainOf).map(item => item.id);
-  // it is washed already: how hot no longer matters, and once it dries only a stain is left to look at
+  const stained = items.filter(getStain).map(item => item.id);
   const tips = run.k === 'washing' ? wash.tips : [{ text: 'Check the stain', ids: stained }];
   const prepared = { ...wash, tips, because: undefined };
   const canPutAwayOne = !isInMachine(run) && wash.k !== 'clean' && items.length > 1;
+
   return (
     <MovingList aria-label="Pieces">
       {items.map(item => (

@@ -1,0 +1,8 @@
+export const listOf = (words: string[]) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+export const toOneLine = (text: string, longest?: number) =>
+  text.replace(/\s+/g, ' ').trim().slice(0, longest);
+
+export const removeSpecialCharacters = (text: string, longest = 60) =>
+  toOneLine(text.replace(/[^\p{L}\p{N} .,&'/-]/gu, ' '), longest);

@@ -1,0 +1,154 @@
+# Why it is done this way
+
+The code has no comments. This is what it cannot say itself: limits of browsers and services, choices that look odd, and things that broke before. Look here before you simplify something that seems too careful. How the parts work together is in [ARCHITECTURE.md](ARCHITECTURE.md), what the data means in [DATA.md](DATA.md).
+
+## Clothes and outfits
+
+- `domain/outfits/score.ts`: each step takes the score so far and returns the new one. Adding in another order rounds differently and can change which of two equal outfits comes first.
+- `domain/outfits/build-outfits.ts` keeps the best of each visibly different combination. Sorting all of them would take longer than scoring them.
+- `domain/outfits/piece-value.ts` and `domain/clothes/colour-harmony.ts` remember what they worked out: one question tries up to a hundred thousand combinations of a few dozen garments.
+- `domain/stylist/colouring.ts` knows three depths of skin, because a phone photo is no better than that.
+- `domain/clothes/fit.ts`: what a tailor can change follows published menswear alteration limits.
+- `domain/clothes/find-items.ts`: "sock boots" are boots, so socks and underwear are only refused when nothing else is named.
+- `domain/sample.ts`: numbers that are missing in the examples were socks and underwear once and are not used again. The washer-dryer in it is invented.
+
+## The day
+
+- The day turns at 04:00, so a late night still belongs to the evening before.
+- Trips are changed one at a time, because each is saved before the next is looked at.
+- `domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
+- A trip that nobody finished does not go on for ever: it ends one day after its last day.
+
+## Laundry
+
+- A stain that is still there is never dried with heat, which would set it.
+- `domain/laundry/wash-time.ts` moves deadlines at night back to 21:00, because nobody starts a wash at 05:00.
+- A deadline for drying is given as a part of the day, never as a minute. It is an estimate.
+- `domain/laundry/dryer.ts`: a dryer holds less than the drum, so one wash can need several runs.
+
+## Paid services
+
+Every one of these protects against paying twice.
+
+- A picture order is written down before it is sent (`createPicture` in `server/ai/picture-models.ts`). With the same book and key nothing is ordered again after a restart.
+- What a check, a search or a reading found is kept with the job, because it is paid for too. When a later step fails, only that step runs again.
+- `searched` in the jobs of drafts and garments is the number that was looked for already.
+- `shop/finds/`: nothing starts a search by itself. From the moment the search has answered, a failure never starts it again. More than four lines in one search make the answers worse.
+- `shop/finds/contact-sheet.ts` puts many pictures on one sheet, for the price of one picture. Its digits are drawn from bars, because a server may have no fonts.
+- `style/board/`: a pin without clothes is kept too, or it would be read and paid for every day.
+- `style/read-photos.ts` never asks about the same photo twice. It finds nothing new.
+- A product picture gets one more try only when the check named a mistake.
+- Pictures made automatically are off until somebody switches them on.
+- While somebody talks hands-free, the microphone stops after a few answers without a tap. With a television on it would hear something for ever.
+
+## Models
+
+- Only what a model is known to lack is ruled out, so a model of tomorrow is tried.
+- A service that turned this deployment down is asked last for a while, so that not every question starts with a refusal.
+- `AI_PROVIDER` names all services that may be used. Nothing goes to a service nobody chose.
+- Everything the assistant does to garments goes through `assistant/actions.ts`. When it is not certain which garment is meant it asks, so a model cannot guess.
+- The page that is open reaches the model as one word of a fixed list, so that nothing else can come in that way.
+- `assistant/memory-tools.ts` only stores a sentence when the person said at least half of it. A sentence from a shop page was not said.
+- Every memory is a value of its own, so that Undo takes back that sentence and no other.
+- `product-finder` opens every page itself, because a model can be wrong about what a page says.
+- The hints for speech are brands and names from the wardrobe, so that "Uniqlo" is not heard as "you need low".
+
+## Pictures
+
+- `capture/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
+- The cut-out and the reading voice each run in a process of their own. They need several hundred MB, which are given back when nobody uses them.
+- The model of the cut-out runs without a memory arena, which would keep the peak for ever.
+- The colour balance trusts white paper. A pale background counts only when its tint is slight, because sheets and floors have colours of their own.
+- `capture/codes.ts` reads the engine of the barcode library from the disk. By default it would come from a CDN.
+- `imports/product/shop-pictures.ts` checks the top of a picture for skin, because a face would be there.
+- `pictures/worn-colour.ts` allows for the light of a room, but only so far, or black would pass for white.
+- `web/src/lib/photo/sharpness.ts` measures how wide edges are, not how much detail there is, so plain black cloth reads the same as a white shirt. Across and down are measured apart, because a moving hand blurs in one direction.
+
+## Text from outside
+
+- Emails, pages, PDFs and calendars are read in a process of their own (`server/jobs/child-process.ts`) with a limit on time and memory. A thread is not enough: stopping one in a deeply nested page can end the whole server.
+- To try that file by hand, feed a script to `node -`, never to `node -e`: the child would start itself again and again.
+- Long runs of blank space are shortened before an email is read. They make the patterns very slow.
+- Returns are read before orders, so that what went back is not offered.
+- Polish words are compared without their accents, because addresses and some shops leave them out.
+- `system/backup/export.ts` puts a quote before a leading `=`, `+`, `-` or `@`, which would run as a formula in a spreadsheet.
+
+## Server and storage
+
+- `StorageUnavailable` is on purpose not an `AppError`: a job that meets it tries again later and does not give up.
+- Half a set-up of the bucket stops the start. Otherwise pictures would quietly land on the disk.
+- After a failure of the bucket each call is tried once for a while, so that a page full of pictures does not wait for every one.
+- `storage/move-to-bucket.ts` does one thing at a time for each file, so that a move never puts back what was just deleted.
+- Files are deleted before their row. If the bucket is away, the row stays and it is tried again.
+- Columns that are not written any more stay in the schema, so that an older version can still open the database.
+- `session.routes.ts` adds `Secure` to the cookies itself, because the same server may be reached with and without https.
+- Wrong passwords are counted before they are looked at, so that many at once count as many.
+- The keys for alerts are made once. Phones are tied to them, and a new one would silence them all.
+- The Shortcut of an iPhone is fetched by Safari, where nobody may be signed in. So its route is open, and the file has no key in it.
+- A plan from a calendar is hidden, not deleted, or it would come back with the next look at the calendar.
+- Shops are not asked at a fixed minute, so that they are not all asked at once.
+
+## Safari and iPhones
+
+- Never `opacity` on a single shape of a drawing: Safari paints it through a layer of its own, which doubles the cost. `addOpacity` in `web/src/lib/art/colour.ts` puts it into the colour.
+- Safari cuts a clipped or blurred group to its bare paths and forgets how wide the strokes are. An unseen path around it makes the box large enough. A blur costs by the area it covers, so that box is no larger than needed.
+- Shade in drawings is plain black. Safari rounds a faint colour in a blur to whole numbers and turns navy folds green.
+- Drawings become bitmaps, one at a time with a pause (`web/src/lib/drawing-bitmaps.ts`). Safari needs over 100 ms for one and draws them again on every scroll.
+- Photos that wait are stored as plain bytes. Safari refuses Blobs in some modes. The names of their fields are those in the storage of the browser: with other ones, waiting photos would be lost.
+- iOS keeps the memory of a canvas until it is told otherwise, which matters with forty photos.
+- Text fields are large on a phone, so that an iPhone does not zoom in on them.
+- Answers are played as sound from the server. An iPhone on silent plays that, but not its own voices, and those can stop the microphone ([WebKit 218815](https://bugs.webkit.org/show_bug.cgi?id=218815)). After the microphone it needs a moment before it can be heard.
+- Older iPhones drop what is said right after something was cancelled. Desktop Chrome falls silent after about 14 seconds, so sentences are cut.
+- iPhones record mp4, everybody else webm or ogg.
+- Safari only lets a page copy during a tap, so the address for the Shortcut is made before.
+- Alerts only work on an iPhone when Komoda was added to the Home Screen.
+- An iPhone shows a blank screen while an app starts, unless there is a picture of exactly the size of its screen. `web/src/lib/pwa.tsx` draws it.
+- On a first visit Safari names the new service worker as controller before it is active. There is nothing to update then.
+- Somebody who swipes back on an iPhone has already seen the page move under the finger. It must not move a second time.
+- Safari and Firefox cannot ask to install, so `web/src/lib/install.tsx` shows the steps as each version has them.
+- The list of suggestions in Safari can keep Enter for itself.
+
+## Screens
+
+- `web/src/components/ui/Sheet.tsx` moves with `transform`, as the Drawer does under the finger. With `translate` as well it would go twice as far. A finger slips a little while it presses, and the Drawer would take that for a pull, so buttons have `data-base-ui-swipe-ignore`.
+- A file input is emptied after each choice, or choosing the same file again would do nothing.
+- Number fields are text fields, so that a comma works too.
+- `web/src/lib/motion/moving.tsx` is a class, because only `getSnapshotBeforeUpdate` is asked right before React touches the page.
+- When a page changes, the change of the page is the only movement.
+- The page starts afresh when somebody else signs in, because it keeps things of a person in memory. Only a tablet on the wall changes people without that: a reload would end its full screen.
+- The tablet moves its picture a few pixels every three minutes, because it stands there all day.
+- `use-minute.ts` waits until just past the minute, because a timer may go off a little early.
+- The search for clothes has a button to start and another to stop, so that a second tap on the first does not stop it.
+- Lists of pieces to choose from are sorted once. Sorted again after each tick, the pieces would jump.
+- The fit on Try on is worked out from sizes and never read from the picture, because pictures flatter.
+- Unknown is a grey dash, so that it never looks like a pass.
+- What is typed for the body is sent as a whole, because the server replaces it.
+- A date is stored as noon, so that it is the same day in every time zone nearby.
+- `web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
+- Another tab that is busy with a photo keeps it, or both would make a draft of it.
+
+## Service worker and styles
+
+- `web/public/sw.js` stores each version of the app whole. An open page keeps its own version until it asks for the new one, so old and new files never mix.
+- It asks with `no-store`, or the browser holds back the next question while an earlier one still waits.
+- An answer that is not JSON where JSON was expected comes from a proxy in front of a server that is down.
+- Pictures from Pinterest (`/looks/`) are never stored, which its rules forbid.
+- When the person changes, `epoch` goes up, so an answer that was on its way for the one before is not kept.
+- `web/public/theme.js` is a file of its own: it must run before the first paint, and the content policy allows no script in the page. For the same reason the build puts nothing inline.
+- In `web/src/theme.css` clothes always lie on something light, or black jeans vanish in the dark theme.
+- Pages and the sidebar move with `translate`, because the keyboard of a phone moves the sidebar with `transform`.
+- Safari before 17.2 does not know `linear()`. Without the fallback nothing moves there, and code that reads a spring fails.
+- What was put back for its way out has `data-leaving`, and nothing in it starts to come in again. A sheet is found by its slot and not by its class, which is called `max-sm:animate-sheet`.
+- When a picture grows into its page, the new one comes over the old one. With both half there, the tile behind them would show.
+
+## Scripts and tests
+
+- `scripts/fetch-models.ts` needs nothing but Node, so it can be a cached layer of the image. Files are pinned to a revision and checked by their sum.
+- It also rewrites the model of the cut-out. The published one imitates deformable convolution with giant tables and needs over 10 GB for one picture. With the operator of ONNX for it, and three places with huge tables rearranged, it gives the same mask in a tenth of the memory and a third of the time. Full precision is the source, because half precision is slower on a CPU.
+- `scripts/draw.ts` makes pictures and not SVG, because Safari needs long for the clothes in them.
+- `scripts/next-version.ts`: a branch that is older than the last version still writes its lines where "Unreleased" was then. After the merge they stand in that version, so they move up again.
+- The Shortcut takes no HEIC, which the server cannot read, and leaves out where a photo was taken.
+- The browser tests run at noon whenever they are started (`tests/e2e/support/`), because some screens show something else in the evening on purpose.
+- Failing requests are made in the stand-in and not with `page.route()`. In Safari the service worker sends them, which that does not see.
+- In fixtures the app is loaded late, so that mocks and the environment of the test are in place.
+- `tests/fakes/s3.ts` answers with short pages, so that turning them is tried.

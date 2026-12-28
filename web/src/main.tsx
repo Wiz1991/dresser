@@ -1,16 +1,16 @@
 import './theme.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
-import { turnPage } from './app/turn-page.ts';
+import { changePage } from './app/page-transition.ts';
 import { watchInstall } from './lib/install.tsx';
 import { watchBrowserSwipes } from './lib/motion/browser-swipe.ts';
 import { watchPictures } from './lib/motion/shared-picture.ts';
 import { startPwa } from './lib/pwa.tsx';
-import { turnPagesWith } from './lib/route.ts';
+import { setPageTransition } from './lib/route.ts';
 
 watchInstall();
 watchPictures();
 watchBrowserSwipes();
-turnPagesWith(turnPage);
+setPageTransition(changePage);
 createRoot(document.getElementById('root')!).render(<App />);
 startPwa();

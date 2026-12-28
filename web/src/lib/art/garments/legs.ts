@@ -1,32 +1,29 @@
-// Everything with legs: their outline, their folds and what is at the waist.
 import type { Fold, Kit, Layer, Panel } from '../layer.ts';
 import { drawTwice, format, mirrorPath, movePath, WIDTH } from '../paths.ts';
 import { drawFill, drawLine, drawRibbing, inkEdge, ROUND_ENDS } from '../strokes.ts';
 
 export interface LegCut {
   waistHalf: number;
-  /** height of the waist */
   top: number;
   hipHalf: number;
   crotch: number;
-  /** the two corners of the left hem */
   outer: number;
   inner: number;
   hem: number;
 }
+
 const CUTS: Record<string, LegCut> = {
   straight: { waistHalf: 80, top: 36, hipHalf: 99, crotch: 162, outer: 104, inner: 180, hem: 446 },
   slim: { waistHalf: 77, top: 36, hipHalf: 92, crotch: 158, outer: 121, inner: 178, hem: 448 },
   wide: { waistHalf: 78, top: 36, hipHalf: 105, crotch: 170, outer: 74, inner: 183, hem: 446 },
 };
+
 export const findLegCut = (kit: Kit): LegCut => CUTS[kit.art.cut ?? 'straight'] ?? CUTS.straight;
 
 export const findHemMiddle = ({ outer, inner }: LegCut) => (outer + inner) / 2;
 
-/** How deep the waistband dips in front. */
 const DIP = 8;
 
-/** One trouser leg from the centre front seam outwards. */
 function shapeLeg(cut: LegCut, dip: number): string {
   const { waistHalf, top, crotch, outer, inner, hem } = cut;
   const waistX = 200 - waistHalf;
@@ -44,25 +41,25 @@ function shapeLeg(cut: LegCut, dip: number): string {
 export function makeLegPanels(cut: LegCut, dip = DIP): Panel[] {
   const path = shapeLeg(cut, dip);
   const middle = findHemMiddle(cut);
+
   return [
     { path, turn: 2, middle },
     { path: mirrorPath(path), turn: -2, middle: WIDTH - middle },
   ];
 }
 
-/** Long soft light down each leg. */
 function makeLegLight(cut: LegCut): Fold[] {
   const middle = findHemMiddle(cut);
   const hipX = 200 - cut.hipHalf;
   const kneeY = findKnee(cut);
   const { crotch, hem } = cut;
+
   return [
     [hipX + 36, crotch + 14, middle - 4, kneeY, middle - 6, hem - 12, 16],
     [364 - hipX, crotch + 14, 402 - middle, kneeY, 404 - middle, hem - 12, 16],
   ];
 }
 
-/** Creases running out from the crotch. */
 export const makeCrotchFolds = ({ crotch }: LegCut): Fold[] => [
   [196, crotch - 4, 172, crotch - 12, 142, crotch - 36, 5],
   [204, crotch - 2, 230, crotch - 6, 262, crotch - 26, 5],
@@ -70,11 +67,11 @@ export const makeCrotchFolds = ({ crotch }: LegCut): Fold[] => [
   [207, crotch + 14, 222, crotch + 34, 240, crotch + 58, 4],
 ];
 
-/** Breaks at knee and hem. */
 function makeBreaks(cut: LegCut): Fold[] {
   const middle = findHemMiddle(cut);
   const kneeY = findKnee(cut);
   const { outer, inner, hem } = cut;
+
   return [
     [inner - 1, kneeY - 16, middle + 4, kneeY + 4, outer + 12, kneeY + 8, 4],
     [outer + 8, kneeY + 28, middle - 6, kneeY + 32, inner - 20, kneeY + 16, 3],
@@ -94,15 +91,12 @@ export const makeLegFolds = (cut: LegCut): Fold[] => [
 ];
 
 interface Waistband {
-  /** the back of the band, which shows behind the dip of the front */
   behind: string;
   outline: string;
-  /** a line along the middle of the band */
   middle: string;
-  /** its lower edge */
   lowerEdge: string;
 }
-/** Waistband, following the dip of the front. It is lit as a layer of its own. */
+
 export function shapeWaistband(
   kit: Kit,
   { waistHalf, top }: Pick<LegCut, 'waistHalf' | 'top'>,
@@ -118,6 +112,7 @@ export function shapeWaistband(
   const upperEdge = `M${left} ${top}Q${200 - bend} ${top + dip} 200 ${top + dip}Q${200 + bend} ${top + dip} ${right} ${top}`;
   const lowLeft = `${format(left - widening)} ${lowY}`;
   const lowRight = `${format(right + widening)} ${lowY}`;
+
   return {
     behind: drawFill(
       `${upperEdge}Q200 ${top - 11} ${left} ${top}Z`,
@@ -131,7 +126,6 @@ export function shapeWaistband(
   };
 }
 
-/** Two belt loops near the sides and two in front. */
 export const placeBeltLoops = ({ waistHalf }: LegCut) => [
   212 - waistHalf,
   200 - waistHalf * 0.42,
@@ -153,9 +147,9 @@ export const drawBeltLoops = (
     })
     .join('');
 
-/** The stitching round both hems. */
 export const followHems = (cut: LegCut, up: number) => {
   const y = cut.hem - up;
+
   return drawTwice(
     `M${cut.outer - 4} ${y}Q${findHemMiddle(cut)} ${y + 8} ${cut.inner + 3} ${y + 1}`,
   );
@@ -168,6 +162,7 @@ export function drawDrawcord(kit: Kit, y: number, length = 44, colour = findCord
   const cord = `M193 ${y}C188 ${y + 16} 191 ${y + 30} 185 ${y + length}M207 ${y}C213 ${y + 14} 208 ${y + 26} 214 ${y + length - 6}`;
   const drawEyelet = (x: number) =>
     `<circle cx='${x}' cy='${y}' r='3' fill='#8d8a84' stroke='#00000066'/>`;
+
   return (
     drawLine(cord, '#000', 4, 0.25, `transform='translate(1.5 2)' ${ROUND_ENDS}`) +
     drawLine(cord, colour, 3.2, 1, ROUND_ENDS) +
@@ -175,9 +170,9 @@ export function drawDrawcord(kit: Kit, y: number, length = 44, colour = findCord
     drawEyelet(207)
   );
 }
+
 const findCordColour = (kit: Kit) => (kit.lightness > 0.7 ? kit.tone(-0.16) : kit.tone(0.6));
 
-/** Elastic waist: the band is gathered, so it is ribbed. */
 export function makeElasticWaist(
   kit: Kit,
   cut: LegCut,
@@ -185,6 +180,7 @@ export function makeElasticWaist(
   cord: string,
 ): { behind: string; layer: Layer } {
   const band = shapeWaistband(kit, cut, height);
+
   return {
     behind: band.behind,
     layer: {
@@ -198,7 +194,6 @@ export function makeElasticWaist(
   };
 }
 
-/** Small folds that spread from an elastic waist. */
 export const makeGathers = ({ waistHalf, top }: LegCut, height: number): Fold[] =>
   [0, 1, 2, 3, 4, 5].map(index => {
     const x = 214 - waistHalf + (index * (waistHalf * 2 - 28)) / 5;

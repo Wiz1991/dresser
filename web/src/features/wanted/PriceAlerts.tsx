@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Watch } from '../../../../shared/types.ts';
+import type { Watch } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';
@@ -10,25 +10,24 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { usePrice } from '../../lib/price.ts';
 import { completeLink, looksLikeLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
-import { cap, date } from '../../lib/words.ts';
+import { capitalise, formatFullDate } from '../../lib/words.ts';
 import { ShopPrice, WantedCard } from './WantedCard.tsx';
 
 const MOST_PRICES = 5;
 
 interface PriceAlertSheetProps {
-  /** Without it, a new one is made. */
   watch?: Watch;
   close: () => void;
 }
 
 function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const [url, setUrl] = useState('');
   const [size, setSize] = useState(watch?.size ?? '');
   const [target, setTarget] = useState(watch?.target);
 
   const sendNew = () =>
-    act(
+    submitChange(
       'POST',
       '/api/watches',
       {
@@ -38,25 +37,30 @@ function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
       },
       'Added',
     );
+
   const sendChange = (id: string) =>
-    act(
+    submitChange(
       'PATCH',
       `/api/watches/${id}`,
       { size: size.trim() || null, target: target ?? null },
       'Saved',
     );
+
   const save = async () => {
     if (!watch && !looksLikeLink(url)) {
       throw new Error('Paste a product link');
     }
+
     return watch ? sendChange(watch.id) : sendNew();
   };
+
   return { url, setUrl, size, setSize, target, setTarget, save };
 }
 
 export function PriceAlertSheet({ watch, close }: PriceAlertSheetProps) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const form = usePriceAlertForm({ watch, close });
+
   return (
     <Sheet title={watch ? 'Edit price alert' : 'Add price alert'} close={close} onDo={form.save}>
       {watch ? (
@@ -98,18 +102,18 @@ export function PriceAlertSheet({ watch, close }: PriceAlertSheetProps) {
   );
 }
 
-/** The last prices, the newest first. One alone says nothing. */
 function PastPrices({ watch }: { watch: Watch }) {
   const formatPrice = usePrice();
   const past = [...(watch.prices ?? [])].reverse().slice(0, MOST_PRICES);
   if (past.length < 2) {
     return null;
   }
+
   return (
     <dl className="divide-y border-y text-sm">
       {past.map(({ at, price }) => (
         <div key={at} className="flex justify-between py-2">
-          <dt className="text-muted-foreground">{date(at)}</dt>
+          <dt className="text-muted-foreground">{formatFullDate(at)}</dt>
           <dd>{formatPrice(price, watch.currency)}</dd>
         </div>
       ))}
@@ -119,10 +123,10 @@ function PastPrices({ watch }: { watch: Watch }) {
 
 export const isBroken = (watch: Watch) => watch.state === 'broken';
 
-/** A product whose price is read every day. */
 export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void }) {
-  const { act } = useApp();
+  const { submitChange } = useApp();
   const address = `/api/watches/${watch.id}`;
+
   return (
     <WantedCard
       title={watch.title}
@@ -132,14 +136,16 @@ export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void 
       menu={
         <>
           {isBroken(watch) && (
-            <DropdownMenuItem onClick={() => act('PATCH', address, { state: 'on' }, 'Reading')}>
+            <DropdownMenuItem
+              onClick={() => submitChange('PATCH', address, { state: 'on' }, 'Reading')}
+            >
               Try again
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
           <DropdownMenuItem
             isDestructive
-            onClick={() => act('DELETE', address, undefined, 'Deleted')}
+            onClick={() => submitChange('DELETE', address, undefined, 'Deleted')}
           >
             Delete
           </DropdownMenuItem>
@@ -156,17 +162,19 @@ function describeSize({ size, inStock }: Watch) {
   if (!size || inStock === undefined) {
     return size;
   }
+
   return `${size} ${inStock ? 'in stock' : 'sold out'}`;
 }
 
-/** The size, and the price it is waiting for. */
 function WatchFacts({ watch }: { watch: Watch }) {
   const formatPrice = usePrice();
+
   const alert =
     watch.target === undefined
       ? 'price alert'
       : `alert below ${formatPrice(watch.target, watch.currency)}`;
-  return <p>{cap([describeSize(watch), alert].filter(Boolean).join(', '))}</p>;
+
+  return <p>{capitalise([describeSize(watch), alert].filter(Boolean).join(', '))}</p>;
 }
 
 function WatchStatus({ watch }: { watch: Watch }) {
@@ -177,6 +185,7 @@ function WatchStatus({ watch }: { watch: Watch }) {
       </p>
     );
   }
+
   return watch.state === 'off' && <p>Paused</p>;
 }
 
@@ -186,5 +195,6 @@ function WatchPrice({ watch }: { watch: Watch }) {
       <ShopPrice price={watch.price} before={watch.prices?.[0]?.price} currency={watch.currency} />
     );
   }
+
   return !watch.error && watch.state === 'on' && <Spinner label="Reading" />;
 }

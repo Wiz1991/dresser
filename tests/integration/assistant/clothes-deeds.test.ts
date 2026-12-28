@@ -1,7 +1,6 @@
-// What the assistant does with clothes when the model (a stand-in) gives only the words of the person: which garment is meant, asking with pictures, and doing it in one step with a way back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as } from '../../../server/core/user.ts';
-import type { ChatAsk, ChatDone, Outing } from '../../../shared/types.ts';
+import type { ChatAsk, ChatDone, Outing } from '../../../domain/types.ts';
+import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,
@@ -9,7 +8,7 @@ import {
   startAssistantServices,
 } from '../../fixtures/assistant.ts';
 import { DESCRIBED_CLOTHES } from '../../fixtures/assistant-clothes.ts';
-import { messagesOf } from '../../fixtures/conversation.ts';
+import { getMessages } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { aTrip, NOW } from '../../fixtures/wardrobe.ts';
@@ -23,42 +22,49 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   withEnv({ ANTHROPIC_API_KEY: 'fake' });
   dresser = await startDresser({ modules: ['chat'] });
   const { store } = dresser.server;
-  as('owner', () =>
-    store.change(() => DESCRIBED_CLOTHES.forEach(garment => store.put('item', garment))),
+
+  runAsUser('owner', () =>
+    store.change(() => DESCRIBED_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
+
 afterEach(() => dresser.close());
 
-/** The person says it, and the model uses this tool on what they called the clothes. */
 const uses = (tool: string, words: string[], more: object = {}, about?: string) => {
   const input = { pieces: words.map(one => ({ words: one })), ...more };
   services.usesThenSays([{ name: tool, input }], 'Noted.');
   return converse(dresser, words.join(' and '), { about });
 };
+
 const wear = (words: string[], more?: object) => uses('wear', words, more);
 const put = (words: string, to: string) => uses('put_clothes', [words], { to });
 const change = (words: string, more: object) => uses('change_clothes', [words], more);
+
 const buys = (words: string) => {
   services.usesThenSays([{ name: 'add_clothes', input: { text: words } }], 'Noted.');
   return converse(dresser, words);
 };
+
 const remove = (words: string, about?: string) => uses('delete_clothes', [words], {}, about);
 const garment = (id: string) => dresser.item(id);
 const idsInWardrobe = async () => (await dresser.state()).items.map(one => one.id);
 const homeSet = async () => (await dresser.state()).settings.homeSet.sort();
-/** What is on right now. */
+
 const worn = async () => {
   const outing = (await dresser.state()).day.findLast(one => !one.end);
   return outing && { home: !!outing.home, ids: [...outing.ids].sort() };
 };
+
 const undo = (done: ChatDone) => dresser.post('/api/chat/undo', { done: done.id });
-/** Taps one of the pictures, or "None of these" without an item. */
+
 const pick = (ask: ChatAsk, item?: string, group = 0) =>
   dresser.post('/api/chat/pick', { ask: ask.id, group, ...(item && { item }) });
 
@@ -97,7 +103,7 @@ describe('Saying what is worn', () => {
     await wear(HOME_CLOTHES);
     await wear(['navy hoodie'], { on_top: true });
     await wear(['Arket white t-shirt'], { at_home: true });
-    const done = doneIn((await messagesOf(dresser)).at(-1)!);
+    const done = doneIn((await getMessages(dresser)).at(-1)!);
 
     expect((await undo(done)).status).toBe(200);
     expect((await worn())!.ids).toEqual(['hoodie', 'rock', 'sweats']);
@@ -114,7 +120,7 @@ describe('Saying what is worn', () => {
     await wear(HOME_CLOTHES, { at_home: true });
     const { store } = dresser.server;
     const trip = aTrip({ place: 'Oslo', from: NOW - HOUR, acts: [], packed: ['white2'] });
-    store.change(() => store.put('trip', { ...trip, state: 'away' }));
+    store.change(() => store.save('trip', { ...trip, state: 'away' }));
 
     await wear(['Arket white t-shirt']);
     expect(await homeSet()).toEqual(['rock', 'sweats']);
@@ -139,6 +145,7 @@ describe('Socks and underwear', () => {
     for (const reply of replies) {
       expect(reply.done ?? reply.ask ?? reply.cards[0]).toBeUndefined();
     }
+
     expect(lastOutput().not_done).toContain('Socks and underwear are not kept here.');
     expect((await dresser.state()).drafts).toEqual([]);
   });
@@ -168,10 +175,12 @@ describe('Home clothes that are dirty', () => {
   it('stay home clothes when another piece joins', async () => {
     await wear(HOME_CLOTHES, { at_home: true });
     const { store } = dresser.server;
+
     store.change(() => {
-      store.put('item', { ...store.need('item', 'rock'), status: 'basket' });
-      const outings = store.kv<Outing[]>('day') ?? [];
-      store.setKv(
+      store.save('item', { ...store.getOrFail('item', 'rock'), status: 'basket' });
+      const outings = store.getValue<Outing[]>('day') ?? [];
+
+      store.setValue(
         'day',
         outings.map(outing => ({ ...outing, did: { ...outing.did, rock: 'basket' } })),
       );
@@ -202,9 +211,11 @@ describe('When several garments could be meant', () => {
     const reply = await remove('white t-shirt');
 
     expect(reply.done).toBeUndefined();
+
     expect(reply.ask!.groups).toEqual([
       { words: 'white t-shirt', ids: expect.arrayContaining(['white1', 'white2']) },
     ]);
+
     expect(await idsInWardrobe()).toHaveLength(DESCRIBED_CLOTHES.length);
     expect(JSON.stringify(reply.ask)).not.toContain('delete');
   });

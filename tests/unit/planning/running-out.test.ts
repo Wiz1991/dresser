@@ -1,7 +1,6 @@
-// When the last clean T-shirt is about to go.
 import { describe, expect, it } from 'vitest';
-import { runningOut } from '../../../shared/logic.ts';
-import type { Item, State } from '../../../shared/types.ts';
+import { getRunningOut } from '../../../domain/planning/running-out.ts';
+import type { Item, State } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 
@@ -9,12 +8,15 @@ const tees = (count: number, details: Partial<Item>) =>
   Array.from({ length: count }, (_, index) =>
     anItem({ id: `${details.status}-${index}`, type: 'tee', ...details }),
   );
+
 const clean = (count: number, details: Partial<Item> = {}) =>
   tees(count, { status: 'ready', ...details });
+
 const dirty = (count: number, details: Partial<Item> = {}) =>
   tees(count, { status: 'basket', ...details });
+
 const found = (items: Item[], more: Partial<State> = {}) =>
-  runningOut(aState({ items, ...more })).map(({ id, left, many }) => [id, left, many]);
+  getRunningOut(aState({ items, ...more })).map(({ id, left, many }) => [id, left, many]);
 
 describe('running out', () => {
   it.each<[string, Item[], unknown[]]>([
@@ -48,7 +50,7 @@ describe('running out', () => {
   });
 
   it('gives a day more to wash while one is left', () => {
-    const byOf = (items: Item[]) => runningOut(aState({ items }))[0].by;
+    const byOf = (items: Item[]) => getRunningOut(aState({ items }))[0].by;
 
     expect(new Date(byOf([...clean(1), ...dirty(3)])).getDate()).toBeGreaterThanOrEqual(23);
     expect(byOf(dirty(3))).toBeGreaterThan(NOW);

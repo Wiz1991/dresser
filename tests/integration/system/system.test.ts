@@ -1,12 +1,10 @@
-// What belongs to the server: keys, and trying connections. Backup and restore are in backup.test.ts.
-
 import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo, createServer as createTcpServer, type Server } from 'node:net';
 import fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { abilities, report } from '../../../server/ai/abilities.ts';
-import { ai } from '../../../server/ai/ai.routes.ts';
-import type { Dresser } from '../../../server/core/context.ts';
+import { getAbilities, logAbilities } from '../../../server/ai/abilities.ts';
+import { aiRoutes } from '../../../server/ai/ai.routes.ts';
+import type { AppContext } from '../../../server/context.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';
@@ -32,10 +30,12 @@ const NOTHING_SET = {
 };
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   withEnv(NOTHING_SET);
   dresser = await startDresser({ modules: ['ai', 'system'] });
 });
+
 afterEach(() => dresser.close());
 
 const testConnection = async (id: string) =>
@@ -69,6 +69,7 @@ describe('keys for AI belong to the deployment', () => {
     expect(JSON.stringify([secrets, state])).not.toMatch(
       /sk-from|openrouter|openai|anthropic|gemini/i,
     );
+
     expect(state.can).toEqual({
       read: true,
       search: true,
@@ -81,25 +82,28 @@ describe('keys for AI belong to the deployment', () => {
 
   it('those of earlier versions are dropped at the start, and nothing else', async () => {
     const { store, secrets } = dresser.server;
+
     store.change(() => {
-      store.setKv('secret:anthropic', 'x');
-      store.setKv('secret:gemini', 'x');
+      store.setValue('secret:anthropic', 'x');
+      store.setValue('secret:gemini', 'x');
       secrets.set('mail', '{"user":"sam"}');
-      store.setKv('settings', {
+
+      store.setValue('settings', {
         name: 'Sam',
         models: { read: 'claude-sonnet-5-6' },
         prices: { x: 1 },
       });
-      store.put('integration', { id: 'claude' as 'mail', state: 'on' });
-      store.put('integration', { id: 'mail', state: 'on' });
+
+      store.save('integration', { id: 'claude' as 'mail', state: 'on' });
+      store.save('integration', { id: 'mail', state: 'on' });
     });
 
-    await ai({ ...dresser.server, app: fastify() } as Dresser);
+    await aiRoutes({ ...dresser.server, app: fastify() } as AppContext);
 
-    expect(store.kv('secret:anthropic')).toBeNull();
-    expect(store.kv('secret:gemini')).toBeNull();
-    expect(store.kv('settings')).toEqual({ name: 'Sam' });
-    expect(store.all('integration').map(({ id }) => id)).toEqual(['mail']);
+    expect(store.getValue('secret:anthropic')).toBeNull();
+    expect(store.getValue('secret:gemini')).toBeNull();
+    expect(store.getValue('settings')).toEqual({ name: 'Sam' });
+    expect(store.getAll('integration').map(({ id }) => id)).toEqual(['mail']);
     expect(secrets.json('mail')).toEqual({ user: 'sam' });
   });
 });
@@ -144,7 +148,7 @@ describe('what is said at the start about the setup', () => {
   const warningsFor = (variables: Record<string, string>) => {
     withEnv({ ...NOTHING_SET, ...variables });
     const warnings: string[] = [];
-    report({ info: () => {}, warn: (text: string) => warnings.push(text) });
+    logAbilities({ info: () => {}, warn: (text: string) => warnings.push(text) });
     return warnings.join(' ');
   };
 
@@ -156,7 +160,8 @@ describe('what is said at the start about the setup', () => {
     expect(warningsFor({ AI_PROVIDER: 'openai', ANTHROPIC_API_KEY: 'k' })).toBe(
       'AI_PROVIDER is openai, but OPENAI_API_KEY is empty. That part stays off.',
     );
-    expect(abilities()).toMatchObject({ read: false });
+
+    expect(getAbilities()).toMatchObject({ read: false });
   });
 
   it.each([
@@ -183,7 +188,8 @@ describe('what is said at the start about the setup', () => {
     });
 
     expect(warnings).toBe('');
-    expect(abilities()).toEqual({
+
+    expect(getAbilities()).toEqual({
       read: true,
       search: true,
       pictures: true,
@@ -195,22 +201,25 @@ describe('what is said at the start about the setup', () => {
 });
 
 describe('trying a connection', () => {
-  /** Listens until the end of the test. Gives the port. */
   const listen = async (server: Server) => {
     await new Promise<void>(ready => server.listen(0, '127.0.0.1', ready));
+
     onTestFinished(() => {
       server.close();
     });
+
     return (server.address() as AddressInfo).port;
   };
 
   it('says how warm it is where somebody lives', async () => {
     const weather = createHttpServer((request, response) => {
       const isForecast = request.url!.startsWith('/v1/forecast');
+
       response
         .writeHead(isForecast ? 200 : 404, { 'content-type': 'application/json' })
         .end(JSON.stringify(isForecast ? { current: { temperature_2m: 7.4 } } : {}));
     });
+
     withEnv({ OPEN_METEO_BASE_URL: `http://127.0.0.1:${await listen(weather)}` });
 
     expect((await testConnection('weather')).state, 'before there is a place').toBe('off');
@@ -222,16 +231,20 @@ describe('trying a connection', () => {
   describe('to ntfy', () => {
     let address: string;
     let posted: string;
+
     beforeEach(async () => {
       posted = '';
+
       const ntfy = createHttpServer(async (request, response) => {
         for await (const chunk of request) {
           posted += chunk;
         }
+
         response
           .writeHead(request.url === '/locked' ? 403 : 200, { 'content-type': 'application/json' })
           .end('{}');
       });
+
       address = `http://127.0.0.1:${await listen(ntfy)}`;
     });
 
@@ -249,21 +262,24 @@ describe('trying a connection', () => {
     });
   });
 
-  /** A mail server that refuses every password. */
   const refusingMailServer = () =>
     createTcpServer(socket => {
       const answerTo = (line: string) => {
         const [tag] = line.split(' ');
+
         if (/CAPABILITY/i.test(line)) {
           return `* CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR\r\n${tag} OK\r\n`;
         }
         if (/LOGOUT/i.test(line)) {
           return `* BYE\r\n${tag} OK\r\n`;
         }
+
         return `${tag} NO [AUTHENTICATIONFAILED] no\r\n`;
       };
+
       socket.on('error', () => {});
       socket.write('* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR] hi\r\n');
+
       socket.on('data', data => {
         for (const line of String(data).split('\r\n').filter(Boolean)) {
           socket.write(answerTo(line));
@@ -272,8 +288,8 @@ describe('trying a connection', () => {
     });
 
   it('says when a mailbox refuses the password, and never shows the password', async () => {
-    // without encryption a mail server is only talked to in tests
     withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: '1' });
+
     const login = {
       host: '127.0.0.1',
       port: await listen(refusingMailServer()),
@@ -281,6 +297,7 @@ describe('trying a connection', () => {
       pass: 'nope-nope',
       tls: false,
     };
+
     dresser.server.secrets.set('mail', JSON.stringify(login));
 
     const result = await testConnection('mail');

@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import {
+  findEvent,
+  findStyle,
+  OCCASION_INFO,
+  OCCASIONS,
+} from '../../../domain/clothes/occasions.ts';
+import type { Occasion } from '../../../domain/types.ts';
+import { askAI } from '../../ai/ask.ts';
+import { quoteUntrustedText } from '../../ai/attachments.ts';
+import { hasAI } from '../../ai/language.ts';
+import type { AppContext } from '../../context.ts';
+
+const CLOTHES_DO_NOT_MATTER =
+  /\b(cancell?ed|declined|out of office|ooo|annual leave|day off|days off|bank holiday|public holiday|school holiday|wfh|working from home|work from home|home ?office|remote|on call|focus time|busy|blocked?|hold|reminder|deadline|due|payroll|rent|bins?|(release|launch|start|end|expiry|delivery|closing|target|best before) date|smart (meter|tv|home)|third.party)\b/i;
+
+const ON_A_SCREEN = /\b(call|phone|zoom|teams|webinar|online|virtual|video|dial.?in)\b/i;
+const SOCIAL = /\b(brunch|lunch|pub|cinema|friends?)\b/i;
+const PARTY = /\b(party|dinner|drinks|meal|bbq|restaurant)\b/i;
+const YEARLY_DATE = /\b(birthday|anniversar)/i;
+
+export function getOccasion(title: string, allDay = false): Occasion | false | null {
+  const isOnlyADate = allDay && YEARLY_DATE.test(title) && !PARTY.test(title);
+  if (CLOTHES_DO_NOT_MATTER.test(title) || isOnlyADate) {
+    return false;
+  }
+
+  const event = findEvent(title);
+  const isWorkOnScreen = event === 'work' && ON_A_SCREEN.test(title);
+  const isPlainDay = event === 'day' && !SOCIAL.test(title);
+  if (isWorkOnScreen || isPlainDay) {
+    return false;
+  }
+
+  const style = findStyle(title);
+  if (event || style) {
+    return style;
+  }
+
+  return ON_A_SCREEN.test(title) ? false : null;
+}
+
+type KnownTitles = Record<string, Occasion | 0>;
+const KNOWN_TITLES = 'calendar:titles';
+const MOST_KEPT = 2000;
+const MOST_ASKED = 180;
+const ASKED_AT_ONCE = 60;
+export const getTitleKey = (title: string) => title.toLowerCase().replace(/\s+/g, ' ').trim();
+
+const withoutPrivateParts = (title: string) =>
+  title
+    .replace(/https?:\S+|\S+@\S+/gi, '')
+    .replace(/[+\d][\d\s().-]{6,}\d/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+
+export async function classifyTitles(context: AppContext, titles: string[]): Promise<KnownTitles> {
+  const { store, log } = context;
+  const known = store.getValue<KnownTitles>(KNOWN_TITLES) ?? {};
+  const unknown = [...new Set(titles.map(getTitleKey))].filter(
+    title => !(title in known) && withoutPrivateParts(title).length > 2,
+  );
+  if (!unknown.length) {
+    return known;
+  }
+
+  if (hasAI()) {
+    for (let i = 0; i < Math.min(unknown.length, MOST_ASKED); i += ASKED_AT_ONCE) {
+      try {
+        Object.assign(known, await askAbout(context, unknown.slice(i, i + ASKED_AT_ONCE)));
+      } catch (error) {
+        log.warn({ err: (error as Error).message }, 'calendar titles');
+        break;
+      }
+    }
+  }
+
+  store.setValue(KNOWN_TITLES, Object.fromEntries(Object.entries(known).slice(-MOST_KEPT)));
+  return known;
+}
+
+const Answer = z.object({
+  events: z.array(
+    z.object({
+      n: z.number().int(),
+      occasion: z.enum([...OCCASIONS, 'none']),
+    }),
+  ),
+});
+
+async function askAbout(context: AppContext, titles: string[]): Promise<KnownTitles> {
+  const kinds = OCCASIONS.map(
+    occasion => `${occasion} (${OCCASION_INFO[occasion].label.toLowerCase()})`,
+  );
+
+  const answer = await askAI(context, {
+    what: 'calendar',
+    maxTokens: 4000,
+    schema: Answer,
+    system: `These are titles from one person's calendar. For each, say which kind of clothes it asks for: ${kinds.join(', ')}. Use none when it does not change what they wear: tasks, calls, reminders, chores, things other people do, or anything unclear.`,
+    text: quoteUntrustedText(
+      'titles',
+      titles.map((title, n) => `${n}. ${withoutPrivateParts(title)}`).join('\n'),
+    ),
+  });
+
+  const learned: KnownTitles = Object.fromEntries(titles.map(title => [title, 0]));
+
+  for (const { n, occasion } of answer.events) {
+    if (titles[n] !== undefined && occasion !== 'none') {
+      learned[titles[n]] = occasion;
+    }
+  }
+
+  return learned;
+}

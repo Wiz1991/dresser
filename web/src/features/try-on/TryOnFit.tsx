@@ -1,19 +1,20 @@
-import type { Item, TryOn } from '../../../../shared/types.ts';
+import type { Item, TryOn } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { StateIcon } from '../../components/ui/StateIcon.tsx';
-import { linkToGarment } from '../../lib/garment.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
-import { cap as startWithCapital } from '../../lib/words.ts';
+import { capitalise } from '../../lib/words.ts';
 import { describeFit } from '../fit/fit-note.ts';
 import { VerdictIcon } from '../fit/Verdict.tsx';
 
 function FitOfPiece({ item }: { item: Item }) {
-  const { s: state } = useApp();
+  const { state } = useApp();
   const note = describeFit(item, state);
+
   return (
     <li>
       <a
-        href={`${linkToGarment(item)}/fit`}
+        href={`${getGarmentLink(item)}/fit`}
         className="flex min-h-[67px] items-center gap-3 py-1.5 no-underline"
       >
         <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" />
@@ -29,9 +30,9 @@ function FitOfPiece({ item }: { item: Item }) {
   );
 }
 
-/** What can be said about the fit, and what the picture changed besides the clothes. */
 export function TryOnFit({ items, tried }: { items: Item[]; tried: TryOn }) {
   const changes = tried.checks?.filter(check => !check.ok) ?? [];
+
   return (
     <>
       <h2 className="mb-2 font-medium">Fit</h2>
@@ -45,7 +46,7 @@ export function TryOnFit({ items, tried }: { items: Item[]; tried: TryOn }) {
           {changes.map(change => (
             <li key={change.name} className="flex items-start gap-2 [&>svg]:mt-0.5">
               <StateIcon state="warn" />
-              {startWithCapital((change.note || change.name).replace(/\.$/, ''))}
+              {capitalise((change.note || change.name).replace(/\.$/, ''))}
             </li>
           ))}
         </ul>

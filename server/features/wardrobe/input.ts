@@ -1,0 +1,20 @@
+import { z } from 'zod';
+import { TYPES } from '../../../domain/clothes/kinds.ts';
+import { OCCASIONS, toStyle } from '../../../domain/clothes/occasions.ts';
+import type { Occasion } from '../../../domain/types.ts';
+
+export type ById = { Params: { id: string } };
+
+export const occasion = z.preprocess(
+  value => (typeof value === 'string' ? toStyle(value) : value),
+  z.enum(OCCASIONS as [Occasion, ...Occasion[]]),
+);
+
+export const textField = (longest: number) => z.string().trim().max(longest);
+export const number = z.number().finite();
+export const centimetres = number.min(1).max(300);
+export const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
+export const currencyCode = z.string().regex(/^[A-Z]{3}$/);
+export const pattern = z.enum(['plain', 'stripe', 'check', 'print', 'colourblock']);
+export const GARMENT_TYPES = Object.keys(TYPES) as [keyof typeof TYPES];
+export const itemIds = (most: number) => z.array(z.string()).max(most);

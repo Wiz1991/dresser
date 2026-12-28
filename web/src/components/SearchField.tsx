@@ -6,13 +6,11 @@ import { Input } from './ui/input.tsx';
 interface SearchFieldProps {
   value: string;
   onChange: (value: string) => void;
-  /** For the box around it. */
   className: string;
   inputClassName: string;
   hasFocus?: boolean;
 }
 
-/** Enter only puts the keyboard of the phone away: the list follows every letter. */
 function hideKeyboard(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') {
     event.preventDefault();

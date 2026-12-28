@@ -1,21 +1,20 @@
-// Styles: which pieces go into which, and what words ask for one.
 import { describe, expect, it } from 'vitest';
 import {
-  answer,
-  asStyle,
-  eventIn,
-  forOcc,
-  OCC,
+  findEvent,
+  findStyle,
+  OCCASION_INFO,
   OCCASIONS,
-  pieces,
-  styleIn,
-  stylesOf,
-} from '../../../shared/logic.ts';
-import type { Occasion } from '../../../shared/types.ts';
+  toStyle,
+} from '../../../domain/clothes/occasions.ts';
+import { getPieces } from '../../../domain/outfits/outfit.ts';
+import { getStyles, suitsStyle } from '../../../domain/outfits/style-match.ts';
+import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
+import type { Occasion } from '../../../domain/types.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const oxfordShirt = anItem({ id: 'oxford shirt', type: 'shirt', hex: '#e8edf5' });
 const hoodie = anItem({ id: 'hoodie', type: 'hoodie', hex: '#8f9499' });
+
 const WARDROBE = [
   oxfordShirt,
   anItem({ id: 'flannel shirt', type: 'shirt', pattern: 'check', hex: '#7a2f35' }),
@@ -37,11 +36,11 @@ const WARDROBE = [
   anItem({ id: 'sofa tee', type: 'tee', home: true }),
 ];
 
-/** The best outfits of a style, each as the ids of its pieces. */
 const bestOutfits = (style: Occasion, count: number) =>
-  answer(WARDROBE, { occ: style, now: NOW, temp: 13, rain: false }, { n: count }).ready.map(
-    scored => pieces(scored.o).map(piece => piece.id),
+  suggestOutfit(WARDROBE, { occ: style, now: NOW, temp: 13, rain: false }, { n: count }).ready.map(
+    scored => getPieces(scored.o).map(piece => piece.id),
   );
+
 const bestOutfit = (style: Occasion) => bestOutfits(style, 1)[0];
 
 describe('the outfits of a style', () => {
@@ -81,19 +80,19 @@ describe('the styles of a piece', () => {
   it('are the ones that were chosen for it, before any rule', () => {
     const streetShirt = anItem({ type: 'shirt', styles: ['street'] });
 
-    expect(forOcc(streetShirt, 'street')).toBe(true);
-    expect(forOcc(streetShirt, 'smart')).toBe(false);
+    expect(suitsStyle(streetShirt, 'street')).toBe(true);
+    expect(suitsStyle(streetShirt, 'smart')).toBe(false);
   });
 
   it('do not keep a rain jacket at home', () => {
     const rainJacket = anItem({ type: 'shell', rain: true, styles: ['sporty'] });
 
-    expect(forOcc(rainJacket, 'smart')).toBe(true);
+    expect(suitsStyle(rainJacket, 'smart')).toBe(true);
   });
 
   it('follow from its kind when none were chosen', () => {
-    expect(stylesOf(oxfordShirt)).toEqual(['casual', 'smartcasual', 'smart']);
-    expect(stylesOf(hoodie)).toEqual(['casual', 'street', 'sporty']);
+    expect(getStyles(oxfordShirt)).toEqual(['casual', 'smartcasual', 'smart']);
+    expect(getStyles(hoodie)).toEqual(['casual', 'street', 'sporty']);
   });
 });
 
@@ -110,15 +109,15 @@ describe('words that ask for a style', () => {
     ['something smart', 'smart'],
     ['hello', null],
   ])('"%s" asks for %s', (words, style) => {
-    expect(styleIn(words)).toBe(style);
+    expect(findStyle(words)).toBe(style);
   });
 
   it.each(OCCASIONS)('%s is not asked for by a word that means nothing', style => {
-    expect(OCC[style].words.test('zzz')).toBe(false);
+    expect(OCCASION_INFO[style].words.test('zzz')).toBe(false);
   });
 
   it('also say what kind of event it is', () => {
-    expect(eventIn('Dinner at Kiln')).toBe('evening');
+    expect(findEvent('Dinner at Kiln')).toBe('evening');
   });
 });
 
@@ -134,6 +133,6 @@ describe('an occasion in older data', () => {
     ['toString', 'casual'],
     [null, 'casual'],
   ])('%s is understood as %s', (stored, style) => {
-    expect(asStyle(stored)).toBe(style);
+    expect(toStyle(stored)).toBe(style);
   });
 });

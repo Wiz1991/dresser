@@ -10,7 +10,6 @@ interface ChoiceSelectProps extends Omit<Select.Trigger.Props, 'onChange' | 'val
   value: string;
   onChange: (value: string) => void;
   options?: readonly Choice[];
-  /** Options under a title, below the others. */
   groups?: readonly ChoiceGroup[];
   placeholder?: string;
   align?: 'start' | 'center' | 'end';
@@ -30,7 +29,6 @@ const listOptions = (options: readonly Choice[]) =>
     </Select.Item>
   ));
 
-/** One of more than three. As wide as its place, unless `className` says otherwise. */
 export const ChoiceSelect = ({
   value,
   onChange,
@@ -42,6 +40,7 @@ export const ChoiceSelect = ({
   ...props
 }: ChoiceSelectProps) => {
   const items = [...options, ...groups.flatMap(([, choices]) => choices)];
+
   return (
     <Select.Root
       items={items.map(([value, label]) => ({ value, label }))}

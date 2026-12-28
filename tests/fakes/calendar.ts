@@ -1,11 +1,10 @@
-// A private calendar address, as Google, Apple and Outlook give them: a plan in two days, one that repeats, an all-day one and one that was cancelled.
-// By hand:    node tests/fakes/calendar.ts 8896   then add http://localhost:8896/private.ics
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 const DAY = 864e5;
 const utc = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, '');
 const at = (days: number, h: number) => new Date(Date.now() + days * DAY).setUTCHours(h, 0, 0, 0);
+
 export const ics = () =>
   [
     'BEGIN:VCALENDAR',
@@ -37,16 +36,20 @@ export const ics = () =>
     'END:VCALENDAR',
     '',
   ].join('\r\n');
+
 export async function startFakeCalendar(port = 0) {
   const server = http.createServer((req, res) => {
     if (req.url !== '/private.ics') {
       res.writeHead(404);
       return res.end();
     }
+
     res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });
     res.end(ics());
   });
+
   await new Promise<void>(ok => server.listen(port, '127.0.0.1', ok));
+
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     close: () =>
@@ -56,6 +59,7 @@ export async function startFakeCalendar(port = 0) {
       }),
   };
 }
+
 if (import.meta.main) {
   const c = await startFakeCalendar(+(process.argv[2] ?? 8896));
   console.log(`${c.url}/private.ics`);

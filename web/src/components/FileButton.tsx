@@ -1,4 +1,3 @@
-// A file input dressed as a button. The input itself lies over the button, so it is what gets the tap, the focus and the name.
 import type { ChangeEvent, ComponentProps, ReactNode } from 'react';
 import { cn } from '../lib/cn.ts';
 import { Button } from './ui/button.tsx';
@@ -7,15 +6,12 @@ const PICTURES = 'image/jpeg,image/png,image/webp';
 
 interface FileInputProps {
   onFiles: (files: File[]) => void;
-  /** Opens the camera straight away on a phone. */
   isCamera?: boolean;
   isMultiple?: boolean;
-  /** The kinds of files. The default is pictures. */
   accept?: string;
   label?: string;
 }
 
-/** Covers the box it stands in, unseen. */
 export function FileInput({
   onFiles,
   isCamera,
@@ -25,12 +21,13 @@ export function FileInput({
 }: FileInputProps) {
   const pass = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])];
-    // or choosing the same file again would do nothing
     event.target.value = '';
+
     if (files.length) {
       onFiles(files);
     }
   };
+
   return (
     <input
       type="file"

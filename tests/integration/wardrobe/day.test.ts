@@ -1,23 +1,23 @@
-// Today: several outfits in one day, and one tap per piece.
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dayOf } from '../../../shared/day/day.ts';
-import { wday } from '../../../shared/logic.ts';
-import type { Did, Item, Outing, Trip } from '../../../shared/types.ts';
+import { getDay } from '../../../domain/day/day.ts';
+import { getWardrobeDay } from '../../../domain/time.ts';
+import type { Did, Item, Outing, Trip } from '../../../domain/types.ts';
 import { type Answer, startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 
 const DAY = 864e5;
+
 const { whiteTee, blackTee, stripedTee, oldTee, cableJumper, indigoJeans, sweatpants, trainers } =
   CLOTHES;
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   dresser = await startWithNothingOn();
 });
+
 afterEach(() => dresser.close());
 
-/* What somebody does. */
 const wear = (...ids: string[]) => dresser.post('/api/wear', { ids });
 const changeInto = (...ids: string[]) => dresser.post('/api/wear', { ids, change: true });
 const cancelOutfit = () => dresser.post('/api/wear/cancel');
@@ -27,28 +27,31 @@ const wearAtHome = (...ids: string[]) => dresser.post('/api/home', { ids });
 const putInLaundry = (...ids: string[]) => dresser.post('/api/laundry/basket', { ids, on: true });
 const undo = (answer: Answer) => dresser.post(`/api/undo/${answer.body.undo}`);
 
-/* What there is to see. */
 const outfitsToday = async () => (await dresser.state()).day;
+
 const homeOutfit = async () =>
   (await outfitsToday()).findLast(outfit => outfit.home && !outfit.end);
+
 const homeSet = async () => (await dresser.state()).settings.homeSet;
 const wornNow = async () => (await dresser.state()).wearing?.ids;
 
-/* Time, and what happens behind the back of the page. */
 const changeDay = (change: (outfit: Outing) => Outing) => {
   const { store } = dresser.server;
-  store.change(() => store.setKv('day', (store.kv<Outing[]>('day') ?? []).map(change)));
+  store.change(() => store.setValue('day', (store.getValue<Outing[]>('day') ?? []).map(change)));
 };
+
 const aDayPasses = () => changeDay(outfit => ({ ...outfit, at: outfit.at - DAY }));
-const turnTheDay = () => dayOf(dresser.server.store).turn();
+const turnTheDay = () => getDay(dresser.server.store).turn();
+
 const aNightPasses = () => {
   aDayPasses();
   turnTheDay();
 };
-/** In the laundry without anybody having said so on the page, where a clean one would go on. */
+
 const becomesDirtyAtHome = (id: string) => {
   const { store } = dresser.server;
-  store.change(() => store.put('item', { ...store.need('item', id), status: 'basket' }));
+  store.change(() => store.save('item', { ...store.getOrFail('item', id), status: 'basket' }));
+
   changeDay(outfit =>
     outfit.home && outfit.ids.includes(id)
       ? { ...outfit, did: { ...outfit.did, [id]: 'basket' } }
@@ -70,13 +73,16 @@ describe('the sample wardrobe', () => {
 describe('two outfits in one day', () => {
   let teeBefore: Item;
   let trainersBefore: Item;
+
   beforeEach(async () => {
     teeBefore = await dresser.item(whiteTee);
     trainersBefore = await dresser.item(trainers);
+
     await dresser.post('/api/wear', {
       ids: [whiteTee, indigoJeans, trainers],
       occ: 'smartcasual',
     });
+
     await dresser.post('/api/wear', { ids: [stripedTee, trainers], occ: 'smartcasual' });
   });
 
@@ -336,9 +342,11 @@ describe('a T-shirt that goes in the laundry at home', () => {
 
 describe('on a trip', () => {
   let trip: Trip;
+
   beforeEach(async () => {
     [trip] = (await dresser.state()).trips;
   });
+
   const changeTrip = (change: Partial<Trip>) => dresser.patch(`/api/trips/${trip.id}`, change);
 
   it('nobody has the home clothes on, until the trip is over', async () => {
@@ -347,7 +355,7 @@ describe('on a trip', () => {
     await changeTrip({ state: 'away', packed: [whiteTee] });
     expect(await homeOutfit()).toBeUndefined();
 
-    dresser.server.store.setKv('day', null);
+    dresser.server.store.setValue('day', null);
     turnTheDay();
     expect(await outfitsToday(), 'a new day does not put them on').toEqual([]);
 
@@ -370,7 +378,7 @@ describe('on a trip', () => {
   it('that is long over, the day starts at home again', async () => {
     await changeTrip({ state: 'away', packed: [whiteTee], from: Date.now() - DAY });
     await changeTrip({ from: Date.now() - 20 * DAY });
-    dresser.server.store.setKv('day', null);
+    dresser.server.store.setValue('day', null);
 
     turnTheDay();
 
@@ -405,6 +413,7 @@ describe('taking an outfit back', () => {
       washAt: inTheWash.washAt,
       load: inTheWash.load,
     });
+
     expect((await dresser.item(stripedTee)).status).toBe('basket');
     expect(await wornNow()).toEqual([whiteTee, indigoJeans]);
   });
@@ -446,6 +455,6 @@ describe('the clock', () => {
     const lateAtNight = new Date(2026, 5, 2, 3, 59).getTime();
     const noonBefore = new Date(2026, 5, 1, 12).getTime();
 
-    expect(wday(lateAtNight)).toBe(wday(noonBefore));
+    expect(getWardrobeDay(lateAtNight)).toBe(getWardrobeDay(noonBefore));
   });
 });

@@ -1,10 +1,10 @@
-// What is believed of a care label that a model has read, and what the person has to check.
 import { describe, expect, it } from 'vitest';
-import type { LabelAnswer } from '../../../server/modules/capture/care-label/care-label.schema.ts';
-import { checkLabel } from '../../../server/modules/capture/care-label/check-label.ts';
+import type { LabelAnswer } from '../../../server/features/capture/care-label.schema.ts';
+import { checkLabel } from '../../../server/features/capture/check-label.ts';
 import { aLabelAnswer } from '../../fixtures/label.ts';
 
 const read = (details: Partial<LabelAnswer>) => checkLabel(aLabelAnswer(details));
+
 const part = (name: LabelAnswer['parts'][0]['part'], fibre: string, pct: number) => ({
   part: name,
   fibres: [{ fibre, pct }],
@@ -63,6 +63,7 @@ describe('the washing on a label', () => {
       iron: 1,
       bleach: false,
     });
+
     expect(read({ wash: 'machine', temp: 30, tumble: true }).item.care!.heat).toBeUndefined();
     expect(read({ wash: 'machine', temp: 30, dots: 2 }).item.care!.heat).toBeUndefined();
   });

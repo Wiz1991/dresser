@@ -1,9 +1,8 @@
-// How a picture is framed for a product box: every garment about as large, whatever is around it.
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { maskOf } from '../../../server/modules/pictures/plain-ground.ts';
-import { makeTile } from '../../../server/modules/pictures/tile-picture.ts';
-import { boundsOf } from '../../../shared/pose.ts';
+import { getBounds } from '../../../domain/photos/pose.ts';
+import { createMask } from '../../../server/features/pictures/plain-ground.ts';
+import { makeTile } from '../../../server/features/pictures/tile-picture.ts';
 
 interface Shot {
   width: number;
@@ -12,10 +11,10 @@ interface Shot {
   ground?: string;
 }
 
-/** A plain dark garment somewhere on a plain ground. */
 const shoot = ({ width, height, garment, ground = '#ffffff' }: Shot) => {
   const { left, top, ...size } = garment;
   const cloth = { create: { ...size, channels: 3 as const, background: '#26304f' } };
+
   return sharp({ create: { width, height, channels: 3, background: ground } })
     .composite([{ input: cloth, left, top }])
     .jpeg({ quality: 95 })
@@ -27,8 +26,10 @@ async function measure(tile: Buffer) {
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+
   const { width, height } = info;
-  const { x, y, w, h } = boundsOf(maskOf(data, width, height), width, height)!;
+  const { x, y, w, h } = getBounds(createMask(data, width, height), width, height)!;
+
   return {
     shape: width / height,
     share: Math.max(w / width, h / height),

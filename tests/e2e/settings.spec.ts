@@ -38,19 +38,21 @@ test('prices are shown in the currency that is chosen, with what was paid beside
   page,
   dresser,
 }) => {
-  /** What stands beside a word in the details of the item. */
   const detail = (page: Page, name: RegExp) =>
     mainView(page)
       .locator('dt')
       .filter({ hasText: name })
       .locator('xpath=following-sibling::dd[1]');
+
   const price = detail(page, /^Price$/);
+
   const chooseCurrency = async (name: string, code: string) => {
     await openScreen(page, 'you-general');
     await chooseFromList(page, SETTINGS.currency, name);
     await dresser.until(state => state.settings.currency === code);
     await openItem(page, CLOTHES.navyJumper);
   };
+
   const PAID = 39.9;
   const inEuros = PAID / RATES.GBP;
   const item = await dresser.item(CLOTHES.navyJumper);
@@ -84,10 +86,10 @@ test('prices are shown in the currency that is chosen, with what was paid beside
 });
 
 test('connect a calendar and its plans get outfits', async ({ page, dresser }) => {
-  // from a link that was saved before; Google's own calendar is tested in tests/integration/session/google.test.ts
   await dresser.call('PATCH', '/api/settings', {
     calendars: [`${fakeUrl('calendar')}/private.ics`],
   });
+
   const dinner = await dresser.until(
     ({ plans }) => plans.find(({ title }) => /kiln/i.test(title)),
     25_000,
@@ -97,9 +99,11 @@ test('connect a calendar and its plans get outfits', async ({ page, dresser }) =
     expect(dinner).toMatchObject({ source: 'calendar', occ: 'smartcasual' });
     const { plans } = await dresser.state();
     expect(plans.some(({ title }) => /cancelled/i.test(title))).toBe(false);
+
     const meeting = plans.some(
-      ({ title, occ }) => title === 'Client meeting' && occ === 'smartcasual',
+      ({ title, occ: occasion }) => title === 'Client meeting' && occasion === 'smartcasual',
     );
+
     expect(meeting).toBe(true);
   });
 
@@ -140,6 +144,7 @@ test.describe('with keys', () => {
 
   test('nothing about AI is in Settings, although the server has it', async ({ page, dresser }) => {
     const view = mainView(page);
+
     for (const section of ['general', 'connections', 'alerts', 'data', 'account']) {
       await openScreen(page, `you-${section}`);
       await expect(view.locator('h3').or(view.locator('section')).first()).toBeVisible();
@@ -157,14 +162,13 @@ test('only what belongs to the person is here, and nothing leads to another page
   page,
 }) => {
   const view = mainView(page);
-  // Connections is the last one, for what follows
+
   for (const name of ['General', 'Alerts', 'Tablet', 'Data', 'Account', 'Connections']) {
     await openScreen(page, `you-${name.toLowerCase()}`);
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(view).not.toContainText(/washing|measure|first steps|people|storage/i);
   }
 
-  // without Google on the server both say so instead of leading nowhere
   await expect(button(page, SETTINGS.connectGmail)).toBeDisabled();
   await expect(button(page, SETTINGS.connectCalendar)).toBeDisabled();
   await expect(view.getByText('Not set up on this server')).toHaveCount(2);
