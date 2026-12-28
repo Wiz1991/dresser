@@ -152,7 +152,8 @@ function getReasonsFor(checking: Checking, want: Want, thing: Item): string[] | 
 
   const candidate = { ...thing, id: 'advice-find' };
   const outfits = findGaps({ items, settings }, [candidate]).ideas[0]?.total ?? 0;
-  if (!want.replaces && outfits < NEW_OUTFITS) {
+  const fewest = Math.min(NEW_OUTFITS, want.outfits ?? NEW_OUTFITS);
+  if (!want.replaces && outfits < fewest) {
     return null;
   }
 

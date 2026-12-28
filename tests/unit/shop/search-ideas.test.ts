@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { isSimilar } from '../../../domain/outfits/gaps.ts';
 import { createSampleWardrobe } from '../../../domain/sample.ts';
 import type { SavedLook } from '../../../domain/types.ts';
@@ -65,6 +66,21 @@ describe('what to look for', () => {
     ]);
 
     expect(whatToLookFor(wardrobe(), settings, { only: 'look-12-coat', looks })).toEqual([]);
+  });
+
+  it.each([
+    ['nothing', 0],
+    ['one piece', 1],
+    ['two pieces', 2],
+  ])('covers what is missing first for somebody who owns %s', (_name, count) => {
+    const items = wardrobe()
+      .filter(item => item.type === 'tee')
+      .slice(0, count);
+
+    const types = whatToLookFor(items, settings).map(want => getSlot(want.item));
+
+    expect(types).toEqual(expect.arrayContaining(['bottom', 'shoes', 'mid']));
+    expect(new Set(types).size).toBe(types.length);
   });
 
   it('says which own pieces an idea goes with', () => {

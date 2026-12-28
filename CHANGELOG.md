@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- Find clothes also searches when you own only a few pieces. It looks for the basics that are missing, such as trousers, shoes and a warm layer. Before, it said "Nothing to look for yet" and stopped.
+- Finds for a small wardrobe or for a saved look are no longer left out because they make fewer than three new outfits.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added
