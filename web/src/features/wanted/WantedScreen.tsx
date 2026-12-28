@@ -16,7 +16,8 @@ import { MovingList } from '../../lib/motion/moving.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
-import { hasAbility } from '../../lib/words.ts';
+import { findProductTryOn } from '../try-on/try-ons.ts';
+import { canTryFindOn, openFindTryOn } from './FindCard.tsx';
 import { FindsSection } from './FindsSection.tsx';
 import { isBroken, PriceAlertSheet, WatchCard } from './PriceAlerts.tsx';
 import { ShopCheck } from './ShopCheck.tsx';
@@ -85,7 +86,7 @@ function AddReplacementSheet({ close }: { close: () => void }) {
 
 function SavedFind({ deal }: { deal: Deal }) {
   const { state } = useApp();
-  const triedOn = state.tryons.find(tryon => tryon.id === deal.tryon && tryon.state === 'ready');
+  const triedOn = findProductTryOn(state, deal.url);
 
   return (
     <WantedCard
@@ -115,7 +116,6 @@ function SavedFind({ deal }: { deal: Deal }) {
 function FindMenu({ deal }: { deal: Deal }) {
   const { state, submitChange } = useApp();
   const address = `/api/deals/${deal.id}`;
-  const canTryOn = hasAbility(state, 'tryon') && deal.image && state.bodyPhotos.length > 0;
   const setState = (next: Deal['state'], said: string) =>
     submitChange('PATCH', address, { state: next }, said);
 
@@ -137,12 +137,8 @@ function FindMenu({ deal }: { deal: Deal }) {
   return (
     <>
       <DropdownMenuItem onClick={addBought}>Bought it</DropdownMenuItem>
-      {canTryOn && (
-        <DropdownMenuItem
-          onClick={() => submitChange('POST', `${address}/tryon`, undefined, 'Making picture')}
-        >
-          Try on
-        </DropdownMenuItem>
+      {canTryFindOn(state, deal) && (
+        <DropdownMenuItem onClick={() => openFindTryOn(deal)}>Try on</DropdownMenuItem>
       )}
       <DropdownMenuItem onClick={watchPrice}>Price alert</DropdownMenuItem>
       <DropdownMenuItem isDestructive onClick={() => setState('hidden', 'Discarded')}>

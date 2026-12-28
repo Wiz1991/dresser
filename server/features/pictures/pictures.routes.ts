@@ -1,7 +1,7 @@
 import { type MultipartFile } from '@fastify/multipart';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
-import { type BodyPhoto, type TryOn } from '../../../domain/types.ts';
+import { type BodyPhoto } from '../../../domain/types.ts';
 import type { FeatureModule } from '../../context.ts';
 import { type AppContext, type Req } from '../../context.ts';
 import { registerFlatLays } from './flat-lays.ts';
@@ -9,7 +9,7 @@ import { createPictureOrders } from './picture-orders.ts';
 import { registerStudioPhotos } from './studio-photo.ts';
 import { getPhotoProblems } from './try-on/body-photo.ts';
 import { requireAdult } from './try-on.ts';
-import { deleteTryOn, registerTryOns } from './try-ons.ts';
+import { registerTryOns } from './try-ons.ts';
 
 const MINUTE = 6e4;
 const UNDO = 10 * MINUTE;
@@ -49,26 +49,6 @@ function deleteUnusedTryOns(context: AppContext, queued: Set<string>, now: numbe
       context.jobs.add('tryon', { id }, { key });
     }
   }
-
-  for (const tryOn of context.store.getAll('tryon')) {
-    if (tryOn.state !== 'working' && isFindGone(context, tryOn, now)) {
-      deleteTryOn(context, tryOn);
-    }
-  }
-}
-
-function isFindGone({ store }: AppContext, { deal, created }: TryOn, now: number) {
-  if (!deal) {
-    return false;
-  }
-
-  const outOfUndo = now - UNDO - MINUTE;
-  const find = store.get('deal', deal);
-  if (!find) {
-    return created < outOfUndo;
-  }
-
-  return find.state === 'hidden' && (find.discarded ?? 0) < outOfUndo;
 }
 
 async function removeUnused({ store, media }: AppContext, now: number) {

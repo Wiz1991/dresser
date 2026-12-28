@@ -128,22 +128,11 @@ function getFacts(context: AppContext, media: MediaRow[]) {
 function getFinishedRecords(store: Store) {
   const isUnfinished = (record: object) => 'state' in record && record.state === 'working';
 
-  const unfinishedTryOns = new Set(
-    store
-      .getAll('tryon')
-      .filter(isUnfinished)
-      .map(tryOn => tryOn.id),
-  );
-
   const records: Record<string, object[]> = {};
 
   for (const kind of KINDS) {
     records[kind] = (store.getAll(kind) as object[]).filter(record => !isUnfinished(record));
   }
-
-  records.deal = (records.deal as { tryon?: string }[]).map(find =>
-    find.tryon && unfinishedTryOns.has(find.tryon) ? { ...find, tryon: undefined } : find,
-  );
 
   return records;
 }

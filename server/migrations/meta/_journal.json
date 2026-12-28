@@ -64,6 +64,20 @@
       "when": 1798216140113,
       "tag": "0008_without_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798466979634,
+      "tag": "0009_try-on-products",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798466980296,
+      "tag": "0010_try-ons-without-finds",
+      "breakpoints": true
     }
   ]
 }

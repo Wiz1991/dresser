@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn.ts';
 import { getMediaUrl } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { formatFullDate } from '../../lib/words.ts';
-import { findItems, nameClothes } from './try-ons.ts';
+import { findTriedItems, nameClothes } from './try-ons.ts';
 
 interface TriedOnProps {
   tried: TryOn;
@@ -18,9 +18,9 @@ export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) 
   const { state } = useApp();
 
   const name = useMemo(() => {
-    const items = findItems(state, tried.ids);
+    const items = findTriedItems(state, tried);
     return items.length ? nameClothes(items) : 'Outfit';
-  }, [state.items, tried.ids]);
+  }, [state.items, tried]);
 
   return (
     <>

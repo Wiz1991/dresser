@@ -103,36 +103,17 @@ afterEach(async () => {
   await x.close();
 });
 
-const deal = async (id: string, more = {}) => {
-  const m = await x.context.media.save(await shirt(), 'shop');
-  const now = Date.now();
-
-  x.context.store.change(() =>
-    x.context.store.save('deal', {
-      id,
-      title: 'Navy crew neck tee',
-      shop: 'Shop',
-      url: 'https://shop.example/p/' + id,
-      price: 20,
-      currency: 'GBP',
-      size: 'M',
-      checked: now,
-      found: now,
-      why: '',
-      state: 'new',
-      verified: true,
-      image: m.id,
-      ...more,
-    }),
-  );
+const askTryOn = async () => {
+  const { id } = await x.context.media.save(await shirt(), 'shop');
+  const product = { type: 'tee', name: 'Navy crew neck tee', photos: { shop: id } };
+  return (await x.call('POST', '/api/tryon', { ids: [], product })).body.data.id;
 };
 
 test('the server stops while a picture is drawn: it is not ordered again', async () => {
   x = await rig({ jobs: true });
   await x.me();
-  await deal('d1');
   x.f.slow = 1200;
-  const id = (await x.call('POST', '/api/deals/d1/tryon')).body.data.id;
+  const id = await askTryOn();
 
   for (
     let i = 0;
@@ -169,11 +150,10 @@ test('the server stops while a picture is drawn: it is not ordered again', async
 test('throwing away a new picture keeps the ready one', async () => {
   x = await rig({ jobs: true });
   await x.me();
-  await deal('d1');
-  const a = (await x.call('POST', '/api/deals/d1/tryon')).body.data.id;
+  const a = await askTryOn();
   await x.context.jobs.waitUntilIdle();
   x.f.slow = 1500;
-  const b = (await x.call('POST', '/api/deals/d1/tryon')).body.data.id;
+  const b = await askTryOn();
 
   for (let i = 0; i < 200 && x.f.seen.length < 2; i++) {
     await new Promise(o => setTimeout(o, 30));

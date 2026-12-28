@@ -559,7 +559,7 @@ export interface TryOn {
   step?: string;
   checks?: { name: string; ok: boolean; note?: string }[];
   calls?: PictureCall[];
-  deal?: string;
+  product?: Partial<Item>;
 }
 
 export type Refusal = 'style' | 'colour' | 'fit' | 'price' | 'have';
@@ -586,7 +586,6 @@ export interface Deal {
   item?: Partial<Item>;
   reasons?: string[];
   with?: string[];
-  tryon?: string;
   discarded?: number;
   refused?: Refusal;
 }
@@ -623,6 +622,10 @@ export interface Watch {
   next?: number;
   created?: number;
   prices?: { at: number; price: number }[];
+}
+
+export interface WatchedProduct extends Watch {
+  item?: Partial<Item>;
 }
 
 export interface Rates {
@@ -706,7 +709,7 @@ export interface State {
   drafts: Draft[];
   notices: Notice[];
   deals: Deal[];
-  watches: Watch[];
+  watches: WatchedProduct[];
   who?: string;
   me?: {
     name: string;

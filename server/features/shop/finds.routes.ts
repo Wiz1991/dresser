@@ -1,11 +1,9 @@
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import type { FindsInfo } from '../../../domain/types.ts';
-import { toPublicTryOn } from '../../ai/abilities.ts';
 import { requireSearch } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { rateLimit } from '../../http/route-options.ts';
-import { orderFindTryOn } from '../pictures/try-on.ts';
 import { getLastRun, stopFinding } from './finds/finds.agent.ts';
 import { FORGOTTEN, type Forgotten, getLessonsFrom } from './finds/lessons.ts';
 import { correctStyle, getSavedStyle } from './finds/style-from-pictures.ts';
@@ -84,14 +82,6 @@ export function findsRoutes(context: AppContext) {
       });
     }, SAID[state]);
   });
-
-  app.post<{ Params: { id: string } }>(
-    '/api/deals/:id/tryon',
-    rateLimit(30, 10),
-    async request => ({
-      data: toPublicTryOn(await orderFindTryOn(context, request.params.id)),
-    }),
-  );
 
   app.patch('/api/finds/style', async request =>
     correctStyle(context, StyleBody.parse(request.body).words),

@@ -216,6 +216,8 @@ Komoda does not count or limit what is spent. That is set [at the service](DEPLO
 
 **Try on** starts from Today, a garment, a saved outfit, a day or a trip in Plan, Wanted, and You, Photos. Tap a piece to swap it, choose from which side you want to be seen, and press **Try on**. It takes about a minute, and you can leave the page. Then **Keep** the picture, or **Wear this**. All pictures stay under You, Photos.
 
+**Something you do not own** can be tried on too, and nothing is added to your wardrobe. Under Wanted paste the link and press **Check**, then **Try on** beside the product. It is also on every find and in the menu of a price alert. Add your own clothes to see them together. It needs a picture from the shop, so it is missing where a shop does not let Komoda read its pages.
+
 How a garment is cut is taken from its name, tags and notes. Add a tag such as **oversized** or **slim** when the picture shows it otherwise. A close-up photo of the cloth helps to keep ribs and weaves.
 
 A try-on picture shows style, not fit. The fit stands beside it: from measurements when there are some, otherwise from your usual size, and when neither is known Komoda says so.

@@ -187,7 +187,8 @@ A made picture with what a next version should do better.
 
 ### TryOn
 
-- `ids`: empty: a studio photo of the person, not clothes (domain/photos/studio.ts)
+- `ids`: empty: a studio photo of the person, not clothes (domain/photos/studio.ts), unless there is a `product`
+- `product`: something from a shop that is not owned, worn with the clothes in `ids`; a copy, so that it stays when the find or the price alert goes
 
 ### Refusal
 
@@ -205,7 +206,12 @@ Something found in a shop that would go with what is owned.
 - `item`: what it is, enough to try it on; stays with a discarded one, to learn from
 - `reasons`: why it suits this person
 - `with`: own pieces it is shown with
-- `tryon`: the picture of the person wearing it
+
+### WatchedProduct
+
+A price alert as the screens get it.
+
+- `item`: what its title says it is, worked out for every answer and not stored
 
 ### FindsInfo
 

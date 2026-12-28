@@ -3,13 +3,17 @@ import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { getKindName } from '../../../domain/clothes/names.ts';
 import { isStudioPhoto, type StudioPose } from '../../../domain/photos/studio.ts';
+import { PRODUCT_ID } from '../../../domain/photos/tried-product.ts';
 import type { BodyPhoto, TryOn } from '../../../domain/types.ts';
 import { type Item } from '../../../domain/types.ts';
 import { toPublicTryOn } from '../../ai/abilities.ts';
 import { createPicture, hasPictures, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
+import { rateLimit } from '../../http/route-options.ts';
 import { type Media } from '../../storage/media.ts';
+import { removeTrackingParameters } from '../imports/product/product-address.ts';
+import { itemPatch, pictureId, webAddress } from '../wardrobe/garment-fields.ts';
 import { addBackground, getBackgroundColour } from './ground.ts';
 import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { prepareReferencePhoto } from './reference-photo.ts';
@@ -120,13 +124,35 @@ interface Payload {
   pose?: StudioPose;
 }
 
-const Order = z.object({
-  ids: z
-    .array(z.string().max(60))
-    .min(1, 'Pick something to try on.')
-    .max(8, 'Try at most eight items at once.'),
-  photo: z.string().max(60).optional(),
-});
+const cutText = (longest: number) => z.string().transform(text => text.trim().slice(0, longest));
+
+const Product = itemPatch
+  .pick({
+    hex: true,
+    pattern: true,
+    texture: true,
+    comp: true,
+    fit: true,
+    rain: true,
+  })
+  .extend({
+    name: cutText(120),
+    brand: cutText(60).optional(),
+    colour: cutText(60).optional(),
+    size: cutText(40).optional(),
+    url: webAddress.transform(url => url && removeTrackingParameters(url)).optional(),
+    type: itemPatch.shape.type.unwrap(),
+    fit: itemPatch.shape.fit.transform(fit => fit ?? undefined),
+    photos: z.object({ shop: pictureId }),
+  });
+
+const Order = z
+  .object({
+    ids: z.array(z.string().max(60)).max(8, 'Try at most eight items at once.'),
+    photo: z.string().max(60).optional(),
+    product: Product.optional(),
+  })
+  .refine(({ ids, product }) => ids.length || product, 'Pick something to try on.');
 
 export function registerTryOns(context: AppContext, orders: PictureOrders) {
   const { app, store, jobs } = context;
@@ -144,7 +170,7 @@ export function registerTryOns(context: AppContext, orders: PictureOrders) {
         const tryOn = store.get('tryon', key);
 
         if (tryOn && auto && !tryOn.calls?.length) {
-          deleteTryOn(context, tryOn);
+          store.change(() => store.delete('tryon', key));
         } else {
           orders.finish(key, { state: 'failed', error: getFinalError(error) });
         }
@@ -152,7 +178,7 @@ export function registerTryOns(context: AppContext, orders: PictureOrders) {
     },
   );
 
-  app.post('/api/tryon', async req => ({
+  app.post('/api/tryon', rateLimit(30, 10), async req => ({
     data: toPublicTryOn(await orderTryOn(context, Order.parse(req.body))),
   }));
 
@@ -176,19 +202,12 @@ export function registerTryOns(context: AppContext, orders: PictureOrders) {
   });
 }
 
-export const deleteTryOn = ({ store }: AppContext, tryOn: TryOn) =>
-  store.change(() => {
-    store.delete('tryon', tryOn.id);
-    const find = tryOn.deal ? store.get('deal', tryOn.deal) : undefined;
-    if (find?.tryon === tryOn.id) {
-      store.save('deal', { ...find, tryon: undefined });
-    }
-  });
-
 async function orderTryOn(context: AppContext, order: z.infer<typeof Order>): Promise<TryOn> {
   const { store } = context;
   requireAdult(context);
-  const items = getWornItems(context, { ids: [...new Set(order.ids)] });
+  const { product } = order;
+  const ids = [...new Set(order.ids)];
+  const items = getWornItems(context, { ids, product });
   const no = getRefusal(items);
   if (no) {
     throw no;
@@ -203,14 +222,21 @@ async function orderTryOn(context: AppContext, order: z.infer<typeof Order>): Pr
     throw NOT_YET.photo();
   }
 
-  const ids = items.map(item => item.id);
-
-  const same = store
-    .getAll('tryon')
-    .find(
-      ({ deal, state, photo: other, ids: worn }) =>
-        !deal && state === 'working' && other === photo.id && worn.join() === ids.join(),
+  if (product && !(await context.media.exists(product.photos.shop))) {
+    throw new AppError(
+      409,
+      'no_picture',
+      'The picture from the shop is gone. Check the link again.',
     );
+  }
+
+  const isSame = (tryOn: TryOn) =>
+    tryOn.state === 'working' &&
+    tryOn.photo === photo.id &&
+    tryOn.product?.photos?.shop === product?.photos.shop &&
+    [...tryOn.ids].sort().join() === [...ids].sort().join();
+
+  const same = store.getAll('tryon').find(isSame);
   if (same) {
     return same;
   }
@@ -218,11 +244,12 @@ async function orderTryOn(context: AppContext, order: z.infer<typeof Order>): Pr
   const tryOn = store.change(() =>
     store.save('tryon', {
       id: createId('t'),
-      ids,
+      ids: items.filter(item => item.id !== PRODUCT_ID).map(item => item.id),
       photo: photo.id,
+      ...(product && { product }),
       state: 'working',
       step: 'Waiting to start',
-      model: pickModel(context, items, { photo: photo.id }).id,
+      model: pickModel(context, items, { photo: photo.id, product }).id,
       created: Date.now(),
     }),
   ).data!;
@@ -234,11 +261,6 @@ async function orderTryOn(context: AppContext, order: z.infer<typeof Order>): Pr
 async function dress(context: AppContext, orders: PictureOrders, key: string, pose?: StudioPose) {
   const { store, media } = context;
   const tryOn = store.getOrFail('tryon', key);
-
-  if (isFindDiscarded(context, tryOn)) {
-    deleteTryOn(context, tryOn);
-    return;
-  }
 
   if (isStudioPhoto(tryOn)) {
     await makeStudioPhoto(context, orders, tryOn, pose);
@@ -273,22 +295,13 @@ async function dress(context: AppContext, orders: PictureOrders, key: string, po
     photo,
     person,
     garments,
-    isQuick: !!tryOn.deal,
+    isQuick: !!tryOn.product,
   });
 
   const made = await createPicture(context, model, { ...request, ratio }, orders.book(key), 'try');
   orders.step(key, 'Checking that only the clothes changed');
   const checks = await checkResult(person, await media.read(made), garments, photo.kind);
-  keepResult(context, orders, tryOn, { media: made, model: model.id, checks });
-}
-
-function isFindDiscarded({ store }: AppContext, { deal, calls }: TryOn) {
-  if (!deal || calls?.length) {
-    return false;
-  }
-
-  const find = store.get('deal', deal);
-  return !find || find.state === 'hidden';
+  orders.finish(key, { state: 'ready', media: made, model: model.id, checks });
 }
 
 async function checkResult(
@@ -310,34 +323,4 @@ async function checkResult(
   ]);
 
   return colour ? [colour, ...stored] : stored;
-}
-
-function keepResult(
-  { store }: AppContext,
-  orders: PictureOrders,
-  { id: key, deal }: TryOn,
-  result: Pick<TryOn, 'media' | 'model' | 'checks'>,
-) {
-  store.change(() => {
-    if (!store.get('tryon', key)) {
-      return;
-    }
-
-    orders.finish(key, { state: 'ready', ...result });
-
-    if (!deal) {
-      return;
-    }
-
-    const find = store.get('deal', deal);
-    if (find && find.tryon !== key) {
-      store.save('deal', { ...find, tryon: key });
-    }
-
-    for (const other of store.getAll('tryon')) {
-      if (other.deal === deal && other.id !== key) {
-        store.delete('tryon', other.id);
-      }
-    }
-  });
 }

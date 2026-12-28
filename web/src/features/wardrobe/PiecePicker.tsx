@@ -55,9 +55,11 @@ function chooseFirstKind(outfit: Outfit): Slot {
 }
 
 function listCandidates(items: Item[], start: Outfit, context: OutfitContext): Item[] {
-  const startIds = getPieces(start).map(piece => piece.id);
+  const pieces = getPieces(start);
+  const startIds = pieces.map(piece => piece.id);
+  const notOwned = pieces.filter(piece => !items.some(item => item.id === piece.id));
 
-  return items.filter(item => {
+  return [...notOwned, ...items].filter(item => {
     if (getSlot(item) === 'base') {
       return false;
     }

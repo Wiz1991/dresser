@@ -54,7 +54,7 @@ export const tryOns = sqliteTable(
     step: text('step'),
     checks: json<NonNullable<TryOn['checks']>>('checks'),
     calls: json<NonNullable<TryOn['calls']>>('calls'),
-    deal: text('deal'),
+    product: json<NonNullable<TryOn['product']>>('product'),
   },
   ownedKey,
 );

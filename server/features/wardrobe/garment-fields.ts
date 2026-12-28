@@ -15,13 +15,13 @@ import {
   textField,
 } from './input.ts';
 
-const webAddress = z
+export const webAddress = z
   .string()
   .url()
   .refine(address => /^https?:/.test(address))
   .or(z.literal(''));
 
-const pictureId = z.string().regex(/^m[\w-]{6,40}$/);
+export const pictureId = z.string().regex(/^m[\w-]{6,40}$/);
 
 const texture = z.enum([
   'jersey',

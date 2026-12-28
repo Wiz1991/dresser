@@ -2,6 +2,7 @@ import type { Item, TryOn } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { navigate } from '../../lib/route.ts';
+import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
 import { hasAbility } from '../../lib/words.ts';
 
@@ -20,6 +21,7 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
   }
 
   const isReady = tried.state === 'ready';
+  const shopLink = getShopLink(tried.product?.url ?? '');
 
   const wear = async () => {
     const outfit = { ids: items.map(item => item.id), occ: state.wearing?.occ ?? 'casual' };
@@ -37,7 +39,13 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
   return (
     <div className="grid grid-cols-2 gap-2">
       {isReady && <KeepButton tried={tried} />}
-      {isReady && (
+      {isReady && shopLink && (
+        <Button variant="outline" href={shopLink} target="_blank" rel="noopener noreferrer">
+          <Icon name="link" size={18} />
+          Open shop
+        </Button>
+      )}
+      {isReady && !tried.product && (
         <Button variant="outline" disabled={items.length < 2 && !state.wearing} onClick={wear}>
           <Icon name="ok" size={18} />
           Wear this

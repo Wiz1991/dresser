@@ -133,7 +133,11 @@ export const copyPicture = async (context: AppContext, urls: string[]) =>
   (await downloadShopPicture(context, urls, { max: 1000 }).catch(() => null)) ?? undefined;
 
 export const deletePicture = (context: AppContext, holder: { image?: string }) => {
-  if (holder.image) {
+  const isTriedOn = context.store
+    .getAll('tryon')
+    .some(({ product }) => product && product.photos?.shop === holder.image);
+
+  if (holder.image && !isTriedOn) {
     context.media.remove(holder.image).catch(() => {});
   }
 };

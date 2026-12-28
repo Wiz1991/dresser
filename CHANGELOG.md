@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- Try on something from a shop without adding it to your wardrobe. **Try on** stands beside a link you checked under Wanted, on every find, and in the menu of a price alert and a saved find. Add your own clothes to it, and the picture stays under You, Photos. It no longer hides when there is no photo of you yet, and asks for one instead.
+
 ### Changed
 
 - Your own photos no longer stand beside the product picture or the pictures of the shop. They open with "Your photos", on the page of a garment and while you check a new one. A photo that you chose as the main picture stays where it is.
