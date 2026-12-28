@@ -1,4 +1,3 @@
-// What the Shortcut on an iPhone may do with the key it was given: add things for one person, and nothing else.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,13 +17,15 @@ beforeEach(async () => {
   ann = await household.enterOwner();
   ben = await household.letIn('ben@example.com');
 });
+
 afterEach(() => household.close());
 
 const makeKey = async (person: Person): Promise<string> =>
   (await person.post('/api/share-key')).body.data.key;
-/** As the Shortcut does it: no cookie, and not the header of the app. */
+
 const share = (key: string, body: unknown, headers: Record<string, string> = {}) =>
   household.stranger.post(`/api/share/${key}`, body, { headers: { 'x-dresser': '', ...headers } });
+
 async function sharePhoto(key: string, photo: Buffer) {
   const form = new Response(
     (() => {
@@ -33,6 +34,7 @@ async function sharePhoto(key: string, photo: Buffer) {
       return data;
     })(),
   );
+
   const type = form.headers.get('content-type')!;
   return share(key, Buffer.from(await form.arrayBuffer()), { 'content-type': type });
 }
@@ -98,10 +100,12 @@ describe('the key', () => {
     const { stranger } = household;
 
     expect((await stranger.get(`/api/share/${key}`)).status).toBe(401);
+
     const attempts: Record<string, string>[] = [
       { authorization: `Bearer ${key}` },
       { cookie: `dresser_wall=${key}` },
     ];
+
     for (const headers of attempts) {
       expect((await stranger.get('/api/state', { headers })).status).toBe(401);
       expect((await stranger.post('/api/sample', {}, { headers })).status).toBe(401);
@@ -157,6 +161,7 @@ describe('the key', () => {
 
   it('is never shown again nor stored as it is, only when it was used', async () => {
     const key = await makeKey(ann);
+
     expect((await ann.get('/api/share-key')).body.data.key).toEqual({
       created: expect.any(Number),
       used: null,

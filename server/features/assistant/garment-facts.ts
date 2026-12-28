@@ -1,5 +1,3 @@
-// Garments and the weather in the words the assistant works with. Only facts, nothing is changed here.
-
 import { TYPES } from '../../../domain/clothes/kinds.ts';
 import { describeLook } from '../../../domain/clothes/names.ts';
 import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
@@ -8,7 +6,6 @@ import { getStyles } from '../../../domain/outfits/style-match.ts';
 import { HOUR } from '../../../domain/time.ts';
 import type { Item, State } from '../../../domain/types.ts';
 
-/** What a model needs to tell a garment from the others. */
 export const describeItem = (item: Item) => ({
   id: item.id,
   name: item.name.slice(0, 60),
@@ -32,7 +29,7 @@ const AWAY: Partial<Record<Item['status'], string>> = {
   packed: 'in the suitcase',
   repair: 'in repair',
 };
-/** Where it is now: "clean", "in the laundry", "washing". */
+
 export function describeLocation(state: State, item: Item): string {
   const place = getLocation(item, state.now, state.settings).k;
   if (place === 'ready') {
@@ -41,32 +38,34 @@ export function describeLocation(state: State, item: Item): string {
   if (place === 'basket') {
     return 'in the laundry';
   }
+
   return place === 'away' ? (AWAY[item.status] ?? 'lent or stored') : place;
 }
 
-/** What is on, at home or out. */
 export function getWornNow(state: State) {
   const outing = state.day.findLast(worn => !worn.end);
   if (!outing) {
     return null;
   }
+
   return {
     at: outing.home ? 'home' : 'out',
     items: outing.ids.flatMap(id => state.items.find(item => item.id === id) ?? []),
   };
 }
 
-/** The rest of today where the person lives. */
 export function getWeatherToday(state: State) {
   const { forecast } = state;
   if (!forecast) {
     return null;
   }
+
   const midnight = new Date(state.now).setHours(23, 0, 0, 0);
   const hours = forecast.hours.filter(hour => hour.at + HOUR > state.now && hour.at <= midnight);
   const wet = hours.filter(hour => hour.rain >= 0.3);
   const temps = [...hours.map(hour => hour.temp), forecast.now.temp];
   const clock = (time: number) => `${new Date(time).getHours()}:00`;
+
   return {
     place: forecast.place,
     now: Math.round(forecast.now.temp),

@@ -1,6 +1,4 @@
-// The words on the screens that the scenarios look for, in one place. The list they follow is in docs/UI.md. A label that changes in the app changes here once.
 export const WORDS = {
-  // on many screens
   add: 'Add',
   all: 'All',
   back: 'Back',
@@ -17,7 +15,6 @@ export const WORDS = {
   undo: 'Undo',
   updateReady: /update ready/i,
 
-  // Today and the wall: a row with home and every style, and below it what belongs to the one that is picked
   whatToWear: 'What to wear',
   home: 'Home',
   styles: {
@@ -38,13 +35,11 @@ export const WORDS = {
   takeOff: 'Take off',
   putAway: 'Put away',
 
-  // coming home: every piece is already sorted, and one tap changes it
   backHome: 'Back home',
   keep: 'Keep',
   toLaundry: 'Laundry',
   tooCold: 'Too cold',
 
-  // outfits
   outfits: 'Outfits',
   saveOutfit: 'Save outfit',
   saved: 'Saved',
@@ -258,5 +253,4 @@ export const WORDS = {
   },
 } as const;
 
-/** One style of clothes, by the name it has in the data. */
 export type StyleName = keyof typeof WORDS.styles;

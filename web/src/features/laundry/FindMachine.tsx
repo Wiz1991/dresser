@@ -1,6 +1,3 @@
-import { SheetFooter } from '../../components/ui/Sheet.tsx';
-// Which machine it is: brand and model, typed, read from a photo of the plate, or taken over from somebody in the same home.
-
 import { type FormEvent, useEffect, useState } from 'react';
 import type { Machine } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
@@ -8,6 +5,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
+import { SheetFooter } from '../../components/ui/Sheet.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { api } from '../../lib/api.ts';
 import { prepareUpload } from '../../lib/photo/files.ts';
@@ -19,14 +17,15 @@ type Model = Pick<Machine, 'brand' | 'model'>;
 
 const MAX_PHOTOS = 4;
 const MIN_MODEL_LENGTH = 2;
+
 const EXAMPLES: Record<Which, Model> = {
   machine: { brand: 'Bosch', model: 'WAN28282GB' },
   dryer: { brand: 'Miele', model: 'TWC220WP' },
 };
 
-/** Machines that others in this home have added already. */
 function useHomeMachines(of: Which, isNeeded: boolean) {
   const [machines, setMachines] = useState<Model[]>([]);
+
   useEffect(() => {
     if (isNeeded) {
       api<{ data: Model[] }>('GET', getMachineUrl(of, '/home')).then(
@@ -35,61 +34,71 @@ function useHomeMachines(of: Which, isNeeded: boolean) {
       );
     }
   }, []);
+
   return machines;
 }
 
 async function readPlate(of: Which, files: File[]) {
   const form = new FormData();
+
   for (const file of files.slice(0, MAX_PHOTOS)) {
     form.append('file', await prepareUpload(file), 'photo.jpg');
   }
+
   const answer = await api<{ data: Model & { kg?: number } }>(
     'POST',
     getMachineUrl(of, '/photo'),
     form,
   );
+
   return answer.data;
 }
 
 type Task = 'photo' | 'save' | 'use';
 
 function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => void) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [brand, setBrand] = useState(machine?.brand ?? '');
   const [model, setModel] = useState(machine?.model ?? '');
   const [kg, setKg] = useState<number>();
   const [task, setTask] = useState<Task | null>(null);
   const [error, setError] = useState('');
+
   const readPhotos = async (files: File[]) => {
     setTask('photo');
     setError('');
+
     try {
       const plate = await readPlate(of, files);
       setBrand(plate.brand);
       setModel(plate.model);
+
       if (plate.kg) {
         setKg(plate.kg);
       }
     } catch (failure) {
       setError((failure as Error).message.replace(/\.$/, ''));
     }
+
     setTask(null);
   };
+
   const send = async (name: Task, path: string, body: unknown, word?: string) => {
     setTask(name);
     const isSent = await submitChange('POST', path, body, word);
     setTask(null);
+
     if (isSent) {
       onDone?.();
     }
   };
+
   const save = (event: FormEvent) => {
     event.preventDefault();
     const typed = { brand: brand.trim(), model: model.trim() };
-    // what the old machine holds says nothing about another one
     const isSame = typed.brand === machine?.brand && typed.model === machine?.model;
     const capacity = kg ?? (isSame ? machine?.kg : undefined);
-    // with a search the page itself shows that the manual is looked for
+
     return send(
       'save',
       getMachineUrl(of),
@@ -97,8 +106,10 @@ function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => 
       hasAbility(state, 'search') ? undefined : 'Saved',
     );
   };
+
   const takeOver = (other: Model) => send('use', getMachineUrl(of, '/home'), other, 'Added');
   const takeExample = () => send('use', '/api/sample', undefined, 'Added');
+
   return {
     brand,
     setBrand,
@@ -115,18 +126,17 @@ function useFindMachine(of: Which, machine: Machine | undefined, onDone?: () => 
 
 interface FindMachineProps {
   of: Which;
-  /** The one that is there now. */
   machine?: Machine;
   onDone?: () => void;
 }
 
 export function FindMachine({ of, machine, onDone }: FindMachineProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const find = useFindMachine(of, machine, onDone);
   const homeMachines = useHomeMachines(of, !machine);
   const isBusy = find.task !== null;
-  // the sample wardrobe has a machine of its own to look at
   const hasExample = !machine && of === 'machine' && state.items.some(item => item.sample);
+
   return (
     <form className="grid gap-5" onSubmit={find.save}>
       {hasExample && (

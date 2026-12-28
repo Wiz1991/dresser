@@ -1,4 +1,3 @@
-// The two wardrobes that the tests of a conversation talk about.
 import type { GarmentType, Item } from '../../domain/types.ts';
 import { anItem } from './wardrobe.ts';
 
@@ -13,7 +12,6 @@ const aNamedGarment = (
   details: Partial<Item>,
 ) => aGarment(id, type, { colour, hex, comp: [], ...details });
 
-/** Clothes to be described in words: two white T-shirts and two green tops are easily mixed up. */
 export const DESCRIBED_CLOTHES: Item[] = [
   aNamedGarment('sweats', 'sweats', 'Grey', '#9b9da1', { name: 'Sweatpants', brand: 'Uniqlo' }),
   aNamedGarment('rock', 'tee', 'Dark grey', '#4a4a4d', {
@@ -31,7 +29,6 @@ export const DESCRIBED_CLOTHES: Item[] = [
   aNamedGarment('hoodie', 'hoodie', 'Navy', '#1e2a44', { name: 'Zip hoodie' }),
 ];
 
-/** A grey cotton garment that is called what its id is. */
 export const aPlainGarment = (id: string, type: GarmentType, details: Partial<Item> = {}) =>
   aGarment(id, type, {
     colour: 'grey',
@@ -41,7 +38,6 @@ export const aPlainGarment = (id: string, type: GarmentType, details: Partial<It
     ...details,
   });
 
-/** Enough to pack for a trip with hiking and a dinner. */
 export const TRAVEL_CLOTHES: Item[] = [
   ...[1, 2, 3, 4, 5, 6].map(number => aPlainGarment(`tee${number}`, 'tee')),
   aPlainGarment('merino', 'tee', { comp: [{ fibre: 'Merino wool', pct: 100 }], sport: true }),

@@ -5,10 +5,10 @@ import {
   OFF_TOPIC,
 } from '../../../server/features/assistant/assistant.ts';
 
-/** What gets through, and how many pieces were taken from the model for it. */
 async function pass(...pieces: string[]) {
   let taken = 0;
   let isEnded = false;
+
   async function* answer() {
     try {
       for (const text of pieces) {
@@ -19,10 +19,13 @@ async function pass(...pieces: string[]) {
       isEnded = true;
     }
   }
+
   const said: string[] = [];
+
   for await (const { text } of limitAnswerText(answer())) {
     said.push(text);
   }
+
   return { text: said.join(''), taken, isEnded };
 }
 

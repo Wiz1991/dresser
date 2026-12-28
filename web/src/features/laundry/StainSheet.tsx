@@ -1,4 +1,3 @@
-// A stain, told by what made it. Below that is what to do before the wash.
 import { useState } from 'react';
 import { removeOldStain } from '../../../../domain/laundry/availability.ts';
 import {
@@ -15,26 +14,25 @@ import { useApp } from '../../lib/store.tsx';
 import { GarmentBox } from '../wardrobe/GarmentChoices.tsx';
 
 interface StainSheetProps {
-  /** With more than one, the person picks the piece first. */
   items: Item[];
-  /** The piece goes in the laundry with it. */
   toLaundry?: boolean;
   onSaved?: (item: Item, stain: Stain | null) => void;
   close: () => void;
 }
 
 export function StainSheet({ items, toLaundry = false, onSaved, close }: StainSheetProps) {
-  const { state: state, submitChange } = useApp();
-  // it may have dried since the page was loaded
+  const { state, submitChange } = useApp();
   const findStain = (piece?: Item) =>
     (piece && getStain(removeOldStain(piece, Date.now(), state.settings))) ?? null;
   const [item, setItem] = useState(items.length === 1 ? items[0] : undefined);
   const [stain, setStain] = useState(findStain(item));
   const before = findStain(item);
+
   const pick = (picked: Item) => {
     setItem(picked);
     setStain(findStain(picked));
   };
+
   const save = async () => {
     const isSaved = await submitChange(
       'POST',
@@ -45,10 +43,11 @@ export function StainSheet({ items, toLaundry = false, onSaved, close }: StainSh
     if (isSaved) {
       onSaved?.(item!, stain);
     }
+
     return isSaved;
   };
+
   return (
-    // also over a sheet or a load that stands in the page
     <SheetInPlace value={false}>
       <Sheet title="Stain" close={close} onDo={save} isBlocked={!item || stain === before}>
         {items.length > 1 && (

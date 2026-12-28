@@ -1,8 +1,7 @@
-import { AppError } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/app-error.ts';
 import { type Place, searchPlaces } from '../../planning/open-meteo.ts';
 import type { Turn } from '../turn.ts';
 
-/** A town by its name. The first one the service gives is the best known; a country or region decides between two. */
 async function findTown(name: string, country?: string | null): Promise<Place | undefined> {
   const [town, region] = name.split(/\s*,\s*/);
   const found = await searchPlaces(town);
@@ -10,13 +9,11 @@ async function findTown(name: string, country?: string | null): Promise<Place | 
   return found.find(one => !hint || isIn(one, hint)) ?? found[0];
 }
 
-/** Part of a name is enough when it is longer than a country code. */
 const isIn = (place: Place, hint: string) =>
   [place.country, place.region ?? '', place.code ?? '']
     .map(name => name.toLowerCase())
     .some(name => name === hint || (hint.length > 3 && name.includes(hint)));
 
-/** For the tools: a place by the id from find_place, or by its name. */
 export async function lookUpPlace(
   turn: Turn,
   name: string,
@@ -26,11 +23,13 @@ export async function lookUpPlace(
   if (known) {
     return known;
   }
+
   const shownName = name.slice(0, 40);
   turn.step(`Looking up ${shownName}`);
   const found = await findTown(name, country);
   if (!found) {
     throw new AppError(404, 'not_found', `No town called ${shownName} was found.`);
   }
+
   return found;
 }

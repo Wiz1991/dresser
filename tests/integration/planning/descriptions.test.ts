@@ -1,4 +1,3 @@
-// The sentence that says what a garment looks like, and the styles it fits. Both are written from its picture after it was added.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeLook } from '../../../domain/clothes/names.ts';
@@ -8,7 +7,6 @@ import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { pause, until } from '../../fixtures/wait.ts';
 
-/** Longer than Dresser waits after a change before it describes garments. */
 const AFTER_A_CHANGE = 3000;
 
 let dresser: TestDresser;
@@ -16,6 +14,7 @@ let ai: FakeAI;
 
 beforeEach(async () => {
   ai = await startFakeAI();
+
   withEnv({
     OPENAI_API_KEY: undefined,
     GEMINI_API_KEY: undefined,
@@ -23,8 +22,10 @@ beforeEach(async () => {
     ANTHROPIC_API_KEY: 'fake',
     AI_PROVIDER: 'anthropic',
   });
+
   dresser = await startDresser({ modules: ['describe'] });
 });
+
 afterEach(async () => {
   await dresser.close();
   await ai.close();
@@ -36,19 +37,26 @@ const aPicture = async () => {
   })
     .jpeg()
     .toBuffer();
+
   return (await dresser.server.media.save(jpeg, 'photo')).id;
 };
+
 const add = async (details: Partial<Item> = {}): Promise<Item> =>
   (await dresser.post('/api/items', { type: 'tee', name: 'Band tee', ...details })).body.data;
+
 const addWithPicture = async (details: Partial<Item> = {}) =>
   add({ ...details, photos: { front: await aPicture() } });
+
 const change = (item: Item, changes: Partial<Item>) =>
   dresser.patch('/api/items/' + item.id, changes);
+
 const describedAs = (item: Item, look: string) =>
   until(async () => (await dresser.item(item.id)).look === look);
+
 const modelSays = (look: string, styles: string[]) => {
   ai.answers.look = { garments: [{ n: 1, look, styles, labels: null }] };
 };
+
 const questions = () => ai.calls.filter(call => call.what === 'look');
 
 describe('a description', () => {
@@ -135,6 +143,7 @@ describe('a garment the model has nothing to say about', () => {
 
   it('does not hold up the others, and does not cost again', async () => {
     const unreadable = 7;
+
     ai.answers.look = ({ text }: { text: string }) => ({
       garments: text.split('\n').map((line, index) => ({
         n: index + 1,
@@ -143,11 +152,13 @@ describe('a garment the model has nothing to say about', () => {
         labels: null,
       })),
     });
+
     const broken = await addWithPicture({ name: 'Broken' });
     const others = [await addWithPicture({ name: 'A' }), await addWithPicture({ name: 'B' })];
     await until(async () => (await dresser.state()).items.every(item => item.look !== undefined));
 
     expect((await dresser.item(broken.id)).look).toBe('');
+
     for (const item of others) {
       expect((await dresser.item(item.id)).look).toBe('Fine');
     }

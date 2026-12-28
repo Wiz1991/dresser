@@ -1,20 +1,18 @@
-// The weather service, Open-Meteo: free, no key. Only rounded coordinates are sent, never who is asking.
-
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import type { Forecast, Hour, Sky } from '../../../domain/types.ts';
 import { getLocalTime } from './dates.ts';
 
-/** Days ahead that a forecast can cover. */
 export const FORECAST_DAYS = 16;
 
-/** Values by name, each a list with one entry for every hour or day. */
 type Columns = Record<string, unknown>;
+
 interface ForecastAnswer {
   timezone?: unknown;
   current?: Record<string, number | undefined>;
   hourly?: Columns;
   daily?: Columns;
 }
+
 interface FoundPlace {
   name?: unknown;
   latitude?: unknown;
@@ -25,39 +23,45 @@ interface FoundPlace {
 }
 
 const withoutSlash = (address: string) => address.replace(/\/$/, '');
-const weatherAddress = (live: string) => withoutSlash(process.env.OPEN_METEO_BASE_URL || live);
-const forecastAddress = () => `${weatherAddress('https://api.open-meteo.com')}/v1/forecast`;
-/** About a kilometre: plenty for weather, too coarse for an address. */
+const getWeatherAddress = (live: string) => withoutSlash(process.env.OPEN_METEO_BASE_URL || live);
+const getForecastAddress = () => `${getWeatherAddress('https://api.open-meteo.com')}/v1/forecast`;
 export const roundCoordinate = (degrees: number) => +degrees.toFixed(2);
-const coordinates = (lat: number, lon: number) =>
+
+const getCoordinates = (lat: number, lon: number) =>
   `latitude=${roundCoordinate(lat)}&longitude=${roundCoordinate(lon)}`;
 
-const weatherDown = () =>
+const createWeatherDownError = () =>
   new AppError(
     502,
     'weather_down',
     'The weather service did not answer. The last forecast is still shown.',
   );
+
 async function getJson<T>(url: string): Promise<T> {
   let response: Response;
+
   try {
     response = await fetch(url, {
       signal: AbortSignal.timeout(15_000),
       headers: { accept: 'application/json', 'user-agent': 'dresser' },
     });
   } catch {
-    throw weatherDown();
+    throw createWeatherDownError();
   }
+
   const answer = (await response.json().catch(() => null)) as (T & { error?: unknown }) | null;
   if (!response.ok || !answer || answer.error) {
-    throw weatherDown();
+    throw createWeatherDownError();
   }
+
   return answer;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number';
+
 const numbersIn = (column: unknown): (number | null)[] =>
   Array.isArray(column) ? column.map(value => (Number.isFinite(value) ? value : null)) : [];
+
 const roundToTenth = (value: number) => Math.round(value * 10) / 10;
 
 export interface Place {
@@ -68,20 +72,24 @@ export interface Place {
   region?: string;
   code?: string;
 }
+
 export async function searchPlaces(query: string): Promise<Place[]> {
   const name = query.trim();
   if (name.length < 2) {
     return [];
   }
+
   const base = withoutSlash(process.env.GEOCODE_BASE_URL || 'https://geocoding-api.open-meteo.com');
   const answer = await getJson<{ results?: unknown }>(
     `${base}/v1/search?name=${encodeURIComponent(name)}&count=8&language=en&format=json`,
   );
   const found: FoundPlace[] = Array.isArray(answer.results) ? answer.results : [];
+
   return found.flatMap(place => {
     if (!place?.name || !isNumber(place.latitude) || !isNumber(place.longitude)) {
       return [];
     }
+
     return [
       {
         name: String(place.name),
@@ -95,11 +103,11 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   });
 }
 
-/** Only how warm it is there now. */
 export async function getTemperature({ lat, lon }: Pick<Place, 'lat' | 'lon'>) {
   const { current } = await getJson<ForecastAnswer>(
-    `${forecastAddress()}?${coordinates(lat, lon)}&current=temperature_2m`,
+    `${getForecastAddress()}?${getCoordinates(lat, lon)}&current=temperature_2m`,
   );
+
   return current?.temperature_2m;
 }
 
@@ -112,6 +120,7 @@ const CURRENT = [
   'relative_humidity_2m',
   'is_day',
 ].join();
+
 const HOURLY = [
   'temperature_2m',
   'apparent_temperature',
@@ -121,6 +130,7 @@ const HOURLY = [
   'precipitation_probability',
   'is_day',
 ].join();
+
 const DAILY = [
   'temperature_2m_max',
   'temperature_2m_min',
@@ -140,14 +150,16 @@ export async function fetchForecast(
   now = Date.now(),
 ): Promise<Forecast & { tz: string }> {
   const answer = await getJson<ForecastAnswer>(
-    `${forecastAddress()}?${coordinates(lat, lon)}&current=${CURRENT}&hourly=${HOURLY}&daily=${DAILY}&timezone=auto&timeformat=unixtime&forecast_days=${days}`,
+    `${getForecastAddress()}?${getCoordinates(lat, lon)}&current=${CURRENT}&hourly=${HOURLY}&daily=${DAILY}&timezone=auto&timeformat=unixtime&forecast_days=${days}`,
   );
   const tz = typeof answer.timezone === 'string' ? answer.timezone : 'UTC';
   const hours = readHours(answer.hourly ?? {});
   if (!hours.length) {
-    throw weatherDown();
+    throw createWeatherDownError();
   }
+
   const thisHour = hours.findLast(hour => hour.at <= now) ?? hours[0];
+
   return {
     place,
     fetched: now,
@@ -173,12 +185,13 @@ function readHours(hourly: Columns): Hour[] {
   const chances = numbersIn(hourly.precipitation_probability);
   const winds = numbersIn(hourly.wind_speed_10m);
   const isDay = numbersIn(hourly.is_day);
+
   return numbersIn(hourly.time).flatMap((time, i) => {
     const temp = temperatures[i];
-    // the far end of the forecast can hold empty hours
     if (!isNumber(time) || !isNumber(temp)) {
       return [];
     }
+
     return [
       {
         at: time * 1000,
@@ -193,6 +206,7 @@ function readHours(hourly: Columns): Hour[] {
 
 function readNow(current: NonNullable<ForecastAnswer['current']>, thisHour: Hour): Forecast['now'] {
   const humidity = current.relative_humidity_2m;
+
   return {
     temp: roundToTenth(current.temperature_2m ?? thisHour.temp),
     feels: roundToTenth(current.apparent_temperature ?? thisHour.feels),
@@ -217,14 +231,17 @@ function readDays(daily: Columns, timeZone: string): Forecast['days'] {
   const winds = numbersIn(daily.wind_speed_10m_max);
   const sunrises = numbersIn(daily.sunrise);
   const sunsets = numbersIn(daily.sunset);
+
   return numbersIn(daily.time).flatMap((time, i) => {
     const max = highs[i];
     const min = lows[i];
     if (!isNumber(time) || !isNumber(max) || !isNumber(min)) {
       return [];
     }
+
     const sunrise = sunrises[i];
     const sunset = sunsets[i];
+
     return [
       {
         date: dateOf(time * 1000),
@@ -246,8 +263,9 @@ const PAST = [
   'apparent_temperature_mean',
   'precipitation_sum',
 ] as const;
+
 type PastWeather = Record<(typeof PAST)[number], number[]>;
-/** What was measured in several spans of dates (YYYY-MM-DD), put together. A span that cannot be had is left out. */
+
 export async function fetchPast(
   lat: number,
   lon: number,
@@ -256,14 +274,16 @@ export async function fetchPast(
   const answers = await Promise.allSettled(
     spans.map(([start, end]) =>
       getJson<{ daily?: Columns }>(
-        `${weatherAddress('https://archive-api.open-meteo.com')}/v1/archive?${coordinates(lat, lon)}&start_date=${start}&end_date=${end}&daily=${PAST.join()}&timezone=auto`,
+        `${getWeatherAddress('https://archive-api.open-meteo.com')}/v1/archive?${getCoordinates(lat, lon)}&start_date=${start}&end_date=${end}&daily=${PAST.join()}&timezone=auto`,
       ),
     ),
   );
+
   const measured = answers.flatMap(answer =>
     answer.status === 'fulfilled' ? [answer.value.daily ?? {}] : [],
   );
   const getValues = (name: string) =>
     measured.flatMap(daily => numbersIn(daily[name])).filter(isNumber);
+
   return Object.fromEntries(PAST.map(name => [name, getValues(name)])) as PastWeather;
 }

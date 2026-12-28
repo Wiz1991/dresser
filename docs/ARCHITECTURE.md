@@ -74,7 +74,7 @@ A good start: `domain/types.ts`, `server/database/store/store.ts`, `server/featu
 The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 - TypeScript with erasable syntax only: no enums, no parameter properties. Imports end in `.ts` or `.tsx`. `npm run types` must stay clean.
-- **Routes** are for the signed-in person by default. `{ config: { tablet: true } }` lets a paired tablet call one as well. Throw `AppError(status, code, sentence for the person)`.
+- **Routes** are for the signed-in person by default. `{ config: { tablet: true } }` lets a paired tablet call one as well. Throw `AppError(status, code, sentence for the getPerson)`.
 - **Jobs:** `jobs.on` in the feature, `jobs.add` to queue. Nobody waits more than about two seconds for a request. Jobs in one lane run one after the other. `cpu` (image work) is one lane for the whole server. In every other lane each person has a line of their own: `ai` for language models, `img` for making pictures, `net` for the web, and `mail`, `label`, `deals`, `machine` and `look` for work that must not hold up the rest.
 - **Screens** get their data from `useApp()`: `s` is the state, `submitChange()` makes a change, `getItem` finds a garment. Do not keep copies of server data in a component. Compute inside `useMemo`. What several components of a screen share and the server does not know (the open conversation, the photos that wait) is a small zustand store, such as `web/src/features/assistant/assistant-store.ts`.
 - **Three sizes, all of them first class:** a phone from 360 px, a tablet upright and sideways, a laptop. Nothing scrolls sideways. Touch targets are at least 44 px. Light and dark are both right.
@@ -95,7 +95,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - Every file goes through `context.media.files` (`server/storage/move-to-bucket.ts`, the interface is in `server/storage/storage.ts`): an S3 bucket when the `S3_…` variables are set (`server/storage/s3.ts`), else `DATA_DIR`. Never write into `DATA_DIR` yourself. Work that needs a real file does it inside `getTempFolder()` (`server/storage/temp-folder.ts`).
 - Files are private. `sendFile()` (`server/storage/serve.ts`) sends them after the permission check, with ETag and Range. No public address and no presigned link ever goes into a page.
 - A bucket that is away throws `StorageUnavailable`, which is not a `AppError`: a route answers 503 with its sentence, a job waits up to a day without using up its tries. Do not swallow it where a picture would quietly be missing afterwards (`isStorageUnavailable`).
-- Keys start with `u/<user>/`, and only `Media` makes them: `media.getKey(row)` for a picture, `media.getFileKey(name)` for anything else. Database copies are in `backups/`.
+- Keys start with `u/<user>/`, and only `Media` makes them: `media.getKey(getRow)` for a picture, `media.getFileKey(name)` for anything else. Database copies are in `backups/`.
 - When a bucket is set later, `MovingStorage` brings over what is on the disk in the background. Until its turn comes each file is served from where it is.
 
 ### Whose request it is
@@ -171,7 +171,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### Washing
 
-- `domain/laundry/` decides what goes together and how. `sortIntoWashes(items, state.machine, settings)` returns the loads; `getMachineSteps` (programme, temperature, spin, time) and `getDryingSteps` (drying programme, hang, lay flat) put them into words, in the order one does it. Without a machine on file they say the same in general, from the labels. Laundry, Today, Trip and the wall all use it through `sortIntoLoads()` and `findDeadlines()` in `web/src/features/laundry/loads.ts`, and a wash is always started by the ids of a load, with the minutes of its programme.
+- `domain/laundry/` decides what goes together and how. `sortIntoWashes(items, state.machine, getSettings)` returns the loads; `getMachineSteps` (programme, temperature, spin, time) and `getDryingSteps` (drying programme, hang, lay flat) put them into words, in the order one does it. Without a machine on file they say the same in general, from the labels. Laundry, Today, Trip and the wall all use it through `sortIntoLoads()` and `findDeadlines()` in `web/src/features/laundry/loads.ts`, and a wash is always started by the ids of a load, with the minutes of its programme.
 - `item.careRules` are the rules a label prints in words (`domain/laundry/care-rules.ts`). Sorting, tips and drying follow them.
 - A label is read in `features/capture/care-label/`, by a model, and `check-label.ts` marks what cannot be right: fibres that do not add up to 100, and a temperature no label has. While adding, the person is always asked to check fibres and care. Its numbers are searched for by `features/imports/product-finder/product-finder.agent.ts`. It first opens the page that belongs to a number, for shops whose addresses can be made from it, which costs nothing. A page is the product only when it shows one of these numbers; this server opens every page itself. All photos of a label (`photos.label`, then `photos.labelMore`) are read together.
 - The care label is a maximum: cooler, gentler and emptier is always allowed. `care.wash` is the symbol, `care.mild` one bar under the tub (not set: nobody looked, so the cloth decides, on the careful side), two bars are `wash: 'wool'`. Wool and silk only go on a programme whose manual names them. Without a safe programme the load says so and is washed by hand. Things labelled "hand wash" stay out of the drum; a programme the manual allows for them is only mentioned.
@@ -236,7 +236,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### The stylist
 
-- `domain/stylist/` holds every rule. `settings.look` is what is known about the person (colouring, build, birth year, colours compared, likes and nevers); measurements come from `settings.body`. `judgePiece(item, person)` gives a value, the reasons in words, and `no` when a piece must not be suggested. `findGaps`, `buildOutfits` and the search for clothes all go through it.
+- `domain/stylist/` holds every rule. `settings.look` is what is known about the person (colouring, build, birth year, colours compared, likes and nevers); measurements come from `settings.body`. `judgePiece(item, getPerson)` gives a value, the reasons in words, and `no` when a piece must not be suggested. `findGaps`, `buildOutfits` and the search for clothes all go through it.
 - `domain/clothes/colour-harmony.ts` says how much two pieces fight in colour, and `scoreOutfit` uses it for every pair. `domain/outfits/goes-with.ts` makes the outfits on the page of a piece: at most two that were really worn, from the log, then new ones that repeat as little as possible. No model is asked.
 - `look.rules` starts empty. Only what the person says themselves is absolute; everything else is weighed.
 - Evidence: eye colour and lightness contrast have some support, seasonal colour types have none and are not used, rules about proportions are convention and weigh little.

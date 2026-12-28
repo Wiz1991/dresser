@@ -1,5 +1,3 @@
-// Everything that comes from outside: shop links and codes, order emails, receipts, size charts.
-
 import { capitalise } from '../../../domain/clothes/names.ts';
 import { type Item } from '../../../domain/types.ts';
 import type { FeatureModule } from '../../context.ts';
@@ -21,22 +19,20 @@ import { cutOutShopPicture } from './product/garment-pictures.ts';
 import { receiptRoutes } from './receipts.routes.ts';
 import { sizeChartRoutes } from './size-chart.routes.ts';
 
-// The work in the background behind links, receipts and order emails.
-
-// Job draft.cut: the garment without its background.
-
-/** The draft may have become an item in the meantime. */
 async function runCut(
   context: AppContext,
   { draft: draftId, shop }: { draft: string; shop: string },
 ) {
   const { store, media } = context;
+
   if (!media.getRow(shop)) {
     updateDraft(context, draftId, READY);
     return;
   }
+
   const { cut, colour } = await cutOutShopPicture(context, shop);
   const item = store.getAll('item').find(one => one.photos.shop === shop);
+
   if (store.get('draft', draftId)) {
     updateDraft(context, draftId, draft => ({
       ...(draft.state === 'working' ? READY : {}),
@@ -49,7 +45,6 @@ async function runCut(
   }
 }
 
-/** The item with its cut-out and what that shows of the colour. A colour that somebody named stays. */
 function withCutOut<Some extends Partial<Item>>(
   item: Some,
   cut?: string,
@@ -58,14 +53,15 @@ function withCutOut<Some extends Partial<Item>>(
   return {
     ...item,
     ...(cut && { photos: { ...item.photos, cut } }),
-    ...(colour && coloursFrom(colour, item)),
+    ...(colour && getColoursFrom(colour, item)),
   };
 }
 
-function coloursFrom(measured: GarmentColour, item: Partial<Item>): Partial<Item> {
+function getColoursFrom(measured: GarmentColour, item: Partial<Item>): Partial<Item> {
   const isKnown = !!item.colour && item.src?.colour !== 'guess';
   const { hex, fits } = chooseShade(isKnown ? item.colour : undefined, measured);
   const mayHavePattern = !item.pattern || item.pattern === 'plain';
+
   return {
     hex,
     ...(!isKnown && { colour: capitalise(measured.name), src: { ...item.src, colour: 'photo' } }),
@@ -87,17 +83,21 @@ function importJobs(context: AppContext) {
 
 function draftJobs(context: AppContext) {
   const { jobs } = context;
+
   const giveUp = (draftId: string, error: string) => {
     const isForPeople = /^[A-Z].*[.]$/.test(error);
+
     markDraftFailed(
       context,
       draftId,
       isForPeople ? error : 'This could not be finished. Try again.',
     );
   };
+
   const goOnWithout = (draftId: string) => {
     updateDraft(context, draftId, { state: 'ready', step: undefined });
   };
+
   jobs.on(
     'draft.link',
     async job => {
@@ -105,16 +105,19 @@ function draftJobs(context: AppContext) {
     },
     { lane: 'net', tries: 3, retryOn: ['ai_down'], dead: (job, error) => giveUp(job.id, error) },
   );
+
   jobs.on('draft.shop', job => runShop(context, job), {
     lane: 'net',
     tries: 2,
     dead: job => goOnWithout(job.id),
   });
+
   jobs.on('draft.cut', job => runCut(context, job), {
     lane: 'cpu',
     tries: 1,
     dead: job => goOnWithout(job.draft),
   });
+
   jobs.on('draft.receipt', job => runReceipt(context, job), {
     lane: 'ai',
     tries: 3,
@@ -135,8 +138,8 @@ function liftJob(context: AppContext) {
 
 function mailJobs(context: AppContext) {
   const { jobs, store } = context;
-  // its own lane: a first scan takes minutes and must not hold up a link
   jobs.on('mail.scan', job => runScan(context, job), { lane: 'mail', tries: 4 });
+
   jobs.schedule(
     HOUR,
     () => {
@@ -146,14 +149,16 @@ function mailJobs(context: AppContext) {
     },
     1.5 * MINUTE,
   );
-  // after somebody gave the permission: notes the address, then reads the last months
+
   jobs.on(
     'mail.gmail',
     async () => {
       const { emailAddress } = await getGmailAddress(context);
+
       store.change(() => {
         store.setValue('mail:address', emailAddress);
       });
+
       setIntegrationStatus(context, 'mail', 'on', 'Connected');
       jobs.clear('mail.scan');
       jobs.add('mail.scan', { quiet: true }, { key: 'mail.scan' });

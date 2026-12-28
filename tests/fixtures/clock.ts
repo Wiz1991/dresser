@@ -1,6 +1,3 @@
-// Moments in the week of the tests. It starts on Tuesday 22 December 2026, the day of NOW.
-
-/** Days from that Tuesday. Add 7 for the week after. */
 export const TUESDAY = 0;
 export const WEDNESDAY = 1;
 export const THURSDAY = 2;

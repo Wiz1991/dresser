@@ -1,4 +1,3 @@
-// Words into a voice on this server, with Supertonic 3: https://github.com/supertone-inc/supertonic (MIT). The steps are those of its example for Node, for one sentence at a time.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
@@ -6,22 +5,19 @@ import { join } from 'node:path';
 import type { InferenceSession, Tensor } from 'onnxruntime-node';
 import { getModelsDir } from '../../../paths.ts';
 
-/** The folder of scripts/fetch-models.ts. */
-const file = (name: string) => join(getModelsDir(), 'supertonic', name);
-export const hasReadingVoice = () => existsSync(file('vector_estimator.onnx'));
+const getFile = (name: string) => join(getModelsDir(), 'supertonic', name);
+export const hasReadingVoice = () => existsSync(getFile('vector_estimator.onnx'));
 
 const LANGUAGES =
   'en ko ja ar bg cs da de el es et fi fr hi hr hu id it lt lv nl pl pt ro ru sk sl sv tr uk vi'.split(
     ' ',
   );
-/** For a language it does not know. */
+
 const ANY_LANGUAGE = 'na';
 
-/** More steps sound better and take longer. The makers use 5 to 12. */
 const STEPS = 8;
 const SPEED = 1.05;
 
-/** What the model takes for one number of its sound, and how its sound is packed (tts.json). */
 const SAMPLE_RATE = 44_100;
 const SAMPLES_PER_FRAME = 512 * 6;
 const VALUES_PER_FRAME = 24 * 6;
@@ -42,7 +38,6 @@ const SIGNS: [RegExp, string][] = [
   [/ (?=[,.!?;:'])/g, ''],
 ];
 
-/** Written the way the model learned it. */
 export function prepareText(text: string, language: string) {
   const plain = SIGNS.reduce((words, [sign, instead]) => words.replace(sign, instead), text)
     .trim()
@@ -56,6 +51,7 @@ export function prepareText(text: string, language: string) {
 function makeNoise(count: number) {
   const pick = () =>
     Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+
   return Float32Array.from({ length: count }, pick);
 }
 
@@ -63,21 +59,23 @@ export type Say = (text: string, language: string) => Promise<Buffer>;
 
 export async function loadReadingVoice(): Promise<Say> {
   const { InferenceSession, Tensor } = await import('onnxruntime-node');
+
   const open = (name: string): Promise<InferenceSession> =>
-    InferenceSession.create(file(name), {
-      // more than two hardly make it faster
+    InferenceSession.create(getFile(name), {
       intraOpNumThreads: Math.min(2, availableParallelism()),
       interOpNumThreads: 1,
       logSeverityLevel: 3,
     });
+
   const [duration, encoder, estimator, vocoder, places, style] = await Promise.all([
     open('duration_predictor.onnx'),
     open('text_encoder.onnx'),
     open('vector_estimator.onnx'),
     open('vocoder.onnx'),
-    readFile(file('unicode_indexer.json'), 'utf8').then(text => JSON.parse(text) as number[]),
-    readFile(file('voice.json'), 'utf8').then(text => JSON.parse(text) as Style),
+    readFile(getFile('unicode_indexer.json'), 'utf8').then(text => JSON.parse(text) as number[]),
+    readFile(getFile('voice.json'), 'utf8').then(text => JSON.parse(text) as Style),
   ]);
+
   const numbers = (values: Float32Array, dims: number[]) => new Tensor('float32', values, dims);
   const ones = (count: number) => numbers(new Float32Array(count).fill(1), [1, 1, count]);
   const one = (value: number) => numbers(Float32Array.of(value), [1]);
@@ -89,7 +87,6 @@ export async function loadReadingVoice(): Promise<Say> {
   return async (text, language) => {
     const ids = [...prepareText(text, language)]
       .map(sign => places[sign.charCodeAt(0)] ?? -1)
-      // signs it never learned
       .filter(place => place >= 0);
     const text_ids = new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]);
     const text_mask = ones(ids.length);
@@ -101,11 +98,13 @@ export async function loadReadingVoice(): Promise<Say> {
     const samples = Math.floor(seconds * SAMPLE_RATE);
     const frames = Math.ceil(samples / SAMPLES_PER_FRAME);
     const latent_mask = ones(frames);
+
     let latent: Tensor = numbers(makeNoise(VALUES_PER_FRAME * frames), [
       1,
       VALUES_PER_FRAME,
       frames,
     ]);
+
     for (let step = 0; step < STEPS; step++) {
       const better = await estimator.run({
         noisy_latent: latent,
@@ -116,18 +115,18 @@ export async function loadReadingVoice(): Promise<Say> {
         total_step: one(STEPS),
         current_step: one(step),
       });
+
       latent = better.denoised_latent;
     }
+
     const { wav_tts } = await vocoder.run({ latent });
     return toWav((wav_tts.data as Float32Array).subarray(0, samples));
   };
 }
 
-/** It speaks softly. This loud at the loudest, but noise is not made four times as loud. */
 const LOUDEST = 0.9;
 const MOST_GAIN = 4;
 
-/** Half as many samples: enough for a voice, and half as much to send. The weights keep what is too high for them out. */
 const WEIGHTS = [-0.032, 0, 0.284, 0.496, 0.284, 0, -0.032];
 
 export function toWav(sound: Float32Array): Buffer {
@@ -139,7 +138,6 @@ export function toWav(sound: Float32Array): Buffer {
   wav.writeUInt32LE(36 + count * 2, 4);
   wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16);
-  // plain numbers, one channel
   wav.writeUInt16LE(1, 20);
   wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(SAMPLE_RATE / 2, 24);
@@ -148,12 +146,15 @@ export function toWav(sound: Float32Array): Buffer {
   wav.writeUInt16LE(16, 34);
   wav.write('data', 36);
   wav.writeUInt32LE(count * 2, 40);
+
   for (let i = 0; i < count; i++) {
     const value = WEIGHTS.reduce(
       (sum, weight, k) => sum + weight * (sound[i * 2 + k - (WEIGHTS.length >> 1)] ?? 0),
       0,
     );
+
     wav.writeInt16LE(Math.round(Math.max(-1, Math.min(1, value * gain)) * 32_767), 44 + i * 2);
   }
+
   return wav;
 }

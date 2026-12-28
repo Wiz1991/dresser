@@ -1,8 +1,8 @@
-// What a garment measures, from a pasted chart or the page of the product, through the real route.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
 let dresser: Shopping;
+
 beforeEach(async () => {
   dresser = await startShopping();
 });
@@ -55,6 +55,7 @@ describe('a link to the product', () => {
         },
       },
     });
+
     expect(dresser.server.media.getRow(answer.about.image)).toBeTruthy();
     expect(answer.sizes).toEqual(expect.arrayContaining(['S', 'M']));
     expect(answer.note).toBeUndefined();
@@ -64,6 +65,7 @@ describe('a link to the product', () => {
     const url = shirt();
 
     await ask({ url });
+
     for (const size of ['S', 'M']) {
       expect((await answerTo({ url, type: 'shirt', size })).note).toBeTruthy();
     }
@@ -80,6 +82,7 @@ describe('a link to the product', () => {
       fit: {},
       note: expect.any(String),
     });
+
     expect((await answerTo({ url: `${dresser.shop.url}/walled` })).type).toBeUndefined();
   });
 

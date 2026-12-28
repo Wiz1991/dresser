@@ -2,11 +2,11 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { STUDIO_POSES } from '../../../domain/photos/studio.ts';
 import type { Item } from '../../../domain/types.ts';
-import { studioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
+import { buildStudioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
 import {
   cutWords,
   getCut,
-  sizeWords,
+  getSizeWords,
   tryPrompt,
 } from '../../../server/features/pictures/try-on/try-on.prompt.ts';
 import { getClothCloseup } from '../../../server/features/pictures/try-ons.ts';
@@ -59,7 +59,7 @@ describe('the size beside the usual one', () => {
     ['40', 'M', ''],
     ['M', '', ''],
   ])('%s for somebody who wears %s', (size, top, words) => {
-    expect(sizeWords(garment({ size }), { top })).toBe(words);
+    expect(getSizeWords(garment({ size }), { top })).toBe(words);
   });
 });
 
@@ -86,14 +86,14 @@ describe('what the picture model is asked for', () => {
   });
 
   it('for a studio photo asks for another pose each time one is chosen', () => {
-    const prompts = STUDIO_POSES.map(pose => studioPrompt({}, { pose }));
+    const prompts = STUDIO_POSES.map(pose => buildStudioPrompt({}, { pose }));
 
     expect(new Set(prompts).size).toBe(STUDIO_POSES.length);
-    expect(studioPrompt({}, { pose: 'walking' })).toMatch(/Pose: walking/);
+    expect(buildStudioPrompt({}, { pose: 'walking' })).toMatch(/Pose: walking/);
   });
 
   it('for a studio photo keeps the build and takes the face from the close photo', () => {
-    const prompt = studioPrompt({ height: 177 }, { side: 3 });
+    const prompt = buildStudioPrompt({ height: 177 }, { side: 3 });
 
     expect(prompt).toMatch(/Picture 2 is a close-up/);
     expect(prompt).toMatch(/Picture 3 shows them turned/);
@@ -108,6 +108,7 @@ describe('the close-up of the cloth', () => {
       .extend({ top: 40, bottom: 40, left: 40, right: 40, background: '#00000000' })
       .png()
       .toBuffer();
+
   const noFiles = { exists: async () => false } as unknown as Media;
 
   it('is cut out of the picture of a ribbed garment', async () => {
@@ -135,6 +136,7 @@ describe('the photo for another picture of the same clothes', () => {
     { id: 'f', kind: 'front' as const, at: 1 },
     { id: 's', kind: 'side' as const, at: 1 },
   ];
+
   const after = (photo: string) =>
     getPhotoForNextTryOn({ bodyPhotos } as never, { photo } as never);
 

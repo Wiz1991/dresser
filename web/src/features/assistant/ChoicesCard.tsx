@@ -1,5 +1,3 @@
-// Buttons to answer the assistant with. One question is answered with a tap; several are asked one after the other and sent together.
-
 import { Questionnaire } from '@shadcn/react/questionnaire';
 import type { ChatCard, Item } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
@@ -17,6 +15,7 @@ const Picture = ({ item }: { item: Item }) => (
 function ChoiceText({ choice }: { choice: Choice }) {
   const { getItem } = useApp();
   const item = choice.item && getItem(choice.item);
+
   return (
     <>
       {item && <Picture item={item} />}
@@ -51,14 +50,17 @@ function SeveralQuestions({ questions }: { questions: Questions }) {
     required: true,
     choices: choices.map(({ label }) => ({ value: label })),
   }));
+
   const send = (form: HTMLFormElement) => {
     const answers = new FormData(form);
+
     void askAssistant(
       questions
         .map(({ question }, index) => `${question} ${answers.get(String(index))}`)
         .join('\n'),
     );
   };
+
   return (
     <Questionnaire.Root
       items={items}
@@ -93,11 +95,11 @@ function SeveralQuestions({ questions }: { questions: Questions }) {
   );
 }
 
-/** `isOpen`: nothing was said since. Afterwards the answer stands in the conversation, and the buttons are gone. */
 export function ChoicesCard({ questions, isOpen }: { questions: Questions; isOpen: boolean }) {
   if (!isOpen) {
     return null;
   }
+
   return questions.length === 1 ? (
     <OneQuestion {...questions[0]} />
   ) : (

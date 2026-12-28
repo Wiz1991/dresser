@@ -1,8 +1,6 @@
-// The manual of a machine: sending it as an address, a PDF or photos of its pages, and opening it.
-
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import { requireAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { parseWebUrl } from '../../http/safe-fetch.ts';
@@ -14,7 +12,7 @@ import { startReading } from './machine-readings.ts';
 
 const Address = z.object({ url: z.string().max(2000), title: z.string().max(200).optional() });
 const UPLOAD_LIMITS = { fileSize: 60 * 1024 * 1024, files: 12 };
-const noManual = () => new AppError(404, 'not_found', 'There is no manual');
+const createNoManualError = () => new AppError(404, 'not_found', 'There is no manual');
 
 export function manualRoutes(context: AppContext) {
   const { app, media } = context;
@@ -25,17 +23,21 @@ export function manualRoutes(context: AppContext) {
     if (!getMachine(context, which)) {
       throw createNoMachineError();
     }
+
     if (!request.isMultipart()) {
       const { url, title } = Address.parse(request.body);
       parseWebUrl(url);
       return startReading(context, which, { from: 'url', url, title });
     }
+
     const { pdf, title, photos } = await receiveManual(media, request);
+
     if (pdf) {
       await removeAll(media, photos);
       await media.files.put(getNewManualFile(context, which), pdf);
       return startReading(context, which, { from: 'file', title: title || 'Manual' });
     }
+
     return startReading(context, which, {
       from: 'photos',
       media: photos,
@@ -47,15 +49,18 @@ export function manualRoutes(context: AppContext) {
     const key = getManualFile(context, getMachineKind(request));
     const file = await media.files.head(key);
     if (!file) {
-      throw noManual();
+      throw createNoManualError();
     }
+
     const open = async (span?: Parameters<typeof media.files.open>[1]) => {
       const opened = await media.files.open(key, span);
       if (!opened) {
-        throw noManual();
+        throw createNoManualError();
       }
+
       return opened.stream;
     };
+
     return sendFile(
       request,
       reply,
@@ -69,17 +74,19 @@ export function manualRoutes(context: AppContext) {
   });
 }
 
-/** Photos are saved as they come in. When something goes wrong none of them stays. */
 async function receiveManual(media: Media, request: FastifyRequest) {
   const photos: string[] = [];
   let pdf: Buffer | undefined;
   let title = '';
+
   try {
     for await (const part of request.parts({ limits: UPLOAD_LIMITS })) {
       if (part.type !== 'file') {
         continue;
       }
+
       const data = await part.toBuffer();
+
       if (data.subarray(0, 1024).includes('%PDF-')) {
         pdf = data;
         title = (part.filename ?? '').replace(/\.pdf$/i, '').slice(0, 120);
@@ -88,6 +95,7 @@ async function receiveManual(media: Media, request: FastifyRequest) {
         photos.push(id);
       }
     }
+
     if (!pdf && !photos.length) {
       throw new AppError(400, 'no_file', 'Choose a PDF or photos');
     }
@@ -95,8 +103,10 @@ async function receiveManual(media: Media, request: FastifyRequest) {
     await removeAll(media, photos);
     throw error;
   }
+
   return { pdf, title, photos };
 }
+
 async function removeAll(media: Media, ids: string[]) {
   for (const id of ids) {
     await media.remove(id);

@@ -31,7 +31,6 @@ interface SelectionBarProps {
   moreActions: BulkAction[];
 }
 
-/** What to do with the ticked pieces: the second column, or a bar at the bottom of a phone. */
 export function SelectionBar({
   isWide,
   count,

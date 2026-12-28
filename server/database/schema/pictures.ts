@@ -1,10 +1,8 @@
-// Pictures: the files that are kept, and what is made from them.
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { BodyPhoto, FlatLay, TryOn } from '../../../domain/types.ts';
 import { flag, json, time, word } from './columns.ts';
 import { ownedColumns, ownedKey } from './owner-columns.ts';
 
-/** Pictures. The files themselves are in the bucket (storage/storage.ts). */
 export const media = sqliteTable(
   'media',
   {

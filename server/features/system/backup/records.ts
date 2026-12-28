@@ -1,11 +1,9 @@
-// What a backup may hold about each kind of thing. Wide enough for backups of earlier versions, and never more than the app can bear.
 import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { OCCASIONS, toStyle } from '../../../../domain/clothes/occasions.ts';
 import type { Occasion } from '../../../../domain/types.ts';
 import type { Kind } from '../../../database/schema/index.ts';
 
-/** What describes the wardrobe. Connections, tablets and notices belong to this server and stay out. */
 export const KINDS = [
   'item',
   'plan',
@@ -25,12 +23,14 @@ export const pictureId = z.string().regex(/^m[\w-]{6,40}$/);
 export const time = z.number().finite();
 export const text = z.string().max(4000);
 export const anything = z.record(z.string(), z.unknown());
+
 export const webAddress = z
   .string()
   .max(4000)
   .refine(address => address === '' || /^https?:\/\//i.test(address));
+
 const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
-/** Also understands the names that occasions had in earlier versions. */
+
 export const occasion = z.preprocess(
   value => (typeof value === 'string' ? toStyle(value) : value),
   z.enum(OCCASIONS as [Occasion, ...Occasion[]]),

@@ -20,7 +20,6 @@ const CM_PER_INCH = 2.54;
 const DRAWING_COLOUR = '#cbc4b7';
 
 const roundToTenth = (length: number) => Math.round(length * 10) / 10;
-/** Some widths are measured flat, but saved all the way round. */
 const countSides = (part: FlatPart) => (part.twice ? 2 : 1);
 
 interface MeasurementTableProps {
@@ -30,14 +29,15 @@ interface MeasurementTableProps {
   onChange: (fits: FitsBySize) => void;
 }
 
-/** Flat measurements for one or several sizes, next to a drawing that shows where each is taken. */
 function MeasurementTable({ type, sizes, fits, onChange }: MeasurementTableProps) {
   const unit = useUnit();
   const [activePart, setActivePart] = useState<FlatKey | null>(null);
+
   const drawing = useMemo(
     () => drawFlatPicture({ type, hex: DRAWING_COLOUR }, { guide: true, active: activePart }),
     [type, activePart],
   );
+
   return (
     <div className="grid items-start gap-6 md:max-lg:grid-cols-[240px_minmax(0,1fr)]">
       <div
@@ -96,7 +96,6 @@ const PartHeading = ({ part, number }: { part: FlatPart; number: number }) => (
 interface MeasurementCellProps extends Pick<MeasurementTableProps, 'fits' | 'onChange'> {
   part: FlatPart;
   size: string;
-  /** The part whose field has the focus. */
   onActive: (part: FlatKey | null) => void;
 }
 
@@ -105,10 +104,12 @@ function MeasurementCell({ part, size, fits, onChange, onActive }: MeasurementCe
   const factor = unit === 'in' ? CM_PER_INCH : 1;
   const sides = countSides(part);
   const saved = fits[size]?.[part.k];
+
   const save = (typed: number | undefined) => {
     const length = typed ? roundToTenth(typed * factor * sides) : undefined;
     onChange({ ...fits, [size]: { ...fits[size], [part.k]: length } });
   };
+
   return (
     <td className="w-18 py-1.5 pl-2 sm:w-20">
       <NumberInput
@@ -133,6 +134,7 @@ interface CheckFormProps {
 export function CheckForm({ check }: CheckFormProps) {
   const { draft, change, page } = check;
   const isLink = draft.mode === 'link';
+
   return (
     <form
       noValidate
@@ -197,9 +199,9 @@ const ChartField = ({ chart, onChange }: { chart: string; onChange: OnChange }) 
   </Field>
 );
 
-/** What it is, once there is something to say it about. */
 function ProductFields({ check }: CheckFormProps) {
   const { draft, change, page } = check;
+
   return (
     <>
       {page && (
@@ -232,7 +234,6 @@ function ProductFields({ check }: CheckFormProps) {
 }
 
 interface TypeFieldProps {
-  /** Empty while nobody knows what it is. */
   value: GarmentType | '';
   onChange: (type: GarmentType) => void;
 }
@@ -256,6 +257,7 @@ function FormButtons({ check }: CheckFormProps) {
   const { change, progress } = check;
   const { mode } = check.draft;
   const isTyping = mode === 'numbers';
+
   return (
     <>
       {!isTyping && (
@@ -276,13 +278,14 @@ function FormButtons({ check }: CheckFormProps) {
   );
 }
 
-/** What went wrong, and the other way when it is the shop that does not answer. */
 function CheckErrorLine({ check }: CheckFormProps) {
   const { error, draft, change } = check;
   if (!error) {
     return null;
   }
+
   const isShopSilent = error.code && error.code !== 'offline' && draft.mode === 'link';
+
   return (
     <div className="flex flex-wrap items-center gap-3" role="alert">
       <p className="text-sm text-destructive">{removeFullStop(error.text)}</p>

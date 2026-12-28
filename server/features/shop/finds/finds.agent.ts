@@ -1,5 +1,3 @@
-// Finds clothes in shops that look as if they belong to this wardrobe. It looks at pictures of what is worn most, decides what to look for, searches, reads the pages of the shops, and compares the pictures. It runs only when somebody asks for it.
-
 import { getPerson } from '../../../../domain/stylist/person.ts';
 import { describeProfile } from '../../../../domain/stylist/profile.ts';
 import { listOf } from '../../../../domain/text.ts';
@@ -17,22 +15,18 @@ import { type Candidate, type Checking, checkOffers } from './check-offers.ts';
 import { type Comparison, comparePictures } from './compare-pictures.ts';
 import { SEARCH_SHOPS, searchText } from './finds.prompt.ts';
 import { SearchReply } from './finds.schema.ts';
-import { FORGOTTEN, type Forgotten, lessonsFrom, refusedProducts } from './lessons.ts';
+import { FORGOTTEN, type Forgotten, getLessonsFrom, refusedProducts } from './lessons.ts';
 import { type Want, whatToLookFor } from './search-ideas.ts';
-import { mostWorn, readStyle, type SeenStyle, wardrobeSheet } from './style-from-pictures.ts';
-
-// The few that are worth showing, best first.
+import { getMostWorn, getWardrobeSheet, readStyle, type SeenStyle } from './style-from-pictures.ts';
 
 const MOST_FINDS = 5;
 const MOST_ALIKE = 2;
 const MOST_UNCONFIRMED = 2;
 
 export interface Compared extends Candidate {
-  /** Undefined when there was no picture to compare. */
   looks?: Comparison;
 }
 
-/** Turned down before counts against a piece, unless it looks as if it is theirs already. */
 const isWorthShowing = ({ looks, isUnwanted }: Compared) =>
   looks?.verdict !== 'no' && (!isUnwanted || looks?.verdict === 'belongs');
 
@@ -42,7 +36,6 @@ const rank = ({ looks, isUnwanted, deal }: Compared) =>
   (deal.was ? 1 : 0) -
   (isUnwanted ? 3 : 0);
 
-/** At most five, two of a kind and two from one shop. Those without a confirmed price come last, and are two at most. */
 export function chooseFinds(candidates: Compared[]): Compared[] {
   const count = new Map<string, number>();
   const hasRoom = (key: string, most: number) => (count.get(key) ?? 0) < most;
@@ -51,19 +44,23 @@ export function chooseFinds(candidates: Compared[]): Compared[] {
   const inOrder = candidates
     .filter(isWorthShowing)
     .sort((a, b) => +isConfirmed(b) - +isConfirmed(a) || rank(b) - rank(a));
+
   for (const candidate of inOrder) {
     const { deal } = candidate;
+
     const limits: [key: string, most: number][] = [
       ['all', MOST_FINDS],
       [`kind ${deal.item?.type}`, MOST_ALIKE],
       [`shop ${deal.shop}`, MOST_ALIKE],
       ...(isConfirmed(candidate) ? [] : [['unconfirmed', MOST_UNCONFIRMED] as [string, number]]),
     ];
+
     if (limits.every(([key, most]) => hasRoom(key, most))) {
       limits.forEach(([key]) => count.set(key, (count.get(key) ?? 0) + 1));
       chosen.push(candidate);
     }
   }
+
   return chosen;
 }
 
@@ -76,31 +73,31 @@ const MOST_SEARCHES = 6;
 
 interface LastRun {
   at: number;
-  /** Missing when it was stopped or failed. */
   found?: number;
 }
-export const lastRun = (context: AppContext) => context.store.getValue<LastRun>(LAST_RUN);
 
-/* ---------- stopping ---------- */
+export const getLastRun = (context: AppContext) => context.store.getValue<LastRun>(LAST_RUN);
+
 class Stopped extends Error {}
-/** Takes effect before the next step. What is already on its way to a service is paid for. */
+
 export function stopFinding(context: AppContext) {
   context.store.setValue(STOPPED, Date.now());
   context.jobs.cancel('deals.run');
   removeNotice(context, RUNNING);
 }
+
 const isStopped = (context: AppContext, askedAt: number) =>
   (context.store.getValue<number>(STOPPED) ?? 0) >= askedAt;
+
 const goOn = (context: AppContext, askedAt: number) => {
   if (isStopped(context, askedAt)) {
     throw new Stopped();
   }
 };
 
-/* ---------- the steps ---------- */
-/** How the coming two weeks feel on average, once there is a forecast for more than two days. */
-function comingWeather(context: AppContext): number | undefined {
+function getComingWeather(context: AppContext): number | undefined {
   const hours = (context.store.getValue<Forecast>('forecast')?.hours ?? []).slice(0, 14 * 24);
+
   return hours.length > 48
     ? hours.reduce((sum, hour) => sum + hour.feels, 0) / hours.length
     : undefined;
@@ -114,7 +111,7 @@ function decideWhatToLookFor(
 ) {
   return whatToLookFor(items, settings, {
     turn: context.store.getValue<number>(TURN) ?? 0,
-    feels: comingWeather(context),
+    feels: getComingWeather(context),
     only,
     looks: getBoard(context.store)?.looks,
     advice: context.store.getValue<Advice>('advice') ?? undefined,
@@ -123,6 +120,7 @@ function decideWhatToLookFor(
 
 async function searchShops(context: AppContext, text: string, country: string) {
   const listed = new Set<string>();
+
   const { offers } = await askAI(context, {
     what: 'finds:search',
     job: 'search',
@@ -141,14 +139,16 @@ async function searchShops(context: AppContext, text: string, country: string) {
     },
     maxTokens: 12_000,
   });
+
   return { offers, listed };
 }
 
-function knownAddresses(context: AppContext, items: Item[]): Set<string> {
+function getKnownAddresses(context: AppContext, items: Item[]): Set<string> {
   const { store } = context;
   const owned = items.flatMap(({ url }) =>
     url && URL.canParse(url) ? [removeTrackingParameters(url)] : [],
   );
+
   return new Set([
     ...store.getAll('deal').map(deal => deal.url),
     ...store.getAll('watch').map(watch => watch.url),
@@ -165,7 +165,9 @@ async function compareWithWardrobe(
   if (!sheet) {
     return candidates;
   }
+
   const pictures = new Map<Candidate, Buffer>();
+
   for (const candidate of candidates) {
     const { image } = candidate.deal;
     const picture = image && (await context.media.read(image).catch(() => null));
@@ -173,41 +175,47 @@ async function compareWithWardrobe(
       pictures.set(candidate, picture);
     }
   }
+
   const words = style?.corrected ?? style?.summary;
   const { store } = context;
+
   const profile = describeProfile({
     items: store.getAll('item'),
     settings: store.getSettings(),
     advice: store.getValue<Advice>('advice') ?? undefined,
   });
+
   const answers = await comparePictures(context, sheet, [...pictures.values()], words, profile);
   const order = [...pictures.keys()];
+
   return candidates.map(candidate => ({
     ...candidate,
     looks: answers[order.indexOf(candidate)],
   }));
 }
 
-/** Saves the chosen ones, the surest on top, and remembers every address so that nothing is shown twice. */
 function keepFinds(context: AppContext, chosen: Compared[]): Deal[] {
   const { store } = context;
   const now = Date.now();
+
   const deals = chosen.map(({ deal, looks }, index) => ({
     ...deal,
     reasons: [...(looks?.reason ? [looks.reason] : []), ...(deal.reasons ?? [])].slice(0, 3),
     found: now - index,
     checked: now - index * 1000,
   }));
+
   chosen
     .flatMap(({ addresses }) => addresses)
     .forEach(address => store.markHandled(`deal:${address}`));
+
   if (deals.length) {
     store.change(() => deals.forEach(deal => store.save('deal', deal)));
   }
+
   return deals;
 }
 
-/* ---------- what the person is told ---------- */
 const tell = (context: AppContext, title: string, body: string) =>
   addNotice(context, { key: 'deals', kind: 'deal', title, body, link: LINK });
 
@@ -219,10 +227,12 @@ async function tellResult(context: AppContext, deals: Deal[]) {
       'Nothing new in your size that goes with your clothes.',
     );
   }
+
   const now = Date.now();
   const names = deals
     .slice(0, 3)
     .map(deal => `${deal.title}, ${formatPrice(deal.price, deal.currency)}`);
+
   await addNotice(
     context,
     {
@@ -235,11 +245,10 @@ async function tellResult(context: AppContext, deals: Deal[]) {
     },
     { push: deals.some(deal => deal.verified) },
   );
+
   removeNotice(context, 'deals');
 }
 
-/* ---------- a run ---------- */
-/** The search is paid for by now, so whatever goes wrong from here on must not start it again. */
 async function withoutPayingTwice<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -257,14 +266,15 @@ async function lookThroughShops(
   const { store } = context;
   const settings = store.getSettings();
   const earlier = store.getAll('deal');
-  const lessons = lessonsFrom(earlier, store.getValue<Forgotten>(FORGOTTEN) ?? {});
-  const worn = mostWorn(items);
-  const sheet = await wardrobeSheet(context, worn);
+  const lessons = getLessonsFrom(earlier, store.getValue<Forgotten>(FORGOTTEN) ?? {});
+  const worn = getMostWorn(items);
+  const sheet = await getWardrobeSheet(context, worn);
   const style = await readStyle(context, worn, sheet);
   goOn(context, askedAt);
   const text = searchText(wants, { settings, items, style, lessons });
   const { offers, listed } = await searchShops(context, text, settings.country);
   goOn(context, askedAt);
+
   const checking: Checking = {
     dresser: context,
     settings,
@@ -274,11 +284,13 @@ async function lookThroughShops(
     lessons,
     refused: refusedProducts(earlier),
     listed,
-    known: knownAddresses(context, items),
+    known: getKnownAddresses(context, items),
   };
+
   return withoutPayingTwice(async () => {
     const candidates = await checkOffers(checking, offers);
     let chosen: Compared[] = [];
+
     try {
       goOn(context, askedAt);
       const compared = await compareWithWardrobe(context, sheet, style, candidates);
@@ -286,40 +298,45 @@ async function lookThroughShops(
       chosen = chooseFinds(compared);
     } finally {
       const stored = new Set(chosen.map(({ deal }) => deal.id));
+
       candidates
         .filter(({ deal }) => !stored.has(deal.id))
         .forEach(({ deal }) => deletePicture(context, deal));
     }
+
     return keepFinds(context, chosen);
   });
 }
 
 interface FindOptions {
-  /** The key of one idea, again-<item id>, or look-<look id>-<type>. */
   only?: string;
-  /** When the person pressed Find. A second try keeps this moment, so a Stop after it still counts. */
   askedAt?: number;
 }
-/** Answers with how many finds there are. */
+
 export async function findClothes(
   context: AppContext,
   { only, askedAt = Date.now() }: FindOptions = {},
 ) {
   const { store } = context;
   requireSearch();
+
   if (isStopped(context, askedAt)) {
     return 0;
   }
+
   const items = store.getAll('item').filter(item => item.status !== 'away');
   const wants = decideWhatToLookFor(context, items, store.getSettings(), only);
+
   if (!wants.length) {
     await tell(
       context,
       'Nothing to look for yet',
       'Add a few tops, bottoms and shoes first, so Komoda can see what is missing.',
     );
+
     return 0;
   }
+
   await addNotice(context, {
     key: RUNNING,
     kind: 'job',
@@ -327,7 +344,9 @@ export async function findClothes(
     body: 'This takes a few minutes. You can leave this page.',
     link: LINK,
   });
+
   let found: number | undefined;
+
   try {
     const deals = await lookThroughShops(context, wants, items, askedAt);
     found = deals.length;
@@ -341,5 +360,6 @@ export async function findClothes(
     store.setValue(LAST_RUN, { at: askedAt, found } satisfies LastRun);
     removeNotice(context, RUNNING);
   }
+
   return found ?? 0;
 }

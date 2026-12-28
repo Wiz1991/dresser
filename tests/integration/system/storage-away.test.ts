@@ -1,4 +1,3 @@
-// A bucket that is out of reach or refuses: a clear sentence, nothing half done, and it goes on by itself.
 import { describe, expect, it } from 'vitest';
 import { exportZip } from '../../../server/features/system/backup/export.ts';
 import { isStorageUnavailable } from '../../../server/storage/storage.ts';
@@ -8,11 +7,13 @@ async function start() {
   const bucket = await startBucket();
   return { ...(await startStorage({ env: bucket.env })), bucket };
 }
+
 async function startWithPicture() {
   const started = await start();
   const picture = await started.media.save(await aPicture(), 'front');
   return { ...started, picture };
 }
+
 const getIds = (rows: { id: string }[]) => rows.map(row => row.id);
 
 describe('while the bucket is away', () => {
@@ -25,11 +26,13 @@ describe('while the bucket is away', () => {
       const error = await media.save(await aPicture(), 'front').catch(reason => reason);
 
       expect(isStorageUnavailable(error)).toBe(true);
+
       expect(error).toMatchObject({
         status: 503,
         code: 'storage',
         message: 'The bucket does not answer. Try again later',
       });
+
       expect(getIds(media.getRows()), 'no row without a file').toEqual([picture.id]);
     },
   );
@@ -62,21 +65,26 @@ describe('while the bucket is away', () => {
     const { store, media, jobs, bucket } = await start();
     let runs = 0;
     let deaths = 0;
+
     const savePicture = async () => {
       runs++;
       await media.save(await aPicture(), 'front');
     };
+
     const countDeath = () => {
       deaths++;
     };
+
     jobs.on('look', savePicture, { tries: 1, dead: countDeath });
     const database = store.db.$client;
+
     const job = () =>
       database.prepare('select state, tries, run_at from jobs').get() as {
         state: string;
         tries: number;
         run_at: number;
       };
+
     bucket.mode = 'error';
 
     jobs.add('look', {}, { key: 'k' });
@@ -86,7 +94,6 @@ describe('while the bucket is away', () => {
     expect(job()).toMatchObject({ state: 'queued', tries: 0 });
     expect(deaths).toBe(0);
 
-    // it is back, and the minute is over
     bucket.mode = 'ok';
     database.prepare('update jobs set run_at=0').run();
     jobs.start();

@@ -10,15 +10,19 @@ describe('sizes of a shop', () => {
     expect(isSameSize('W32 L32', '32/32')).toBe(true);
     expect(isSameSize('m', 'L')).toBe(false);
   });
+
   it('takes the waist where a shop sells no lengths', () => {
     expect(pick(['30', '32', '34'], '32/32')).toBe('32');
   });
+
   it('takes a length that is in stock when only a waist is wanted', () => {
     expect(pick(['32/30', '32/32'], '32')).toBe('32/32');
   });
+
   it('does not take another length for the wanted one', () => {
     expect(pick(['32/30', '32/34'], '32/32')).toBeUndefined();
   });
+
   it('finds no waist among shoe sizes', () => {
     expect(pick(['38', '40'], '32/32')).toBeUndefined();
   });
@@ -32,6 +36,7 @@ describe('the address of one product', () => {
   ])('accepts %s', address => {
     expect(isProductUrl(address)).toBe(true);
   });
+
   it.each([
     'https://shop.example/men/trousers?q=wool',
     'https://shop.example/collections/coats',

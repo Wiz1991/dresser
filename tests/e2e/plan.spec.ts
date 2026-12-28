@@ -1,4 +1,3 @@
-// The week, events and trips. They are made and changed by talking to the assistant.
 import type { Locator, Page } from '@playwright/test';
 import { getUpcomingOutfits } from '../../domain/planning/timeline.ts';
 import { planTripOutfits } from '../../domain/planning/trips.ts';
@@ -35,7 +34,6 @@ const getTime = (at: number) =>
     minute: '2-digit',
   });
 
-/** The buttons that swap a piece of the outfit that is shown. */
 const swapButtons = (place: Page | Locator) => button(place, new RegExp(`^${PLAN.swap} `));
 const timeBox = (page: Page) => page.getByLabel(PLAN.time, { exact: true });
 const packingList = (page: Page) => page.getByRole('region', { name: TRIP.packingList });
@@ -52,6 +50,7 @@ test('change a plan: another outfit, another time, and remove it with undo', asy
       swapButtons(page).evaluateAll(buttons =>
         buttons.map(piece => piece.getAttribute('aria-label')).join(),
       );
+
     await expect.poll(pieces).not.toBe('');
     const before = await pieces();
     await button(page, WORDS.differentOutfit).click();
@@ -120,11 +119,13 @@ test('pack for a trip, leave, and come back', async ({ page, dresser }) => {
   await openScreen(page, `trip-${LISBON_TRIP}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Lisbon');
   const list = packingList(page);
+
   const pieces = (checked: boolean) =>
     list
       .getByRole('listitem')
       .filter({ has: page.locator('img') })
       .getByRole('checkbox', { checked });
+
   await expect(pieces(false).first()).toBeVisible();
   const packedCount = Math.min(3, await pieces(false).count());
 
@@ -133,6 +134,7 @@ test('pack for a trip, leave, and come back', async ({ page, dresser }) => {
       await pieces(false).first().click();
       await expect(pieces(true)).toHaveCount(packed);
     }
+
     await list.getByRole('checkbox').last().click();
     await dresser.until(({ trips }) => trips[0].packed.length === packedCount + 1);
     await page.reload();
@@ -163,10 +165,12 @@ test.describe('with a model', () => {
 
   test('an event in words, with an outfit and when to wash for it', async ({ page, dresser }) => {
     const { whiteShirt, blueShirt, rollNeck, woolTrousers } = CLOTHES;
+
     await dresser.call('POST', '/api/laundry/basket', {
       ids: [whiteShirt, blueShirt, rollNeck, woolTrousers],
       on: true,
     });
+
     await openScreen(page, 'plan');
     await say(page, 'Dinner with Anna in three days at 8pm');
     const plan = await dresser.until(({ plans }) => plans.find(({ title }) => /anna/i.test(title)));
@@ -190,14 +194,15 @@ test.describe('with a model', () => {
       expect(planned.pick, 'an outfit is ready for it').toBeTruthy();
       expect(getWashTasks(state).length).toBeGreaterThan(0);
 
-      // whether the best outfit needs a wash depends on the day, so choose one that does
       await dresser.call('PATCH', `/api/plans/${plan.id}`, {
         ids: [whiteShirt, CLOTHES.chinos, CLOTHES.chelseaBoots],
       });
+
       await expect(mainView(page)).toContainText(/wash by/i);
 
       await openScreen(page, 'laundry');
       const laundry = mainView(page);
+
       await expect(laundry, 'the load that is open says what it is for').toContainText(
         /by .* for /i,
       );
@@ -218,6 +223,7 @@ test.describe('with a model', () => {
       const trip = await dresser.until(({ trips }) =>
         trips.find(({ id, acts }) => id === LISBON_TRIP && acts[1] === 'sporty'),
       );
+
       expect(trip.how).toMatchObject({ what: { 1: 'Hiking' }, wash: [2], not: ['boot'] });
       const { list } = planTripOutfits(await dresser.state(), trip);
       expect(list.some(item => item.type === 'boot')).toBe(false);
@@ -237,6 +243,7 @@ test.describe('with a model', () => {
       if (await save.isVisible().catch(() => false)) {
         await save.click();
       }
+
       await expect(sheet).toBeHidden();
       await dresser.until(state => tripIn(state, LISBON_TRIP)!.swaps);
       await expect(exactButton(day, nameBefore)).toHaveCount(0);

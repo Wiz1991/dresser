@@ -1,4 +1,3 @@
-// Barcodes and QR codes from a photo: swing tags, receipts, care labels. Nothing leaves the server.
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import sharp, { type Sharp } from 'sharp';
@@ -8,9 +7,10 @@ interface Code {
   text: string;
   format: string;
 }
+
 let ready: Promise<unknown> | undefined;
-/** The library would fetch its engine from a CDN; ours is read from disk. */
-const engine = () =>
+
+const loadEngine = () =>
   (ready ??= readFile(createRequire(import.meta.url).resolve('zxing-wasm/reader/zxing_reader.wasm'))
     .then(b =>
       prepareZXingModule({
@@ -24,6 +24,7 @@ const engine = () =>
       ready = undefined;
       throw error;
     }));
+
 const OPT: ReaderOptions = {
   tryHarder: true,
   tryRotate: true,
@@ -46,16 +47,18 @@ const OPT: ReaderOptions = {
   ],
   minLineCount: 2,
 };
-/** EAN and UPC end in a check digit. */
+
 export function isValidEan(text: string) {
   if (!/^(\d{8}|\d{12,14})$/.test(text)) {
     return false;
   }
+
   const d = [...text].map(Number);
   const c = d.pop()!;
   return (10 - (d.reverse().reduce((t, v, i) => t + v * (i % 2 ? 1 : 3), 0) % 10)) % 10 === c;
 }
-const pretty = (f: string) =>
+
+const formatCode = (f: string) =>
   ({
     EAN13: 'EAN-13',
     EAN8: 'EAN-8',
@@ -67,7 +70,7 @@ const pretty = (f: string) =>
     QRCode: 'QR',
     DataMatrix: 'Data Matrix',
   })[f] ?? f;
-/** A product number is worth more than a web address, and that more than a store's own number. */
+
 const rank = (code: Code) => {
   if (isValidEan(code.text)) {
     return 0;
@@ -78,37 +81,46 @@ const rank = (code: Code) => {
   if (/^[\w-]{6,24}$/.test(code.text)) {
     return 2;
   }
+
   return 3;
 };
 
-/** Every code in the photo, the most useful first. Looks at the whole picture, then at enlarged parts, then at slanted copies, and stops as soon as something is found. */
 export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]> {
-  await engine();
+  await loadEngine();
   const end = Date.now() + budgetMs;
+
   const base = sharp(photo, { limitInputPixels: 80e6 })
     .rotate()
     .greyscale()
     .resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true });
+
   const {
     data,
     info: { width: W, height: H },
   } = await base.raw().toBuffer({ resolveWithObject: true });
+
   const src = () => sharp(data, { raw: { width: W, height: H, channels: 1 } });
+
   const scan = async (img: Sharp): Promise<Code[]> => {
     const { data: buffer, info } = await img
       .toColourspace('b-w')
       .raw()
       .toBuffer({ resolveWithObject: true });
+
     const rgba = new Uint8ClampedArray(info.width * info.height * 4);
+
     for (let i = 0, n = info.width * info.height; i < n; i++) {
       rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = buffer[i * info.channels];
       rgba[i * 4 + 3] = 255;
     }
+
     const seen = new Set<string>();
+
     const found = await readBarcodes(
       { data: rgba, width: info.width, height: info.height, colorSpace: 'srgb' } as ImageData,
       OPT,
     );
+
     return found
       .filter(
         r =>
@@ -118,15 +130,17 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
           !seen.has(r.text) &&
           seen.add(r.text),
       )
-      .map(r => ({ text: r.text.trim().slice(0, 500), format: pretty(r.format) }))
+      .map(r => ({ text: r.text.trim().slice(0, 500), format: formatCode(r.format) }))
       .sort((a, b) => rank(a) - rank(b));
   };
+
   const small = Math.max(W, H);
+
   const steps: (() => Sharp)[] = [
     () => (small > 1300 ? src().resize({ width: Math.round((W * 1200) / small) }) : src()),
     () => src().normalise().sharpen({ sigma: 1.2 }),
   ];
-  // tiles overlap by a third, so a code on a seam is whole in one of them
+
   for (const n of [2, 3]) {
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
@@ -134,6 +148,7 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
         const h = Math.min(H, Math.round((H / n) * 1.34));
         const left = Math.min(W - w, Math.round((x * W) / n));
         const top = Math.min(H - h, Math.round((y * H) / n));
+
         steps.push(() =>
           src()
             .extract({ left, top, width: w, height: h })
@@ -144,6 +159,7 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
       }
     }
   }
+
   const slant = [15, -15, 30, -30, 45].map(
     a => () =>
       src()
@@ -151,7 +167,9 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
         .rotate(a, { background: '#808080' })
         .normalise(),
   );
+
   steps.splice(2, 0, ...slant);
+
   for (const step of steps) {
     const r = await scan(step());
     if (r.length) {
@@ -161,7 +179,9 @@ export async function readCodes(photo: Buffer, budgetMs = 6000): Promise<Code[]>
       break;
     }
   }
+
   return [];
 }
+
 export const readCode = async (photo: Buffer, budgetMs?: number): Promise<Code | null> =>
   (await readCodes(photo, budgetMs))[0] ?? null;

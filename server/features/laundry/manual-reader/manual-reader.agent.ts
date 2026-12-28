@@ -1,7 +1,4 @@
-// Reads the programmes out of a manual.
-// A wrong figure can ruin clothes, so the manual is read twice on its own, both readings are compared, and every figure is looked up on the page it is said to come from.
-
-import { AppError } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/app-error.ts';
 import { askAI } from '../../../ai/ask.ts';
 import { quoteUntrustedText } from '../../../ai/attachments.ts';
 import type { AppContext } from '../../../context.ts';
@@ -35,12 +32,13 @@ function explainPageNumbers({ pdf, pages }: { pdf?: unknown; pages?: number[] })
   if (pages) {
     return `The file holds pages ${pages.join(', ')} of the manual in this order. Give pages by these numbers.`;
   }
+
   return pdf
     ? 'Give pages as counted from the first page of the file.'
     : 'Give the number of the photo as page.';
 }
 
-const whatIsSent = (src: {
+const describeSource = (src: {
   pdf?: unknown;
   pages?: number[];
   brand: string;
@@ -53,9 +51,9 @@ const whatIsSent = (src: {
   return `This is ${source} of a ${CALLED[src.of ?? 'machine']}. ${machine}\n${explainPageNumbers(src)} If the manual covers several models, use what applies to this one.`;
 };
 
-// Which pages of a manual are worth reading. A whole one has a hundred, and the programmes stand on a few.
 const WORDS =
   /cottons?\b|baumwolle|coton|katoen|cotone|algod|easy.?care|pflegeleicht|synth[eé]ti|sintetic|delicat|fein|wool|wolle|laine|\blana\b|silk|seide|soie|seta|mixed|\bmix\b|quick|express|rapid|eco\b|sport|jeans|shirts|hemden|dark|cupboard dry|iron dry|extra dry|schranktrocken|bügeltrocken|extratrocken|prêt à (?:ranger|repasser)|asciutto|kastdroog|strijkdroog/gi;
+
 const LANG: Record<string, RegExp> = {
   en: /\b(the|and|with|for|your|of|is|laundry)\b/gi,
   de: /\b(und|der|die|das|mit|für|wäsche|nicht)\b/gi,
@@ -64,14 +62,18 @@ const LANG: Record<string, RegExp> = {
   it: /\b(gli|con|per|della|bucato|sono|una)\b/gi,
   nl: /\b(het|een|met|voor|wasgoed|niet|van)\b/gi,
 };
+
 const getLang = (text: string) => {
   const n = Object.entries(LANG)
     .map(([key, re]) => [key, (text.match(re) ?? []).length] as const)
     .sort((a, b) => b[1] - a[1])[0];
+
   return n[1] >= 6 ? n[0] : '';
 };
-const figures = (text: string) => {
+
+const getFigures = (text: string) => {
   const c = (re: RegExp, most: number) => Math.min(most, (text.match(re) ?? []).length);
+
   return (
     c(/\b(?:20|30|40|60|90|95)\s?°/g, 10) +
     c(/\d(?:[.,]\d)?\s?kg\b/gi, 8) * 1.5 +
@@ -79,18 +81,20 @@ const figures = (text: string) => {
     Math.min(10, new Set((text.match(WORDS) ?? []).map(w => w.toLowerCase())).size)
   );
 };
-/** The pages worth reading: programme tables first, then the drawer and how to prepare laundry. Counted from 1. Empty when the PDF holds pictures of pages instead of words. */
-export function pagesFor(texts: string[], most = 18): number[] {
+
+export function getPagesFor(texts: string[], most = 18): number[] {
   if (texts.join('').length < texts.length * 80) {
     return [];
   }
+
   const langs = texts.map(getLang);
   const count = (l: string) => langs.filter(x => x === l).length;
+
   const lang =
     count('en') >= Math.min(6, texts.length / 4)
       ? 'en'
       : Object.keys(LANG).sort((a, b) => count(b) - count(a))[0];
-  // a table has few ordinary words, so a page without a language belongs to its neighbours
+
   const mine = texts.map((_, i) => {
     for (let d = 0; d < 4; d++) {
       for (const k of [i - d, i + d]) {
@@ -99,21 +103,28 @@ export function pagesFor(texts: string[], most = 18): number[] {
         }
       }
     }
+
     return true;
   });
-  const score = texts.map((text, i) => (mine[i] ? figures(text) : 0));
+
+  const score = texts.map((text, i) => (mine[i] ? getFigures(text) : 0));
   const top = Math.max(...score);
   const pick = new Set<number>();
+
   if (top < 8) {
     return [];
   }
+
   const best = [...score.keys()].sort((a, b) => score[b] - score[a]);
+
   for (const i of best) {
     if (pick.size >= most - 5 || score[i] < Math.max(8, top * 0.35)) {
       break;
     }
+
     pick.add(i);
   }
+
   for (const i of [...pick]) {
     for (const k of [i - 1, i + 1]) {
       if (pick.size < most - 4 && score[k] >= 6) {
@@ -121,8 +132,10 @@ export function pagesFor(texts: string[], most = 18): number[] {
       }
     }
   }
+
   const TROUBLE =
     /troubleshoot|\bfaults?\b|störung|cause\/remedy|index\b|guasti|pannes?\b|averías/i;
+
   const also = (re: RegExp, n: number, least = 2) =>
     texts
       .map(
@@ -139,19 +152,24 @@ export function pagesFor(texts: string[], most = 18): number[] {
       .sort((a, b) => b[1] - a[1])
       .slice(0, n)
       .forEach(([i]) => pick.size < most && pick.add(i));
+
   also(
     /compartment (?:[iv]+|[1-3]|[a-c])\b|main wash|pre-?wash|detergent (?:drawer|dispenser|compartment)|dispenser drawer|einspülkammer|waschmittelschublade|bac à (?:produits|lessive)|cassetto|cubeta/gi,
     3,
   );
+
   also(/spin speed|temperatures?\b|drehzahl|temperatur\b|essorage|centrifuga|centrifugado/gi, 2);
+
   also(
     /cupboard dry|iron dry|extra dry|tumble dry(?:ing)?|drying (?:programme|time|load)|schranktrocken|bügeltrocken|trockenprogramm|séchage|prêt à (?:ranger|repasser)|asciugatura|secado\b|kastdroog|droogprogramma/gi,
     3,
   );
+
   also(
     /inside out|zips?\b|zipper|laundry (?:net|bag)|care label|sort (?:the |your )?laundry|auf links|reißverschl|wäschenetz|à l.envers|fermetures/gi,
     2,
   );
+
   return [...pick].sort((a, b) => a - b).map(i => i + 1);
 }
 
@@ -164,11 +182,12 @@ interface Source {
   model: string;
   of?: MachineKind;
 }
+
 interface OneReading extends Source {
-  /** The pages of the manual that are in the file, when it is not all of them. */
   pages?: number[];
   isSecond: boolean;
 }
+
 const readOnce = (context: AppContext, source: OneReading) =>
   askAI(context, {
     what: 'read-manual',
@@ -176,36 +195,42 @@ const readOnce = (context: AppContext, source: OneReading) =>
     effort: source.isSecond ? 'medium' : 'high',
     maxTokens: 16_000,
     system: READING_RULES,
-    text: whatIsSent(source),
+    text: describeSource(source),
     ...(source.pdf ? { pdfs: [source.pdf] } : { images: source.photos }),
     schema: Reading,
   });
 
-/** The whole reading: pages picked, read twice, compared. */
 export async function readManual(context: AppContext, src: Source, step: (text: string) => void) {
   let texts: string[] | undefined;
   let pages: number[] | undefined;
   let pdf = src.pdf;
+
   if (pdf) {
     texts = await runInChildProcess('pages', new Uint8Array(pdf));
-    const found = pagesFor(texts);
+    const found = getPagesFor(texts);
     const isTooLong = texts.length > 90 || pdf.length > 20 * MB;
+
     if (found.length) {
       pages = found;
     } else if (isTooLong) {
       pages = Array.from({ length: Math.min(texts.length, 60) }, (_, index) => index + 1);
     }
+
     if (pages) {
       pdf = Buffer.from(await runInChildProcess('cut', new Uint8Array(pdf), pages));
+
       if (pdf.length > 20 * MB) {
         throw new AppError(413, 'too_big', 'This manual is too big to read');
       }
     }
+
     if (!found.length && texts.join('').length < texts.length * 80) {
-      texts = undefined; // photographed pages
+      texts = undefined;
     }
+
     step(pages ? `Reading ${pages.length} pages` : 'Reading');
   }
+
   const [a, b] = await Promise.all(
     [false, true].map(isSecond => readOnce(context, { ...src, pdf, pages, isSecond })),
   );
@@ -213,5 +238,6 @@ export async function readManual(context: AppContext, src: Source, step: (text: 
   if (!got.programmes.some(programme => programme.use === (src.of === 'dryer' ? 'dry' : 'wash'))) {
     throw new AppError(422, 'no_programmes', 'No programmes found in this manual');
   }
+
   return { ...got, count: texts?.length ?? src.photos?.length };
 }

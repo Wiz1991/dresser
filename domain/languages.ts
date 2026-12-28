@@ -1,5 +1,3 @@
-// The languages that names and colours of clothes can be written in.
-
 export const LANGUAGES = [
   'bg',
   'cs',
@@ -31,8 +29,8 @@ export const LANGUAGES = [
   'uk',
   'zh',
 ] as const;
+
 export type Language = (typeof LANGUAGES)[number];
 
 const NAMES = new Intl.DisplayNames('en-GB', { type: 'language' });
-/** "Polish" */
 export const getLanguageName = (language: Language) => NAMES.of(language) ?? language;

@@ -1,9 +1,7 @@
-// Which bucket, from the environment.
 import { S3 } from './s3.ts';
 
 const NEEDED = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
 
-/** The bucket from the environment, or null when there is none. Half a set-up stops the start: otherwise pictures would quietly land on the disk. */
 export function readBucketSettings(
   env: Record<string, string | undefined> = process.env,
 ): S3 | null {
@@ -12,13 +10,16 @@ export function readBucketSettings(
   if (missing.length === NEEDED.length) {
     return null;
   }
+
   if (missing.length) {
     throw new Error(
       `${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing. A bucket needs ${NEEDED.join(', ')}.`,
     );
   }
+
   const bucket = read('S3_BUCKET');
   const endpoint = endpointFrom(read('S3_ENDPOINT'), bucket);
+
   return new S3({
     endpoint: endpoint.origin,
     bucket,
@@ -32,6 +33,7 @@ export function readBucketSettings(
 
 function endpointFrom(address: string, bucket: string): URL {
   let url: URL;
+
   try {
     url = new URL(/^https?:\/\//i.test(address) ? address : 'https://' + address);
   } catch {
@@ -39,12 +41,13 @@ function endpointFrom(address: string, bucket: string): URL {
       'S3_ENDPOINT is not an address. For R2 it looks like https://<account id>.r2.cloudflarestorage.com',
     );
   }
-  // Cloudflare shows the address with the bucket at its end
+
   if (!['/', `/${bucket}`, `/${bucket}/`].includes(url.pathname)) {
     throw new Error(
       'S3_ENDPOINT must end after the host name. The name of the bucket goes in S3_BUCKET.',
     );
   }
+
   return url;
 }
 
@@ -52,6 +55,7 @@ function usesPathStyle(forced: string, endpoint: URL, bucket: string) {
   if (forced) {
     return !/^(0|false|no)$/i.test(forced);
   }
+
   const isAws = /\.amazonaws\.com$/.test(endpoint.hostname);
   return !isAws || bucket.includes('.');
 }

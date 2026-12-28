@@ -1,4 +1,3 @@
-// What the cloth of a garment looks like, in words for the picture model.
 import type { Item } from '../../../../domain/types.ts';
 
 const CLOTH: Partial<Record<Item['texture'], string>> = {
@@ -16,9 +15,8 @@ const CLOTH: Partial<Record<Item['texture'], string>> = {
   satin: 'satin with a soft sheen',
   linen: 'linen with its uneven threads',
 };
-/** Nothing for jersey: it is also what stands there when nobody knows. */
-export const clothWords = ({ texture }: Item): string => CLOTH[texture] ?? '';
 
-/** Cloth whose surface is easily lost when the garment gets small. */
+export const getClothWords = ({ texture }: Item): string => CLOTH[texture] ?? '';
+
 export const hasRelief = (item: Item): boolean =>
-  !!clothWords(item) && item.texture !== 'leather' && item.texture !== 'satin';
+  !!getClothWords(item) && item.texture !== 'leather' && item.texture !== 'satin';

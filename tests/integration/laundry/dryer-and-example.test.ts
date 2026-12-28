@@ -1,4 +1,3 @@
-// A tumble dryer of its own next to the washing machine, and the example machine that comes with the sample wardrobe.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { PROGRAMMES } from '../../fakes/machine.ts';
@@ -20,16 +19,20 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startMachineServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   dresser = await services.start();
 });
+
 afterEach(() => dresser.close());
 
 const setUpAndRead = async () => {
   await dresser.post('/api/machine', WX_840);
   return machineWhenRead(dresser);
 };
+
 const settings = async () => (await dresser.state()).settings;
 
 describe('A dryer of its own', () => {
@@ -41,6 +44,7 @@ describe('A dryer of its own', () => {
     washingProgrammes = onlyWashing.length;
     await dresser.patch('/api/machine', { programmes: onlyWashing });
   });
+
   const setUpDryer = async () => {
     const answer = await dresser.post('/api/machine?of=dryer', WX_840);
     await dresser.jobsDone();
@@ -58,10 +62,12 @@ describe('A dryer of its own', () => {
     const { dryer, machine, notices } = await dresser.state();
     expect(dryer).toMatchObject({ state: 'ready', model: 'WX 840', manual: { file: true } });
     expect(machine!.programmes).toHaveLength(washingProgrammes);
+
     expect(notices.find(one => one.key === 'dryer')).toMatchObject({
       title: 'Tumble dryer ready',
       link: '#laundry-dryer',
     });
+
     const readings = services.ai.calls.filter(call => call.what === 'read-manual');
     expect(readings.at(-1)!.text).toMatch(/of a tumble dryer/);
     expect((await dresser.get('/api/machine/manual?of=dryer')).status).toBe(200);
@@ -125,10 +131,12 @@ describe('The example machine', () => {
     const { machine, settings: withSample } = await dresser.state();
     expect(machine).toMatchObject({ sample: true, dryKg: 6 });
     expect(machine!.manual).toBeUndefined();
+
     for (const programme of machine!.programmes) {
       expect(programme.by).toBe('example');
       expect(programme.page).toBeFalsy();
     }
+
     expect(withSample.dryer).toBe(true);
   });
 
@@ -145,6 +153,7 @@ describe('The example machine', () => {
       'Lights',
       'Wool',
     ]);
+
     expect(loads.every(load => load.set)).toBe(true);
     const dryings = loads.flatMap(load => load.tumble.map(tumble => tumble.programme!.name));
     expect(new Set(dryings)).toEqual(new Set(['Gentle Dry', 'Cupboard Dry']));
@@ -195,13 +204,16 @@ describe('The example machine', () => {
   it('adds only what is missing when it is asked for again', async () => {
     await addSample();
     const { store } = dresser.server;
+
     store.change(() => {
       const { care: _, ...tee } = store.getOrFail('item', 's2');
       store.save('item', { ...tee, name: 'My tee', status: 'ready' });
       store.delete('item', 's33');
       store.setValue('machine', null);
     });
+
     await dresser.patch('/api/settings', { homeSet: [] });
+
     await dresser.patch('/api/items/s4', {
       care: aCareLabel({ wash: 'hand', temp: 30, iron: 0 }),
     });
@@ -213,6 +225,7 @@ describe('The example machine', () => {
       status: 'ready',
       care: { heat: 1 },
     });
+
     expect(await dresser.item('s33')).toBeTruthy();
     expect((await dresser.item('s4')).care!.wash).toBe('hand');
     const { machine, settings: afterwards } = await dresser.state();

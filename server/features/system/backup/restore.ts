@@ -1,5 +1,3 @@
-// Puts a backup in the place of everything this person has. All or nothing: check every byte, copy the database, add the pictures, then switch over in one transaction.
-
 import { statfs } from 'node:fs/promises';
 import { and, eq, inArray, like, or } from 'drizzle-orm';
 import pLimit from 'p-limit';
@@ -17,7 +15,7 @@ import { getUserFolder } from '../../../storage/storage.ts';
 import { restoreMemories } from '../../assistant/memory.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
-import { MB, noSpace } from './common.ts';
+import { createNoSpaceError, MB } from './common.ts';
 import { copyDatabase } from './database-copies.ts';
 import type { Backup } from './format.ts';
 import {
@@ -37,13 +35,12 @@ interface Restored {
   pictures: number;
   logs: number;
   made: number;
-  /** The copy of the database from just before. */
   safety: string;
 }
 
-/** Only this person's things are replaced. */
 export async function restoreZip(context: AppContext, path: string): Promise<Restored> {
   const zip = await openZip(path);
+
   try {
     const files = await listFiles(zip);
     const backup = await readData(zip, files.data);
@@ -51,6 +48,7 @@ export async function restoreZip(context: AppContext, path: string): Promise<Res
     await checkPictures(zip, backup.media, files.pictures);
     const safety = await copyDatabase(context, safetyCopyName());
     await switchOver(context, zip, backup, files.pictures);
+
     return {
       items: backup.docs.item.length,
       pictures: backup.media.length,
@@ -70,9 +68,10 @@ async function checkRoom({ media: { files } }: AppContext, bytes: number) {
   if (files.kind !== 'disk') {
     return;
   }
+
   const { bavail, bsize } = await statfs(files.root);
   if (bavail * bsize < bytes * 1.1 + 64 * MB) {
-    throw noSpace();
+    throw createNoSpaceError();
   }
 }
 
@@ -84,6 +83,7 @@ async function switchOver(
 ) {
   const { files } = context.media;
   const added: string[] = [];
+
   try {
     await addPictures(context, zip, backup.media, pictures, added);
     context.store.change(() => replaceEverything(context, backup));
@@ -91,11 +91,11 @@ async function switchOver(
     if (added.length) {
       await files.remove(added).catch(problem => context.log.error(problem));
     }
+
     throw error;
   }
 }
 
-/** Names are unique and pictures never change, so adding files is invisible until the rows appear. What is new is written down in `added`, to be taken away again when something fails. */
 async function addPictures(
   { media }: AppContext,
   zip: yauzl.ZipFile,
@@ -107,15 +107,18 @@ async function addPictures(
   const bytesOf = new Map(stored.map(file => [file.key, file.bytes]));
   const missing = rows.filter(row => bytesOf.get(media.getKey(row)) !== row.bytes);
   const limit = pLimit(PICTURES_AT_A_TIME);
+
   const add = async (row: Backup['media'][number]) => {
     const key = media.getKey(row);
     const picture = await readEntry(zip, pictures.get(row.id)!);
+
     if (!bytesOf.has(key)) {
       added.push(key);
     }
+
     await media.files.put(key, picture, row.mime);
   };
-  // all of them have come to an end before anything is taken away again
+
   const ends = await Promise.allSettled(missing.map(row => limit(add, row)));
   const failed = ends.find(end => end.status === 'rejected');
   if (failed) {
@@ -123,7 +126,6 @@ async function addPictures(
   }
 }
 
-/* ---------- the switch, inside one change ---------- */
 function replaceEverything(context: AppContext, backup: Backup) {
   const { store, media } = context;
   replaceRecords(store, backup.docs);
@@ -133,16 +135,19 @@ function replaceEverything(context: AppContext, backup: Backup) {
   store.setValue('skips', backup.skips ?? null);
   store.setValue('homeAt', backup.homeAt ?? null);
   replaceWhatWasLearned(context, backup);
-  store.setValue('machine', readyMachine(backup.machine));
-  store.setValue('dryer', readyMachine(backup.dryer));
+  store.setValue('machine', getReadyMachine(backup.machine));
+  store.setValue('dryer', getReadyMachine(backup.dryer));
   store.setValue('forecast', null);
   replaceWearLog(store, backup.log);
+
   for (const row of media.getRows()) {
     media.deleteRow(row.id);
   }
+
   for (const row of backup.media) {
     media.addRow(row);
   }
+
   addSeen(store, backup.seen);
   dropWhatWaits(store);
 }
@@ -152,6 +157,7 @@ function replaceRecords(store: Store, records: Backup['docs']) {
     for (const record of store.getAll(kind)) {
       store.delete(kind, record.id);
     }
+
     for (const record of records[kind]) {
       store.save(kind, record as unknown as Kinds[typeof kind]);
     }
@@ -160,9 +166,9 @@ function replaceRecords(store: Store, records: Backup['docs']) {
 
 function replaceSettings(store: Store, settings: Backup['settings']) {
   const { calendars, ntfy } = store.getValue<Partial<Settings>>('settings') ?? {};
+
   store.setValue('settings', {
     ...settings,
-    // never from a file: Dresser sends to these
     calendars: undefined,
     ntfy: undefined,
     onboarded: true,
@@ -171,7 +177,6 @@ function replaceSettings(store: Store, settings: Backup['settings']) {
   });
 }
 
-/** A backup from before they were in it says nothing about them. */
 function replaceWhatWasLearned(
   context: AppContext,
   { findsStyle, forgotten, board, memories }: Backup,
@@ -183,7 +188,6 @@ function replaceWhatWasLearned(
     context.store.setValue(FORGOTTEN, forgotten);
   }
   if (board !== undefined) {
-    // read again when it is next due, and only what is new
     storeBoard(context.store, board && { ...board, reading: undefined });
   }
   if (memories) {
@@ -191,25 +195,26 @@ function replaceWhatWasLearned(
   }
 }
 
-/** A machine whose manual is not being read any more. */
-function readyMachine(machine: Backup['machine']) {
+function getReadyMachine(machine: Backup['machine']) {
   if (!machine) {
     return null;
   }
+
   const { manual } = machine;
+
   return {
     ...machine,
     state: 'ready',
     step: undefined,
     error: undefined,
     found: undefined,
-    // the PDF itself is not in a backup
     ...(manual && { manual: { ...manual, file: undefined } }),
   };
 }
 
 function replaceWearLog(store: Store, log: Backup['log']) {
   store.db.delete(wearLog).where(eq(wearLog.userId, getCurrentUserId())).run();
+
   for (const entry of log) {
     store.addLog(entry as WearLog);
   }
@@ -221,10 +226,10 @@ function addSeen({ db }: Store, handled: Backup['seen']) {
   }
 }
 
-/** Undo and queued work are about things that are not there any more. */
 function dropWhatWaits({ db }: Store) {
   db.delete(undo).where(eq(undo.userId, getCurrentUserId())).run();
   const isAboutThings = or(like(jobs.kind, 'draft.%'), inArray(jobs.kind, ['flatlay', 'tryon']));
+
   db.delete(jobs)
     .where(and(eq(jobs.userId, getCurrentUserId()), eq(jobs.state, 'queued'), isAboutThings))
     .run();

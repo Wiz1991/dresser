@@ -1,4 +1,3 @@
-// One tablet on the wall for several people. It shows one of them at a time.
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OWNER, runAsUser } from '../../../server/current-user.ts';
@@ -23,6 +22,7 @@ beforeEach(async () => {
   await nameWithATee(ben, 'Ben');
   tablet = await household.pairTablet(ann, { name: 'Hall' });
 });
+
 afterEach(() => household.close());
 
 async function nameWithATee(person: Person, name: string) {
@@ -30,14 +30,19 @@ async function nameWithATee(person: Person, name: string) {
   household.server.store.db.update(users).set({ name }).where(eq(users.id, person.id)).run();
   await person.post('/api/items', { type: 'tee', name: `${name} tee` });
 }
+
 const addBen = () => household.pairTablet(ben, { tablet });
+
 const turnTo = (person: Person, from: Client = tablet) =>
   from.post('/api/wall', { person: person.id });
+
 const itemsOnTablet = async () => (await tablet.state()).items.map(item => item.name);
-/** The names on its buttons, with a star at the one it shows: "Ann,Ben*". */
+
 const namesOnTablet = async () =>
   (await tablet.state()).wall?.map(({ name, on }) => name + (on ? '*' : '')).join();
+
 const getOnlyItem = async (person: Person) => (await person.state()).items[0];
+
 const removeTabletOf = async (person: Person) => {
   const [paired] = (await person.state()).tablets;
   await person.delete(`/api/tablets/${paired.id}`);
@@ -125,6 +130,7 @@ describe('the wall that is showing', () => {
   it('is the only one whose pictures are shown', async () => {
     const annsPhoto = await getPhotographItem(ann);
     const bensPhoto = await getPhotographItem(ben);
+
     const statuses = async () => [
       (await tablet.get('/media/' + annsPhoto)).status,
       (await tablet.get('/media/' + bensPhoto)).status,
@@ -162,11 +168,14 @@ describe('leaving the tablet', () => {
 const getPhotographItem = async (person: Person) => {
   const { id } = await getOnlyItem(person);
   const { store, media } = household.server;
+
   return runAsUser(person.id, async () => {
     const photo = await media.save(await aPhoto(), 'front');
+
     store.change(() =>
       store.save('item', { ...store.getOrFail('item', id), photos: { front: photo.id } }),
     );
+
     return photo.id;
   });
 };

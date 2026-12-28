@@ -1,9 +1,7 @@
-// AI comes with the deployment. This says at the start what is set up, and forgets what earlier versions kept about it for each person.
 import type { AppContext, FeatureModule } from '../context.ts';
 import { getCurrentUserId } from '../current-user.ts';
 import { getServiceName, logAbilities } from './abilities.ts';
 
-/** What earlier versions kept, when each person had keys of their own. */
 const OLD_VALUES = [
   'secret:anthropic',
   'secret:openai',
@@ -14,6 +12,7 @@ const OLD_VALUES = [
   'secret:other',
   'ai:health',
 ];
+
 const OLD_INTEGRATIONS = ['claude', 'ai', 'images'];
 
 export const aiRoutes: FeatureModule = context => {
@@ -32,29 +31,33 @@ function forgetOldSettings({ store }: AppContext) {
   if (!values.length && !integrations.length && !hasOldFields) {
     return;
   }
+
   store.change(() => {
     for (const key of values) {
       store.setValue(key, null);
     }
+
     for (const id of integrations) {
       store.delete('integration', id);
     }
+
     const { models: _models, prices: _prices, ...rest } = settings;
     store.setValue('settings', rest);
   });
 }
 
-/** Somebody agreed to their photos going to one service. When this server uses another one now, they are asked again. */
 function askAgainWhenMoved({ store, log }: AppContext, services: string) {
   const before = store.getValue<string>('ai:where');
   if (before === services) {
     return;
   }
+
   store.change(() => {
     if (before && store.getSettings().adultConfirmed) {
       store.setSettings({ adultConfirmed: false });
       log.info({ user: getCurrentUserId() }, 'asked again before photos go to another service');
     }
+
     store.setValue('ai:where', services);
   });
 }

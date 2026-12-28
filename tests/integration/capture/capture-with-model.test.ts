@@ -1,4 +1,3 @@
-// Labels and photos read with Claude, against the stand-in: what is doubted, nothing readable, and Claude being away.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Fibre, Item, ItemPhotos } from '../../../domain/types.ts';
@@ -14,13 +13,16 @@ let claude: FakeAI;
 
 beforeEach(async () => {
   claude = await startFakeAI({ label: aLabelAnswer() });
+
   withEnv({
     MODELS_DIR: '/no-models-here',
     ANTHROPIC_BASE_URL: claude.url,
     ANTHROPIC_API_KEY: 'fake',
   });
+
   dresser = await startDresser({ modules: ['capture'], jobs: true });
 });
+
 afterEach(async () => {
   stopCutout();
   await dresser.close();
@@ -41,11 +43,11 @@ function getPicture(lines: string[]) {
     (line, i) =>
       `<text x="70" y="${110 + i * 80}" font-family="Helvetica,Arial,sans-serif" font-size="46" fill="#222">${line}</text>`,
   );
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${lines.length * 80 + 120}"><rect width="100%" height="100%" fill="#f4f1e8"/>${text.join('')}</svg>`;
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Stores a picture of these words and gives its id. */
 async function savePicture(kind: string, lines = LABEL) {
   const { id } = await dresser.server.media.save(await getPicture(lines), kind);
   return id;
@@ -59,7 +61,6 @@ async function addItem(details: Partial<Item>): Promise<Item> {
 const scanLabel = async ({ id }: Item, lines = LABEL) =>
   dresser.post(`/api/items/${id}/label`, { media: await savePicture('label', lines) });
 
-/** Makes a draft and waits until it is read. */
 async function readDraft(photos: ItemPhotos) {
   const started = await dresser.post('/api/drafts', { photos });
   await dresser.jobsDone();
@@ -68,12 +69,13 @@ async function readDraft(photos: ItemPhotos) {
 
 const claudeReads = (details: Partial<LabelAnswer>) =>
   Object.assign(claude.answers, { label: aLabelAnswer(details) });
+
 const getShell = (...fibres: Fibre[]): LabelAnswer['parts'] => [{ part: 'shell', fibres }];
+
 const cottonAndElastane = (cotton: number, elastane: number) =>
   getShell({ fibre: 'cotton', pct: cotton }, { fibre: 'elastane', pct: elastane });
 
 describe('a label scanned for a garment', () => {
-  // fibres stay a guess until the person has checked them, and a guess does not replace a sure reading
   const claudeReadsAll = () =>
     claudeReads({
       parts: cottonAndElastane(98, 2),
@@ -158,6 +160,7 @@ describe('a draft read with Claude', () => {
       state: 'ready',
       item: { type: 'shirt', name: 'Oxford shirt', src: { type: 'photo', name: 'guess' } },
     });
+
     expect(draft.unsure).toContain('name');
     expect(draft.unsure).not.toContain('type');
     expect(draft.item.comp).toBeUndefined();

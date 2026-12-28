@@ -1,4 +1,3 @@
-// The drawings that stand in for a garment without a photo.
 import { describe, expect, it } from 'vitest';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
@@ -6,6 +5,7 @@ import { lightness as lum, shadeColour } from '../art/colour.ts';
 import { drawGarmentArt, drawWeaveTile } from '../art/draw.ts';
 
 const GARMENT_TYPES = Object.keys(TYPES) as GarmentType[];
+
 const CLOTHS = [
   'jersey',
   'rib',
@@ -26,9 +26,9 @@ const CLOTHS = [
   'print',
   'colourblock',
 ];
+
 const DATA_URL_HEAD = 'data:image/svg+xml,';
 
-/** The markup of a drawing. Takes anything, because anything may have been stored. */
 function draw(garment: unknown): string {
   const url = drawGarmentArt(garment as Parameters<typeof drawGarmentArt>[0]);
   expect(url.startsWith(DATA_URL_HEAD)).toBe(true);
@@ -45,12 +45,13 @@ const drawEveryTypeInEveryCloth = () =>
 
 const idsIn = (markup: string) => [...markup.matchAll(/ id='([^']+)'/g)].map(match => match[1]);
 
-/** Strict enough to catch what a browser would refuse in an <img>: tags balance, attributes are quoted and not repeated, no stray markup, every reference resolves. */
 function problemsIn(markup: string): string[] {
   const problems = [...tagProblems(markup), ...referenceProblems(markup)];
+
   if (/NaN|undefined|Infinity|null|\[object/.test(markup)) {
     problems.push('a number or word went wrong');
   }
+
   return [...new Set(problems)];
 }
 
@@ -64,6 +65,7 @@ function tagProblems(markup: string): string[] {
     if (new Set(attributeNames).size !== attributeNames.length) {
       problems.push(`repeated attribute in <${name}${attributes}>`);
     }
+
     if (closing) {
       if (openTags.pop() !== name) {
         problems.push(`</${name}> does not match`);
@@ -71,6 +73,7 @@ function tagProblems(markup: string): string[] {
     } else if (!selfClosing) {
       openTags.push(name);
     }
+
     return '';
   });
 
@@ -80,6 +83,7 @@ function tagProblems(markup: string): string[] {
   if (openTags.length) {
     problems.push(`never closed: ${openTags}`);
   }
+
   return problems;
 }
 
@@ -90,19 +94,21 @@ function referenceProblems(markup: string): string[] {
   if (knownIds.size !== ids.length) {
     problems.push('an id is used twice');
   }
+
   for (const [, fromUrl, fromHref] of markup.matchAll(/url\(#([^)]+)\)|href='#([^']+)'/g)) {
     const id = fromUrl ?? fromHref;
     if (!knownIds.has(id)) {
       problems.push(`nothing is called ${id}`);
     }
   }
+
   return problems;
 }
 
-/** How light the cloth is under each of the first five stops of light and shade that lie over it. */
 function lightnessUnderShading(markup: string, color: string): number[] {
   const clothLightness = lum(shadeColour(color, 0));
   const stops = [...markup.matchAll(/<stop[^>]* stop-color='(#[0-9a-f]{6})([0-9a-f]{2})'/g)];
+
   return stops.slice(0, 5).map(([, stopColor, alpha]) => {
     const opacity = parseInt(alpha, 16) / 255;
     return clothLightness + (lum(stopColor) - clothLightness) * opacity;
@@ -128,6 +134,7 @@ describe('a drawing of every type in every cloth', () => {
     for (const { label, markup } of drawings) {
       expect(markup.length, label).toBeLessThan(10_500);
     }
+
     const overTheAim = drawings.filter(({ markup }) => markup.length > 9216);
     expect(overTheAim.length / drawings.length).toBeLessThan(0.05);
   });
@@ -170,7 +177,6 @@ describe('the shape of a garment', () => {
 });
 
 describe('clipped and blurred groups', () => {
-  // Safari takes the box of the group from its first child, and cuts wide strokes short when that is too small
   const groupsIn = (pattern: RegExp) =>
     GARMENT_TYPES.flatMap(type =>
       [...draw({ type, tex: 'stripe', color: '#446688' }).matchAll(pattern)].map(match => ({
@@ -183,6 +189,7 @@ describe('clipped and blurred groups', () => {
     const clipped = groupsIn(/<g clip-path='url\(#\w+y\)'>(<path [^>]*>)/g);
 
     expect(clipped.length, 'or the pattern has stopped matching').toBeGreaterThan(20);
+
     for (const { type, firstChild } of clipped) {
       expect(firstChild, type).toBe("<path d='M0 0h400v480H0z' fill='none'/>");
     }
@@ -192,6 +199,7 @@ describe('clipped and blurred groups', () => {
     const blurred = groupsIn(/<g filter='url\(#\w+b\)'>(<[^>]*>)/g);
 
     expect(blurred.length, 'or the pattern has stopped matching').toBeGreaterThan(10);
+
     for (const { type, firstChild } of blurred) {
       expect(firstChild, type).toMatch(
         /^<(use href='#\w+u'|path d='M-?\d+ -?\d+H\d+V\d+H-?\d+z') fill='none'/,

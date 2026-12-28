@@ -19,13 +19,14 @@ interface SizePickerProps {
   sizes: string[];
 }
 
-/** Sizes a shop sells, as the size boxes on a product page. Anything else can still be typed. */
 function SizePicker({ value, onChange, sizes }: SizePickerProps) {
   const [isOther, setIsOther] = useState(!!value && !sizes.includes(value));
+
   const pick = (size: string) => {
     setIsOther(false);
     onChange(size);
   };
+
   return (
     <div className="flex flex-wrap gap-2">
       {sizes.map(size => (
@@ -55,12 +56,12 @@ interface ColourInputProps {
   onChange: (change: Pick<Partial<Item>, 'colour' | 'hex'>) => void;
 }
 
-/** The name of a colour, with the colour itself at its end. A name that is known sets the colour too. */
 function ColourInput({ colour, hex, onChange }: ColourInputProps) {
   const rename = (name: string) => {
     const known = getColourHex(name);
     onChange({ colour: name, ...(known && { hex: known }) });
   };
+
   return (
     <span className="relative">
       <TextInput
@@ -93,7 +94,6 @@ const TYPE_GROUPS = groupTypes(SLOT_ORDER);
 const listBrands = (items: Item[]) =>
   [...new Set(items.map(item => item.brand).filter(Boolean))].sort();
 
-/** The sizes this person has for such clothes: from the settings first, then from the wardrobe. */
 function listKnownSizes(
   { settings, items }: State,
   type: GarmentType | undefined,
@@ -120,11 +120,11 @@ interface MainFieldsProps {
   extra?: ReactNode;
 }
 
-/** What a garment cannot do without, and what it cost. */
 export function MainFields({ form, sizes, extra }: MainFieldsProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { item, type, change, needsCheck, isMissing } = form;
   const group = type ? getSlot(item) : null;
+
   return (
     <>
       <div className={FIELD_GRID}>
@@ -184,6 +184,7 @@ function getSizeExample(group: Slot | null) {
   if (group === 'shoes') {
     return 'EU 43';
   }
+
   return group === 'bottom' ? '32/32' : 'M';
 }
 
@@ -195,6 +196,7 @@ interface SizeFieldProps {
 
 function SizeField({ form: { item, change, needsCheck }, sizes, group }: SizeFieldProps) {
   const setSize = (size: string) => change({ size });
+
   return (
     <Field
       label="Size"
@@ -218,10 +220,11 @@ function SizeField({ form: { item, change, needsCheck }, sizes, group }: SizeFie
 }
 
 function PriceFields({ form: { item, change, needsCheck } }: { form: GarmentFormState }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const own = state.settings.currency;
   const currency = item.currency ?? own;
   const currencies = [...new Set([currency, own, ...CURRENCIES])];
+
   return (
     <>
       <Field label="Price" isUnsure={needsCheck('price')}>

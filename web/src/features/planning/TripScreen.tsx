@@ -1,4 +1,3 @@
-// One trip: an outfit for each day, and beside them the packing list to tick off with what has to be washed first.
 import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getSkyOnDay, getTripWashDays } from '../../../../domain/planning/trip-rules.ts';
@@ -33,9 +32,6 @@ import {
   useTripActions,
 } from './use-trip.ts';
 
-// What opens over the page of a trip: another outfit for a day, more things to pack, and what is not packed yet.
-
-/** Said of a place when nothing is known about its weather. */
 const USUAL_WEATHER = { temp: 15 };
 
 interface SheetProps {
@@ -45,17 +41,17 @@ interface SheetProps {
 }
 
 interface DayOutfitPickerProps extends SheetProps {
-  /** Counted from 0. */
   dayIndex: number;
-  /** The kind of garment that opens first. */
   kind?: Slot;
 }
+
 function DayOutfitPicker({ view, actions, dayIndex, kind, close }: DayOutfitPickerProps) {
   const { trip, state, stage, suitcase, getAvailability } = view;
   const day = suitcase.packing.days[dayIndex];
   const typed = trip.temp === undefined ? null : { temp: trip.temp, rain: !!trip.rain };
   const weather = getSkyOnDay(trip, dayIndex) ?? typed ?? USUAL_WEATHER;
   const isInSuitcase = (item: Item) => item.status === 'packed';
+
   return (
     <PiecePicker
       title={formatFullDate(day.at)}
@@ -74,11 +70,13 @@ function DayOutfitPicker({ view, actions, dayIndex, kind, close }: DayOutfitPick
 function AddToListSheet({ view, close }: Omit<SheetProps, 'actions'>) {
   const describe = (item: Item) => {
     const availability = view.getAvailability(item);
+
     return {
       text: describeAvailability(availability, item),
       isRed: availability.k === 'wash' && isDueSoon(availability.by!, view.now),
     };
   };
+
   return (
     <PickSheet
       title="Add to packing list"
@@ -90,14 +88,15 @@ function AddToListSheet({ view, close }: Omit<SheetProps, 'actions'>) {
   );
 }
 
-/** Before leaving: what is not ticked is packed after all, or stays at home. */
 function NotPackedSheet({ view, actions, close }: SheetProps) {
   const { unpackedItems, unpackedBasics, suitcase } = view;
+
   const leave = async (isAll: boolean) => {
     if (await actions.leave(isAll)) {
       close();
     }
   };
+
   return (
     <Sheet title={`${unpackedItems.length + unpackedBasics.length} not packed`} close={close}>
       {unpackedItems.length > 0 && <GarmentStrip items={unpackedItems} isBig />}
@@ -119,16 +118,14 @@ function NotPackedSheet({ view, actions, close }: SheetProps) {
   );
 }
 
-// The trip on paper: the packing list with boxes to tick with a pen, and what to wear on each day.
-
 const HIDE_THE_APP = 'print:[&>*:not([data-paper])]:hidden!';
 
-/** Shown on paper instead of the app. */
 function Paper({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.body.classList.add(HIDE_THE_APP);
     return () => document.body.classList.remove(HIDE_THE_APP);
   }, []);
+
   return createPortal(
     <div
       data-paper
@@ -167,6 +164,7 @@ const PrintedList = ({ suitcase }: { suitcase: Suitcase }) => (
 
 function PrintedTrip({ trip, suitcase }: { trip: Trip; suitcase: Suitcase }) {
   const weather = describeTripWeather(trip);
+
   return (
     <Paper>
       <h1 className="text-[20pt] font-medium">{trip.place}</h1>
@@ -194,11 +192,12 @@ function PrintedTrip({ trip, suitcase }: { trip: Trip; suitcase: Suitcase }) {
 }
 
 export function TripScreen({ id }: { id: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const trip = state.trips.find(trip => trip.id === id);
   if (trip) {
     return <TripPage saved={trip} />;
   }
+
   return (
     <Page>
       <EmptyState title="Trip not found" drawing="missing">
@@ -210,11 +209,11 @@ export function TripScreen({ id }: { id: string }) {
   );
 }
 
-/** "Thu 31 Dec – Sun 3 Jan. 8° to 14°. Hand luggage. Washing on Sat" */
 function describeTrip(trip: Trip) {
   const washDays = getTripWashDays(trip).map(
     day => formatFullDate(trip.from + day * DAY).split(' ')[0],
   );
+
   return [
     formatDateSpan(trip.from, trip.days),
     describeTripWeather(trip),
@@ -230,6 +229,7 @@ interface NextStepProps {
   onLeave: () => void;
   onFinish: () => void;
 }
+
 const NextStep = ({ view, onLeave, onFinish }: NextStepProps) =>
   view.isPlanned ? (
     <Button className="shrink-0" onClick={onLeave}>
@@ -252,6 +252,7 @@ function TripDays({
 }) {
   const { trip, suitcase, isDone } = view;
   const { days, stale } = suitcase.packing;
+
   return (
     <div className="min-w-0">
       <p className="mb-3 text-sm text-muted-foreground">{describeTrip(trip)}</p>
@@ -281,6 +282,7 @@ function TripPage({ saved }: { saved: Trip }) {
   const [isAdding, setIsAdding] = useState(false);
   const { trip, suitcase, isDone, unpackedItems, unpackedBasics } = view;
   const swap = (day: number, kind?: Slot) => setSwapping({ day, kind });
+
   const leave = () => {
     if (unpackedItems.length || unpackedBasics.length) {
       setIsLeaving(true);
@@ -288,7 +290,9 @@ function TripPage({ saved }: { saved: Trip }) {
       actions.leave(true);
     }
   };
+
   const nextStep = !isDone && <NextStep view={view} onLeave={leave} onFinish={actions.finish} />;
+
   return (
     <Page>
       <div className={isWide ? TWO_COLUMNS : ''}>

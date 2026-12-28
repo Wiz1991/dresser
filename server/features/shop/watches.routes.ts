@@ -1,6 +1,5 @@
-// Prices somebody wants to follow.
 import { z } from 'zod';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import type { Watch } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
@@ -11,11 +10,13 @@ import { removePriceNotice } from './price-watch.ts';
 const MOST_WATCHES = 100;
 const size = z.string().trim().max(40);
 const target = z.number().finite().positive().max(1e6);
+
 const NewWatch = z.object({
   url: z.string().trim().max(2000),
   size: size.nullish(),
   target: target.nullish(),
 });
+
 const WatchChange = z
   .object({ size: size.nullable(), target: target.nullable(), state: z.enum(['on', 'off']) })
   .partial();
@@ -28,7 +29,7 @@ const startAgain = (watch: Watch, requested?: number | null): Watch => ({
   error: undefined,
 });
 
-function changed(watch: Watch, change: z.infer<typeof WatchChange>): Watch {
+function getChanged(watch: Watch, change: z.infer<typeof WatchChange>): Watch {
   return {
     ...watch,
     ...(change.size !== undefined && { size: change.size || undefined, inStock: undefined }),
@@ -37,7 +38,6 @@ function changed(watch: Watch, change: z.infer<typeof WatchChange>): Watch {
   };
 }
 
-/** Follows the price behind this address from now on. One that is followed already goes on. */
 export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) {
   const { store, jobs } = context;
   const url = removeTrackingParameters(
@@ -48,7 +48,9 @@ export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) 
   if (!existing && all.length >= MOST_WATCHES) {
     throw new AppError(409, 'full', 'That is a hundred prices already. Stop watching one first.');
   }
+
   const deal = store.getAll('deal').find(x => x.url === url);
+
   const watch: Watch = existing
     ? startAgain(existing, body.target)
     : {
@@ -60,14 +62,18 @@ export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) 
         ...(body.size && { size: body.size }),
         ...(body.target != null && { target: body.target }),
       };
+
   const result = store.change(() => {
     store.save('watch', watch);
+
     if (deal) {
       const state = deal.state === 'new' ? 'saved' : deal.state;
       store.save('deal', { ...deal, watchId: watch.id, state });
     }
+
     return watch;
   }, 'Watching the price');
+
   jobs.add('watch.check', { id: watch.id });
   return result;
 }
@@ -80,27 +86,33 @@ export function watchRoutes(context: AppContext) {
 
   app.patch<{ Params: { id: string } }>('/api/watches/:id', async request => {
     const change = WatchChange.parse(request.body);
+
     const result = store.change(
-      () => store.save('watch', changed(store.getOrFail('watch', request.params.id), change)),
+      () => store.save('watch', getChanged(store.getOrFail('watch', request.params.id), change)),
       change.state === 'off' ? 'Stopped' : 'Changed',
     );
+
     const watch = result.data!;
     if (change.state === 'on' || (change.size !== undefined && watch.state === 'on')) {
       checkNow(watch);
     }
+
     return result;
   });
 
   app.delete<{ Params: { id: string } }>('/api/watches/:id', async request => {
     const { id: watchId } = request.params;
+
     const result = store.change(() => {
       store.getOrFail('watch', watchId);
       store.delete('watch', watchId);
+
       store
         .getAll('deal')
         .filter(deal => deal.watchId === watchId)
         .forEach(deal => store.save('deal', { ...deal, watchId: undefined }));
     }, 'Stopped watching');
+
     removePriceNotice(context, watchId);
     return result;
   });

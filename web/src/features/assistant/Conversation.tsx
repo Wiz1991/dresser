@@ -1,15 +1,11 @@
-// The parts of a conversation, after Vercel's AI Elements (Conversation, Message, Prompt Input, Tool), cut down to what is used here and in the look of the shop.
 import { ArrowDown, LoaderCircle } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { isCalm } from '../../lib/motion/play.ts';
 
-/** Space over the question at the top. */
 const TOP_MARGIN = 20;
-/** Further from the end than this, there is a button back to it. */
 const NEAR_END = 48;
 
-/** To the end, but never past the last question of the person. */
 function followAnswer(box: HTMLElement) {
   const question = [...box.querySelectorAll<HTMLElement>('[data-mine]')].at(-1);
   const end = box.scrollHeight - box.clientHeight;
@@ -23,46 +19,52 @@ const scrollToEnd = (box: HTMLElement) =>
     behavior: isCalm() ? 'auto' : 'smooth',
   });
 
-/** Follows an answer while it grows, but never pushes the question off the top: a trip is taller than the screen, and it is read from its beginning. Stops when somebody scrolls. */
 function useFollowing(ownCount: number) {
   const box = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
+
   useLayoutEffect(() => {
     isFollowing.current = true;
+
     if (box.current) {
       followAnswer(box.current);
     }
   }, [ownCount]);
+
   useEffect(() => {
     const observer = new ResizeObserver(() => {
       if (isFollowing.current && box.current) {
         followAnswer(box.current);
       }
     });
+
     for (const { current: element } of [content, box]) {
       if (element) {
         observer.observe(element);
       }
     }
+
     return () => observer.disconnect();
   }, []);
+
   const stopFollowing = () => {
     isFollowing.current = false;
   };
+
   return { box, content, stopFollowing };
 }
 
 interface ConversationProps {
   children: ReactNode;
   isBusy: boolean;
-  /** How many messages of the person there are: sending one starts the following again. */
   ownCount: number;
 }
 
 export function Conversation({ children, isBusy, ownCount }: ConversationProps) {
   const { box, content, stopFollowing } = useFollowing(ownCount);
   const [isAway, setIsAway] = useState(false);
+
   return (
     <div className="relative min-h-0 flex-1">
       <div
@@ -99,7 +101,6 @@ export function Conversation({ children, isBusy, ownCount }: ConversationProps) 
   );
 }
 
-/** What is being done right now, in place of an answer. */
 export const WorkingStep = ({ children }: { children: ReactNode }) => (
   <p className="flex min-h-6 items-center gap-2 text-sm text-muted-foreground" role="status">
     <LoaderCircle

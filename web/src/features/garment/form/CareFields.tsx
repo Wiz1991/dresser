@@ -10,8 +10,8 @@ import type { GarmentFormState } from './use-garment-form.ts';
 
 const USUAL_TEMPERATURE = 30;
 const TEMPERATURES = [20, 30, 40, 60, 90];
-/** A gentle programme is machine washing with a bar under the tub, but one choice for the person. */
 const GENTLE = 'gentle';
+
 const WASHES: [Care['wash'] | typeof GENTLE, string][] = [
   ['machine', 'Machine'],
   [GENTLE, 'Machine, gentle'],
@@ -23,12 +23,12 @@ const WASHES: [Care['wash'] | typeof GENTLE, string][] = [
 
 const isWashedInWater = (wash: Care['wash']) => wash !== 'wipe' && wash !== 'dryclean';
 
-/** What is not washed has no temperature and does not go in the dryer. */
 function changeCare(care: Care, patch: Partial<Care>): Care {
   const { temp, ...changed } = { ...care, ...patch };
   if (!isWashedInWater(changed.wash)) {
     return { ...changed, tumble: false };
   }
+
   return { ...changed, temp: temp ?? USUAL_TEMPERATURE };
 }
 
@@ -36,6 +36,7 @@ function readWash(choice: string): Partial<Care> {
   if (choice === GENTLE) {
     return { wash: 'machine', mild: true };
   }
+
   return { wash: choice as Care['wash'], mild: choice === 'machine' ? false : undefined };
 }
 
@@ -44,12 +45,12 @@ function listTemperatures(current: number): Choice[] {
   return temperatures.map(degrees => [String(degrees), `${degrees}°`]);
 }
 
-/** How to wash it. */
 export function CareFields({ form }: { form: GarmentFormState }) {
   const care = getCare(form.item);
   const isWashed = isWashedInWater(care.wash);
   const temperature = care.temp ?? USUAL_TEMPERATURE;
   const setCare = (patch: Partial<Care>) => form.change({ care: changeCare(care, patch) });
+
   return (
     <>
       <div className={FIELD_GRID}>
@@ -112,6 +113,7 @@ function getDryerHeat({ tumble, heat }: Care): DryerHeat {
   if (!tumble) {
     return 'no';
   }
+
   return heat === 2 ? 'normal' : 'low';
 }
 
@@ -137,6 +139,7 @@ const TumbleDryLine = ({ care, onChange }: TumbleDryLineProps) => (
 
 export function AfterWearingLine({ form: { item, change } }: { form: GarmentFormState }) {
   const usual = findUsualPlace(item);
+
   return (
     <FormLine label="After wearing">
       <SegmentedControl

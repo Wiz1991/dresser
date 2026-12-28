@@ -1,4 +1,3 @@
-// Socks and underwear are not kept: nothing takes them in, and what is there from before is never seen and never lost.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mentionsOnlyUnderwear } from '../../../domain/clothes/garment-words.ts';
@@ -19,8 +18,10 @@ import { anItem } from '../../fixtures/wardrobe.ts';
 
 let dresser: TestDresser;
 let ai: FakeAI;
+
 beforeEach(async () => {
   ai = await startFakeAI();
+
   withEnv({
     DRESSER_ALLOW_PRIVATE_FETCH: 'only',
     ANTHROPIC_BASE_URL: ai.url,
@@ -28,14 +29,15 @@ beforeEach(async () => {
     ANTHROPIC_AUTH_TOKEN: undefined,
     MODELS_DIR: '/no-models-here',
   });
+
   dresser = await startDresser({ modules: ['imports', 'capture'], jobs: true });
 });
+
 afterEach(async () => {
   await dresser.close();
   await ai.close();
 });
 
-/** Something black in the laundry, saved by an earlier version, which still knew socks and underwear. */
 const anOldItem = (
   id: string,
   type: GarmentType | 'socks' | 'underwear',
@@ -58,6 +60,7 @@ const anOldItem = (
 
 const saveDirectly = (...saved: Item[]) => {
   const { store } = dresser.server;
+
   store.change(() => {
     for (const item of saved) {
       store.save('item', item);
@@ -65,7 +68,6 @@ const saveDirectly = (...saved: Item[]) => {
   });
 };
 
-/** What the database holds, also what the app does not show. */
 const idsInDatabase = () =>
   dresser.server.store.db
     .select({ id: items.id })
@@ -139,6 +141,7 @@ describe('what is there from before', () => {
   it('is seen nowhere', async () => {
     const { store } = dresser.server;
     const ids = ['tee', 'sock'];
+
     store.change(() => {
       store.setSettings({ homeSet: ids });
       store.setValue('day', [{ id: 'o', at: Date.now(), occ: 'casual', home: true, ids, did: {} }]);
@@ -226,6 +229,7 @@ describe('adding some on purpose gets one sentence', () => {
 
   it('with a photo, where only a model can tell', async () => {
     withEnv({ ANTHROPIC_API_KEY: 'fake' });
+
     ai.answers.identify = {
       type: 'socks_or_underwear',
       name: 'Socks',
@@ -239,11 +243,13 @@ describe('adding some on purpose gets one sentence', () => {
       rain: null,
       unsure: [],
     };
+
     const photo = await sharp({
       create: { width: 600, height: 800, channels: 3, background: '#444' },
     })
       .jpeg()
       .toBuffer();
+
     const { id: front } = await dresser.server.media.save(photo, 'front');
 
     const identified = identifyGarment(dresser.server, {

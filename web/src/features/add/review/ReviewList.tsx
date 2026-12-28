@@ -1,5 +1,3 @@
-// What was found and is not in the wardrobe yet, one row each. A row opens the form to check it, its button saves it as it is.
-
 import { type ReactNode, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { SectionHeading } from '../../../components/SectionHeading.tsx';
@@ -25,23 +23,20 @@ import { allowAll, listAllowable, type Progress } from '../use-progress.ts';
 
 interface ReviewListProps {
   drafts: Drafts;
-  /** The drafts to show, in this order. */
   waiting: Draft[];
-  /** The one that is open beside the list. */
   selectedId?: string;
-  /** Photos that need a decision before they become a draft. */
   progress: Progress;
   onSaved: (items: Item[]) => void;
 }
 
 export function ReviewList({ drafts, waiting, selectedId, progress, onSaved }: ReviewListProps) {
-  /** How many are still to be saved, while "Save all" is at work. */
   const [savesLeft, setSavesLeft] = useState(0);
   const { held, open } = progress;
   const count = waiting.length + held.length + (open ? 1 : 0);
   if (!count) {
     return null;
   }
+
   return (
     <section aria-label="To review">
       <SectionHeading title="To review" note={count}>
@@ -77,6 +72,7 @@ export function ReviewList({ drafts, waiting, selectedId, progress, onSaved }: R
 
 function AllowAllButton({ held }: Pick<Progress, 'held'>) {
   const count = listAllowable(held).length;
+
   return (
     count > 1 && (
       <Button variant="outline" onClick={() => allowAll(held)}>
@@ -88,7 +84,6 @@ function AllowAllButton({ held }: Pick<Progress, 'held'>) {
 
 type DraftListProps = Pick<ReviewListProps, 'drafts' | 'waiting'>;
 
-/** What went back to the shop, was never clothing, or is there already. */
 function DeleteUnwantedButton({ drafts, waiting }: DraftListProps) {
   const unwanted = waiting.filter(
     draft =>
@@ -97,6 +92,7 @@ function DeleteUnwantedButton({ drafts, waiting }: DraftListProps) {
   if (unwanted.length < 2) {
     return null;
   }
+
   const removeAll = async () => {
     for (const draft of unwanted) {
       if (!(await drafts.remove(draft, `${unwanted.length} deleted`))) {
@@ -104,6 +100,7 @@ function DeleteUnwantedButton({ drafts, waiting }: DraftListProps) {
       }
     }
   };
+
   return (
     <Button variant="ghost" className="text-muted-foreground" onClick={removeAll}>
       Delete {unwanted.length}
@@ -112,7 +109,6 @@ function DeleteUnwantedButton({ drafts, waiting }: DraftListProps) {
 }
 
 interface SaveAllButtonProps extends DraftListProps {
-  /** Everything in the list, also what cannot be saved yet. */
   count: number;
   savesLeft: number;
   onProgress: (left: number) => void;
@@ -133,13 +129,17 @@ function SaveAllButton({
   if (ready.length < 2) {
     return null;
   }
+
   const getLabel = () => {
     if (savesLeft) {
       return `Saving ${savesLeft}`;
     }
+
     return ready.length === count ? 'Save all' : `Save ${ready.length}`;
   };
+
   const saveAll = async () => onSaved(await drafts.acceptAll(ready, onProgress));
+
   return (
     <Button variant="outline" disabled={savesLeft > 0} onClick={saveAll}>
       <Icon name="ok" size={18} />
@@ -152,7 +152,6 @@ interface DraftRowProps {
   draft: Draft;
   drafts: Drafts;
   isSelected: boolean;
-  /** All of them are being saved. */
   isDisabled: boolean;
 }
 
@@ -162,6 +161,7 @@ function DraftRow({ draft, drafts, isSelected, isDisabled }: DraftRowProps) {
   const name = item.name || suggestDraftName(item) || item.code || 'New item';
   const href = getReviewLink(draft.id);
   const save = () => run(() => drafts.accept(draft, item.name ? {} : { extra: { name } }));
+
   return (
     <li className={cn(REVIEW_ROW, isSelected && 'bg-accent')}>
       <a
@@ -206,6 +206,7 @@ function RowPicture({ draft, item }: { draft: Draft; item: Partial<Item> }) {
   if (match) {
     return <img src={getMediaUrl(match, 160)} alt="" className="size-full object-cover" />;
   }
+
   return <DraftPicture item={item} width={160} icon={SOURCE_ICONS[draft.from]} isSmall />;
 }
 
@@ -224,11 +225,14 @@ function DraftStatus({ draft, item, owned }: DraftStatusProps) {
   if (matchCount) {
     return <StatusLine>{countWord(matchCount, 'match', 'matches')}</StatusLine>;
   }
+
   const reason = findReasonNotToSave(draft, item, owned);
+
   if (reason) {
     const tone = draft.state === 'failed' ? 'text-destructive' : 'text-warn';
     return <StatusLine tone={tone}>{reason}</StatusLine>;
   }
+
   const doubts = listDoubts(draft, item);
   if (doubts.length) {
     return <StatusLine tone="text-warn">{describeDoubts(doubts)}</StatusLine>;
@@ -236,5 +240,6 @@ function DraftStatus({ draft, item, owned }: DraftStatusProps) {
   if (item.photos?.worn === 'busy') {
     return <StatusLine tone="text-muted-foreground">Extracting</StatusLine>;
   }
+
   return null;
 }

@@ -14,22 +14,26 @@ interface TryOnActionsProps {
 }
 
 export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: TryOnActionsProps) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   if (tried.state === 'working') {
     return null;
   }
+
   const isReady = tried.state === 'ready';
+
   const wear = async () => {
     const outfit = { ids: items.map(item => item.id), occ: state.wearing?.occ ?? 'casual' };
     if (await submitChange('POST', '/api/wear', outfit, 'Wearing')) {
       navigate('today');
     }
   };
+
   const remove = async () => {
     if (await submitChange('DELETE', `/api/tryon/${tried.id}`, undefined, 'Deleted')) {
       onDeleted();
     }
   };
+
   return (
     <div className="grid grid-cols-2 gap-2">
       {isReady && <KeepButton tried={tried} />}
@@ -58,6 +62,7 @@ function KeepButton({ tried }: { tried: TryOn }) {
   const isKept = !!tried.keep;
   const toggle = () =>
     submitChange('PATCH', `/api/tryon/${tried.id}`, { keep: !isKept }, isKept ? 'Removed' : 'Kept');
+
   return (
     <Button variant={isKept ? 'default' : 'outline'} aria-pressed={isKept} onClick={toggle}>
       <Icon name={isKept ? 'ok' : 'heart'} size={18} />

@@ -1,5 +1,3 @@
-// What a screen loads after every change.
-
 import { removeOldStain } from '../../../domain/laundry/availability.ts';
 import { toWearing } from '../../../domain/outfits/outfit.ts';
 import { DAY } from '../../../domain/time.ts';
@@ -20,7 +18,6 @@ import { isNoticeForTablet, toTabletItem, toTabletSettings } from './tablet-view
 const PLANS_STAY_FOR = 2 * DAY;
 const LOG_REACHES_BACK = 60 * DAY;
 
-/** The lists that only the owner's own screens show. A tablet gets them empty. */
 type OwnersLists = Pick<
   State,
   | 'outfits'
@@ -33,6 +30,7 @@ type OwnersLists = Pick<
   | 'integrations'
   | 'tablets'
 >;
+
 type ForRole = OwnersLists &
   Pick<State, 'items' | 'settings' | 'notices' | 'rates' | 'advice' | 'board'>;
 
@@ -43,12 +41,15 @@ export function buildState(store: Store, role: State['role']): State {
   const stored = store.getSettings();
   const items = store.getAll('item').map(item => removeOldStain(item, now, stored));
   const settings = { ...stored, homeSet: keptOnly(stored.homeSet) };
+
   const day = (store.getValue<Outing[]>('day') ?? []).map(outing => ({
     ...outing,
     ids: keptOnly(outing.ids),
   }));
+
   const machine = store.getValue<Machine>('machine');
   const dryer = store.getValue<Machine>('dryer');
+
   return {
     rev: store.getRevision(),
     now,
@@ -75,26 +76,28 @@ function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<s
   const rates = store.getValue<Rates>('rates');
   const advice = store.getValue<Advice>('advice');
   const board = getBoard(store);
+
   const outfits = store.getAll('outfit').map(outfit => ({
     ...outfit,
     ids: withoutThese(outfit.ids, unkept),
   }));
+
   return {
     items,
     settings,
-    notices: newestNotices(store),
+    notices: getNewestNotices(store),
     ...(rates && { rates }),
     ...(advice && { advice }),
     ...(board && { board }),
-    outfits: outfits.sort(newestFirst),
-    drafts: store.getAll('draft').sort(newestFirst),
+    outfits: outfits.sort(compareNewestFirst),
+    drafts: store.getAll('draft').sort(compareNewestFirst),
     deals: store
       .getAll('deal')
       .filter(deal => deal.state !== 'hidden')
       .sort((a, b) => b.checked - a.checked),
     watches: store.getAll('watch'),
     flatlays: store.getAll('flatlay').filter(flatLay => !unkept.has(flatLay.itemId)),
-    tryons: store.getAll('tryon').sort(newestFirst),
+    tryons: store.getAll('tryon').sort(compareNewestFirst),
     bodyPhotos: store.getAll('bodyphoto'),
     integrations: store.getAll('integration'),
     tablets: store.getAll('tablet'),
@@ -104,7 +107,7 @@ function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<s
 const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => ({
   items: items.map(toTabletItem),
   settings: toTabletSettings(settings, items),
-  notices: newestNotices(store).filter(isNoticeForTablet),
+  notices: getNewestNotices(store).filter(isNoticeForTablet),
   outfits: [],
   drafts: [],
   deals: [],
@@ -118,5 +121,8 @@ const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => 
 
 const withoutThese = (ids: string[], left: Set<string>) =>
   left.size > 0 ? ids.filter(id => !left.has(id)) : ids;
-const newestNotices = (store: Store) => store.getAll('notice').sort((a, b) => b.at - a.at);
-const newestFirst = (a: { created: number }, b: { created: number }) => b.created - a.created;
+
+const getNewestNotices = (store: Store) => store.getAll('notice').sort((a, b) => b.at - a.at);
+
+const compareNewestFirst = (a: { created: number }, b: { created: number }) =>
+  b.created - a.created;

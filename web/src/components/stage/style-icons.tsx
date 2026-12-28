@@ -9,7 +9,6 @@ const fromLucide =
   (LucideDrawing: LucideIcon): StyleIcon =>
   ({ size }) => <LucideDrawing size={size} strokeWidth={1.5} aria-hidden="true" />;
 
-/** For what lucide does not have, drawn like its icons. */
 const fromLines =
   (lines: ReactNode): StyleIcon =>
   ({ size }) => (
@@ -36,6 +35,7 @@ const Skateboard = fromLines(
     <circle cx="17" cy="15.5" r="2.5" />
   </>,
 );
+
 const BowTie = fromLines(
   <>
     <path d="M9.5 10 3.7 6.200A1.1 1.1 0 0 0 2 7.100v9.800a1.1 1.1 0 0 0 1.7.9L9.5 14M14.5 10l5.8-3.800a1.1 1.1 0 0 1 1.7.9v9.800a1.1 1.1 0 0 1-1.7.9L14.5 14" />
@@ -50,6 +50,7 @@ export const STYLE_ICONS: Record<Occasion, StyleIcon> = {
   smart: BowTie,
   sporty: fromLucide(Dumbbell),
 };
+
 const HomeIcon = fromLucide(House);
 const PlanIcon = fromLucide(CalendarDays);
 
@@ -57,5 +58,6 @@ export function findTabIcon({ occ: occasion, planId }: StyleTab): StyleIcon {
   if (occasion) {
     return STYLE_ICONS[occasion];
   }
+
   return planId ? PlanIcon : HomeIcon;
 }

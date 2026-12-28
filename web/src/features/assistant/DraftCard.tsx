@@ -5,7 +5,6 @@ import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
 import { GarmentTile } from './CardParts.tsx';
 
-/** What is not known yet is drawn as a plain grey T-shirt. */
 const toItem = ({ id, item }: Draft) =>
   ({
     type: 'tee',
@@ -23,17 +22,19 @@ function describeDraft({ state, step, error }: Draft) {
   if (state === 'working') {
     return step ?? 'Looking it up';
   }
+
   return state === 'failed' ? (error ?? 'Not found') : 'To review';
 }
 
-/** Something new. It is looked up in the background and waits for a look at it. */
 export function DraftCard({ id }: { id: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const draft = state.drafts.find(other => other.id === id);
   if (!draft) {
     return null;
   }
+
   const item = toItem(draft);
+
   return (
     <a
       href="#add"

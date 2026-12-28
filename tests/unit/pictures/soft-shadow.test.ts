@@ -2,7 +2,6 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { addSoftShadow } from '../../../server/features/pictures/soft-shadow.ts';
 
-/** A navy square of 400 in the middle of a clear canvas. */
 const square = () =>
   sharp({ create: { width: 1000, height: 1200, channels: 4, background: '#0000' } })
     .composite([
@@ -17,6 +16,7 @@ const square = () =>
 
 async function pixelReader(picture: Buffer) {
   const { data, info } = await sharp(picture).raw().toBuffer({ resolveWithObject: true });
+
   return (x: number, y: number) => {
     const start = (y * info.width + x) * 4;
     return [...data.subarray(start, start + 4)];

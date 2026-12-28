@@ -1,5 +1,3 @@
-// Puts names and colours from shops into the language of the person.
-
 import { z } from 'zod';
 import { capitalise } from '../../../domain/clothes/names.ts';
 import { getLanguageName, type Language } from '../../../domain/languages.ts';
@@ -7,8 +5,6 @@ import type { GarmentType } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
 import type { AppContext } from '../../context.ts';
 import { buildNamerPrompt, buildNamerQuestion } from './namer.prompt.ts';
-
-// What the model gives back for each garment.
 
 const wordings = z.object({
   garments: z.array(
@@ -21,9 +17,9 @@ export interface ToWord {
   name?: string;
   colour?: string;
 }
+
 const LONGEST = { name: 120, colour: 60 };
 
-/** The same garments in the same order. What the model leaves out stays as it was. */
 export async function nameGarments(
   context: AppContext,
   garments: ToWord[],
@@ -36,12 +32,15 @@ export async function nameGarments(
     text: buildNamerQuestion(garments),
     schema: wordings,
   });
+
   return garments.map((garment, index) => {
     const said = answer.garments.find(({ n }) => n === index + 1);
+
     const worded = (fact: 'name' | 'colour') => {
       const text = said?.[fact]?.replace(/\s+/g, ' ').trim();
       return text && text.length <= LONGEST[fact] ? capitalise(text) : garment[fact];
     };
+
     return {
       ...garment,
       ...(garment.name && { name: worded('name') }),

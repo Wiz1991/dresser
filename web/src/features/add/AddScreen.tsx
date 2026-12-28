@@ -1,5 +1,3 @@
-// Everything that comes into the wardrobe comes through here: the ways in, what is on its way, and what waits to be checked. With room for two columns, a way or a piece opens beside the list. Without it, each is a page.
-
 import './photo-queue/restore-queue.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileInput } from '../../components/FileButton.tsx';
@@ -34,12 +32,11 @@ interface TwoColumnsProps {
   onFiles: (files: File[]) => void;
 }
 
-/** The ways and the list on the left, and what is open beside them. */
 function TwoColumns({ drafts, way, reviewId, onFiles }: TwoColumnsProps) {
   const firstWaiting = listWaiting(drafts.state.drafts)[0]?.id ?? '';
   const { draft, goOnAfter } = useReview(way ? '' : reviewId || firstWaiting, drafts);
-  // with nothing to check, the way most things come in is open already
   const openWay = way ?? (draft ? undefined : WAYS[0]);
+
   return (
     <div className={TWO_COLUMNS}>
       <div className="grid min-w-0 gap-7">
@@ -74,47 +71,50 @@ const PanelTitle = ({ children }: { children: ReactNode }) => (
   <h2 className="mb-3 flex min-h-11 items-center text-lg font-medium">{children}</h2>
 );
 
-// Files that are dropped or pasted anywhere on the page.
-
-const filesIn = (data: DataTransfer | null) => [...(data?.files ?? [])];
+const getFilesIn = (data: DataTransfer | null) => [...(data?.files ?? [])];
 const holdsFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
 
-/** Says whether files are being dragged over the page right now. */
 function useDroppedFiles(receive: (files: File[]) => void) {
   const [isOver, setIsOver] = useState(false);
   const latest = useRef(receive);
   latest.current = receive;
 
   useEffect(() => {
-    // every element on the way fires enter and leave, so they are counted
     let depth = 0;
+
     const endDrag = () => {
       depth = 0;
       setIsOver(false);
     };
+
     const enter = (event: DragEvent) => {
       if (holdsFiles(event)) {
         depth++;
         setIsOver(true);
       }
     };
+
     const leave = (event: DragEvent) => {
       if (holdsFiles(event) && --depth <= 0) {
         endDrag();
       }
     };
+
     const allowDrop = (event: DragEvent) => {
       if (holdsFiles(event)) {
         event.preventDefault();
       }
     };
+
     const takeFiles = (event: Event, data: DataTransfer | null) => {
-      const files = filesIn(data);
+      const files = getFilesIn(data);
+
       if (files.length && !event.defaultPrevented) {
         event.preventDefault();
         latest.current(files);
       }
     };
+
     const stop = new AbortController();
     const { signal } = stop;
     addEventListener('dragenter', enter, { signal });
@@ -131,19 +131,19 @@ function useDroppedFiles(receive: (files: File[]) => void) {
 
 interface SharedLinkSheetProps {
   link: string;
-  /** `next`: the page to go on to. */
   close: (next?: string) => void;
 }
 
-/** A link came from the share menu: is that something they have, or something they want? */
 function SharedLinkSheet({ link, close }: SharedLinkSheetProps) {
   const { submitChange } = useApp();
   const [isBusy, run] = useBusy();
+
   const send = async (url: string, body: object, next: string, message?: string) => {
     if (await run(() => submitChange('POST', url, body, message))) {
       close(next);
     }
   };
+
   return (
     <Sheet title={getHost(link)} close={() => close()}>
       <p className="line-clamp-2 text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
@@ -165,16 +165,18 @@ function SharedLinkSheet({ link, close }: SharedLinkSheetProps) {
   );
 }
 
-/** Takes in what the share menu sent. Photos go where dropped ones go; a link is given back, for the person to say what it is. */
 function useShared(isOpen: boolean, receive: (files: File[]) => void) {
   const { showToast } = useApp();
   const [link, setLink] = useState<string>();
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+
     takeSharedFiles().then(shared => {
       const found = shared && findLink(shared.text);
+
       if (shared?.photos.length) {
         receive(shared.photos);
       } else if (found) {
@@ -183,21 +185,22 @@ function useShared(isOpen: boolean, receive: (files: File[]) => void) {
         if (shared) {
           showToast('No link or photo in that', { bad: true });
         }
-        // it was read before: the page was only loaded again
+
         navigate('add');
       }
     });
   }, [isOpen]);
+
   const close = (next = 'add') => {
     setLink(undefined);
     navigate(next);
   };
+
   return [link, close] as const;
 }
 
 const REVIEW = 'review-';
 
-/** `id`: what the address says after `#add-`. A way in, a draft to check, or `shared` for what came from the share menu of the phone. */
 export function AddScreen({ id }: { id: string }) {
   const drafts = useDrafts();
   const listed = drafts.state.drafts;
@@ -215,8 +218,10 @@ export function AddScreen({ id }: { id: string }) {
     if (reviewId) {
       return <ReviewPage id={reviewId} drafts={drafts} />;
     }
+
     return way ? <WayPage way={way} drafts={drafts} /> : <AddHome drafts={drafts} />;
   };
+
   return (
     <Page>
       {isDragging && way?.id !== 'photos' && <DropVeil />}
@@ -231,20 +236,23 @@ export function AddScreen({ id }: { id: string }) {
   );
 }
 
-/** Papers go to the receipts and pictures to the photos, unless the receipts are open: then a picture is one of a receipt. */
 function sortFiles(files: File[], way: Way | undefined, take: TakeFiles) {
   if (way?.id === 'receipt') {
     addPapers(files);
     return;
   }
+
   const papers = files.filter(isPaper);
   const pictures = files.filter(file => !isPaper(file));
+
   if (papers.length) {
     addPapers(papers);
     navigate('add-receipt');
   }
+
   if (pictures.length) {
     take(pictures);
+
     if (pictures.length === 1 && way?.id !== 'photos') {
       navigate('add-photos');
     }

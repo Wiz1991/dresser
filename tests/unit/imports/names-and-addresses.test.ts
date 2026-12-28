@@ -1,4 +1,3 @@
-// What the names, web addresses and codes of shops say before a page is opened.
 import { describe, expect, it } from 'vitest';
 import { findLink, getFactsFromUrl } from '../../../server/features/imports/intake/shared-link.ts';
 import { cleanProductName } from '../../../server/features/imports/product/names.ts';
@@ -66,6 +65,7 @@ describe('a code on a tag', () => {
       kind: 'uniqlo',
       urls: ['https://www.uniqlo.com/uk/en/products/E422992-000/00'],
     });
+
     expect(getProductCode('Art. No. 1023456002', 'DE')).toMatchObject({
       kind: 'hm',
       urls: ['https://www2.hm.com/de_de/productpage.1023456002.html'],
@@ -88,6 +88,7 @@ describe('a code on a tag', () => {
       code: '450531',
       shop: 'Uniqlo',
     });
+
     expect(getProductCode('arket 1023456002')).toMatchObject({ shop: 'Arket', urls: [] });
     expect(getProductCode('Mango 450531 shirt')).toMatchObject({ shop: 'Mango', urls: [] });
   });

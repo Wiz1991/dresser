@@ -10,17 +10,18 @@ import { FitDetails } from './FitDetails.tsx';
 import { useSaveBestFit } from './use-save-best-fit.ts';
 import { Verdict } from './Verdict.tsx';
 
-/** The fit of an owned piece, on its page. The children are more buttons. */
 export function OwnFit({ item, children }: { item: Item; children?: ReactNode }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const saveBestFit = useSaveBestFit();
   const { body } = state.settings;
   const kind = getSlot(item) as RefSlot;
   const isBestFit = body.refs?.[kind] === item.id;
+
   const judged = useMemo(
     () => judgeFit(item, body, findReference(state, item)),
     [item, body, state.items],
   );
+
   return (
     <>
       {judged.k !== 'unknown' && (

@@ -1,13 +1,11 @@
-// Trips and events in the conversation, for a model: looking up places, the weather and what is planned. Outfits always keep to shared/logic.ts, whoever chose them.
-
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import {
   type Event,
   findEvent,
   findStyle,
   OCCASION_INFO,
 } from '../../../domain/clothes/occasions.ts';
-import { AppError } from '../../../domain/fail.ts';
 import { getPieces } from '../../../domain/outfits/outfit.ts';
 import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
 import { planTripOutfits } from '../../../domain/planning/trips.ts';
@@ -40,8 +38,6 @@ import {
   type Turn,
 } from './turn.ts';
 
-// The tool a model makes and changes events with.
-
 const Request = z.object({
   id: optional(optionalText(60)).describe('Only for an event that exists'),
   title: optional(optionalText(80)).describe('Short, without the date: "Dinner with Anna"'),
@@ -57,6 +53,7 @@ const Request = z.object({
   ),
   another_outfit: optional(z.boolean()),
 });
+
 type Request = z.output<typeof Request>;
 
 const saveEventTool = (turn: Turn) =>
@@ -71,8 +68,10 @@ const saveEventTool = (turn: Turn) =>
       if (!before && (!request.title || !request.date)) {
         throw new AppError(400, 'invalid', 'A new event needs title and date.');
       }
-      const time = timeFor(request, before);
+
+      const time = getTimeFor(request, before);
       const unknown = (request.pieces ?? []).filter(id => !store.get('item', id));
+
       const saved = saveEvent(turn.r, {
         id: before?.id,
         title: request.title ?? undefined,
@@ -83,6 +82,7 @@ const saveEventTool = (turn: Turn) =>
         not: request.leave_at_home ?? undefined,
         another: request.another_outfit ?? undefined,
       });
+
       turn.card({ kind: 'plan', id: saved.plan.id });
       return describeSaved(turn, saved, unknown);
     },
@@ -96,11 +96,12 @@ const USUAL_TIME: Record<Event, string> = {
   date: '19:30',
   evening: '19:30',
 };
-/** When only the date or only the time is given, the other half stays as it was. */
-function timeFor({ title, date, time }: Request, before: Plan | null): number | undefined {
+
+function getTimeFor({ title, date, time }: Request, before: Plan | null): number | undefined {
   if (!date && !time) {
     return undefined;
   }
+
   const usual = before ? formatClock(before.at) : USUAL_TIME[findEvent(title ?? '') ?? 'day'];
   return getUsableItems(parseTime(date ?? toDayKey(before!.at), time ?? usual), Date.now(), 'date');
 }
@@ -108,6 +109,7 @@ function timeFor({ title, date, time }: Request, before: Plan | null): number | 
 function describeSaved(turn: Turn, { plan, items, toWash, fixes }: SavedEvent, unknown: string[]) {
   const weather = getWeatherAt(getCurrentState(turn), Math.max(plan.at, Date.now()), plan);
   const outfit = items.map(item => item.name);
+
   return {
     id: plan.id,
     title: plan.title,
@@ -127,16 +129,17 @@ function describeSaved(turn: Turn, { plan, items, toWash, fixes }: SavedEvent, u
   };
 }
 
-/** Takes a trip or an event away, with a way back. An event out of a calendar is only hidden. */
 function deleteTripOrEvent(turn: Turn, wantedId: string): { title: string } {
   const { store } = turn.r;
   const trip = store.get('trip', wantedId);
   const plan = trip ? undefined : store.getOrFail('plan', wantedId);
+
   const { undo } = store.change(() => {
     if (trip) {
       if (trip.state === 'away') {
         unpack(turn.r, trip.packed);
       }
+
       store.delete('trip', trip.id);
     } else if (plan!.source === 'calendar') {
       store.save('plan', { ...plan!, hidden: true });
@@ -144,6 +147,7 @@ function deleteTripOrEvent(turn: Turn, wantedId: string): { title: string } {
       store.delete('plan', plan!.id);
     }
   }, 'Deleted');
+
   const title = trip?.place ?? plan!.title;
   turn.done({ id: wantedId, title, text: 'Deleted', undo });
   return { title };
@@ -160,8 +164,8 @@ function unpack({ store }: AppContext, packed: string[]) {
 
 export const createPlanTools: Kit = turn => ({
   find_place: findPlaceTool(turn),
-  weather: weatherTool(turn),
-  plans: plansTool(turn),
+  weather: createWeatherTool(turn),
+  plans: createPlansTool(turn),
   save_trip: saveTripTool(turn),
   save_event: saveEventTool(turn),
   delete_trip_or_event: deleteTool(turn),
@@ -175,6 +179,7 @@ const findPlaceTool = (turn: Turn) =>
     async ({ name }) => {
       turn.step(`Looking up ${name.slice(0, 40)}`);
       const found = (await searchPlaces(name)).slice(0, 6);
+
       return {
         places: found.map(place => {
           const id = 'place' + (turn.found.size + 1);
@@ -185,14 +190,14 @@ const findPlaceTool = (turn: Turn) =>
     },
   );
 
-/* ---------- weather ---------- */
 const WeatherQuestion = z.object({
   place: optionalText(80).describe('Name of a town, or an id from find_place'),
   country: optional(optionalText(60)),
   from: day,
   days: z.number().int().min(1).max(60),
 });
-const weatherTool = (turn: Turn) =>
+
+const createWeatherTool = (turn: Turn) =>
   createTool(
     turn,
     'The weather at a place on given dates: day by day where the forecast reaches, else what is usual there at that time of the year.',
@@ -201,10 +206,12 @@ const weatherTool = (turn: Turn) =>
       const from = getUsableItems(parseTime(question.from), Date.now(), 'from');
       const place = await lookUpPlace(turn, question.place, question.country);
       turn.step(`Checking the weather in ${place.name}`);
+
       const [byDay, whole] = await Promise.all([
         getDailyWeather(place.lat, place.lon, from, question.days).catch(() => []),
         getTripWeather(turn.r, place.lat, place.lon, from, question.days),
       ]);
+
       return {
         place: place.name,
         country: place.country,
@@ -215,12 +222,13 @@ const weatherTool = (turn: Turn) =>
       };
     },
   );
-/** Days that the forecast does not reach are left out. */
+
 const describeDays = (from: number, byDay: Awaited<ReturnType<typeof getDailyWeather>>) =>
   byDay.flatMap((weather, index) => {
     if (!weather) {
       return [];
     }
+
     return [
       {
         day: index + 1,
@@ -234,8 +242,7 @@ const describeDays = (from: number, byDay: Awaited<ReturnType<typeof getDailyWea
     ];
   });
 
-/* ---------- what is planned ---------- */
-const plansTool = (turn: Turn) =>
+const createPlansTool = (turn: Turn) =>
   createTool(
     turn,
     'What is coming up: events, those of the calendar included, and trips with their days.',
@@ -243,6 +250,7 @@ const plansTool = (turn: Turn) =>
     () => {
       turn.step('Checking the calendar');
       const now = getCurrentState(turn);
+
       return {
         now: `${formatLongDate(now.now)}, ${formatClock(now.now)}`,
         events: getUpcomingOutfits(now, 60).slice(0, 40).map(describeEvent),
@@ -251,6 +259,7 @@ const plansTool = (turn: Turn) =>
       };
     },
   );
+
 const describeEvent = ({ plan, pick }: ReturnType<typeof getUpcomingOutfits>[number]) => ({
   id: plan.id,
   title: plan.title.slice(0, 80),
@@ -261,6 +270,7 @@ const describeEvent = ({ plan, pick }: ReturnType<typeof getUpcomingOutfits>[num
   ...(plan.source === 'calendar' && { from_calendar: true }),
   outfit: pick ? getPieces(pick.o).map(item => item.name) : 'none',
 });
+
 const describeTrips = (now: State) =>
   now.trips
     .filter(trip => trip.state !== 'done' && trip.from + trip.days * DAY > now.now)
@@ -269,6 +279,7 @@ const describeTrips = (now: State) =>
       state: trip.state,
       ...describeTrip({ trip, packing: planTripOutfits(now, trip), fixes: [], state: now }),
     }));
+
 const describeSuggestions = (now: State) =>
   now.notices
     .filter(notice => notice.key.startsWith('trip-suggest:'))
@@ -278,7 +289,6 @@ const describeSuggestions = (now: State) =>
       date: notice.due && toDayKey(notice.due),
     }));
 
-/* ---------- deleting ---------- */
 const deleteTool = (turn: Turn) =>
   createTool(
     turn,
@@ -292,6 +302,7 @@ const deleteTool = (turn: Turn) =>
           'Only one thing can be deleted at a time. Ask the person to say so again for the next one.',
         );
       }
+
       const { title } = deleteTripOrEvent(turn, id);
       turn.deleted++;
       return { deleted: title, can_be_undone: true };

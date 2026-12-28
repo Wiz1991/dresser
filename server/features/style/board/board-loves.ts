@@ -1,4 +1,3 @@
-// The likes that a board stands for, counted from what is worn in its pictures. Rules only, no AI.
 import { randomUUID } from 'node:crypto';
 import { getRuleName } from '../../../../domain/stylist/rules.ts';
 import { getTone, isSameColour, TONES } from '../../../../domain/stylist/tones.ts';
@@ -14,29 +13,25 @@ type Taste = Pick<StyleRule, 'type' | 'tone' | 'cut' | 'pattern'>;
 
 const MOST_LOVES = 5;
 const MOST_REFUSED = 60;
-/** In fewer pictures than this it can be chance. */
 const LEAST_LOOKS = 3;
 const LEAST_SHARE = 0.25;
-/** Of the looks with such a garment, how many have it in the same cut. */
 const CUT_SHARE = 0.6;
-/** In nearly every picture there is, so they say nothing about taste unless their cut repeats. */
 const EVERYDAY: GarmentType[] = ['tee', 'sneaker'];
 const isWhite = (hex: string) => isSameColour(hex, TONES.white.hex);
 
 const isFromBoard = (rule: StyleRule) => rule.from === 'board';
 export const withoutBoard = (rules: StyleRule[] = []) => rules.filter(rule => !isFromBoard(rule));
 
-/** The cut most of these have. */
-function usualCut(pieces: LookPiece[]): Cut | undefined {
+function getUsualCut(pieces: LookPiece[]): Cut | undefined {
   return (['slim', 'straight', 'wide'] as const).find(
     cut => pieces.filter(piece => piece.cut === cut).length >= CUT_SHARE * pieces.length,
   );
 }
 
-/** What repeats, the most frequent first. */
-function whatRepeats(looks: SavedLook[]): Taste[] {
+function getWhatRepeats(looks: SavedLook[]): Taste[] {
   const least = Math.max(LEAST_LOOKS, LEAST_SHARE * looks.length);
   const seen = new Map<string, { taste: Taste; pieces: LookPiece[]; looks: Set<string> }>();
+
   const note = (taste: Taste, piece: LookPiece, look: string) => {
     const key = JSON.stringify(taste);
     const entry = seen.get(key) ?? { taste, pieces: [], looks: new Set() };
@@ -44,9 +39,11 @@ function whatRepeats(looks: SavedLook[]): Taste[] {
     entry.looks.add(look);
     seen.set(key, entry);
   };
+
   for (const { id, pieces } of looks) {
     for (const piece of pieces) {
       note({ type: piece.type }, piece, id);
+
       if (!isWhite(piece.hex)) {
         note({ tone: getTone(piece.hex) }, piece, id);
       }
@@ -55,17 +52,17 @@ function whatRepeats(looks: SavedLook[]): Taste[] {
       }
     }
   }
+
   return [...seen.values()]
     .filter(entry => entry.looks.size >= least)
     .sort((one, other) => other.looks.size - one.looks.size)
     .flatMap(({ taste, pieces }) => {
-      const cut = taste.type && usualCut(pieces);
+      const cut = taste.type && getUsualCut(pieces);
       const isEveryday = !!taste.type && EVERYDAY.includes(taste.type) && !cut;
       return isEveryday ? [] : [{ ...taste, ...(cut && { cut }) }];
     });
 }
 
-/** What was said about a wider group holds for this too: no jeans means no wide jeans. */
 const isRuledOut = (taste: Taste, own: StyleRule[]) =>
   own.some(
     rule =>
@@ -77,18 +74,18 @@ const isRuledOut = (taste: Taste, own: StyleRule[]) =>
   );
 
 interface Before {
-  /** Names of the likes the board gave last time. */
   loves: string[];
   refused: string[];
 }
-/** All rules with those of the board brought up to date. What the person said themselves is never doubled or contradicted, and what they took away stays away. */
+
 export function withBoardLoves(rules: StyleRule[], looks: SavedLook[], before: Before) {
   const others = withoutBoard(rules);
   const earlier = new Map(rules.filter(isFromBoard).map(rule => [getRuleName(rule), rule]));
   const takenAway = before.loves.filter(name => !earlier.has(name));
   const refused = [...new Set([...before.refused, ...takenAway])].slice(-MOST_REFUSED);
   const known = new Set([...others.map(getRuleName), ...refused]);
-  const loves = whatRepeats(looks)
+
+  const loves = getWhatRepeats(looks)
     .filter(taste => !known.has(getRuleName(taste)) && !isRuledOut(taste, others))
     .slice(0, MOST_LOVES)
     .map(
@@ -101,5 +98,6 @@ export function withBoardLoves(rules: StyleRule[], looks: SavedLook[], before: B
           ...taste,
         },
     );
+
   return { rules: [...others, ...loves], loves: loves.map(getRuleName), refused };
 }

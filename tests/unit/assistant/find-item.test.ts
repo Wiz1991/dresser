@@ -1,11 +1,10 @@
-// "The green shirt": which piece is meant, and when nobody can be sure.
 import { describe, expect, it } from 'vitest';
 import { findItems } from '../../../domain/clothes/find-items.ts';
 import type { Item } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
-/** Without a fabric, so that only what a test names can be found. */
 const aPiece = (details: Partial<Item>) => anItem({ size: '', comp: [], ...details });
+
 const WARDROBE = [
   aPiece({
     id: 'greenshirt',
@@ -76,6 +75,7 @@ const WARDROBE = [
   }),
   aPiece({ id: 'boots', type: 'boot', colour: 'Brown', hex: '#5a3a22', name: 'Chelsea boots' }),
 ];
+
 const getIds = (found: ReturnType<typeof findItems>) => found.hits.map(hit => hit.item.id);
 
 describe('one piece clearly fits', () => {

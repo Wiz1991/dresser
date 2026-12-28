@@ -11,12 +11,14 @@ const aPiece = (details: Partial<LookPiece>): LookPiece => ({
   pattern: 'plain',
   ...details,
 });
+
 const aLook = (...pieces: LookPiece[]): SavedLook => ({
   id: '1',
   style: 'casual',
   about: '',
   pieces,
 });
+
 const NAVY = aPiece({ type: 'knit' });
 const jumper = anItem({ type: 'knit', name: 'Navy jumper' });
 const redJumper = anItem({ type: 'knit', name: 'Red jumper', hex: '#b3302b' });

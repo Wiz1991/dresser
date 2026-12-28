@@ -1,4 +1,3 @@
-// What the words in a calendar mean: whether clothes matter, and whether it is a trip.
 import { describe, expect, it } from 'vitest';
 import { readCalendar } from '../../../server/features/planning/calendar-events.ts';
 import { getOccasion } from '../../../server/features/planning/calendar-titles.ts';

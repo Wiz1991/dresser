@@ -1,4 +1,3 @@
-// The backup of one person, and the nightly copies of the database, on the disk and in a bucket.
 import { randomBytes } from 'node:crypto';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +7,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import {
-  copies,
+  getCopies,
   nightly,
   openCopy,
 } from '../../../server/features/system/backup/database-copies.ts';
@@ -28,7 +27,7 @@ import {
 
 const DAY = 864e5;
 const PICTURES = 9;
-/** A style the person described themselves. */
+
 const OWN_WORDS = {
   at: 1,
   summary: '',
@@ -38,7 +37,6 @@ const OWN_WORDS = {
   corrected: 'Navy and plain',
 };
 
-/** Noise does not compress, so a few of these are more than the export holds in memory. */
 const aLargePicture = () =>
   sharp(randomBytes(1500 * 1500 * 3), { raw: { width: 1500, height: 1500, channels: 3 } })
     .jpeg({ quality: 95 })
@@ -51,26 +49,29 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
   }
 
   describe('a backup of one person', () => {
-    /** The owner has nine large pictures, and one mail that was read. Ann has a picture too. */
     async function startWithWardrobe() {
       const started = await start();
       const { media, store } = started;
       const ids: string[] = [];
+
       for (let number = 0; number < PICTURES; number++) {
         ids.push((await media.save(await aLargePicture(), 'front')).id);
       }
+
       store.markHandled('mail:1');
       store.setValue('finds:style', OWN_WORDS);
       store.setValue('finds:forgotten', { 'colour:burgundy': 5 });
       await runAsUser(ANN, async () => media.save(await aPicture(), 'front'));
       return { ...started, ids };
     }
+
     async function writeBackup({ dresser: context }: Pick<TestStorage, 'dresser'>) {
       const { zip } = await exportZip(context);
       const path = join(aFolder(), 'b.zip');
       writeFileSync(path, await readAll(zip));
       return path;
     }
+
     const picturesRead = (bucket: FakeS3) => bucket.calls.filter(call => call.op === 'GET').length;
 
     it('goes out a few pictures at a time, only as fast as it is read', async () => {
@@ -83,6 +84,7 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
         await new Promise(resolve => setTimeout(resolve, 700));
         expect(picturesRead(bucket) - readBefore, 'nobody reads yet').toBeLessThan(PICTURES);
       }
+
       const path = join(aFolder(), 'b.zip');
       writeFileSync(path, await readAll(zip));
       expect(filesIn(dirname(path))).toHaveLength(1);
@@ -99,6 +101,7 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
 
       expect(restored).toMatchObject({ pictures: PICTURES });
       expect(restored.safety).toMatch(/^before-restore-/);
+
       await runAsUser(ANN, async () => {
         const ids = to.media.getRows().map(row => row.id);
         expect(ids.sort()).toEqual([...from.ids].sort());
@@ -108,6 +111,7 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
         expect(to.store.getValue('finds:style')).toEqual(OWN_WORDS);
         expect(to.store.getValue('finds:forgotten')).toEqual({ 'colour:burgundy': 5 });
       });
+
       expect(await runAsUser(OWNER, () => to.media.exists(ofOwner.id))).toBe(true);
     });
 
@@ -125,16 +129,16 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
   describe('the nightly copies', () => {
     const nightOfJune = (day: number) => new Date(2026, 5, day, 4).getTime();
     const copyNames = async ({ dresser: context }: Pick<TestStorage, 'dresser'>) =>
-      (await copies(context)).map(copy => copy.name).sort();
+      (await getCopies(context)).map(copy => copy.name).sort();
     const leftInTempFolder = () =>
       readdirSync(tmpdir()).filter(name => name.startsWith(`dresser-tmp-${process.pid}-`));
 
-    /** Ann has a picture, and one night has passed. `copy` is what was kept of it, in a file. */
     async function startAfterOneNight() {
       const started = await start();
       const picture = await runAsUser(ANN, async () =>
         started.media.save(await aPicture(), 'front'),
       );
+
       await nightly(started.dresser, nightOfJune(9));
       const opened = await openCopy(started.dresser, 'dresser-2026-06-09.db');
       const copy = join(aFolder(), 'copy.db');

@@ -10,20 +10,20 @@ import { SheetNote } from './SheetParts.tsx';
 
 function describeFailure({ status, responseText }: XMLHttpRequest) {
   let answer: { error?: string } = {};
+
   try {
     answer = JSON.parse(responseText);
-  } catch {
-    /* a proxy answered */
-  }
+  } catch {}
+
   if (answer.error != null) {
     return answer.error;
   }
+
   return status === 413
     ? 'File too large for the proxy. Raise its upload limit'
     : 'No answer from the server. Nothing was changed';
 }
 
-/** Sends a backup. `progress` is the part that was sent, from 0 to 1, or null while nothing is going on. */
 function useRestore() {
   const [progress, setProgress] = useState<number | null>(null);
   const running = useRef<XMLHttpRequest | null>(null);
@@ -34,50 +34,56 @@ function useRestore() {
       setProgress(0);
       const form = new FormData();
       form.append('file', file);
-      // fetch cannot say how much has been sent
       const request = new XMLHttpRequest();
       running.current = request;
       request.open('POST', '/api/restore');
       request.setRequestHeader('x-dresser', '1');
       request.setRequestHeader('x-dresser-who', getPersonHeader());
+
       request.upload.onprogress = event =>
         setProgress(event.lengthComputable ? event.loaded / event.total : 0);
+
       request.onload = () => {
         setProgress(null);
+
         if (request.status === 200) {
           resolve(true);
         } else {
           reject(new Error(describeFailure(request)));
         }
       };
+
       request.onerror = () => {
         setProgress(null);
         reject(new Error('Connection lost. Nothing was changed'));
       };
+
       request.send(form);
     });
+
   return { progress, send };
 }
 
 interface RestoreSheetProps {
-  /** How many would be replaced. */
   pictureCount: number;
   close: () => void;
 }
 
 export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
-  const { state: state, refresh, showToast } = useApp();
+  const { state, refresh, showToast } = useApp();
   const [file, setFile] = useState<File | null>(null);
   const { progress, send } = useRestore();
+
   const restore = async () => {
     await send(file!);
     showToast('Restored');
     refresh();
     return true;
   };
+
   const isBusy = progress !== null;
-  /** Everything has arrived and is being replaced: too late to stop. */
   const isBeingReplaced = isBusy && progress >= 1;
+
   return (
     <Sheet
       title="Restore"
@@ -97,7 +103,6 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
         {pictureCount > 0 && `${formatCount(pictureCount, 'picture')}, `}
         plans and history.
       </p>
-      {/* stays in the page while sending, or the browser forgets which file was chosen */}
       <div hidden={isBusy}>
         <Field label="Backup file">
           <Input
@@ -119,6 +124,7 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
 
 function UploadProgress({ progress }: { progress: number }) {
   const percent = progress * 100;
+
   return (
     <div className="grid gap-2" role="status">
       <Progress value={percent} aria-label="Upload" />

@@ -1,4 +1,3 @@
-// Every part of the server. The session comes first and is started by app.ts itself: it finds out whose request it is.
 import { aiRoutes } from '../ai/ai.routes.ts';
 import type { FeatureModule } from '../context.ts';
 import { assistantRoutes } from './assistant/assistant.routes.ts';
@@ -37,4 +36,5 @@ export const MODULES = {
   voice: voiceRoutes,
   wording: registerNaming,
 } satisfies Record<string, FeatureModule>;
+
 export type ModuleName = keyof typeof MODULES;

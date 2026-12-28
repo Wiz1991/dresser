@@ -1,5 +1,3 @@
-// Advice from a model: what suits the person, how their own clothes work on them, and what is worth buying.
-
 import { z } from 'zod';
 import { createItem } from '../../../domain/clothes/item-from.ts';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
@@ -9,7 +7,7 @@ import type { Advice, Item } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
 import { quoteUntrustedText } from '../../ai/attachments.ts';
 import type { AppContext } from '../../context.ts';
-import { mostWorn, numberedSheet, readPicture } from '../shop/finds/style-from-pictures.ts';
+import { getMostWorn, numberedSheet, readPicture } from '../shop/finds/style-from-pictures.ts';
 import { describePerson } from './describe-person.ts';
 import { readNewPhotos } from './read-photos.ts';
 
@@ -35,6 +33,7 @@ const TEXTURES = [
   'satin',
   'linen',
 ] as const;
+
 const Idea = z.object({
   type: z.enum(Object.keys(TYPES) as [keyof typeof TYPES]),
   name: z.string(),
@@ -48,7 +47,9 @@ const Idea = z.object({
   rain: z.boolean(),
   why: z.string(),
 });
+
 const AboutPiece = z.object({ number: z.number().int(), works: z.boolean(), text: z.string() });
+
 const AdviceReply = z.object({
   sum: z.string(),
   suits: z.array(z.string()).nullable(),
@@ -56,22 +57,25 @@ const AdviceReply = z.object({
   pieces: z.array(AboutPiece).nullable(),
   ideas: z.array(Idea),
 });
+
 type SaidIdea = z.infer<typeof Idea>;
 type SaidAboutPiece = z.infer<typeof AboutPiece>;
 
-/** Asks for advice and keeps it. The rules have the last word on every idea. `photos` only when the person asked for that. */
 export async function createAdvice(
   context: AppContext,
   { photos = false }: { photos?: boolean } = {},
 ): Promise<Advice> {
   const { store } = context;
+
   if (photos) {
     await readWhatIsMissing(context);
   }
+
   const items = store.getAll('item');
   const before = store.getValue<Advice>('advice');
-  const ofPerson = photos ? await picturesOfPerson(context) : [];
-  const clothes = await numberedSheet(context, mostWorn(items));
+  const ofPerson = photos ? await getPicturesOfPerson(context) : [];
+  const clothes = await numberedSheet(context, getMostWorn(items));
+
   const reply = await askAI(context, {
     what: 'style',
     job: 'think',
@@ -88,20 +92,22 @@ export async function createAdvice(
       .filter(Boolean)
       .join('\n\n'),
   });
+
   const now = Date.now();
+
   const advice: Advice = {
     at: now,
-    ...suitableIdeas(context, items, reply.ideas, now),
-    suits: phrases(reply.suits),
-    avoid: phrases(reply.avoid),
-    pieces: clothes ? aboutPieces(reply.pieces ?? [], clothes.shown) : [],
+    ...getSuitableIdeas(context, items, reply.ideas, now),
+    suits: getPhrases(reply.suits),
+    avoid: getPhrases(reply.avoid),
+    pieces: clothes ? getAboutPieces(reply.pieces ?? [], clothes.shown) : [],
     ...(reply.sum.trim() && { sum: reply.sum.trim().slice(0, 600) }),
   };
+
   store.change(() => store.setValue('advice', advice));
   return advice;
 }
 
-/** Advice goes on without it when it does not work. */
 async function readWhatIsMissing(context: AppContext): Promise<void> {
   try {
     await readNewPhotos(context);
@@ -109,8 +115,10 @@ async function readWhatIsMissing(context: AppContext): Promise<void> {
     context.log.warn({ err: error }, 'the photos of the person were not read');
   }
 }
-async function picturesOfPerson(context: AppContext): Promise<Buffer[]> {
+
+async function getPicturesOfPerson(context: AppContext): Promise<Buffer[]> {
   const pictures: Buffer[] = [];
+
   for (const kind of ['face', 'front'] as const) {
     const photo = context.store.getAll('bodyphoto').find(one => one.kind === kind);
     const picture = photo && (await readPicture(context, photo.id));
@@ -118,29 +126,32 @@ async function picturesOfPerson(context: AppContext): Promise<Buffer[]> {
       pictures.push(picture);
     }
   }
+
   return pictures;
 }
+
 function sayPicturesOfPerson(count: number, before?: Advice | null): string {
   if (count) {
     return `The first ${count === 1 ? 'picture shows' : 'two pictures show'} this person.`;
   }
+
   return before?.sum
     ? `What was seen in their photos before: ${quoteUntrustedText('before', before.sum)}`
     : '';
 }
 
-/* ---------- reading the answer ---------- */
 const withoutStop = (text: string, length: number) =>
   text.trim().replace(/\.$/, '').slice(0, length);
-const phrases = (said: string[] | null) =>
+
+const getPhrases = (said: string[] | null) =>
   (said ?? [])
     .map(phrase => withoutStop(phrase, 60))
     .filter(Boolean)
     .slice(0, 5);
 
-/** What was said about their own clothes, tied to the piece behind each number. */
-function aboutPieces(said: SaidAboutPiece[], shown: Item[]): NonNullable<Advice['pieces']> {
+function getAboutPieces(said: SaidAboutPiece[], shown: Item[]): NonNullable<Advice['pieces']> {
   const seen = new Set<string>();
+
   return said
     .flatMap(({ number, works, text }) => {
       const id = shown[number - 1]?.id;
@@ -148,6 +159,7 @@ function aboutPieces(said: SaidAboutPiece[], shown: Item[]): NonNullable<Advice[
       if (!id || !words || seen.has(id)) {
         return [];
       }
+
       seen.add(id);
       return [{ id, works, text: words }];
     })
@@ -155,33 +167,38 @@ function aboutPieces(said: SaidAboutPiece[], shown: Item[]): NonNullable<Advice[
 }
 
 const MOST_IDEAS = 6;
-/** Without what the rules say does not suit this person. */
-function suitableIdeas(
+
+function getSuitableIdeas(
   { store }: AppContext,
   items: Item[],
   said: SaidIdea[],
   now: number,
 ): Pick<Advice, 'ideas' | 'why'> {
   const who = getPerson(items, store.getSettings());
+
   const suitable = said
     .slice(0, 8)
-    .map((idea, index) => ({ idea, item: ideaItem(idea, index, now) }))
+    .map((idea, index) => ({ idea, item: getIdeaItem(idea, index, now) }))
     .filter(({ idea, item }) => isColour(idea.hex) && item.name && !judgePiece(item, who).no)
     .slice(0, MOST_IDEAS);
+
   const why: Record<string, string> = {};
+
   for (const { idea, item } of suitable) {
     const reason = withoutStop(idea.why, 120);
     if (reason) {
       why[item.id] = reason;
     }
   }
+
   return { ideas: suitable.map(({ item }) => item), why };
 }
+
 const isColour = (text: string) => /^#[0-9a-f]{6}$/i.test(text);
 
-/** An idea as a garment that nobody owns yet, so that it can be drawn and judged like one. */
-function ideaItem(idea: SaidIdea, index: number, now: number): Item {
+function getIdeaItem(idea: SaidIdea, index: number, now: number): Item {
   const hex = idea.hex.toLowerCase();
+
   return createItem(
     {
       id: `advice-${now.toString(36)}-${index}`,

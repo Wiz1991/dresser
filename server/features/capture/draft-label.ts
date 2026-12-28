@@ -1,6 +1,4 @@
-// A care label on its way into a garment: its pages, the codes on them, and the facts it adds.
-
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import { CARE_RULES } from '../../../domain/laundry/care-rules.ts';
 import type { Draft, Item, ItemPhotos } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
@@ -16,6 +14,7 @@ import { parseProductLink } from './product-link.ts';
 const rules = Object.entries(CARE_RULES)
   .map(([rule, words]) => `${rule} (${words})`)
   .join(', ');
+
 const LABEL_PROMPT = `Transcribe this garment label exactly. Copy numbers and words as printed; do not correct or complete them. Several pictures are parts of the same label, or other labels and tags on the same garment: the fibres may be on one, the symbols on another and the brand on a third. Give one answer for all of them together.
 - parts: the fibres of each part with the percentages as printed, fibre names in English lower case ("cotton", "elastane", "polyamide", "merino wool"). The main fabric is "shell". Several languages usually repeat the same list: give it once.
 - wash, temp, tumble, iron, bleach: from the words or the care symbols. A tub with a number is a machine wash at that temperature, two lines under it or the word wool means "wool", a hand in the tub "hand", only a circle "dryclean". A crossed-out symbol means it is not allowed. Look at each symbol by itself: a cross belongs only to the symbol it lies on. An iron with one dot is low, with two or three dots or none medium or high.
@@ -35,34 +34,32 @@ async function readLabel(context: AppContext, pages: Buffer[]): Promise<LabelRea
   if (!hasAI()) {
     return NOTHING_READ;
   }
+
   try {
     const answer = await askAI(context, {
       what: 'label',
       job: 'label',
-      // with little thinking it missed the line under the tub and the dots in the iron once in four tries
       effort: 'medium',
-      // the whole question goes with the pictures: that is how the models were compared
       text: LABEL_PROMPT,
       images: pages,
       schema: labelAnswer,
     });
+
     return checkLabel(answer);
   } catch (error) {
     if (!(error instanceof AppError)) {
       throw error;
     }
+
     return error.code === 'unreadable' ? NOTHING_READ : { ...NOTHING_READ, notes: [error.message] };
   }
 }
 
-/* ---------- pages ---------- */
-/** Labels are little books, and a garment often has more than one. */
 const MOST_PAGES = 6;
-/** The newest page comes first. */
+
 export const getLabelPages = (photos?: ItemPhotos): string[] =>
   [photos?.label, ...(photos?.labelMore ?? [])].filter(page => !!page) as string[];
 
-/** Puts new label photos before the ones that are there. All of them are read together. */
 export function addLabelPages({ photos = {} }: Partial<Item>, added: string[]): ItemPhotos {
   const { labelMore: _, ...others } = photos;
   const pages = [...new Set([...added, ...getLabelPages(photos)])].slice(0, MOST_PAGES);
@@ -70,7 +67,6 @@ export function addLabelPages({ photos = {} }: Partial<Item>, added: string[]): 
   return { ...others, label, ...(labelMore.length && { labelMore }) };
 }
 
-/** Facts that only the label gives. The name and the colour stay: they can be seen on the garment too. */
 const ONLY_ON_LABEL = {
   brand: '',
   comp: [],
@@ -81,18 +77,18 @@ const ONLY_ON_LABEL = {
   code: undefined,
 } satisfies Partial<Item>;
 
-/** Takes one photo of the label away, with everything the label said: it may have been the label of something else. The photos that are left are to be read again. */
 export function removeLabelPage<T extends Partial<Item>>(item: T, page: string): T {
   const { label: _, labelMore: __, ...others } = item.photos ?? {};
   const [label, ...labelMore] = getLabelPages(item.photos).filter(other => other !== page);
   const src = { ...item.src };
-  // a doubtful reading is kept as a guess, and so is what a search found at a shop
   const fromLabel = (Object.keys(ONLY_ON_LABEL) as (keyof typeof ONLY_ON_LABEL)[]).filter(
     fact => src[fact] === 'label' || (src[fact] === 'guess' && !item.url),
   );
+
   for (const fact of fromLabel) {
     delete src[fact];
   }
+
   return {
     ...item,
     ...Object.fromEntries(fromLabel.map(fact => [fact, ONLY_ON_LABEL[fact]])),
@@ -100,7 +96,7 @@ export function removeLabelPage<T extends Partial<Item>>(item: T, page: string):
     photos: { ...others, ...(label && { label }), ...(labelMore.length && { labelMore }) },
   };
 }
-/** What a reading says beside the facts. */
+
 const LABEL_NOTE =
   /^(?:Check the fibres|Check .* on the label|Labels are not read|Fibres add up|Lining:|Filling:|Trim:|Another part:|Retake the label)/;
 
@@ -108,6 +104,7 @@ export function removeDraftLabelPage(draft: Draft, page: string): Draft {
   const item = removeLabelPage(draft.item, page);
   const isGone = (fact: string) =>
     !!draft.item.src?.[fact as 'comp'] && !item.src?.[fact as 'comp'];
+
   return {
     ...draft,
     item,
@@ -115,29 +112,31 @@ export function removeDraftLabelPage(draft: Draft, page: string): Draft {
     notes: draft.notes?.filter(note => !LABEL_NOTE.test(note)),
   };
 }
-/** Whether a reading of these pages still counts, or one of them was deleted while it was read. */
+
 export const hasPages = (photos: ItemPhotos | undefined, pages: string[]) =>
   pages.every(page => getLabelPages(photos).includes(page));
 
-/* ---------- reading ---------- */
-/** What the label says, and what it gives to look the product up with. */
 export async function readLabelPhotos(
   context: AppContext,
   photos: string[],
 ): Promise<{ label: LabelRead; clues: LabelClues }> {
   const pages = await Promise.all(photos.map(photo => context.media.read(photo)));
-  const [label, codes] = await Promise.all([readLabel(context, pages), codesOn(pages)]);
+  const [label, codes] = await Promise.all([readLabel(context, pages), getCodesOn(pages)]);
 
   const link = codes.map(parseProductLink).find(found => !!found);
   const ean = link?.ean ?? codes.find(isValidEan);
+
   if (label.item.code === link?.batch) {
     delete label.item.code;
   }
+
   const { code, brand, name, colour, size } = label.item;
   const numbers = label.numbers.filter(number => number !== link?.batch && number !== code);
+
   if (!code && ean) {
     label.item.code = ean;
   }
+
   return {
     label,
     clues: {
@@ -153,31 +152,31 @@ export async function readLabelPhotos(
     },
   };
 }
-async function codesOn(pages: Buffer[]): Promise<string[]> {
+
+async function getCodesOn(pages: Buffer[]): Promise<string[]> {
   const found = await Promise.all(pages.map(page => readCodes(page, 2500).catch(() => [])));
   return found.flat().map(code => code.text);
 }
 
-/* ---------- into the garment ---------- */
 export const getLabelFacts = (label: LabelRead): Partial<Item> => ({
   ...label.item,
   src: Object.fromEntries(Object.keys(label.item).map(fact => [fact, 'label'])),
 });
 
-/** A label read now beats the one read before, but never what the person typed. */
 export function mergeLabel<T extends Partial<Item>>(had: T, facts: Partial<Item>): T {
   const src = { ...had.src };
+
   for (const fact of FACTS) {
     if (src[fact] === 'label' && facts.src?.[fact] === 'label') {
       src[fact] = 'guess';
     }
   }
+
   return mergeFacts({ ...had, src }, facts);
 }
 
 const CHECKED_BY_PERSON = ['comp', 'care'] as const;
 
-/** `unread`: what to say when nothing was read. `settled`: earlier notes that this reading answers. */
 export function addLabel(
   draft: Draft,
   label: LabelRead,
@@ -185,16 +184,18 @@ export function addLabel(
 ): Partial<Draft> {
   const item = mergeLabel(draft.item, getLabelFacts(label));
   const isFromLabel = (fact: string) => item.src?.[fact as 'comp'] === 'label';
+
   const doubts = [
     ...draft.unsure.filter(fact => !isFromLabel(fact)),
-    // nobody else read it, and a wrong one ruins clothes
     ...CHECKED_BY_PERSON.filter(fact => label.item[fact] && isFromLabel(fact)),
   ];
+
   const said = [
     ...(draft.notes ?? []).filter(note => !notes.settled.includes(note)),
     ...label.notes,
     ...(notes.unread ? [notes.unread] : []),
   ];
+
   return {
     item,
     unsure: [...new Set(doubts)],

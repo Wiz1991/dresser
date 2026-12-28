@@ -13,6 +13,7 @@ const ORANGE_SCARF = { type: 'scarf', colour: 'Orange', hex: '#d9772b', pattern:
 let ai: FakeAI;
 let pinterest: FakePinterest;
 let dresser: TestDresser;
+
 beforeEach(async () => {
   ai = await startFakeAI();
   pinterest = await startFakePinterest();
@@ -21,6 +22,7 @@ beforeEach(async () => {
   ai.answers['style:board-taste'] = TASTE;
   dresser = await startDresser({ modules: ['style', 'system'], sample: true, jobs: true });
 });
+
 afterEach(async () => {
   await dresser.close();
   await ai.close();
@@ -31,20 +33,24 @@ const board = async () => (await dresser.state()).board;
 const look = async () => (await dresser.state()).settings.look;
 const setLook = (change: Look) => dresser.patch('/api/settings', { look: change });
 const questions = (what: string) => ai.calls.filter(call => call.what === what);
+
 const follow = async (link = LINK) => {
   const answer = await dresser.post('/api/style/board', { link });
   await dresser.jobsDone();
   return answer;
 };
+
 const readAgain = async () => {
   const answer = await dresser.post('/api/style/board/read');
   await dresser.jobsDone();
   return answer;
 };
+
 const lovesFromBoard = async () =>
   ((await look()).rules ?? [])
     .filter(rule => rule.from === 'board')
     .map(({ type, tone, cut, pattern }) => ({ type, tone, cut, pattern }));
+
 const aRule = (about: Partial<StyleRule>): StyleRule => ({
   id: 'own',
   say: 'never',
@@ -59,12 +65,14 @@ describe('following a board', () => {
     const followed = await board();
     expect(followed).toMatchObject({ url: LINK, name: 'Looks' });
     expect(followed?.reading).toBeUndefined();
+
     expect(followed?.looks.map(({ about }) => about)).toEqual([
       'Brown jacket, striped T-shirt and dark jeans',
       'Navy jumper with ecru jeans and a burgundy cap',
       'Camel coat, cream jumper and grey trousers',
       'Olive overshirt over a white T-shirt with loose jeans',
     ]);
+
     expect(followed?.looks[0].pieces[0]).toEqual({
       type: 'jacket',
       colour: 'Brown',
@@ -81,6 +89,7 @@ describe('following a board', () => {
       onYou: ['Keep the jacket short'],
       pictures: 4,
     });
+
     expect(await lovesFromBoard()).toEqual([{ type: 'jeans', cut: 'wide' }]);
   });
 
@@ -169,10 +178,12 @@ describe('reading it again', () => {
   it('reads old pins once when somebody moves them to the top of a full board', async () => {
     const { board: shown } = pinterest;
     const old = [...shown.pins];
+
     for (const _ of ['50 new ones', 'and 50 more']) {
       shown.pins.push(...Array.from({ length: 50 }, () => aPin('A scarf', [ORANGE_SCARF])));
       await readAgain();
     }
+
     expect((await board())?.looks.map(({ about }) => about)).toEqual(Array(100).fill('A scarf'));
     shown.pins = [...shown.pins.filter(pin => !old.includes(pin)), ...old];
     await readAgain();
@@ -206,7 +217,9 @@ describe('when it goes wrong', () => {
     pinterest.board.pins.push(
       ...Array.from({ length: 4 }, () => aPin('An orange scarf', [ORANGE_SCARF])),
     );
+
     let round = 0;
+
     ai.answers['style:board'] = (call: { text: string }) =>
       ++round === 1 ? pinterest.see(call) : { odd: 'answer' };
 
@@ -306,10 +319,12 @@ it('is not shown on a tablet', async () => {
 it('moves with a backup', async () => {
   await follow();
   const looks = (await board())?.looks;
+
   const zip = await dresser.server.app.inject({
     url: '/api/export',
     headers: { 'x-dresser': '1', cookie: dresser.cookie },
   });
+
   await dresser.delete('/api/style/board');
 
   await dresser.upload('/api/restore', [

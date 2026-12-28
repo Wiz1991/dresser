@@ -1,18 +1,13 @@
-// The AI services there are, and which of them the environment of this deployment asks for. Nobody chooses or sees one in the app.
-
 export type Service = 'anthropic' | 'openai' | 'gemini' | 'openrouter' | 'other';
 
 interface Facts {
   name: string;
-  /** The variable that turns it on. */
   env: string;
   address?: string;
-  /** The model that reads and thinks when AI_MODEL is empty. */
   text?: string;
-  /** The model that turns speech into words when VOICE_MODEL is empty. */
   hears?: string;
 }
-/** In the order they are taken when none is named: those that return the real address of every search result go first, Google hands out links that only lead there. */
+
 export const SERVICES: Record<Service, Facts> = {
   anthropic: {
     name: 'Anthropic',
@@ -43,26 +38,28 @@ export const SERVICES: Record<Service, Facts> = {
   },
   other: { name: 'the address in AI_BASE_URL', env: 'AI_BASE_URL' },
 };
+
 const ALL = Object.keys(SERVICES) as Service[];
 const HEARING: Service[] = ['openai', 'gemini', 'openrouter', 'other'];
 
 export const readEnv = (name: string) => process.env[name]?.trim() || undefined;
+
 export const getApiKey = (service: Service) =>
   service === 'other' ? undefined : readEnv(SERVICES[service].env);
+
 export const getServicesWithKey = () => ALL.filter(getApiKey);
 
-/** What each package of the AI SDK is set up with. ANTHROPIC_BASE_URL and its like are for tests. */
 export function getServiceAccess(service: Exclude<Service, 'other'>) {
   const usual = SERVICES[service].address!;
   const address = readEnv(`${service.toUpperCase()}_BASE_URL`)?.replace(/\/+$/, '') ?? usual;
   const hasVersion = /\/v\d+\w*$/.test(address);
+
   return {
     apiKey: getApiKey(service),
     baseURL: hasVersion ? address : address + usual.slice(usual.lastIndexOf('/')),
   };
 }
 
-/** The server of one's own: any address that speaks like OpenAI. */
 export function getOwnServer(): { url: string; key?: string } | null {
   const url = URL.parse(readEnv('AI_BASE_URL') ?? '');
   if (!url || !/^https?:$/.test(url.protocol)) {
@@ -71,77 +68,84 @@ export function getOwnServer(): { url: string; key?: string } | null {
   if (url.pathname === '/') {
     url.pathname = '/v1';
   }
+
   return { url: url.href.replace(/\/+$/, ''), key: readEnv('AI_API_KEY') };
 }
 
-/* ---------- what the environment asks for ---------- */
 const ALIAS: Record<string, Service> = { claude: 'anthropic', chatgpt: 'openai', google: 'gemini' };
-/** It may be one that does not exist. */
-const serviceNamed = (name: string) => ALIAS[name] ?? (name as Service);
+const getServiceNamed = (name: string) => ALIAS[name] ?? (name as Service);
 
-function whyNot(part: 'AI' | 'VOICE', name: string, model?: string): string | undefined {
+function getRefusalReason(part: 'AI' | 'VOICE', name: string, model?: string): string | undefined {
   const able = part === 'AI' ? ALL : HEARING;
-  const from = serviceNamed(name);
+  const from = getServiceNamed(name);
+
   if (!able.includes(from)) {
     const why = part === 'AI' ? 'is unknown' : 'cannot do this';
     return `${part}_PROVIDER is "${name}", which ${why}. Use one of: ${able.join(', ')}.`;
   }
+
   if (from !== 'other') {
     const { env } = SERVICES[from];
     return getApiKey(from) ? undefined : `${part}_PROVIDER is ${from}, but ${env} is empty.`;
   }
+
   if (!getOwnServer()) {
     const state = readEnv('AI_BASE_URL') ? 'not a web address' : 'empty';
     return `AI_BASE_URL is ${state}, but ${part}_PROVIDER is other.`;
   }
+
   return model
     ? undefined
     : `${part}_MODEL is empty. An address of your own needs the name of a model.`;
 }
 
 interface ConfiguredServices {
-  /** Who may answer, in this order. Empty when nobody is named. */
   named: { from: Service; model?: string }[];
-  /** Why this part stays off. */
   bad?: string;
-  /** Worth a word, but it works. */
   hint?: string;
 }
-/** AI_PROVIDER, which may name several, separated by commas, and AI_MODEL, a model of the first one. What is named is all that is used, so that nothing goes to a service nobody chose. One that cannot be used is left out. */
+
 export function getConfiguredServices(): ConfiguredServices {
   const model = readEnv('AI_MODEL');
-  // an address of one's own is enough to say that it is meant
   const text = readEnv('AI_PROVIDER')?.toLowerCase() ?? (readEnv('AI_BASE_URL') && 'other');
+
   if (!text) {
     const hint = 'AI_MODEL is ignored, because AI_PROVIDER does not say whose model it is.';
     return { named: [], hint: model && hint };
   }
+
   const names = new Set(text.split(',').flatMap(name => name.trim() || []));
+
   const all = [...names].map((name, index) => {
-    const one = { from: serviceNamed(name), model: index ? undefined : model };
-    return { ...one, bad: whyNot('AI', name, one.model) };
+    const one = { from: getServiceNamed(name), model: index ? undefined : model };
+    return { ...one, bad: getRefusalReason('AI', name, one.model) };
   });
+
   const named = all.filter(({ bad }) => !bad);
   const problems = all.flatMap(({ bad }) => bad ?? []).join(' ');
+
   if (!named.length) {
     return { named, bad: problems || 'AI_PROVIDER names no service.' };
   }
+
   return { named, hint: problems && `${problems} The others in AI_PROVIDER are used.` };
 }
 
-/** Who turns speech into words: VOICE_PROVIDER and VOICE_MODEL, else the service for text when it can hear as well, else the first key in order. */
 export function getVoiceService(): { from?: Service; model?: string; bad?: string } {
   const name = readEnv('VOICE_PROVIDER')?.toLowerCase();
   const model = readEnv('VOICE_MODEL');
+
   if (name === 'off' || name === 'none') {
     return {};
   }
-  const bad = name && whyNot('VOICE', name, model);
+
+  const bad = name && getRefusalReason('VOICE', name, model);
   if (bad) {
     return { bad };
   }
+
   const able = getServicesWithKey().filter(service => SERVICES[service].hears);
   const forText = getConfiguredServices().named[0]?.from;
-  const from = name ? serviceNamed(name) : (able.find(one => one === forText) ?? able[0]);
+  const from = name ? getServiceNamed(name) : (able.find(one => one === forText) ?? able[0]);
   return from ? { from, model: model ?? SERVICES[from].hears } : {};
 }

@@ -1,5 +1,3 @@
-// What the models are told, and everything that leaves this server for a search.
-
 import { getSlot, TYPES } from '../../../../domain/clothes/kinds.ts';
 import { getWardrobeStyle } from '../../../../domain/clothes/wardrobe-style.ts';
 import { getCut, getRuleName } from '../../../../domain/stylist/rules.ts';
@@ -32,15 +30,16 @@ const CUT_IN_NAME = {
   straight: /\bstraight\b/i,
   wide: /\b(wide|relaxed|baggy|loose|barrel)\b/i,
 };
+
 const FIT = { slim: 'slim fit', straight: 'regular fit', wide: 'relaxed fit' };
 
-/** The cut in the words shops use: "straight leg", "relaxed fit". Nothing when the name says it already. */
 function cutWords(item: Item, name: string): string {
   const cut = getCut(item);
   const isBottom = getSlot(item) === 'bottom';
   if (!cut || (CUT_IN_NAME[cut].test(name) && (!isBottom || /\b(leg|fit)\b/i.test(name)))) {
     return '';
   }
+
   return isBottom ? `${cut} leg` : FIT[cut];
 }
 
@@ -49,6 +48,7 @@ function describeWant(want: Want, department: string): string {
   const kind = TYPES[item.type].label.toLowerCase();
   const cloth = item.texture === 'jersey' ? '' : `, ${item.texture}`;
   const name = want.isLikeOwn ? kind + cloth : item.name.toLowerCase();
+
   return [
     `${department}${removeSpecialCharacters(name)}`,
     cutWords(item, name),
@@ -75,6 +75,7 @@ function getTaste(items: Item[], style?: SeenStyle | null): string {
       600,
     );
   }
+
   return getWardrobeStyle(items)?.words.join(', ').toLowerCase() ?? '';
 }
 
@@ -84,23 +85,26 @@ interface SearchContext {
   style?: SeenStyle | null;
   lessons?: Lesson[];
 }
+
 const DEPARTMENT = { any: '', men: "men's ", women: "women's " };
 
-/** Garment, cut, colour, size, country, taste, and what the person said they never or always want. No name, measurements, age or skin colour, and no list of what is owned. */
 export function searchText(wants: Want[], context: SearchContext): string {
   const { settings, items, style, lessons = [] } = context;
   const country =
     new Intl.DisplayNames(['en'], { type: 'region' }).of(settings.country) ?? settings.country;
+
   const shops = settings.shops
     .slice(0, 12)
     .map(shop => removeSpecialCharacters(shop))
     .filter(Boolean);
+
   const taste = getTaste(items, style);
   const unlike =
     style && !style.corrected ? style.avoids.map(words => removeSpecialCharacters(words)) : [];
   const loves = getRules(settings, 'love');
   const never = getRules(settings, 'never');
   const ratherNot = lessons.map(lesson => removeSpecialCharacters(lesson.words.toLowerCase()));
+
   return [
     `Find offers that can be bought online right now and delivered in ${country}, priced in ${settings.currency}:`,
     ...wants.map((want, index) => `${index}. ${describeWant(want, DEPARTMENT[settings.dept])}`),

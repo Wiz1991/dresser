@@ -8,5 +8,4 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
-/** Narrow enough to take one photo at a time. */
 export const useIsPhone = () => useSyncExternalStore(subscribe, () => matchMedia(PHONE).matches);

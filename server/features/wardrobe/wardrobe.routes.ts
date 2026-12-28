@@ -1,4 +1,3 @@
-// The daily loop: garments, wearing, coming home, laundry, plans, trips, settings. Each subject has a file of its own.
 import type { FeatureModule } from '../../context.ts';
 import { addGarmentRoutes } from './garments.routes.ts';
 import { addLaundryRoutes } from './laundry.routes.ts';

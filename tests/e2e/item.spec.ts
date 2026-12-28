@@ -1,4 +1,3 @@
-// The page of one garment.
 import type { Locator, Page } from '@playwright/test';
 import type { ItemStatus, State } from '../../domain/types.ts';
 import {
@@ -24,7 +23,7 @@ const ITEM = WORDS.item;
 const { navyJumper, cableJumper, whiteTee } = CLOTHES;
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-/** One of the large buttons under the picture. */
+
 const action = (page: Page, name: string) =>
   exactButton(page.getByRole('group', { name: ITEM.actions }), name);
 
@@ -35,6 +34,7 @@ async function openEditForm(page: Page, id: string) {
   await expect(form).toBeVisible();
   return form;
 }
+
 async function saveForm(form: Locator) {
   await button(form, WORDS.save).click();
   await expect(form).toBeHidden();
@@ -59,6 +59,7 @@ test('wear it, put it in the laundry, wash it, have it back clean', async ({ pag
       const atHome = homeOutfitIn(state);
       return atHome?.ids.includes(navyJumper) ? atHome : null;
     });
+
     const { sweatpants, oldTee } = CLOTHES;
     expect(outfit.ids.toSorted()).toEqual([sweatpants, oldTee, navyJumper]);
     expect((await dresser.state()).wearing).toBeNull();
@@ -103,6 +104,7 @@ test('outside it goes on over what is worn, and into its place', async ({ page, 
   const after = await dresser.until(({ wearing }) =>
     wearing?.ids.includes(otherPair) ? wearing : null,
   );
+
   expect(shoesIn(after.ids), 'one pair of shoes').toEqual([otherPair]);
   expect(after.ids).toHaveLength(before.ids.length);
   expect(after.occ).toBe('smart');
@@ -128,9 +130,11 @@ test('what it goes with opens as an outfit, which can be saved', async ({ page, 
   await test.step('it can be saved', async () => {
     await button(page, WORDS.saveOutfit).click();
     await giveName(page, 'Navy day');
+
     const saved = await dresser.until(state =>
       state.outfits.find(outfit => outfit.name === 'Navy day'),
     );
+
     expect(saved.ids).toContain(navyJumper);
     await expect(button(page, WORDS.saved)).toBeDisabled();
   });
@@ -158,6 +162,7 @@ test('its styles and its description are written in the form, and the page follo
   const item = await dresser.until(({ items }) =>
     items.find(({ id, look }) => id === navyJumper && look),
   );
+
   expect(item.styles).toEqual(['street', 'smartcasual']);
   await expect(mainView(page)).toContainText('Fine knit, close at the neck');
 });
@@ -168,12 +173,15 @@ test('correct the details of an item, and undo', async ({ page, dresser }) => {
   await form.getByLabel(/^name/i).first().fill('Favourite navy jumper');
   await form.getByLabel(/^size/i).first().fill('L');
   await saveForm(form);
+
   await dresser.until(({ items }) =>
     items.some(({ name, size }) => name === 'Favourite navy jumper' && size === 'L'),
   );
+
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Favourite navy jumper');
 
   await undo(page);
+
   await dresser.until(state => {
     const { name, size } = itemIn(state, navyJumper);
     return name === 'Merino crew' && size === 'M';
@@ -215,14 +223,16 @@ test('two tags typed one right after the other are both kept, also on a slow con
     await pause(700);
     await route.continue();
   });
+
   await openItem(page, cableJumper);
 
   await addTag(page, 'ski trip');
   await addTag(page, 'mended');
 
   await dresser.until(state => itemIn(state, cableJumper).tags.includes('mended'));
-  await page.waitForTimeout(1500); // nothing older arrives after it
+  await page.waitForTimeout(1500);
   expect((await dresser.item(cableJumper)).tags).toEqual(['ski trip', 'mended']);
+
   for (const tag of ['ski trip', 'mended']) {
     await expect(button(mainView(page), `${WORDS.remove} ${tag}`)).toBeVisible();
   }
@@ -269,7 +279,6 @@ test('duplicate it, lend it out, look for another one, delete it', async ({ page
   });
 });
 
-/** Gives the white tee a real photo. */
 async function photographWhiteTee(dresser: Dresser): Promise<string> {
   const photo = await asForm(garment(), { kind: 'front' });
   const { data } = await dresser.call('POST', '/api/media', photo);
@@ -307,6 +316,7 @@ test.describe('with an AI key', () => {
         items.find(({ id, photos, comp }) => id === whiteTee && photos.label && comp.length),
       60_000,
     );
+
     expect(item.comp).toEqual([{ fibre: 'cotton', pct: 100 }]);
     expect(item.src.comp, 'to be checked').toBe('guess');
     expect(item.care).toMatchObject({ wash: 'machine', temp: 30 });

@@ -1,4 +1,3 @@
-// The garments being photographed or sent, for this tab. It lives outside React, so nothing is lost by leaving the screen.
 import { create } from 'zustand';
 import {
   deleteGarment,
@@ -17,26 +16,24 @@ export const setGarments = (garments: QueuedGarment[]) => useQueue.setState(garm
 
 export const findGarment = (id: string) => listGarments().find(garment => garment.id === id);
 
-/** The one that is being photographed. */
 export const findOpenGarment = (list = listGarments()) => list.find(garment => !garment.closed);
 
 export function updateGarment(id: string, changes: Partial<QueuedGarment>) {
   setGarments(
     listGarments().map(garment => (garment.id === id ? { ...garment, ...changes } : garment)),
   );
+
   const changed = findGarment(id);
   if (changed) {
     saveGarment(changed);
   }
 }
 
-/** Photos are looked for by their id: their place changes when one before them is removed. */
 export function findPhoto(garmentId: string, photoId: string): QueuedPhoto | undefined {
   const garment = findGarment(garmentId);
   return garment && listPhotos(garment).find(({ id }) => id === photoId);
 }
 
-/** Says whether that photo is still there: it may have been replaced in the meantime. */
 export function updatePhoto(
   garmentId: string,
   photoId: string,
@@ -48,12 +45,12 @@ export function updatePhoto(
   if (!garment || !slot) {
     return false;
   }
+
   const photo = { ...garment.shots[slot]!, ...changes };
   updateGarment(garmentId, { shots: { ...garment.shots, [slot]: photo } });
   return true;
 }
 
-/** Sent or thrown away on this page. A list that was read from the disk a moment before may still have it. */
 const removedIds = new Set<string>();
 export const wasRemoved = (id: string) => removedIds.has(id);
 
@@ -64,7 +61,6 @@ export function removeGarment(id: string) {
   setGarments(listGarments().filter(other => other.id !== id));
   deleteGarment(id);
   deletePictures(photos.map(photo => photo.id));
-  // the screen may still show the pictures for a moment
   setTimeout(() => photos.forEach(({ url }) => url && URL.revokeObjectURL(url)), URL_LIFETIME);
 }
 
@@ -73,7 +69,7 @@ export function keepPicture(photoId: string, copy: PictureCopy, picture: Blob) {
     const photo = listGarments()
       .flatMap(listPhotos)
       .find(({ id }) => id === photoId);
-    // sent or removed in the meantime
+
     return copy === 'f' ? !!photo?.file : !!photo;
   });
 }

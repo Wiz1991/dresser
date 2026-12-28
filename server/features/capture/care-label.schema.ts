@@ -1,9 +1,7 @@
-// What the model is asked to give back about a care label. The newer fields may be left out, so that an answer without them still counts.
 import { z } from 'zod';
 import { CARE_RULE_NAMES } from '../../../domain/laundry/care-rules.ts';
 
 export const labelAnswer = z.object({
-  /** Not used: it makes the model copy the label before it says what it means. */
   text: z.string().max(4000).nullable(),
   parts: z
     .array(
@@ -30,4 +28,5 @@ export const labelAnswer = z.object({
   colour: z.string().max(60).nullable(),
   origin: z.string().max(60).nullable(),
 });
+
 export type LabelAnswer = z.infer<typeof labelAnswer>;

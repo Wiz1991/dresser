@@ -1,4 +1,3 @@
-// A photo that goes along with an order, for one thing only: a close-up of cloth, the back of a garment, a face.
 import sharp from 'sharp';
 
 const LONGEST = 1024;

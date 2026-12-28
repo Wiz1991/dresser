@@ -4,18 +4,17 @@ import { listOf } from '../../../../domain/text.ts';
 import type { GarmentType } from '../../../../domain/types.ts';
 import { formatDifference, type Unit } from '../figure/units.ts';
 
-/** The same against the best-fitting piece. */
 export function describeDifference(row: { part: string; d: number }, unit: Unit): string {
   if (Math.abs(row.d) < 0.3) {
     return 'The same';
   }
+
   const isLength = /Length|Leg|Sleeves|Rise/.test(row.part);
   const [more, less] = isLength ? ['longer', 'shorter'] : ['wider', 'narrower'];
   const amount = formatDifference(row.d, unit).replace(/^[+−]/, '');
   return `${amount} ${row.d > 0 ? more : less}`;
 }
 
-/** What to ask a shop that gives no garment measurements. The name of the product, when known, says which one is meant. */
 export function writeQuestion(type: GarmentType, sizes: string[], name?: string): string {
   const kind = getKindName({ type });
   const verb = /[^s]s$/.test(kind) ? 'measure' : 'measures';
@@ -25,6 +24,7 @@ export function writeQuestion(type: GarmentType, sizes: string[], name?: string)
 
 function listMeasurements(type: GarmentType): string {
   const part = getSlot({ type });
+
   if (type === 'skirt') {
     return 'the waist, the hips and the length';
   }
@@ -34,5 +34,6 @@ function listMeasurements(type: GarmentType): string {
   if (part === 'full') {
     return 'the chest, the waist, the hips and the length';
   }
+
   return 'the chest from armpit to armpit, the shoulders, the sleeve and the length';
 }

@@ -1,4 +1,3 @@
-// Every garment with a picture gets a sentence and labels to find it by, once, and never over the person's own words.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
@@ -8,6 +7,7 @@ import { anItem } from '../../fixtures/wardrobe.ts';
 
 let dresser: TestDresser;
 let ai: FakeAI;
+
 const EMPTY = {
   says: [],
   logos: [],
@@ -18,6 +18,7 @@ const EMPTY = {
   details: [],
   kinds: [],
 };
+
 const google = {
   n: 1,
   look: 'White tee with Google across the chest',
@@ -30,6 +31,7 @@ beforeEach(async () => {
   withEnv({ ANTHROPIC_BASE_URL: ai.url, ANTHROPIC_API_KEY: 'fake' });
   dresser = await startDresser({ modules: ['describe'], jobs: true });
 });
+
 afterEach(async () => {
   await dresser.close();
   await ai.close();
@@ -52,11 +54,13 @@ describe('describing garments', () => {
       labels: { says: [{ text: 'Google', where: 'chest' }], kinds: ['company merch'] },
     });
   });
+
   it('adds labels to a garment from before there were any, and keeps its sentence', async () => {
     const item = await described({ look: 'My favourite tee' });
     expect(item.look).toBe('My favourite tee');
     expect(item.labels?.says).toHaveLength(1);
   });
+
   it('does not ask twice, also when nothing was seen', async () => {
     ai.answers.look = { garments: [] };
     const item = await described();

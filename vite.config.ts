@@ -6,13 +6,14 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 const api = process.env.API ?? 'http://localhost:8080';
-// Tell the service worker which files make up this version. Models and other large files are fetched when they are first needed.
+
 const shell = (): Plugin => ({
   name: 'dresser-shell',
   apply: 'build',
   writeBundle({ dir }, bundle) {
     const f = join(dir!, 'sw.js');
     const sw = readFileSync(f, 'utf8');
+
     const built = Object.values(bundle)
       .filter(b =>
         b.type === 'chunk'
@@ -20,14 +21,17 @@ const shell = (): Plugin => ({
           : /\.(css|html|webp)$|latin.*\.woff2$/.test(b.fileName),
       )
       .map(b => '/' + b.fileName);
+
     const own = readdirSync(join(import.meta.dirname, 'web/public'))
       .filter(n => /^(icon|manifest)/.test(n))
       .map(n => '/' + n);
     const files = [...new Set([...built, ...own])].sort();
     const h = createHash('sha256').update(sw);
+
     for (const file of files) {
       h.update(file).update(readFileSync(join(dir!, file)));
     }
+
     const out = sw.replace(
       "const VERSION = 'dev', FILES = [];",
       `const VERSION = '${h.digest('hex').slice(0, 12)}', FILES = ${JSON.stringify(files)};`,
@@ -35,14 +39,16 @@ const shell = (): Plugin => ({
     if (out === sw) {
       this.error('sw.js has no place for the file list');
     }
+
     writeFileSync(f, out);
   },
 });
+
 export default defineConfig({
   root: 'web',
   publicDir: 'public',
-  cacheDir: process.env.VITE_CACHE ?? '../node_modules/.vite', // a second dev server needs its own
+  cacheDir: process.env.VITE_CACHE ?? '../node_modules/.vite',
   plugins: [react(), tailwind(), shell()],
-  build: { outDir: '../dist', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0 }, // nothing inline: the server's content policy refuses data: fonts
+  build: { outDir: '../dist', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0 },
   server: { port: 5173, proxy: { '/api': api, '/media': api, '/looks': api, '/healthz': api } },
 });

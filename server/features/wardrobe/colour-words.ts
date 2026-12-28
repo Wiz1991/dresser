@@ -1,12 +1,9 @@
-// Which colour a word means, and a likely shade for it.
-
 import { capitalise } from '../../../domain/clothes/names.ts';
 import { POLISH_COLOURS } from './polish-words.ts';
 
 const LIGHT_OR_DARK =
   '(?:(?:dark|light|pale|deep|mid|washed|dunkel|hell|mittel|bright|ciemn[oyae]|jasn[oyae])[ -]?)?';
 
-/** Common shop colours. The longest name found wins; light and dark words shift it. */
 const COLOURS: [string, RegExp][] = (
   [
     [
@@ -45,7 +42,6 @@ const COLOURS: [string, RegExp][] = (
   ] as [string, RegExp][]
 ).map(([hex, words]) => [hex, new RegExp(`(?<!\\p{L})${LIGHT_OR_DARK}(?:${words.source})`, 'iu')]);
 
-/** Colours without a lighter or darker one of their own in the list. */
 const SHIFTED_BY_WORDS = [
   '#8d9096',
   '#2f56a6',
@@ -57,7 +53,6 @@ const SHIFTED_BY_WORDS = [
   '#5f7fa8',
 ];
 
-/** Towards white by a positive share, towards black by a negative one. */
 const shiftShade = (hex: string, share: number) =>
   '#' +
   [1, 3, 5]
@@ -68,9 +63,8 @@ const shiftShade = (hex: string, share: number) =>
     })
     .join('');
 
-/** A likely shade for a colour name, only used until a picture gives the real one. */
 export function getColourHex(colour: string): string | null {
-  const hex = namedShade(colour);
+  const hex = getNamedShade(colour);
   if (!hex || !SHIFTED_BY_WORDS.includes(hex)) {
     return hex;
   }
@@ -80,11 +74,11 @@ export function getColourHex(colour: string): string | null {
   if (/light|pale|hell|clair|claro|chiaro|washed|jasn/i.test(colour)) {
     return shiftShade(hex, 0.4);
   }
+
   return hex;
 }
 
-/** The colour named first, unless a longer name overlaps it or follows right after it. */
-function namedShade(colour: string): string | null {
+function getNamedShade(colour: string): string | null {
   const matches = COLOURS.flatMap(([hex, words]) => {
     const match = words.exec(colour);
     return match ? [{ hex, start: match.index, length: match[0].length }] : [];
@@ -92,20 +86,22 @@ function namedShade(colour: string): string | null {
   if (!matches.length) {
     return null;
   }
+
   const [first] = matches;
   const longer = matches.find(
     match => match.length > first.length && match.start <= first.start + first.length + 1,
   );
+
   return (longer ?? first).hex;
 }
 
 const NOT_A_COLOUR_IN_A_NAME = /natural|stone ?wash|\bnude|denim|mint cond/i;
 
-/** A colour written inside a product name ("Slim jeans in dark blue"). */
 export function findColour(name: string): string | null {
   const [longest] = COLOURS.flatMap(([, words]) => {
     const match = new RegExp(`${words.source}(?:\\s+marl)?`, 'iu').exec(name);
     return match && !NOT_A_COLOUR_IN_A_NAME.test(match[0]) ? [match[0]] : [];
   }).sort((a, b) => b.length - a.length);
+
   return longest ? capitalise(longest.trim().toLowerCase()) : null;
 }

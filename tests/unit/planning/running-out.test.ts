@@ -1,4 +1,3 @@
-// When the last clean T-shirt is about to go.
 import { describe, expect, it } from 'vitest';
 import { getRunningOut } from '../../../domain/planning/running-out.ts';
 import type { Item, State } from '../../../domain/types.ts';
@@ -9,10 +8,13 @@ const tees = (count: number, details: Partial<Item>) =>
   Array.from({ length: count }, (_, index) =>
     anItem({ id: `${details.status}-${index}`, type: 'tee', ...details }),
   );
+
 const clean = (count: number, details: Partial<Item> = {}) =>
   tees(count, { status: 'ready', ...details });
+
 const dirty = (count: number, details: Partial<Item> = {}) =>
   tees(count, { status: 'basket', ...details });
+
 const found = (items: Item[], more: Partial<State> = {}) =>
   getRunningOut(aState({ items, ...more })).map(({ id, left, many }) => [id, left, many]);
 

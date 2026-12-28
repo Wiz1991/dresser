@@ -4,7 +4,6 @@ import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 
 const MOST = 3;
 
-/** The first three pieces of a wash, and how many more there are. */
 export const LaundryPictures = ({ items, className }: { items: Item[]; className: string }) => (
   <span className="flex min-w-0 gap-1 overflow-hidden">
     {items.slice(0, MOST).map(item => (

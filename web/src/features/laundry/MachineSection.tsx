@@ -1,4 +1,3 @@
-// Which machine it is. Until its programmes are known, what is needed for that stands here too.
 import type { Machine } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import {
@@ -16,6 +15,7 @@ import { QUIET_BUTTON } from './machine-styles.ts';
 import { getMachineName, getMachineUrl, MACHINE_NAMES, type Which } from './machine-text.ts';
 
 export type MachineView = 'which' | 'manual';
+
 export interface MachineSectionProps {
   of: Which;
   onOpen: (view: MachineView) => void;
@@ -31,9 +31,10 @@ const describeSizes = (of: Which, { kg, dryKg, sample }: Machine) =>
     .join(', ');
 
 export function MachineSection({ of, onOpen }: MachineSectionProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const machine = state[of];
   const sizes = machine && describeSizes(of, machine);
+
   return (
     <section className="grid gap-2" aria-label={MACHINE_NAMES[of]}>
       <div className="flex min-h-7 items-center justify-between gap-3">
@@ -58,7 +59,8 @@ export function MachineSection({ of, onOpen }: MachineSectionProps) {
 }
 
 function ChangeMenu({ of, onOpen }: MachineSectionProps) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
+
   return (
     <DropdownMenu
       trigger={
@@ -88,6 +90,7 @@ function ChangeMenu({ of, onOpen }: MachineSectionProps) {
 
 function ReadingManual({ of, machine }: { of: Which; machine: Machine }) {
   const { submitChange } = useApp();
+
   return (
     <div className="grid gap-5">
       <div className="grid min-h-28 place-items-center">

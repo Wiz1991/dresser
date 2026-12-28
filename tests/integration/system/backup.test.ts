@@ -1,5 +1,3 @@
-// One zip holds everything of one person, and brings it back whole on another server. Beside it, a copy of the database every night.
-
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ZipArchive } from 'archiver';
@@ -10,7 +8,7 @@ import type { State } from '../../../domain/types.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { addMemory, listMemories } from '../../../server/features/assistant/memory.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
-import { csv } from '../../../server/features/system/backup/export.ts';
+import { toCsv } from '../../../server/features/system/backup/export.ts';
 import type { MediaRow } from '../../../server/storage/media.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES } from '../../fixtures/nothing-on.ts';
@@ -19,20 +17,20 @@ import { anItem } from '../../fixtures/wardrobe.ts';
 const MB = 2 ** 20;
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   dresser = await startDresser({ modules: ['system'] });
 });
+
 afterEach(() => dresser.close());
 
-/** Leaves the server for a new, empty one. */
 const moveToAnotherServer = async () => {
   await dresser.close();
   dresser = await startDresser({ modules: ['system'] });
 };
 
-/** `isStored`: put in as it is, the way pictures are. */
 type ZipEntry = [name: string, content: string | Buffer, isStored?: boolean];
-/** The contents of dresser.json, as far as the tests change them. */
+
 interface BackupData {
   version: number;
   settings: Record<string, unknown>;
@@ -54,9 +52,11 @@ const getZip = async (...entries: ZipEntry[]) => {
   const parts: Buffer[] = [];
   zip.on('data', part => parts.push(part));
   const ended = new Promise(resolve => zip.on('end', resolve));
+
   for (const [name, content, store] of entries) {
     zip.append(content, { name, store } as Parameters<typeof zip.append>[1]);
   }
+
   await zip.finalize();
   await ended;
   return Buffer.concat(parts);
@@ -65,53 +65,65 @@ const getZip = async (...entries: ZipEntry[]) => {
 const unzip = async (zip: Buffer) => {
   const files = new Map<string, Buffer>();
   const opened = await yauzl.fromBufferPromise(zip, { lazyEntries: true });
+
   for await (const entry of opened.eachEntry()) {
     const parts: Buffer[] = [];
+
     for await (const part of await opened.openReadStreamPromise(entry)) {
       parts.push(part as Buffer);
     }
+
     files.set(entry.fileName, Buffer.concat(parts));
   }
+
   return files;
 };
 
-/** An answer as bytes, which a zip and a picture need. */
 const download = async (url: string) => {
   const response = await dresser.server.app.inject({
     url,
     headers: { 'x-dresser': '1', cookie: dresser.cookie },
   });
+
   return { status: response.statusCode, headers: response.headers, bytes: response.rawPayload };
 };
+
 const exportBackup = async () => (await download('/api/export')).bytes;
+
 const restore = (zip: Buffer) =>
   dresser.upload('/api/restore', [{ name: 'dresser.zip', type: 'application/zip', data: zip }]);
+
 const filesIn = (folder: string) => {
   const path = join(dresser.dir, folder);
   return existsSync(path) ? readdirSync(path) : [];
 };
 
-/** A wardrobe with a real picture, history, keys and private addresses. Gives the picture. */
 const furnish = async (): Promise<MediaRow> => {
   const { media, secrets, store } = dresser.server;
   await dresser.post('/api/sample');
+
   const photo = await sharp({
     create: { width: 900, height: 1100, channels: 3, background: '#26304f' },
   })
     .jpeg()
     .toBuffer();
+
   const picture = await media.save(photo, 'front');
+
   await dresser.patch(`/api/items/${CLOTHES.navyJumper}`, {
     photos: { front: picture.id },
     notes: '=HYPERLINK("http://x")',
   });
+
   await dresser.post('/api/wear', { ids: [CLOTHES.navyJumper, CLOTHES.indigoJeans] });
   await dresser.post('/api/return', {});
+
   await dresser.patch('/api/settings', {
     name: 'Sam',
     calendars: ['https://cal.example/private-abc/basic.ics'],
     ntfy: 'https://ntfy.sh/my-secret-topic',
   });
+
   secrets.set('mail', JSON.stringify({ user: 'sam', pass: 'gem-secret-value-1' }));
   store.change(() => store.setValue('skips', { 's6,s16': [1, 2] }));
   addMemory(dresser.server, 'Hates ironing');
@@ -121,6 +133,7 @@ const furnish = async (): Promise<MediaRow> => {
 
 describe('a backup', () => {
   let picture: MediaRow;
+
   beforeEach(async () => {
     picture = await furnish();
   });
@@ -139,7 +152,9 @@ describe('a backup', () => {
     expect([...files.keys()].sort()).toEqual(
       ['README.txt', 'dresser.json', 'items.csv', `pictures/${picture.id}.jpg`].sort(),
     );
+
     const data = files.get('dresser.json')!.toString();
+
     for (const secret of ['private-abc', 'secret-topic', 'gem-secret', 'secret:mail', 'password']) {
       expect(data).not.toContain(secret);
     }
@@ -149,6 +164,7 @@ describe('a backup', () => {
     let before: State;
     let backup: Buffer;
     let oldCookie: string;
+
     beforeEach(async () => {
       before = await dresser.state();
       backup = await exportBackup();
@@ -165,10 +181,12 @@ describe('a backup', () => {
         ok: true,
         data: { items: before.items.length, pictures: 1, logs: 1 },
       });
+
       const after = await dresser.state();
       const byId = ({ items }: State) => Object.fromEntries(items.map(item => [item.id, item]));
       expect(byId(after)).toEqual(byId(before));
       expect(after.log).toEqual(before.log);
+
       expect(dresser.server.store.markHandled('mail:order-1'), 'an order is not read twice').toBe(
         false,
       );
@@ -223,24 +241,25 @@ describe('a backup', () => {
   });
 });
 
-/** A good backup, taken apart so that a test can put it together in another way. */
 interface TakenApart {
   zip: Buffer;
-  /** The text of dresser.json. */
   json: string;
   pictureName: string;
   picture: Buffer;
 }
+
 const takeApart = async (zip: Buffer): Promise<TakenApart> => {
   const files = await unzip(zip);
   const [pictureName, picture] = [...files].find(([name]) => name.startsWith('pictures/'))!;
   return { zip, json: files.get('dresser.json')!.toString(), pictureName, picture };
 };
+
 const edited = (json: string, edit: (data: BackupData) => void) => {
   const data: BackupData = JSON.parse(json);
   edit(data);
   return JSON.stringify(data);
 };
+
 const withData = ({ json, pictureName, picture }: TakenApart, edit: (data: BackupData) => void) =>
   getZip(['dresser.json', edited(json, edit)], [pictureName, picture, true]);
 
@@ -272,9 +291,11 @@ describe('a backup of an earlier version', () => {
 
   let itemCount: number;
   let restored: State;
+
   beforeEach(async () => {
     await furnish();
     const backup = await takeApart(await exportBackup());
+
     const oldBackup = await withData(backup, data => {
       delete data.docs.outfit;
       delete data.skips;
@@ -283,6 +304,7 @@ describe('a backup of an earlier version', () => {
       data.settings.washDay = 6;
       data.dryer = DRYER;
       data.spend = [{ at: 1, what: 'label', usd: 0.04 }];
+
       data.docs.flatlay = [
         {
           id: 'f1',
@@ -293,6 +315,7 @@ describe('a backup of an earlier version', () => {
           cost: 0.03,
         },
       ];
+
       itemCount = data.docs.item.length;
       data.docs.item.push({ ...data.docs.item[0], id: 'sock1', type: 'socks', photos: {} });
     });
@@ -330,20 +353,22 @@ describe('a backup of an earlier version', () => {
 
   it('brings back both machines', () => {
     expect(restored.dryer).toMatchObject({ model: 'T 1' });
+
     expect(restored.settings.dries).toContainEqual(
       expect.objectContaining({ name: 'Cupboard Dry', kg: 7 }),
     );
+
     expect(restored.machine!.sample).toBe(true);
   });
 });
 
 describe('a zip that is not a good backup', () => {
-  /** A path that climbs out of the folder. The name has the same length, so the bytes of a finished zip can be patched. */
   const climbingOut = async ({ json }: TakenApart) => {
     const zip = await getZip(['dresser.json', json], ['pictures/xxxx.sh', 'boom']);
     const patched = zip.toString('latin1').replaceAll('pictures/xxxx.sh', '../../../../a.sh');
     return Buffer.from(patched, 'latin1');
   };
+
   const withFlippedByte = ({ zip, picture }: TakenApart) => {
     const torn = Buffer.from(zip);
     torn[zip.indexOf(picture) + 700] ^= 0xff;
@@ -407,6 +432,7 @@ describe('a zip that is not a good backup', () => {
         const data = edited(json, ({ media }) => {
           media[0].bytes = 4;
         });
+
         return getZip(['dresser.json', data], [pictureName, 'text', true]);
       },
     ],
@@ -441,6 +467,7 @@ describe('a zip that is not a good backup', () => {
 
 describe('nightly copies of the database', () => {
   const atFour = (day: number) => new Date(2026, 5, day, 4).getTime();
+
   const makeCopies = async (firstDay: number, lastDay: number) => {
     for (let day = firstDay; day <= lastDay; day++) {
       await nightly(dresser.server, atFour(day));
@@ -483,7 +510,7 @@ describe('nightly copies of the database', () => {
 
 describe('the spreadsheet', () => {
   it('cannot run a formula, and keeps quotes and commas inside a cell', () => {
-    const sheet = csv([anItem({ name: '=1+1', brand: 'A "B", C', notes: '-x', comp: [] })]);
+    const sheet = toCsv([anItem({ name: '=1+1', brand: 'A "B", C', notes: '-x', comp: [] })]);
 
     expect(sheet).toContain("'=1+1");
     expect(sheet).toContain('"A ""B"", C"');

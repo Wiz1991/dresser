@@ -1,4 +1,3 @@
-// What a garment is made of and how to wash it, with the usual care symbols and where the facts came from.
 import type { ReactNode } from 'react';
 import { capitalise } from '../../../../domain/clothes/names.ts';
 import { getCareRules } from '../../../../domain/laundry/care.ts';
@@ -20,7 +19,6 @@ const SOURCE_TEXT: Record<Source, string> = {
 
 const describeSource = (source?: Source) => (source ? SOURCE_TEXT[source] : '');
 
-/** `careWords` gives the words only. Washing always comes first. */
 function findCareStep(words: string, index: number): CareStep {
   if (index === 0) {
     return 'wash';
@@ -28,6 +26,7 @@ function findCareStep(words: string, index: number): CareStep {
   if (/iron/i.test(words)) {
     return 'iron';
   }
+
   return /bleach/i.test(words) ? 'bleach' : 'dry';
 }
 
@@ -60,13 +59,12 @@ const CareSteps = ({ item }: { item: Item }) => (
   </ul>
 );
 
-/** `children` stand under the care: what else there is to do about it. */
 export function CareLabel({ item, children }: { item: Item; children?: ReactNode }) {
   const hasMaterials = item.comp.length > 0;
   const materialSource = describeSource(item.src.comp);
   const careSource = describeSource(item.care ? item.src.care : 'guess');
-  // not said twice when both came from the same place
   const isSameSource = hasMaterials && careSource === materialSource;
+
   return (
     <section className="grid gap-3 text-sm" aria-label="Materials and care" id="part-care">
       {hasMaterials && (

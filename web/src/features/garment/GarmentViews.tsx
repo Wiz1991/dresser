@@ -13,7 +13,7 @@ import { drawGarment, getMediaUrl } from '../../lib/garment.ts';
 import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import type { GarmentView } from './garment-views.ts';
 import type { GarmentPictures } from './use-garment-views.ts';
-import { labelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
+import { getLabelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
 
 interface PictureZoomProps {
   views: GarmentView[];
@@ -25,13 +25,12 @@ interface PictureZoomProps {
 }
 
 const HIDDEN = () => null;
-/** Dark behind the buttons and the name, because a picture can be white. */
 const SHADE = { backgroundColor: 'rgb(0 0 0 / 0.6)', borderRadius: 999, filter: 'none', margin: 8 };
 
-/** Full screen: pinch, wheel or double tap to zoom, swipe for the next picture, pull down to close. */
 function PictureZoom({ views, isOpen, index, garmentName, onStep, onClose }: PictureZoomProps) {
   const hasMore = views.length > 1;
   const view = views[index];
+
   return (
     <Lightbox
       open={isOpen}
@@ -43,7 +42,6 @@ function PictureZoom({ views, isOpen, index, garmentName, onStep, onClose }: Pic
       }))}
       on={{
         view: shown => onStep(shown.index),
-        // the focus goes back to the picture that was tapped, which scrolls the page to that one
         exiting: () => onStep(index),
       }}
       plugins={[Zoom]}
@@ -86,26 +84,25 @@ const PHOTOS: { kind: PhotoKind; name: string; tip: string }[] = [
 interface AddPhotosSheetProps {
   item: Item;
   onPick: (kind: PhotoKind, files: File[]) => void;
-  /** Another one beside the one that is there. */
   onPickMore: (kind: PhotoKind, files: File[]) => void;
   onDeleteLabel: (media: string) => void;
   close: () => void;
 }
 
-/** The photos worth having of a garment, each with a place to add or replace it. */
 function AddPhotosSheet({ item, onPick, onPickMore, onDeleteLabel, close }: AddPhotosSheetProps) {
   const closeAnd = (add: AddPhotosSheetProps['onPick'], kind: PhotoKind) => (files: File[]) => {
     close();
     add(kind, files);
   };
+
   return (
     <Sheet title="Photos" close={close}>
       <ul className="divide-y">
         {PHOTOS.map(({ kind, name, tip }) => {
           const photo = item.photos[kind];
-          // the parts of a label are read together, so a new photo never takes the place of one
           const isLabel = kind === 'label';
           const verb = photo && !isLabel ? 'Replace' : 'Add';
+
           return (
             <li
               key={kind}
@@ -147,7 +144,7 @@ function AddPhotosSheet({ item, onPick, onPickMore, onDeleteLabel, close }: AddP
               </span>
               {isLabel && photo && (
                 <div className="col-span-full flex flex-wrap gap-2">
-                  {labelPhotos(item).map((id, index) => (
+                  {getLabelPhotos(item).map((id, index) => (
                     <span key={id} className="relative h-17 w-14 overflow-hidden bg-tile">
                       <img className="size-full object-cover" src={getMediaUrl(id, 160)} alt="" />
                       <DeletePhotoButton
@@ -174,15 +171,16 @@ export interface GarmentViewsProps {
   pictures: GarmentPictures;
 }
 
-/** The large picture, swiped through. Until there is one, the drawing. */
 export function GarmentViews({ item, pictures }: GarmentViewsProps) {
   const { views, index, goTo, setPicked, isAdding, setIsAdding } = pictures;
   const { step, upload, addMore, deleteLabel } = usePhotoUpload(item);
   const [isZoomed, setIsZoomed] = useState(false);
+
   const openZoom = (target: number) => {
     setPicked(target);
     setIsZoomed(true);
   };
+
   return (
     <>
       {views.length > 0 ? (

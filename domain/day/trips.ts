@@ -1,4 +1,3 @@
-// Packing, leaving and coming back.
 import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import type { Item, Trip } from '../types.ts';
 import type { Day } from './day.ts';
@@ -10,31 +9,39 @@ export function changeTrip(store: DayStore, day: Day, tripId: string, patch: Pat
   const next = applyPatch(trip, patch);
   const isLeaving = patch.state === 'away' && trip.state !== 'away';
   const isBack = patch.state === 'done' && trip.state === 'away';
+
   if (isLeaving) {
     day.endHome();
     pack(store, day, next.packed);
   }
+
   if (isBack) {
     for (const item of stillPacked(store, next.packed)) {
-      day.save(wornOnTrip(item, store.now()));
+      day.save(getWornOnTrip(item, store.now()));
     }
   }
+
   const saved = store.save('trip', next);
+
   if (isBack) {
     dressForHome(day);
   }
+
   return saved;
 }
 
 export function deleteTrip(store: DayStore, day: Day, tripId: string) {
   const trip = store.getOrFail('trip', tripId);
   const isAway = trip.state === 'away';
+
   if (isAway) {
     for (const item of stillPacked(store, trip.packed)) {
       day.save({ ...item, status: 'ready' });
     }
   }
+
   store.delete('trip', trip.id);
+
   if (isAway) {
     dressForHome(day);
   }
@@ -49,7 +56,6 @@ function pack(store: DayStore, day: Day, itemIds: string[]) {
   }
 }
 
-/** One at a time, because each is saved before the next is looked at. */
 function* stillPacked(store: DayStore, itemIds: string[]) {
   for (const itemId of itemIds) {
     const item = store.get('item', itemId);
@@ -59,9 +65,9 @@ function* stillPacked(store: DayStore, itemIds: string[]) {
   }
 }
 
-/** Whatever was in the suitcase counts as worn once. */
-function wornOnTrip(item: Item, now: number): Item {
+function getWornOnTrip(item: Item, now: number): Item {
   const goesTo = getStatusAfterWearing(item);
+
   return {
     ...item,
     status: goesTo === 'laundry' ? 'basket' : 'ready',

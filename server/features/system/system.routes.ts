@@ -1,11 +1,9 @@
-// Keys, trying each connection, spending, backup and restore.
-
 import { createWriteStream } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { rateLimit } from '../../http/route-options.ts';
@@ -27,7 +25,7 @@ export const systemRoutes: FeatureModule = context => {
   const { app, store, jobs, media, log } = context;
   const { files } = media;
 
-  app.get('/api/secrets', async () => ({ data: connectionsSet(context) }));
+  app.get('/api/secrets', async () => ({ data: getConnections(context) }));
 
   app.post<{ Params: { id: string } }>(
     '/api/integrations/:id/test',
@@ -43,6 +41,7 @@ export const systemRoutes: FeatureModule = context => {
   );
 
   const version = readVersion();
+
   app.get('/api/system', async () => {
     const rows = media.getRows();
     const pictures = { n: rows.length, bytes: rows.reduce((sum, row) => sum + row.bytes, 0) };
@@ -51,6 +50,7 @@ export const systemRoutes: FeatureModule = context => {
 
   app.get('/api/export', async (_request, reply) => {
     const { zip, name } = await exportZip(context);
+
     return reply
       .header('content-type', 'application/zip')
       .header('content-disposition', `attachment; filename="${name}"`)
@@ -59,6 +59,7 @@ export const systemRoutes: FeatureModule = context => {
   });
 
   let isRestoring = false;
+
   app.post(
     '/api/restore',
     {
@@ -69,7 +70,9 @@ export const systemRoutes: FeatureModule = context => {
       if (isRestoring) {
         throw new AppError(409, 'busy', 'A restore is already running.');
       }
+
       isRestoring = true;
+
       try {
         return await getTempFolder(async dir => {
           const data = await restoreZip(context, await receiveBackup(request, dir));
@@ -84,8 +87,8 @@ export const systemRoutes: FeatureModule = context => {
   );
 
   void deleteOldTempFiles();
-  // left over from a restart half way, now and in earlier versions
   void rm(join(files.root, 'restore-tmp'), { recursive: true, force: true });
+
   jobs.schedule(
     HOUR,
     () => {
@@ -95,15 +98,16 @@ export const systemRoutes: FeatureModule = context => {
     },
     20_000,
   );
+
   files.start(log);
   app.addHook('onClose', () => files.stop());
 };
 
-/** Which personal connections are set. Never a key, a password or a whole address. */
-function connectionsSet(context: AppContext) {
+function getConnections(context: AppContext) {
   const { store, secrets } = context;
   const mail = secrets.json<{ user?: string; host?: string }>('mail');
   const { calendars, ntfy } = store.getSettings();
+
   return {
     mail: { set: !!mail, user: mail?.user, host: mail?.host },
     google: {
@@ -131,20 +135,22 @@ const readVersion = (): Promise<string> =>
     () => '',
   );
 
-/** Saves the upload and gives its path. The list of what is in a zip stands at its end, so the file has to lie somewhere whole. */
 async function receiveBackup(request: Req, dir: string): Promise<string> {
   const announced = +(request.headers['content-length'] ?? 0);
   if (announced + 16 * MB > (await getFreeSpace())) {
-    throw noSpace();
+    throw createNoSpaceError();
   }
+
   const path = join(dir, 'backup.zip');
   const upload = await request.file({ limits: { fileSize: LIMITS.zip, files: 1 } });
   if (!upload) {
     throw new AppError(400, 'no_file', 'Choose a backup first.');
   }
+
   await pipeline(upload.file, createWriteStream(path, { mode: 0o600 })).catch(error => {
-    throw error?.code === 'ENOSPC' ? noSpace() : error;
+    throw error?.code === 'ENOSPC' ? createNoSpaceError() : error;
   });
+
   if (upload.file.truncated) {
     throw new AppError(
       413,
@@ -152,10 +158,11 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
       'That file is larger than this server accepts. Nothing was changed.',
     );
   }
+
   return path;
 }
 
-const noSpace = () =>
+const createNoSpaceError = () =>
   new AppError(
     507,
     'no_space',

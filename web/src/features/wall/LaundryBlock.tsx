@@ -16,16 +16,18 @@ import { describeReadyTime, useWallLaundry } from './use-wall-laundry.ts';
 import { MUTED, SINGLE_BUTTON } from './wall-classes.ts';
 
 const LARGE_TEXT = 'text-2xl font-medium sm:text-4xl sm:leading-[42px]';
+
 const chooseRow = (isBeside: boolean) =>
   isBeside ? 'grid gap-3.5' : 'flex items-center gap-x-5 gap-y-3 max-sm:flex-wrap';
+
 const chooseButton = (isBeside: boolean) =>
   clsx(SINGLE_BUTTON, isBeside ? 'w-full' : 'ml-auto shrink-0');
 
-/** One wash, always in sight, below a line that opens all of them. */
 export function LaundryBlock({ wall, isBeside }: { wall: Wall; isBeside: boolean }) {
   const { state, suggestion } = wall;
   const { runs, loads } = useWallLaundry(state, suggestion);
   const count = loads.reduce((sum, load) => sum + load.w.items.length, 0);
+
   return (
     <section aria-label="Laundry" className="shrink-0">
       <button
@@ -52,7 +54,6 @@ interface CurrentWashProps {
   isBeside: boolean;
 }
 
-/** A machine that waits to be emptied, then one that runs, then the load that is needed soonest. */
 function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
   const { submitChange } = useApp();
   const { putInLaundry } = useLaundryActions();
@@ -60,8 +61,10 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
   if (run?.full) {
     return <FinishedRun run={run} isBeside={isBeside} />;
   }
+
   if (run) {
     const isAtCleaner = run.w.k === 'clean';
+
     return (
       <WashRow
         isBeside={isBeside}
@@ -88,9 +91,11 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
       </WashRow>
     );
   }
+
   if (next) {
     const wash = next.w;
     const word = getStartWord(wash.k);
+
     return (
       <WashRow
         isBeside={isBeside}
@@ -112,6 +117,7 @@ function CurrentWash({ runs, next, state, isBeside }: CurrentWashProps) {
       </WashRow>
     );
   }
+
   return <p className={clsx(LARGE_TEXT, 'pt-2 pb-5')}>All clean</p>;
 }
 
@@ -147,10 +153,10 @@ const WashRow = ({ isBeside, title, items, action, children }: WashRowProps) => 
   </div>
 );
 
-/** What to do with everything that is in the machine, which is done. */
 function FinishedRun({ run, isBeside }: { run: Run; isBeside: boolean }) {
   const { emptyMachine } = useLaundryActions();
   const { tumble, hang, flat } = run.w;
+
   return (
     <div className={clsx('rounded-md bg-foreground p-4 text-background', chooseRow(isBeside))}>
       <p className={clsx(LARGE_TEXT, !isBeside && 'flex-1')}>{run.name} finished</p>

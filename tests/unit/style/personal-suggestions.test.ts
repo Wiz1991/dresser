@@ -1,4 +1,3 @@
-// What to wear and what to buy, chosen for one person.
 import { describe, expect, it } from 'vitest';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { getOutfitReason } from '../../../domain/outfits/advice.ts';
@@ -20,7 +19,6 @@ import {
 import { someSettings } from '../../fixtures/state.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
-/** What the shop page would suggest to this person, best first. */
 const getIdeas = (profile: Profile) => {
   const { items, settings } = aProfile(profile);
   return findGaps({ items, settings }, getIdeasForWardrobe({ items, settings })).ideas;
@@ -37,6 +35,7 @@ describe('what to buy', () => {
       art: { type: 'jeans', color: '#f7f7f5', cut: 'straight' },
       comp: [],
     });
+
     const settings = someSettings({ dept: 'men' });
 
     expect(findGaps({ items: SAMPLE_CLOTHES, settings }, [whiteJeans]).ideas).toEqual([]);
@@ -52,6 +51,7 @@ describe('what to buy', () => {
 
     expect(suggested.length).toBeGreaterThan(3);
     expect(suggested.some(item => item.type === 'overshirt')).toBe(false);
+
     expect(suggested.some(item => getSlot(item) === 'mid' && getTone(item.hex) === 'navy')).toBe(
       false,
     );
@@ -62,6 +62,7 @@ describe('what to buy', () => {
       look: { eyes: '#5f83a6', skin: '#f3e7db', hair: '#c9a873', born: 2002, seems: 'younger' },
       body: SLIM_BODY,
     }).slice(0, 6);
+
     const forOlderAndFull = getIdeas({
       look: { eyes: '#3b2418', skin: '#825c43', hair: '#1d1a19', born: 1980 },
       body: { ...FULL_BODY, height: 168 },
@@ -95,6 +96,7 @@ describe('what to wear', () => {
       look: { eyes: '#3b2418', skin: '#825c43', hair: '#1d1a19' },
       body: SLIM_BODY,
     });
+
     const forAnybody = buildOutfits(SAMPLE_CLOTHES, COLD_AND_DRY, { n: 5 });
     const forThem = buildOutfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 5 });
 
@@ -106,6 +108,7 @@ describe('what to wear', () => {
 
     it('is still complete', () => {
       expect(forThem.length).toBeGreaterThan(0);
+
       for (const { o: outfit } of forThem) {
         expect(outfit.top && outfit.bottom && outfit.shoes).toBeTruthy();
       }
@@ -124,11 +127,13 @@ describe('what to wear', () => {
       look: { eyes: '#5f83a6', skin: '#f3e7db', hair: '#c9a873' },
       body: SLIM_BODY,
     });
+
     const [{ o: best }] = buildOutfits(SAMPLE_CLOTHES, { ...COLD_AND_DRY, person }, { n: 1 });
 
     expect(getOutfitReason(best, { ...COLD_AND_DRY, person })).toMatch(
       /eyes|skin|build|leg|shoulders|liked/,
     );
+
     expect(getOutfitReason(best, COLD_AND_DRY)).toBeUndefined();
     expect(getOutfitReason(best, { ...COLD_AND_DRY, person: aPerson() })).toBeUndefined();
   });
@@ -137,6 +142,7 @@ describe('what to wear', () => {
     const question = { ...COLD_AND_DRY, occ: 'smartcasual' as const };
 
     const forAnybody = buildOutfits(SAMPLE_CLOTHES, question, { n: 5 });
+
     const forEmptyProfile = buildOutfits(
       SAMPLE_CLOTHES,
       { ...question, person: aPerson() },

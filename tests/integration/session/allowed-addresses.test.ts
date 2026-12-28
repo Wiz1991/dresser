@@ -1,4 +1,3 @@
-// Who may come in: only the addresses in OWNER_EMAIL and ALLOWED_EMAILS, decided on the server alone.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OWNER } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
@@ -14,6 +13,7 @@ beforeEach(async () => {
   household = await startHousehold();
   ann = await household.enterOwner();
 });
+
 afterEach(() => household.close());
 
 const itemNames = async (person: Person) => (await person.state()).items.map(item => item.name);
@@ -31,6 +31,7 @@ describe('the list of addresses', () => {
     const ben = await household.enter('ben@example.com');
 
     expect((await ben.get('/api/state')).status).toBe(200);
+
     for (const word of ['not', 'an', 'address', '']) {
       await expect(household.enter(word), word).rejects.toThrow();
     }
@@ -50,10 +51,12 @@ describe('the list of addresses', () => {
 
 describe('somebody who is taken off the list', () => {
   let ben: Person;
+
   beforeEach(async () => {
     ben = await household.letIn('ben@example.com');
     await ben.post('/api/items', { type: 'tee', name: 'Ben tee' });
   });
+
   const takeBenOff = () => withEnv({ ALLOWED_EMAILS: 'zoe@example.com' });
 
   it('is out with the next request', async () => {

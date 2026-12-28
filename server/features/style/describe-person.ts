@@ -1,5 +1,3 @@
-// Everything about the person and the wardrobe that goes with a question about style: no name, no brands, no prices.
-
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { getKindName } from '../../../domain/clothes/names.ts';
 import { EYES, getContrast, getSkinDepth, HAIRS } from '../../../domain/stylist/colouring.ts';
@@ -17,6 +15,7 @@ export function describePerson({ store }: AppContext): string {
   const settings = store.getSettings();
   const { look } = settings;
   const items = store.getAll('item').filter(item => item.status !== 'away');
+
   return [
     sayDepartment(settings),
     sayMeasurements(settings),
@@ -38,12 +37,12 @@ export function describePerson({ store }: AppContext): string {
     .join('\n');
 }
 
-/* ---------- the person ---------- */
 const DEPARTMENTS: Record<Settings['dept'], string> = {
   any: 'no preference',
   men: "men's",
   women: "women's",
 };
+
 const sayDepartment = ({ dept: department }: Settings) => `Department: ${DEPARTMENTS[department]}.`;
 
 function sayMeasurements({ body }: Settings): string {
@@ -55,11 +54,14 @@ function sayMeasurements({ body }: Settings): string {
     ['shoulders', body.shoulder],
     ['inside leg', body.inseam],
   ];
+
   const known = measurements.flatMap(([name, length]) =>
     length ? [`${name} ${Math.round(length)} cm`] : [],
   );
+
   return known.length ? `Measurements: ${known.join(', ')}.` : '';
 }
+
 function sayBuild(settings: Settings): string {
   const { tall, build } = getBodyShape(settings);
   const known = [tall, build].filter(Boolean);
@@ -68,15 +70,19 @@ function sayBuild(settings: Settings): string {
 
 const nameOf = (colour: string, names: [string, string][]) =>
   getNearestTone(colour, names, ([, hex]) => hex)[0].toLowerCase();
+
 function sayHair({ bald, hair }: Look) {
   if (bald) {
     return 'no hair';
   }
+
   return hair && `${nameOf(hair, HAIRS)} hair ${hair}`;
 }
+
 function sayColouring(look: Look): string {
   const { skin, eyes } = look;
   const contrast = getContrast(look);
+
   const known = [
     skin && `${getSkinDepth(skin)} skin ${skin}`,
     sayHair(look),
@@ -85,6 +91,7 @@ function sayColouring(look: Look): string {
   if (!known.length) {
     return '';
   }
+
   const parts = [...known, ...(contrast ? [`${contrast} contrast`] : [])];
   return `Colouring, measured in a photo or picked: ${parts.join(', ')}.`;
 }
@@ -93,33 +100,40 @@ const SEEMS: Partial<Record<NonNullable<Look['seems']>, string>> = {
   younger: ', looks younger',
   older: ', looks older',
 };
+
 function sayAge({ born, seems }: Look, dressFor?: number): string {
   if (!born) {
     return '';
   }
+
   const age = new Date().getFullYear() - born;
   const advice = dressFor ? `. Dress for about ${Math.round(dressFor)}` : '';
   return `Age: ${age}${(seems && SEEMS[seems]) ?? ''}${advice}.`;
 }
 
-/* ---------- what they like ---------- */
 const CLEAR_OPINION = 0.25;
+
 function sayTones({ tones }: Look): string[] {
   const opinions = Object.entries(tones ?? {}) as [keyof typeof TONES, number][];
+
   const getNames = (isMeant: (opinion: number) => boolean) =>
     opinions
       .filter(([, opinion]) => isMeant(opinion))
       .map(([tone]) => TONES[tone].name.toLowerCase())
       .join(', ');
+
   const liked = getNames(opinion => opinion > CLEAR_OPINION);
   const disliked = getNames(opinion => opinion < -CLEAR_OPINION);
+
   return [
     liked && `Preferred next to the face: ${liked}.`,
     disliked && `Not liked next to the face: ${disliked}.`,
   ].filter(line => !!line) as string[];
 }
+
 const sayTaste = ({ words, onYou }: LikedLooks) =>
   removeSpecialCharacters([words, ...onYou].join('. '), 700);
+
 function sayRules({ rules = [] }: Look): string[] {
   const getNames = (say: 'never' | 'love') =>
     rules
@@ -127,32 +141,39 @@ function sayRules({ rules = [] }: Look): string[] {
       .map(getRuleName)
       .join(', ')
       .toLowerCase();
+
   const never = getNames('never');
   const love = getNames('love');
   return [never && `Will not wear: ${never}.`, love && `Wants more of: ${love}.`];
 }
 
-/* ---------- what they wear ---------- */
 function sayOccasions(log: WearLog[]): string {
   const timesBy = new Map<Occasion, number>();
+
   for (const { occ: occasion } of log) {
     timesBy.set(occasion, (timesBy.get(occasion) ?? 0) + 1);
   }
+
   if (!timesBy.size) {
     return '';
   }
+
   const mostOften = [...timesBy].sort(([, one], [, other]) => other - one);
   return `Dressed for lately: ${mostOften.map(([occasion, times]) => `${occasion} ${times}`).join(', ')}.`;
 }
+
 function sayWardrobe(items: Item[]): string {
   const mostWorn = items
     .filter(item => !item.home && getSlot(item) !== 'base')
     .sort((one, other) => (other.total || 0) - (one.total || 0))
     .slice(0, 120);
+
   return `Wardrobe, most worn first:\n${quoteUntrustedText('wardrobe', mostWorn.map(sayItem).join('\n'))}`;
 }
+
 function sayItem(item: Item): string {
   const colour = removeSpecialCharacters(item.colour, 30) || TONES[getTone(item.hex)].name;
+
   const facts = [
     getKindName(item),
     `${colour.toLowerCase()} ${item.hex}`,
@@ -161,5 +182,6 @@ function sayItem(item: Item): string {
     getCut(item),
     `worn ${item.total || 0} times`,
   ];
+
   return `- ${facts.filter(Boolean).join(', ')}`;
 }

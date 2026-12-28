@@ -1,4 +1,3 @@
-// Opening shop pages over the network, with a search by a model where a shop keeps servers out.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseProductText } from '../../../server/features/imports/product/product-in-text.ts';
 import { readProduct } from '../../../server/features/imports/product/read-product.ts';
@@ -9,15 +8,16 @@ import { findProducts } from '../../../server/features/imports/product-finder/pr
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
 let dresser: Shopping;
+
 beforeEach(async () => {
   dresser = await startShopping();
 });
 
 const at = (path: string) => dresser.shop.url + path;
+
 const read = (path: string, options?: { web?: boolean }) =>
   readProduct(dresser.server, at(path), options);
 
-/** What a model says about one product. */
 const FACTS = {
   found: true,
   name: 'Oxford shirt',
@@ -76,6 +76,7 @@ describe('with a model that can search', () => {
       state: 'ok',
       product: { how: 'search', price: 29.99, comp: [{ fibre: 'cotton', pct: 100 }] },
     });
+
     expect(dresser.ai.calls[0].web).toMatchObject({ allowed_domains: ['127.0.0.1'] });
     const { unsure } = toItem(found.state === 'ok' ? found.product : expect.fail());
     expect(unsure).toEqual(expect.arrayContaining(['price', 'comp']));
@@ -106,6 +107,7 @@ describe('with a model that can search', () => {
       why: 'Same code',
       ...details,
     });
+
     dresser.ai.answers['link:search'] = {
       matches: [
         aMatch({ name: 'Shirt', url: at('/en_gb/productpage.1023456002.html') }),
@@ -123,9 +125,11 @@ describe('with a model that can search', () => {
     const found = await findProducts(dresser.server, '1023456002', getProductCode('1023456002'));
 
     expect(found.map(({ name }) => name)).toEqual(['Regular Fit Oxford shirt', 'Walled shirt']);
+
     for (const { image } of found) {
       expect(dresser.server.media.getRow(image!)).toBeTruthy();
     }
+
     expect(dresser.ai.calls[0].web).toMatchObject({ user_location: { country: 'GB' } });
   });
 });
@@ -150,6 +154,7 @@ describe('downloading a picture', () => {
 describe('page text that somebody pasted', () => {
   const TEXT =
     'ARKET\nWaffle Jumper\n£69.00\nColour: Oatmeal\nComposition\n60% cotton, 40% acrylic\nMachine wash at 30°\nYou may also like\nLinen shirt £59.00';
+
   const COTTON_AND_ACRYLIC = [
     { fibre: 'cotton', pct: 60 },
     { fibre: 'acrylic', pct: 40 },
@@ -171,6 +176,7 @@ describe('page text that somebody pasted', () => {
 
   it('must really hold the words and the price that a model says it copied', async () => {
     dresser.useAI();
+
     dresser.ai.answers['link:product'] = {
       ...FACTS,
       name: 'Waffle jumper',

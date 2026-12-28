@@ -10,15 +10,14 @@ import { cn } from '../../lib/cn.ts';
 
 interface MachineSettingsProps {
   load: Wash;
-  /** For the wall. */
   isBig?: boolean;
 }
 
-/** What to select, large enough to read from where the machine stands. */
 export function MachineSettings({ load, isBig }: MachineSettingsProps) {
   if (load.k === 'clean' || load.k === 'wipe') {
     return <p className={isBig ? 'text-xl' : 'text-sm'}>{formatSetting(load)}</p>;
   }
+
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
       {load.set ? (
@@ -57,9 +56,9 @@ const ProgrammeSettings = ({
   </>
 );
 
-/** Without a machine, or when nothing on it is safe: what the care labels allow. */
 function LabelSettings({ load, isBig }: MachineSettingsProps) {
   const isByHand = load.none || load.k === 'hand';
+
   return (
     <>
       <BigFact name="Wash" isBig={isBig}>

@@ -1,4 +1,3 @@
-// What the two pickers of clothes share: search with the kinds below it, and boxes that are ticked.
 import type { ReactNode } from 'react';
 import type { Slot } from '../../../../domain/types.ts';
 import { SearchField } from '../../components/SearchField.tsx';
@@ -6,7 +5,6 @@ import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { TALL_FIELD } from '../planning/control-classes.ts';
 import { KIND_NAMES } from './kinds.ts';
 
-/** Keeps its height while a search leaves less and less in it. */
 export const PickGrid = ({ isEmpty, children }: { isEmpty: boolean; children: ReactNode }) => (
   <div className="grid min-h-[45dvh] grid-cols-2 content-start gap-x-2 gap-y-6 min-[430px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5">
     {children}
@@ -17,9 +15,7 @@ export const PickGrid = ({ isEmpty, children }: { isEmpty: boolean; children: Re
 interface GarmentFinderProps<Kind extends Slot | ''> {
   query: string;
   onQuery: (query: string) => void;
-  /** An empty one stands for all kinds. */
   kinds: Kind[];
-  /** None while searching: a search goes through every kind. */
   kind: Kind | null;
   onKind: (kind: Kind) => void;
 }

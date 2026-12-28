@@ -1,7 +1,6 @@
 import { SLOT_NAMES, TYPES } from '../../../domain/clothes/kinds.ts';
 import type { GarmentType, Slot } from '../../../domain/types.ts';
 
-/** The types of these parts of an outfit with their names, under the name of the part. */
 export const groupTypes = (slots: readonly Slot[]) =>
   slots.map(slot => {
     const types = (Object.keys(TYPES) as GarmentType[]).filter(type => TYPES[type].slot === slot);

@@ -1,5 +1,3 @@
-// The tablet on the wall: what is on, at home or outside, what to put on, and where each piece goes on the way home. One wet finger, no scrolling on an iPad.
-
 import { clsx } from 'clsx';
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type State } from '../../../../domain/types.ts';
@@ -14,10 +12,10 @@ import { useWall } from './use-wall.ts';
 import { WallHeader } from './WallHeader.tsx';
 import { WallMain } from './WallMain.tsx';
 
-// older versions of Safari have these under names of their own
 interface SafariDocument extends Document {
   webkitFullscreenElement?: Element | null;
 }
+
 interface SafariElement extends HTMLElement {
   webkitRequestFullscreen?: HTMLElement['requestFullscreen'];
 }
@@ -28,33 +26,38 @@ const isInstalled = () =>
 
 function enterFullScreen() {
   const page = document.documentElement as SafariElement;
+
   try {
     const request = page.requestFullscreen ?? page.webkitRequestFullscreen;
     Promise.resolve(request?.call(page, { navigationUI: 'hide' })).catch(() => {});
-  } catch {
-    // not supported
-  }
+  } catch {}
 }
 
-/** Full screen on the first tap, once. Someone who leaves it on purpose is left alone. */
 function useFullScreen() {
   useEffect(() => {
     if (isInstalled()) {
       return;
     }
+
     const wall = document as SafariDocument;
+
     const enterOnTap = (event: Event) => {
       if ((event.target as Element).closest?.('a')) {
         return;
       }
+
       document.removeEventListener('click', enterOnTap);
+
       if (!wall.fullscreenElement && !wall.webkitFullscreenElement) {
         enterFullScreen();
       }
     };
+
     document.addEventListener('click', enterOnTap);
+
     return () => {
       document.removeEventListener('click', enterOnTap);
+
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
@@ -72,36 +75,36 @@ async function fetchAppScript() {
   if (!answer.ok) {
     return undefined;
   }
+
   return findAppScript(new DOMParser().parseFromString(await answer.text(), 'text/html'));
 }
 
-/** After an update on the server the wall loads the new version by itself, when nobody is using it. */
 function useNewVersion(isQuiet: () => boolean) {
   useEffect(() => {
     const current = findAppScript(document);
     if (!current) {
       return;
     }
+
     const check = async () => {
       if (!isQuiet() || document.hidden) {
         return;
       }
+
       try {
         const latest = await fetchAppScript();
         if (latest && latest !== current) {
           location.reload();
         }
-      } catch {
-        // offline
-      }
+      } catch {}
     };
+
     const timer = setInterval(check, 15 * MINUTE);
     return () => clearInterval(timer);
   }, []);
 }
 
 interface Room {
-  /** On an iPad everything fits on the screen, phones scroll. */
   isFit: boolean;
   isLandscape: boolean;
 }
@@ -113,6 +116,7 @@ const measureRoom = (): Room => ({
 
 function useRoom(): Room {
   const [room, setRoom] = useState(measureRoom);
+
   useEffect(() => {
     const update = () =>
       setRoom(before => {
@@ -120,9 +124,11 @@ function useRoom(): Room {
         const isSame = next.isFit === before.isFit && next.isLandscape === before.isLandscape;
         return isSame ? before : next;
       });
+
     addEventListener('resize', update);
     return () => removeEventListener('resize', update);
   }, []);
+
   return room;
 }
 
@@ -139,15 +145,14 @@ const STEPS = [
   [5, -1],
 ];
 
-/** Moves the picture a few pixels every three minutes, because it stands on the screen all day. */
 function getPixelShift(now: number): CSSProperties {
   const [x, y] = STEPS[Math.floor(now / (3 * MINUTE)) % STEPS.length];
   return { transform: `translate(${x}px, ${y}px)` };
 }
 
-/** Black, with the time and the weather. A tap anywhere brings the wall back. */
 function NightScreen({ state, onWake }: { state: State; onWake: () => void }) {
   const weather = state.forecast && summariseWeather(state.forecast, state.now);
+
   return (
     <button
       type="button"
@@ -169,15 +174,16 @@ function NightScreen({ state, onWake }: { state: State; onWake: () => void }) {
   );
 }
 
-/** How far down the page the wall starts: the offline bar and the notch sit above. */
 function useTopOffset() {
   const box = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
+
   useLayoutEffect(() => {
     if (box.current) {
       setOffset(box.current.getBoundingClientRect().top + scrollY);
     }
   });
+
   return { box, offset };
 }
 
@@ -190,6 +196,7 @@ export function WallScreen() {
   useScreenAwake();
   useFullScreen();
   useNewVersion(() => night.isQuietFor(10 * MINUTE));
+
   if (night.isBlack) {
     return <NightScreen state={state} onWake={night.wake} />;
   }
@@ -199,6 +206,7 @@ export function WallScreen() {
   const laundry = state.items.length > 0 && view.mode !== 'away' && (
     <LaundryBlock wall={wall} isBeside={isBeside} />
   );
+
   return (
     <div
       ref={box}

@@ -58,8 +58,19 @@ Every pull request runs the types, the web build, the unit tests, and the everyd
 
 No test calls a real service. Whatever talks to the outside has its address in the environment, and `tests/fakes/` answers there. A new service needs a new stand-in.
 
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `node scripts/draw.ts` | Draws the chest of drawers on empty pages again, after a change in `scripts/drawings/` |
+| `node scripts/icons.ts` | Draws every app icon from `web/src/components/logo.svg` |
+| `DRESSER_URL=… DRESSER_LINK=… node scripts/shots.ts` | Takes the pictures for the install window. Needs the sample wardrobe and nothing private. The link comes from `server/sign-in.ts` |
+| `node scripts/shortcut.ts /tmp/Komoda.plist` | Writes the Shortcut for iPhones. [DEPLOY.md](docs/DEPLOY.md) says how to sign it |
+| `node scripts/fetch-models.ts` | Downloads the local models, the same as `npm run models` |
+
 ## What a good change looks like
 
+- **It follows the [code style](docs/code-style.md).** `npm run lint` checks most of it.
 - **One thing at a time.** Small changes are looked at sooner.
 - **It keeps to the [rules that must hold](docs/ARCHITECTURE.md#rules-that-must-hold).** [ARCHITECTURE.md](docs/ARCHITECTURE.md) also says where things belong.
 - **It comes with a test** when it changes what the app does. Test behaviour that matters to somebody, not that a function returns what it is given.

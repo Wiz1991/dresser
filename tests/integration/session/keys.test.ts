@@ -1,4 +1,3 @@
-// The keys of the server, which everybody shares and nobody sees.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runAsUser } from '../../../server/current-user.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -13,6 +12,7 @@ beforeEach(async () => {
   ann = await household.enterOwner();
   ben = await household.letIn('ben@example.com');
 });
+
 afterEach(() => household.close());
 
 describe('the AI keys of the server', () => {
@@ -24,6 +24,7 @@ describe('the AI keys of the server', () => {
       ANTHROPIC_API_KEY: 'sk-ant-from-the-server',
       GEMINI_API_KEY: 'gem-from-the-server',
     });
+
     await household.restart();
     const mailbox = { host: 'x', user: 'ann@example.com', pass: 'annsecret' };
     runAsUser(ann.id, () => household.server.secrets.set('mail', JSON.stringify(mailbox)));
@@ -70,6 +71,7 @@ describe('the AI keys of the server', () => {
       const secret = runAsUser(ben.id, () => household.server.secrets.get(name));
       expect(secret, name).toBeNull();
     }
+
     expect(await getPushKey(ann)).not.toBe(await getPushKey(ben));
   });
 });

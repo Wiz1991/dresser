@@ -1,5 +1,3 @@
-// Only what the size check and the stylist work with. Nothing is filled in by guessing.
-
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { DepartmentControl } from '../../components/DepartmentControl.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
@@ -26,23 +24,20 @@ import {
 
 interface LengthInputProps {
   part: BodyKey;
-  /** In centimetres, whatever unit it is typed in. */
   value?: number;
   onChange: (centimetres: number | null) => void;
   onLeave: () => void;
   wasTried: boolean;
-  /** In centimetres. */
   example?: number;
 }
 
-/** One measurement of the body, in the unit the person has chosen. */
 function LengthInput({ part, value, onChange, onLeave, wasTried, example }: LengthInputProps) {
   const unit = useUnit();
   const name = BODY_PARTS.find(([key]) => key === part)![1];
+
   return (
     <Field label={name} unit={unit} isWrong={wasTried && isLengthOdd(part, value)}>
       <NumberInput
-        // another unit is another number, also while the field has the focus
         key={unit}
         unit={unit}
         value={value === undefined ? undefined : toUnit(value, unit)}
@@ -54,10 +49,10 @@ function LengthInput({ part, value, onChange, onLeave, wasTried, example }: Leng
   );
 }
 
-/** The button that sends it stands outside the form. */
 export const FIT_FORM_ID = 'fit-step';
 const EMPTY_DRAFT: FitDraft = { body: {}, sizes: {} };
 const EXAMPLE_HEIGHT = 175;
+
 const USUAL_SIZES = [
   { kind: 'top', label: 'Top', example: 'M' },
   { kind: 'bottom', label: 'Bottoms', example: '32' },
@@ -71,22 +66,25 @@ interface FitStepProps {
 }
 
 export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const { settings } = state;
-  /** Only then is anything marked as wrong. */
   const [wasTried, setWasTried] = useState(false);
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
+
     if (hasOddValue(draft, settings)) {
       setWasTried(true);
       return;
     }
+
     const patch = buildFitPatch(draft, settings);
     const hasChanges = Object.keys(patch).length > 0;
     if (!hasChanges || (await submitChange('PATCH', '/api/settings', patch, 'Saved'))) {
       onSaved();
     }
   };
+
   const renderLength = (part: BodyKey, example?: number) => (
     <LengthInput
       key={part}
@@ -98,8 +96,10 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
       example={example}
     />
   );
+
   const birthYear = getBirthYear(draft, settings.look.born);
   const hasTapeLength = TAPE_PARTS.some(part => getLength(draft, settings.body, part));
+
   return (
     <form id={FIT_FORM_ID} noValidate onSubmit={save} className="grid gap-5">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-5 text-sm">
@@ -136,7 +136,6 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
   );
 }
 
-/** The title is for the eye: the control has the same name. */
 const Choice = ({ title, children }: { title: string; children: ReactNode }) => (
   <div className="grid gap-1.5">
     <span className="font-medium" aria-hidden="true">

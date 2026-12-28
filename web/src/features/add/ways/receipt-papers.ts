@@ -1,4 +1,3 @@
-// The files and the text of receipts. What was chosen stays here until the server has it.
 import { create } from 'zustand';
 import { createTabStorage, readStored, writeStored } from '../../../lib/stored.ts';
 
@@ -23,7 +22,6 @@ export function changePapers(changes: Partial<Papers>) {
   writeStored(STORAGE_KEY, usePapers.getState().text, createTabStorage);
 }
 
-/** A PDF or a saved email. A picture may be one of a receipt too, but nobody can tell from the file. */
 export const isPaper = (file: File) =>
   /pdf|rfc822/.test(file.type) || /\.(pdf|eml)$/i.test(file.name);
 

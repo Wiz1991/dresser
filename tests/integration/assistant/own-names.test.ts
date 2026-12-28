@@ -1,4 +1,3 @@
-// "I call it my concert shirt": the name goes on the garment, only when the person said it, and the garment is found by it.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { findItems } from '../../../domain/clothes/find-items.ts';
 import { runAsUser } from '../../../server/current-user.ts';
@@ -14,19 +13,24 @@ let dresser: TestDresser;
 beforeAll(async () => {
   ai = await startFakeAI();
 });
+
 afterAll(() => ai.close());
+
 beforeEach(async () => {
   withEnv({ ...ai.env, ANTHROPIC_API_KEY: 'fake' });
   ai.calls.length = 0;
   dresser = await startDresser({ modules: ['chat'] });
+
   runAsUser('owner', () => {
     dresser.server.store.save(
       'item',
       anItem({ id: 'band', type: 'tee', name: 'Band tee', colour: 'Black', hex: '#222222' }),
     );
+
     dresser.server.store.save('item', anItem({ id: 'plain', type: 'shirt', name: 'Oxford shirt' }));
   });
 });
+
 afterEach(() => dresser.close());
 
 const changeBandTee = (message: string, change: object, words = ['black band tee']) => {
@@ -41,8 +45,10 @@ const changeBandTee = (message: string, change: object, words = ['black band tee
             },
           ],
         };
+
   return say(dresser, message);
 };
+
 const getCalls = async (id: string) => (await dresser.item(id)).calls ?? [];
 
 describe('A name of their own', () => {
@@ -53,6 +59,7 @@ describe('A name of their own', () => {
 
     const { items } = await dresser.state();
     expect(await getCalls('band')).toEqual(['my concert shirt']);
+
     expect(findItems('my concert shirt', items)).toMatchObject({
       sure: true,
       hits: [{ item: { id: 'band' } }],
@@ -71,6 +78,7 @@ describe('A name of their own', () => {
     const first = await changeBandTee('I call it my concert shirt', {
       they_call_it: 'my concert shirt',
     });
+
     await dresser.post('/api/chat/undo', { done: first.done!.id });
     const afterUndo = await getCalls('band');
     await changeBandTee('I call it my rave shirt', { they_call_it: 'my rave shirt' });

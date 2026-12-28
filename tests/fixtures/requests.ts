@@ -1,20 +1,17 @@
-// Requests as somebody with a cookie of their own: a person, a tablet, or a stranger without one. For tests with more than the one signed-in owner of startDresser().
 import type { InjectOptions } from 'fastify';
 import type { State } from '../../domain/types.ts';
 import type { AppContext } from '../../server/context.ts';
 
 export interface RequestOptions {
   headers?: Record<string, string>;
-  /** The address the request comes from. */
   ip?: string;
 }
+
 export interface Reply {
   status: number;
-  /** What came back as JSON, or null when it was something else. */
   body: any;
   text: string;
   headers: Record<string, unknown>;
-  /** The whole Set-Cookie lines. */
   cookies: string[];
 }
 
@@ -31,6 +28,7 @@ export async function send(
     headers: { 'x-dresser': '1', ...options.headers },
     ...(options.body !== undefined && { payload: options.body as InjectOptions['payload'] }),
   });
+
   return {
     status: response.statusCode,
     body: jsonOrNull(response.body),
@@ -50,7 +48,6 @@ function jsonOrNull(text: string) {
 
 export type Client = ReturnType<typeof clientWith>;
 
-/** Somebody who sends this cookie with everything. `server` is asked each time, so that a client outlives a restart. */
 export function clientWith(cookie: string, server: () => AppContext) {
   const request = (method: string, url: string, body?: unknown, options: RequestOptions = {}) =>
     send(server(), method, url, {
@@ -58,6 +55,7 @@ export function clientWith(cookie: string, server: () => AppContext) {
       body,
       headers: { ...(cookie && { cookie }), ...options.headers },
     });
+
   return {
     cookie,
     request,
@@ -70,5 +68,4 @@ export function clientWith(cookie: string, server: () => AppContext) {
   };
 }
 
-/** The part of a Set-Cookie line that is sent back. */
 export const cookieIn = (line: string) => line.split(';')[0];

@@ -1,4 +1,3 @@
-// A private calendar address becomes plans, and long events a suggestion to pack.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Plan } from '../../../domain/types.ts';
 import { syncCalendar } from '../../../server/features/planning/calendar.ts';
@@ -13,11 +12,11 @@ const HOUR = 36e5;
 
 const anEvent = (...lines: string[]) =>
   ['BEGIN:VEVENT', 'DTSTAMP:20261201T000000Z', ...lines, 'END:VEVENT'].join('\r\n');
+
 const aCalendar = (...events: string[]) =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:x', ...events, 'END:VCALENDAR'].join('\r\n');
 
 const EVENTS = {
-  // every Tuesday, but not on the 29th
   gym: anEvent(
     'UID:gym',
     'SUMMARY:Gym',
@@ -87,6 +86,7 @@ const EVENTS = {
   ),
   farAway: anEvent('UID:late', 'SUMMARY:Dinner in March', 'DTSTART:20270301T190000Z'),
 };
+
 const FULL_CALENDAR = aCalendar(...Object.values(EVENTS));
 
 let dresser: TestDresser;
@@ -96,14 +96,17 @@ let calendar: { url: string; close: () => Promise<void>; body: string; status: n
 beforeEach(async () => {
   setClock(NOW);
   ai = await startFakeAI();
+
   const server = await startHttpServer((_request, response) => {
     response.writeHead(calendar.status, { 'content-type': 'text/calendar' });
     response.end(calendar.body);
   });
+
   calendar = { ...server, body: FULL_CALENDAR, status: 200 };
   withEnv({ ANTHROPIC_BASE_URL: ai.url, DRESSER_ALLOW_PRIVATE_FETCH: '1' });
   dresser = await startDresser({ modules: ['planner'] });
 });
+
 afterEach(async () => {
   await dresser.close();
   await calendar.close();
@@ -111,19 +114,24 @@ afterEach(async () => {
 });
 
 const sync = () => syncCalendar(dresser.server);
+
 const connect = async () => {
   const { store } = dresser.server;
   store.change(() => store.setSettings({ calendars: [calendar.url + '/secret.ics'] }));
   await sync();
 };
+
 const calendarPlans = (): Plan[] =>
   dresser.server.store
     .getAll('plan')
     .filter(plan => plan.source === 'calendar')
     .sort((one, other) => one.at - other.at);
+
 const planCalled = (title: string) => calendarPlans().find(plan => plan.title === title);
+
 const suggestions = async () =>
   (await dresser.state()).notices.filter(notice => notice.key.startsWith('trip-suggest'));
+
 const calendarInSettings = async () =>
   (await dresser.state()).integrations.find(one => one.id === 'calendar')!;
 
@@ -136,6 +144,7 @@ describe('plans from a calendar', () => {
       plan.occ,
       new Date(plan.at).toISOString(),
     ]);
+
     expect(plans).toEqual([
       ['Gym', 'sporty', '2026-12-22T18:00:00.000Z'],
       ['Team meeting', 'smartcasual', '2026-12-23T09:00:00.000Z'],
@@ -191,6 +200,7 @@ describe('a trip in a calendar', () => {
     await connect();
 
     expect((await dresser.state()).trips).toHaveLength(0);
+
     expect((await suggestions())[0]).toMatchObject({
       title: 'Pack for Lisbon?',
       link: '#plan',
@@ -265,6 +275,7 @@ describe('the next sync', () => {
 
 describe('titles the rules do not know', () => {
   const questions = () => ai.calls.filter(call => call.what === 'calendar');
+
   beforeEach(async () => {
     withEnv({ ANTHROPIC_API_KEY: 'fake' });
     ai.answers.calendar = { events: [{ n: 0, occasion: 'smart' }] };

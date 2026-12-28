@@ -1,4 +1,3 @@
-// Saved outfits, the second tab of the wardrobe.
 import type { Page } from '@playwright/test';
 import { button, giveName, mainView, undo } from './support/controls.ts';
 import { getDressed } from './support/outfits.ts';
@@ -9,7 +8,6 @@ import { WORDS } from './support/words.ts';
 
 const outfitButton = (page: Page, name: string) => button(mainView(page), new RegExp(`^${name}`));
 
-/** Beside the list on a laptop, in a sheet on a phone. */
 async function openOutfit(page: Page, name: string) {
   await openScreen(page, 'wardrobe-outfits');
   await outfitButton(page, name).click();
@@ -32,10 +30,12 @@ test('an outfit with a piece in the laundry says which, and is not offered to we
   dresser,
 }) => {
   const { navyJumper, cableJumper, hoodie, blueShirt } = CLOTHES;
+
   await dresser.call('POST', '/api/laundry/basket', {
     ids: [navyJumper, cableJumper, hoodie, blueShirt],
     on: true,
   });
+
   const { items, outfits } = await dresser.state();
   const dirty = items.filter(item => item.status !== 'ready').map(item => item.id);
   const outfit = outfits.find(({ ids }) => ids.some(id => dirty.includes(id)))!;
@@ -81,6 +81,7 @@ test('change the pieces of one, after another piece of it was deleted', async ({
   await button(sheet, WORDS.save).click();
 
   await expect(sheet).toBeHidden();
+
   const state = await dresser.untilState(({ outfits }) =>
     outfits.find(({ id }) => id === before.id)!.ids.includes(added.id),
   );
@@ -101,5 +102,6 @@ test('save what is worn today', async ({ page, dresser }) => {
   const saved = await dresser.until(({ outfits }) =>
     outfits.find(({ name }) => name === 'Thursday'),
   );
+
   expect(saved.ids.toSorted()).toEqual(wearing.ids.toSorted());
 });

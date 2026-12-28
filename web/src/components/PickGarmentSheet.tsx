@@ -14,22 +14,19 @@ const MOST_SHOWN = 90;
 interface PickGarmentSheetProps {
   title: string;
   items: Item[];
-  /** The line under the name. The default is the colour. */
   describe?: (item: Item) => string;
-  /** An icon before that line. */
   getMark?: (item: Item) => MarkState | undefined;
   selectedId?: string;
   onPick: (item: Item) => void;
   close: () => void;
-  /** Goes above the search field. */
   children?: ReactNode;
 }
 
-/** Choose one owned item: a search field and small boxes. */
 export function PickGarmentSheet(props: PickGarmentSheetProps) {
   const { title, items, selectedId, close, children } = props;
   const [query, setQuery] = useState('');
   const found = useMemo(() => findItems(items, query), [items, query]);
+
   return (
     <Sheet title={title} close={close} isWide>
       {children}
@@ -61,6 +58,7 @@ function findItems(items: Item[], query: string) {
   if (!words) {
     return items;
   }
+
   return items.filter(item =>
     `${item.name} ${item.colour} ${item.brand} ${getKindName(item)}`.toLowerCase().includes(words),
   );
@@ -70,7 +68,6 @@ interface GarmentButtonProps {
   item: Item;
   line: string;
   mark?: MarkState;
-  /** Undefined where nothing is ever selected. */
   isSelected?: boolean;
   onPick: (item: Item) => void;
 }

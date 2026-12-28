@@ -1,4 +1,3 @@
-// Signing in with Google: who comes in, who does not, and what cannot be done with the way there and back.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OWNER, setTestUser } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
@@ -13,6 +12,7 @@ let google: ReturnType<typeof startGoogle>;
 beforeEach(async () => {
   setTestUser();
   withEnv(GOOGLE_ENV);
+
   google = startGoogle([
     { sub: '100', email: OWNER_EMAIL, name: 'Ann Example' },
     { sub: '200', email: 'ben@example.com', name: 'Ben' },
@@ -20,8 +20,10 @@ beforeEach(async () => {
     { sub: '600', email: 'no.such.person.0@gmail.com', name: 'Kim Lee' },
     { sub: '700', email: 'nosuchperson0@example.com', name: 'Kay' },
   ]);
+
   dresser = await startDresser({ modules: ['imports', 'system', 'planner'], jobs: true });
 });
+
 afterEach(async () => {
   await dresser.close();
   google.close();
@@ -219,6 +221,7 @@ describe('the sign-in button', () => {
     expect(new URL(pressed.body.url).searchParams.get('redirect_uri')).toBe(
       'https://dresser.test:8080/api/auth/callback/google',
     );
+
     expect(pressed.cookies.length).toBeGreaterThan(0);
     expect(pressed.cookies.every(line => /; Secure/.test(line))).toBe(true);
   });

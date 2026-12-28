@@ -1,5 +1,3 @@
-// A plan of the day in the panel: when it is, what is in the way of it, and its pieces.
-
 import { type ReactNode } from 'react';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
@@ -26,12 +24,15 @@ const NO_PIECE: Partial<Record<Slot, string>> = {
 const UrgentText = ({ children }: { children: ReactNode }) => (
   <span className="text-destructive">{children}</span>
 );
+
 const Need = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-11 items-center justify-between gap-3 text-sm">{children}</div>
 );
+
 const SecondLine = ({ children }: { children: ReactNode }) => (
   <span className="block text-[13px] text-muted-foreground">{children}</span>
 );
+
 const NeedLink = ({ href, children }: { href: string; children: ReactNode }) => (
   <Button variant="outline" size="sm" href={href}>
     {children}
@@ -40,17 +41,17 @@ const NeedLink = ({ href, children }: { href: string; children: ReactNode }) => 
 
 interface PlanNeedsProps {
   planState: PlanState;
-  /** Wears these pieces instead. */
   onChange: (ids: string[]) => void;
 }
 
-/** What a plan still needs, in a line with one button. Nothing when all is well. */
 function PlanNeeds({ planState, onChange }: PlanNeedsProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { first, washBy, nothingClean, missing, better } = planState;
+
   if (first) {
     const deadline = washBy.get(first.id)!;
     const text = describeWashBy(first, deadline);
+
     return (
       <Need>
         <p>
@@ -61,6 +62,7 @@ function PlanNeeds({ planState, onChange }: PlanNeedsProps) {
       </Need>
     );
   }
+
   if (nothingClean) {
     return (
       <Need>
@@ -69,6 +71,7 @@ function PlanNeeds({ planState, onChange }: PlanNeedsProps) {
       </Need>
     );
   }
+
   if (missing) {
     return (
       <Need>
@@ -77,6 +80,7 @@ function PlanNeeds({ planState, onChange }: PlanNeedsProps) {
       </Need>
     );
   }
+
   return better ? <BetterOutfit better={better} onChange={onChange} /> : null;
 }
 
@@ -88,6 +92,7 @@ function BetterOutfit({
   onChange: PlanNeedsProps['onChange'];
 }) {
   const names = better.need.map(item => item.name).join(', ');
+
   return (
     <Need>
       <p>
@@ -106,21 +111,22 @@ function BetterOutfit({
   );
 }
 
-/** When a plan starts. The time of an event from the calendar is changed in the calendar. */
 function PlanTime({ plan }: { plan: Plan }) {
   const { submitChange } = useApp();
+
   const save = (field: HTMLInputElement) => {
     if (!field.value) {
-      // a plan always has a time, so an emptied field shows the saved one again
       field.value = toTimeValue(plan.at);
       return;
     }
+
     const [hour, minute] = field.value.split(':').map(Number);
     const at = new Date(plan.at).setHours(hour, minute, 0, 0);
     if (at !== plan.at) {
       submitChange('PATCH', `/api/plans/${encodeURIComponent(plan.id)}`, { at }, 'Saved');
     }
   };
+
   return (
     <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
       <span className="text-muted-foreground">Time</span>
@@ -128,7 +134,6 @@ function PlanTime({ plan }: { plan: Plan }) {
         <span>{formatTimeOfDay(plan.at)}</span>
       ) : (
         <Input
-          // a time that was saved elsewhere replaces the one in the field
           key={plan.at}
           type="time"
           required
@@ -146,24 +151,25 @@ function PlanTime({ plan }: { plan: Plan }) {
   );
 }
 
-/** For a plan on a day away. Changing the style of that day changes what is packed for it. */
 function PackedForTrip({ planned }: { planned: Planned }) {
   const { submitChange } = useApp();
   const { plan, away } = planned;
   if (!away) {
     return null;
   }
+
   const { trip, day } = away;
   const tripId = encodeURIComponent(trip.id);
   const getOccasion = (index: number) => trip.acts[index] ?? 'casual';
+
   const packForPlan = () => {
     const acts = Array.from({ length: trip.days }, (_, index) => getOccasion(index));
     acts[day] = plan.occ;
-    // what was chosen by hand for the day was for the old style
     const { [day]: _, ...otherSwaps } = trip.swaps ?? {};
     const swaps = Object.keys(otherSwaps).length ? otherSwaps : null;
     return submitChange('PATCH', `/api/trips/${tripId}`, { acts, swaps }, 'Saved');
   };
+
   return (
     <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
       <a href={`#trip-${tripId}`} className="hit underline underline-offset-4">
@@ -178,20 +184,21 @@ function PackedForTrip({ planned }: { planned: Planned }) {
   );
 }
 
-/** After so many other outfits it starts again with the best one. */
 const MOST_SHUFFLES = 50;
 
-/** Under a piece: what is in the way of wearing it, else how often it was worn. */
 function describePiece(item: Item, planState: PlanState, clash: Planned['clash'], state: State) {
   const deadline = planState.washBy.get(item.id);
+
   if (deadline !== undefined) {
     const text = describeWashBy(item, deadline);
     return isDueSoon(deadline, state.now) ? <UrgentText>{text}</UrgentText> : text;
   }
+
   if (clash?.item.id === item.id) {
     const { title } = clash.with;
     return <UrgentText>{title ? `Worn for ${title}` : 'Worn today'}</UrgentText>;
   }
+
   return planState.gone.has(item.id) ? (
     <UrgentText>Not ready</UrgentText>
   ) : (
@@ -204,6 +211,7 @@ function usePlanActions(outfit: DayOutfit, { plan }: Planned) {
   const url = `/api/plans/${encodeURIComponent(plan.id)}`;
   const isCalendar = plan.source === 'calendar';
   const skipped = plan.skip ?? 0;
+
   return {
     isCalendar,
     change: (ids: string[]) => submitChange('PATCH', url, { ids }, 'Saved'),
@@ -222,13 +230,12 @@ function usePlanActions(outfit: DayOutfit, { plan }: Planned) {
 interface PlannedOutfitProps {
   outfit: DayOutfit;
   planned: Planned;
-  /** Changes one piece, or without one all of them. */
   onSwap: (item?: Item) => void;
-  /** Out of the way of the assistant. */
   onLeave: () => void;
 }
+
 export function PlannedOutfit({ outfit, planned, onSwap, onLeave }: PlannedOutfitProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { plan, away, clash, gave } = planned;
   const { items } = outfit;
   const planState = getPlanState(planned, state);
@@ -236,10 +243,12 @@ export function PlannedOutfit({ outfit, planned, onSwap, onLeave }: PlannedOutfi
   const actions = usePlanActions(outfit, planned);
   const isReady = items.length > 0 && !washBy.size && !gone.size;
   const isGivenAway = gave && !items.includes(gave.item) && !better && !first;
+
   const change = () => {
     onLeave();
     openAssistant({ about: plan.id });
   };
+
   return (
     <>
       <div className="grid gap-2">

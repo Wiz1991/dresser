@@ -4,15 +4,12 @@ import { GarmentPicture } from './GarmentPicture.tsx';
 
 interface GarmentThumbProps {
   item: Item;
-  /** Its size and the room around the garment. */
   className: string;
-  /** How wide the picture is asked from the server, in pixels. */
   width?: number;
   isFaded?: boolean;
   title?: string;
 }
 
-/** A garment in a small tile. Its name stands beside it. */
 export const GarmentThumb = ({
   item,
   className,

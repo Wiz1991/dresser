@@ -1,6 +1,5 @@
 import type { Deal } from '../../../../domain/types.ts';
 
-/** When it turned up. Older ones only know when they were last checked. */
 export const getFoundAt = (deal: Deal) => deal.found ?? deal.checked;
 
 export const sortNewestFirst = (deals: Deal[]) =>

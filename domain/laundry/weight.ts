@@ -1,7 +1,5 @@
-// Rough weights, only to judge how full a machine is.
 import type { GarmentType, Item } from '../types.ts';
 
-/** Rough dry weight in kg, only to judge how full a machine is. */
 const KG: Partial<Record<GarmentType, number>> = {
   tee: 0.2,
   shirt: 0.25,
@@ -32,6 +30,8 @@ const KG: Partial<Record<GarmentType, number>> = {
   sleepwear: 0.45,
   swimwear: 0.15,
 };
+
 const USUAL_KG = 0.3;
+
 export const weighItem = (items: Item[]) =>
   items.reduce((sum, item) => sum + (KG[item.type] ?? USUAL_KG), 0);

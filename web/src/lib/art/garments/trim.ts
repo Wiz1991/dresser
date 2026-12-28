@@ -1,4 +1,3 @@
-// Necks, collars, hems and cuffs that several tops share.
 import type { Kit, Panel } from '../layer.ts';
 import { drawTwice, format, mirrorPath, movePath, round, WIDTH } from '../paths.ts';
 import {
@@ -13,7 +12,6 @@ import {
 import type { Cut } from './cuts.ts';
 
 interface Neckband {
-  /** the front edge, from left to right */
   front: string;
   left: number;
   neckY: number;
@@ -22,7 +20,6 @@ interface Neckband {
   pitch: number;
 }
 
-/** The band round a neck as one closed ring, so no corners stick out at the shoulders. */
 export function drawNeckband(
   kit: Kit,
   { front, left, neckY, width, tone, pitch }: Neckband,
@@ -31,9 +28,9 @@ export function drawNeckband(
   const dipY = format(neckY + 3);
   const back = `C${right - 12} ${format(neckY)} 220 ${dipY} 200 ${dipY}C180 ${dipY} ${left + 12} ${format(neckY)} ${left} ${neckY}`;
   const ring = `${front}${back}Z`;
-  // the front band runs up to the shoulder, over the end of the back one
   const topY = round(neckY - width * 0.34);
   const raisedFront = `M${left} ${topY}L${front.slice(1)}L${right} ${topY}`;
+
   return {
     behind:
       drawFill(ring, kit.tone(kit.lightness < 0.2 ? -0.5 : -0.27)) +
@@ -48,7 +45,6 @@ export function drawNeckband(
 }
 
 export function drawCrewNeck(kit: Kit, cut: Cut, width: number, tone = -0.03, pitch = 4) {
-  // set in, so the ring does not stand proud of the shoulder
   const half = cut.neckHalf - width * 0.3;
   const neckY = cut.neckY + width * 0.42;
   const { frontY } = cut;
@@ -56,6 +52,7 @@ export function drawCrewNeck(kit: Kit, cut: Cut, width: number, tone = -0.03, pi
   const left = format(200 - half);
   const right = format(200 + half);
   const front = `M${left} ${format(neckY)}C${left} ${bendY} ${format(200 - half * 0.55)} ${frontY} 200 ${frontY}C${format(200 + half * 0.55)} ${frontY} ${right} ${bendY} ${right} ${format(neckY)}`;
+
   return drawNeckband(kit, {
     front,
     left: round(200 - half),
@@ -66,19 +63,18 @@ export function drawCrewNeck(kit: Kit, cut: Cut, width: number, tone = -0.03, pi
   });
 }
 
-/** A line along the hem, some way up from it. `beyond` lets it start outside the cloth. */
 export function followHem({ hemX, hemY, hemMiddleY }: Cut, up: number, beyond = 0): string {
   const middleY = hemMiddleY - up;
   return `M${hemX - beyond} ${hemY - up}Q${(hemX + 200) / 2} ${middleY} 200 ${middleY}Q${(600 - hemX) / 2} ${middleY} ${WIDTH - hemX} ${hemY - up}`;
 }
 
-/** Ribbed hem and cuffs shared by jumpers, hoodies and bombers. */
 export function drawRibbedEnds(
   kit: Kit,
   cut: Cut,
   width: number,
 ): { bands: string; seams: string } {
   const cuff = 'M22 386Q46 395 76 397';
+
   return {
     bands:
       drawRibbing(kit, followHem(cut, width / 2 - 3, 6), width + 6) +
@@ -88,18 +84,15 @@ export function drawRibbedEnds(
 }
 
 interface CollarShape {
-  /** height at the back of the neck */
   top: number;
   neckHalf: number;
-  /** the point of a leaf */
   tipX: number;
   tipY: number;
-  /** where the two leaves meet at the centre front */
   meetY: number;
 }
+
 const SHIRT_COLLAR: CollarShape = { top: 41, neckHalf: 28, tipX: 150, tipY: 112, meetY: 86 };
 
-/** A soft shirt collar: two leaves meeting at the centre front, rounded where they fold over at the neck. */
 export function drawCollar(kit: Kit, options: Partial<CollarShape> = {}) {
   const { top, neckHalf, tipX, tipY, meetY } = { ...SHIRT_COLLAR, ...options };
   const left = 200 - neckHalf;
@@ -109,10 +102,12 @@ export function drawCollar(kit: Kit, options: Partial<CollarShape> = {}) {
   const lowerEdge = `L${right + 8} ${meetY + 6}L200 ${meetY + 14}L${left - 8} ${meetY + 6}Z`;
   const backOfCollar = `M${left - 2} ${top + 1}Q200 ${top - 5} ${right + 2} ${top + 1}${lowerEdge}`;
   const inside = `M${left - 4} ${top + 14}Q200 ${top + 26} ${right + 4} ${top + 14}${lowerEdge}`;
+
   const leaves: Panel[] = [
     { path: leaf, turn: -16, tone: 0.05, flat: true },
     { path: mirrorPath(leaf), turn: 16, tone: 0.05, flat: true },
   ];
+
   return {
     behind:
       drawFill(backOfCollar, kit.tone(-0.12), 1, inkEdge(kit, 0.6)) +
@@ -127,4 +122,5 @@ export function drawCollar(kit: Kit, options: Partial<CollarShape> = {}) {
 
 export const drawButtonCuffs = (kit: Kit) =>
   drawPatch(kit, drawTwice('M22 376Q48 388 78 388L74 412L20 404Z'));
+
 export const CUFF_STITCHES = drawTwice('M24 381Q49 392 76 392');

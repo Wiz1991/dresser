@@ -1,9 +1,9 @@
-// Which voice reads an answer, and where it can be cut while it is still being written.
 import { describe, expect, it } from 'vitest';
 import { chooseVoice, splitSentences } from '../speaker.ts';
 
 const voice = (name: string, lang: string) =>
   ({ name, lang, voiceURI: name, default: true, localService: true }) as SpeechSynthesisVoice;
+
 const IPHONE = [
   voice('Albert', 'en-US'),
   voice('Eddy (English (UK))', 'en-GB'),
@@ -11,6 +11,7 @@ const IPHONE = [
   voice('Daniel', 'en-GB'),
   voice('Zosia', 'pl-PL'),
 ];
+
 const chosen = (voices: SpeechSynthesisVoice[], language: string, preferred: string[]) =>
   chooseVoice(voices, language, preferred)?.name;
 
@@ -40,6 +41,7 @@ describe('Sentences', () => {
     expect(splitSentences('The black jeans are in the laundry. The grey ju', false)).toEqual([
       'The black jeans are in the laundry. ',
     ]);
+
     expect(splitSentences('It is 12.', false)).toEqual([]);
   });
 

@@ -1,5 +1,3 @@
-// Looks the person likes: single pictures, or a whole Pinterest board that is followed. A model says what they have in common and how to wear that; the pictures are not kept.
-
 import { useState } from 'react';
 import type { Look } from '../../../../domain/types.ts';
 import { type LookBoard } from '../../../../domain/types.ts';
@@ -18,7 +16,6 @@ import { useApp } from '../../lib/store.tsx';
 import { hasAbility as canDo, formatCount as count, formatFullDate } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
-/** What pictures of looks have in common, and how to wear that. */
 const TasteWords = ({ words, onYou }: { words: string; onYou: string[] }) => (
   <>
     <p className="max-w-prose text-sm">{words}</p>
@@ -35,8 +32,6 @@ const TasteWords = ({ words, onYou }: { words: string; onYou: string[] }) => (
   </>
 );
 
-// The Pinterest board somebody follows. What they save there becomes part of their taste.
-
 const PICTURES_SHOWN = 5;
 const PROBLEMS = { gone: 'Not public any more', away: 'Could not be read' };
 
@@ -45,7 +40,9 @@ function FollowedBoard() {
   if (!board) {
     return <FollowForm />;
   }
+
   const taste = settings.look.board;
+
   return (
     <div className="grid gap-3">
       <BoardLine board={board} />
@@ -63,11 +60,13 @@ function FollowForm() {
   const { submitChange } = useApp();
   const [link, setLink] = useState('');
   const [isAsking, setIsAsking] = useState(false);
+
   const follow = async () => {
     setIsAsking(true);
     await submitChange('POST', '/api/style/board', { link }, 'Following');
     setIsAsking(false);
   };
+
   return (
     <form
       noValidate
@@ -101,6 +100,7 @@ function describeBoard({ looks, checked, problem }: LookBoard) {
   const state = problem
     ? PROBLEMS[problem]
     : checked && `checked ${formatFullDate(checked).toLowerCase()}`;
+
   return [looks.length ? count(looks.length, 'look') : 'No clothes on it', state]
     .filter(Boolean)
     .join(', ');
@@ -127,7 +127,8 @@ const BoardLine = ({ board }: { board: LookBoard }) => (
 );
 
 function BoardMenu({ isReading }: { isReading: boolean }) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
+
   return (
     <MoreMenu className="-mr-2">
       {canDo(state, 'read') && !isReading && (
@@ -144,15 +145,17 @@ function BoardMenu({ isReading }: { isReading: boolean }) {
   );
 }
 
-/** A way to all of them, where each can be worn. Not in the first steps, which it would leave. */
 function NewestLooks({ board }: { board: LookBoard }) {
   const { onboarded } = useApp().state.settings;
+
   const pictures = board.looks.slice(0, PICTURES_SHOWN).map(look => (
     <span key={look.id} className="block aspect-[4/5] overflow-hidden bg-tile">
       <PinPicture look={look} />
     </span>
   ));
+
   const row = 'grid max-w-prose grid-cols-5 gap-1';
+
   return onboarded ? (
     <a href="#wardrobe-outfits" aria-label="Saved looks" className={row}>
       {pictures}
@@ -167,24 +170,30 @@ const MOST_PICTURES = 9;
 function useReadLooks() {
   const { submitChange, showToast } = useApp();
   const [isReading, setIsReading] = useState(false);
+
   const read = async (files: File[]) => {
     setIsReading(true);
+
     try {
       const form = new FormData();
+
       for (const file of files.slice(0, MOST_PICTURES)) {
         form.append('file', await makeSmallCopy(file), 'look.jpg');
       }
+
       await submitChange('POST', '/api/style/liked', form, 'Added');
     } catch (error) {
       showToast((error as Error).message, { bad: true });
     }
+
     setIsReading(false);
   };
+
   return { isReading, read };
 }
 
 export function LikedLooks() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { isReading, read } = useReadLooks();
   const canRead = canDo(state, 'read');
   const service = usePhotoServices(canRead)?.read;
@@ -193,6 +202,7 @@ export function LikedLooks() {
   if (!canRead && !liked && !board) {
     return null;
   }
+
   return (
     <section aria-label="Looks you like">
       <SectionHeading title="Looks you like">
@@ -225,9 +235,9 @@ export function LikedLooks() {
   );
 }
 
-/** What the pictures have in common, and how to wear that. */
 function LikedStyle({ liked }: { liked: NonNullable<Look['liked']> }) {
   const { submitChange } = useApp();
+
   return (
     <>
       <TasteWords {...liked} />

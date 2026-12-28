@@ -1,4 +1,3 @@
-// What a garment is called in an instruction to a picture model: "navy striped shirt".
 import { getKindName } from '../../../domain/clothes/names.ts';
 import type { Item } from '../../../domain/types.ts';
 import { toPlainText } from './plain-text.ts';

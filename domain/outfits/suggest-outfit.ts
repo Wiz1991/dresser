@@ -1,4 +1,3 @@
-// What to wear now, and whether a wash would make it better.
 import { getSlot } from '../clothes/kinds.ts';
 import { type Availability, checkAvailability } from '../laundry/availability.ts';
 import type { Item, Slot } from '../types.ts';
@@ -14,17 +13,17 @@ export interface WashNeed {
   outfit: Scored;
   gain: number;
 }
+
 export interface OutfitSuggestion {
   ready: Scored[];
   wash: WashNeed | null;
   soonest: number | null;
   missing: Slot[];
 }
-/** The value of a wash when nothing at all is ready. */
+
 export const GAIN_FROM_NOTHING = 9;
 const WORTH_A_WASH = 0.3;
 
-/** The answer for one occasion: what to wear from what is ready, and whether a wash would make it clearly better or possible at all. */
 export function suggestOutfit(
   items: Item[],
   context: OutfitContext,
@@ -44,23 +43,28 @@ export function suggestOutfit(
     ...options,
     usable: item => getAvailability(item).k === 'yes',
   });
+
   const canWash = items.some(item => getAvailability(item).k === 'wash');
   const withWash = canWash ? getBest(item => getAvailability(item).k !== 'no') : ready[0];
   let soonest: number | null = null;
+
   if (!ready[0] && !withWash) {
     const later = getBest(item => getAvailability(item).k !== 'no' || !!getAvailability(item).from);
+
     soonest = later
       ? Math.max(...getPieces(later.o).map(item => getAvailability(item).from ?? now))
       : null;
   }
+
   return {
     ready,
-    wash: withWash ? washNeed(withWash, ready[0], getAvailability) : null,
+    wash: withWash ? getWashNeed(withWash, ready[0], getAvailability) : null,
     soonest,
-    missing: missingSlots(items, context),
+    missing: getMissingSlots(items, context),
   };
 }
-function washNeed(
+
+function getWashNeed(
   outfit: Scored,
   ready: Scored | undefined,
   getAvailability: (item: Item) => Availability,
@@ -70,10 +74,11 @@ function washNeed(
   if (!need.length || gain <= WORTH_A_WASH) {
     return null;
   }
+
   return { need, by: Math.min(...need.map(item => getAvailability(item).by!)), outfit, gain };
 }
-/** Slots with nothing at all for this occasion, clean or not. */
-function missingSlots(items: Item[], context: OutfitContext): Slot[] {
+
+function getMissingSlots(items: Item[], context: OutfitContext): Slot[] {
   const own = new Set(
     items
       .filter(
@@ -84,6 +89,7 @@ function missingSlots(items: Item[], context: OutfitContext): Slot[] {
       )
       .map(getSlot),
   );
+
   return (['top', 'bottom', 'shoes'] as Slot[]).filter(
     place => !own.has(place) && !(own.has('full') && place !== 'shoes'),
   );

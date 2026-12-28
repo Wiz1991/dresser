@@ -1,4 +1,3 @@
-// The drawing of a person with clothes on, made from measurements.
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../../../domain/types.ts';
 import { completeBody } from '../figure/body.ts';

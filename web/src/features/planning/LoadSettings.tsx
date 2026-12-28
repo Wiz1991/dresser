@@ -2,9 +2,9 @@ import { getDryingSteps, getMachineSteps } from '../../../../domain/laundry/wash
 import type { Wash } from '../../../../domain/laundry/washes.ts';
 import { keepOnOneLine, keepTimesTogether } from './load-words.ts';
 
-/** What to select at the machine, in the order one does it, and below it how to dry. */
 export function LoadSettings({ load }: { load: Wash }) {
   const drying = getDryingSteps(load);
+
   return (
     <>
       <span className="block text-sm">

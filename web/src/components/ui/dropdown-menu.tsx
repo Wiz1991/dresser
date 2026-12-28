@@ -3,16 +3,13 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
 import { IconButton } from './IconButton.tsx';
 
-/** What opens over the page grows out of the button it belongs to. */
 export const POPUP =
   'max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none transition-[opacity,scale] duration-(--move-time) ease-(--move) data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-80 data-starting-style:opacity-0';
 
 interface DropdownMenuProps {
-  /** The button that opens it. */
   trigger: ComponentProps<typeof Menu.Trigger>['render'];
   align?: 'start' | 'center' | 'end';
   className?: string;
-  /** Its rows. */
   children: ReactNode;
 }
 
@@ -55,7 +52,6 @@ interface MoreMenuProps extends Partial<ComponentProps<typeof IconButton>> {
   menuClassName?: string;
 }
 
-/** The three dots, and what they open. */
 export const MoreMenu = ({ children, menuClassName, ...button }: MoreMenuProps) => (
   <DropdownMenu
     trigger={<IconButton icon="more" label="More" {...button} />}

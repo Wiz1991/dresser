@@ -3,6 +3,7 @@ import { chooseTurn } from '../transition-kind.ts';
 
 const onPhone = (from: string, to: string, before?: string) =>
   chooseTurn({ from, to, before, isWide: false });
+
 const onLaptop = (from: string, to: string) => chooseTurn({ from, to, isWide: true });
 
 test('the four tabs lie beside each other and fade', () => {

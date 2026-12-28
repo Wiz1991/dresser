@@ -1,4 +1,3 @@
-// A change without a connection is shown at once by the browser and made later by the server. Both must come to the same wardrobe.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { State } from '../../../domain/types.ts';
 import {
@@ -17,12 +16,13 @@ const { whiteTee, stripedTee, cableJumper, indigoJeans, sweatpants, trainers } =
 
 let dresser: TestDresser;
 let keyCount = 0;
+
 beforeEach(async () => {
   dresser = await startWithNothingOn({ modules: ['outfits'] });
 });
+
 afterEach(() => dresser.close());
 
-/** Something somebody does, `ago` milliseconds before the server hears of it. */
 const change = (method: Method, url: string, body?: unknown, ago = 0): SentChange => ({
   key: `test-change-${++keyCount}`,
   at: Date.now() - ago,
@@ -30,20 +30,23 @@ const change = (method: Method, url: string, body?: unknown, ago = 0): SentChang
   url,
   body,
 });
+
 const send = ({ method, url, body, key, at }: SentChange) =>
   dresser.call(method, url, body, {
     'x-dresser-change': key,
     'x-dresser-ago': String(Date.now() - at),
   });
+
 const getStatus = async (id: string) => (await dresser.item(id)).status;
 
-/** The clock runs on between the two, so moments are compared by the minute. */
 function withoutMoments(state: State) {
   const { rev, now, rates, forecast, ...rest } = state;
+
   const text = JSON.stringify({
     ...rest,
     items: rest.items.toSorted((a, b) => a.id.localeCompare(b.id)),
   });
+
   return JSON.parse(text, (_key, value) =>
     typeof value === 'number' && value > 1e12 ? Math.round(value / MINUTE) : value,
   );
@@ -51,6 +54,7 @@ function withoutMoments(state: State) {
 
 describe('the browser shows what the server will make of it', () => {
   const outfit = [whiteTee, indigoJeans, trainers];
+
   const scenarios: Record<string, () => SentChange[]> = {
     'an outfit goes on': () => [change('POST', '/api/wear', { ids: outfit, occ: 'casual' })],
     'one piece of it is changed': () => [
@@ -93,6 +97,7 @@ describe('the browser shows what the server will make of it', () => {
     const changes = listChanges();
 
     const shown = applyChanges(before, changes);
+
     for (const one of changes) {
       expect((await send(one)).status).toBe(200);
     }
@@ -106,8 +111,10 @@ describe('the browser shows what the server will make of it', () => {
       from: Date.now() + HOUR,
       days: 3,
     });
+
     const url = `/api/trips/${body.data.id}`;
     const before = await dresser.state();
+
     const changes = [
       change('PATCH', url, { packed: [whiteTee, indigoJeans] }),
       change('PATCH', url, { state: 'away' }),
@@ -115,6 +122,7 @@ describe('the browser shows what the server will make of it', () => {
     ];
 
     const shown = applyChanges(before, changes);
+
     for (const one of changes) {
       await send(one);
     }
@@ -130,6 +138,7 @@ describe('the browser shows what the server will make of it', () => {
     expect(() =>
       applyChange(before, change('POST', '/api/laundry/start', { ids: ['gone'] })),
     ).toThrow('There is nothing in that load.');
+
     applyChange(before, change('POST', '/api/wear', { ids: outfit, occ: 'casual' }));
 
     expect(before).toEqual(copy);
@@ -206,12 +215,14 @@ describe('a change that waited', () => {
 
   it('from an earlier day only goes in the log, and its pieces where they usually go', async () => {
     await dresser.post('/api/home', { ids: [sweatpants] });
+
     const evening = change(
       'POST',
       '/api/wear',
       { ids: [whiteTee, indigoJeans], occ: 'smart' },
       2 * DAY,
     );
+
     const back = change('POST', '/api/return', { to: { [indigoJeans]: 'basket' } }, DAY);
 
     await send(evening);

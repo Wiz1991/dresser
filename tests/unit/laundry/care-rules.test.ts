@@ -1,4 +1,3 @@
-// The words of a care label decide how the laundry is sorted, washed and dried.
 import { describe, expect, it } from 'vitest';
 import { getDryingSteps } from '../../../domain/laundry/wash-words.ts';
 import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
@@ -8,7 +7,9 @@ import { aCareLabel, anItem } from '../../fixtures/wardrobe.ts';
 
 const inBasket = (details: Partial<Item>) =>
   anItem({ status: 'basket', hex: '#30343c', care: aCareLabel(), ...details });
+
 const getIds = (items: Item[]) => items.map(item => item.id);
+
 const tipped = (items: Item[], text: string) =>
   sortIntoWashes(items, MACHINE).flatMap(
     wash => wash.tips.find(tip => tip.text === text)?.ids ?? [],
@@ -23,6 +24,7 @@ describe('sorting', () => {
     expect(sorted.map(wash => getIds(wash.items))).toEqual([[tee.id, other.id], [alone.id]]);
     expect(sorted[1].name).toBe('Wash separately');
   });
+
   it('"separately or with like colours" may share the drum', () => {
     const tee = inBasket({});
     const careful = inBasket({ careRules: ['alone', 'like-colours'] });
@@ -41,11 +43,13 @@ describe('what to do before washing', () => {
     const plain = inBasket(light);
     expect(tipped([asks, plain], tip)).toEqual([asks.id]);
   });
+
   it('"no softener" holds for the whole load', () => {
     const [wash] = sortIntoWashes(
       [inBasket({ careRules: ['no-softener'] }), inBasket({})],
       MACHINE,
     );
+
     expect(wash.tips.map(tip => tip.text)).toContain('No softener');
   });
 });
@@ -57,6 +61,7 @@ describe('drying', () => {
     expect(getIds(wash.flat)).toEqual([flat.id]);
     expect(wash.tumble).toEqual([]);
   });
+
   it('says how many of the load want something special', () => {
     const [wash] = sortIntoWashes([inBasket({ careRules: ['shade'] }), inBasket({})], MACHINE);
     expect(getDryingSteps(wash)).toContain('Dry away from sunlight 1');

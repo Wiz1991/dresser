@@ -6,12 +6,12 @@ import { isPublic } from '../../../server/http/network-address.ts';
 import { safeFetch } from '../../../server/http/safe-fetch.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
-/** A web server on this machine. `requests` holds the headers of what reached it. */
 let server: http.Server;
 let url = '';
 let requests: http.IncomingHttpHeaders[] = [];
 
 type Page = (request: http.IncomingMessage, response: http.ServerResponse) => void;
+
 const PAGES: Record<string, Page> = {
   '/zip': (_, response) => {
     response.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' });
@@ -46,6 +46,7 @@ const PAGES: Record<string, Page> = {
     response.end('gone');
   },
 };
+
 const plainPage: Page = (_, response) => {
   response.writeHead(200, { 'content-type': 'text/plain' });
   response.end('ok');
@@ -54,14 +55,17 @@ const plainPage: Page = (_, response) => {
 beforeEach(async () => {
   withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: '1' });
   requests = [];
+
   server = http.createServer((request, response) => {
     requests.push(request.headers);
     const page = PAGES[request.url!] ?? plainPage;
     page(request, response);
   });
+
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
+
 afterEach(() => {
   server.closeAllConnections();
   server.close();

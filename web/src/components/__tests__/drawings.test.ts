@@ -1,4 +1,3 @@
-// The drawings of the chest of drawers on empty pages. The app shows the pictures that scripts/draw.ts makes of them.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';

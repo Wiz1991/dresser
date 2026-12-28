@@ -1,5 +1,3 @@
-// The outfits somebody saved, and the looks on the board they follow. A tap shows one in the second column.
-
 import { useMemo, useState } from 'react';
 import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import {
@@ -30,24 +28,24 @@ import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
 import { MiniPicture } from './MiniPicture.tsx';
 
-// One look from Pinterest beside the same look in own clean clothes: wear it, save it, or find what is missing.
-
-/** Why an own piece is there. Nothing when it is simply the one in the picture. */
 function describePiece(item: Item, { matches, added }: WornLook): string {
   if (added.includes(item)) {
     return 'Added';
   }
+
   const match = matches.find(one => one.item === item);
   if (match?.inLaundry) {
     return `${match.inLaundry.name} in laundry`;
   }
+
   return match?.isStandIn ? `Instead of ${getLookPieceName(match.wanted).toLowerCase()}` : '';
 }
 
 function WearLookPanel({ look, close }: { look: SavedLook; close: () => void }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const worn = useMemo(() => matchLook(look, state), [look, state]);
   const missing = worn.matches.filter(match => !match.item);
+
   return (
     <SidePanel title="Wear this look" close={close}>
       <div className="grid grid-cols-2 gap-2">
@@ -96,19 +94,20 @@ function MissingPieces({ look, missing }: { look: SavedLook; missing: LookMatch[
 interface MissingPieceProps {
   look: SavedLook;
   piece: LookPiece;
-  /** Set when there is one that only has to be washed. */
   note?: string;
 }
 
 function MissingPiece({ look, piece, note }: MissingPieceProps) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const name = getLookPieceName(piece);
   const isSearching = state.notices.some(notice => notice.key === 'deals:running');
+
   const find = async () => {
     if (await submitChange('POST', '/api/deals/run', { only: `look-${look.id}-${piece.type}` })) {
       navigate('wardrobe-wanted');
     }
   };
+
   return (
     <li className="flex min-h-14 items-center gap-3 text-sm">
       <span
@@ -136,8 +135,6 @@ function MissingPiece({ look, piece, note }: MissingPieceProps) {
   );
 }
 
-// The looks on the board that is followed, below the saved outfits. A tap shows the same look in own clothes.
-
 interface BoardLooksProps {
   board: LookBoard;
   openId: string;
@@ -145,16 +142,19 @@ interface BoardLooksProps {
 }
 
 function BoardLooks({ board, openId, onOpen }: BoardLooksProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { items, settings, now } = state;
+
   const ready = useMemo(
     () => countReady(board.looks, { items, settings, now }),
     [board.looks, items, settings, now],
   );
+
   const describe = ({ id }: SavedLook) => {
     const { have, of } = ready.get(id)!;
     return have === of ? 'All ready' : `${have} of ${of} ready`;
   };
+
   return (
     <section aria-label="Looks from Pinterest">
       <SectionHeading title="From Pinterest" note={board.name} />
@@ -187,9 +187,9 @@ interface OutfitProps {
   onOpen: () => void;
 }
 
-/** On a laptop: the outfit laid out, with its name below. */
 function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: boolean }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   return (
     <button
       type="button"
@@ -211,13 +211,13 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: b
   );
 }
 
-/** On a phone: the name, with the pieces side by side below. */
 function OutfitRow({ outfit, items, onOpen }: OutfitProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const worn = [...items].sort(
     (one, other) => SLOTS.indexOf(getSlot(one)) - SLOTS.indexOf(getSlot(other)),
   );
   const missing = findNotReady(worn, state);
+
   return (
     <button type="button" onClick={onOpen} className="w-full press-row py-4 text-left">
       <span className="mb-2 flex items-baseline justify-between gap-3">
@@ -247,7 +247,7 @@ const NoOutfits = () => (
 );
 
 export function OutfitsTab() {
-  const { state: state, getItem } = useApp();
+  const { state, getItem } = useApp();
   const { outfits, board } = state;
   const isWide = useWide();
   const [openId, setOpenId] = useState('');
@@ -255,8 +255,8 @@ export function OutfitsTab() {
   if (!outfits.length && !looks.length) {
     return <NoOutfits />;
   }
+
   const getItems = (outfit: SavedOutfit) => outfit.ids.flatMap(id => getItem(id) ?? []);
-  // on a laptop the second column always shows one of them
   const inColumn = isWide ? (outfits[0] ?? looks[0]).id : '';
   const isThere = [...outfits, ...looks].some(({ id }) => id === openId);
   const shownId = isThere ? openId : inColumn;
@@ -264,6 +264,7 @@ export function OutfitsTab() {
   const shownLook = looks.find(({ id }) => id === shownId);
   const items = shown && getItems(shown);
   const close = () => setOpenId('');
+
   return (
     <>
       <div>
@@ -273,6 +274,7 @@ export function OutfitsTab() {
           >
             {outfits.map(outfit => {
               const props = { outfit, items: getItems(outfit), onOpen: () => setOpenId(outfit.id) };
+
               return (
                 <li key={outfit.id}>
                   {isWide ? (

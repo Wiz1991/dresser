@@ -16,6 +16,7 @@ test('an address of version 0.1 leads to the screen that took over', () => {
   ]) {
     expect(getNewAddress(from), from).toBe(to);
   }
+
   for (const h of [
     'today',
     'wardrobe',

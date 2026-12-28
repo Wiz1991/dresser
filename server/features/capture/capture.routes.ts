@@ -1,6 +1,5 @@
-// From photos to a garment in the wardrobe: reading codes and labels, drafts, and adding or joining them.
 import type { MultipartFile } from '@fastify/multipart';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { readCode } from './codes.ts';
 import { registerDraftJobs } from './draft-jobs.ts';
@@ -16,16 +15,17 @@ export const captureRoutes: FeatureModule = context => {
   getUnusedPictures(context);
 };
 
-/** Looks at a picture and forgets it. */
 function checkRoutes({ app, log }: AppContext) {
   const unreadable = (error: unknown): never => {
     if (error instanceof AppError) {
       throw error;
     }
+
     const err = String((error as Error)?.message ?? error).slice(0, 160);
     log.info({ err }, 'picture not read');
     throw new AppError(415, 'bad_image', 'Use a JPEG, PNG or WebP picture');
   };
+
   app.post('/api/capture/code', async req => {
     const picture = await receivePicture(req);
     const code = await readCode(picture, 1300).catch(unreadable);
@@ -38,5 +38,6 @@ async function receivePicture(req: Req): Promise<Buffer> {
   if (!file) {
     throw new AppError(400, 'no_file', 'Choose a picture first');
   }
+
   return file.toBuffer();
 }

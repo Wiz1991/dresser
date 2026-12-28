@@ -1,5 +1,3 @@
-// The page of a garment without the frame around it: what stands where on a laptop and on a phone.
-
 import { useMemo, useState } from 'react';
 import { checkFit, compareFit } from '../../../../domain/clothes/fit.ts';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
@@ -36,10 +34,10 @@ import { ViewStrip } from './ViewStrip.tsx';
 
 const AT_FIRST = 3;
 
-/** The outings of this piece, with what else was worn. */
 function WearHistory({ item }: { item: Item }) {
-  const { state: state, getItem } = useApp();
+  const { state, getItem } = useApp();
   const [isAllShown, setIsAllShown] = useState(false);
+
   const outings = useMemo(
     () => state.log.filter(outing => outing.ids.includes(item.id)),
     [state.log, item.id],
@@ -47,11 +45,13 @@ function WearHistory({ item }: { item: Item }) {
   if (!outings.length) {
     return null;
   }
+
   const findOthers = (ids: string[]) =>
     ids
       .filter(id => id !== item.id)
       .map(getItem)
       .filter(other => !!other);
+
   return (
     <GarmentSection title="Worn with">
       <ul className="divide-y border-y">
@@ -83,19 +83,21 @@ function WearHistory({ item }: { item: Item }) {
 
 const MOST = 6;
 
-/** The same kind of piece in the same family of colours. */
 function SimilarGarments({ item }: { item: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   const twins = useMemo(() => {
     const isTwin = (other: Item) =>
       other.id !== item.id &&
       isSimilar(item, other) &&
       getColourFamily(item.hex) === getColourFamily(other.hex);
+
     return state.items.filter(isTwin).slice(0, MOST);
   }, [state.items, item]);
   if (!twins.length) {
     return null;
   }
+
   return (
     <GarmentSection title="Similar">
       <ul className="flex flex-wrap gap-2">
@@ -116,12 +118,12 @@ function SimilarGarments({ item }: { item: Item }) {
   );
 }
 
-/** How it fits. The bare measurements show only while nothing can be said about them. */
 function FitSection({ item, onMeasure }: { item: Item; onMeasure: () => void }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const measurements = listMeasurements(item);
   const verdict =
     checkFit(item, state.settings.body) ?? compareFit(item, findReference(state, item));
+
   return (
     <GarmentSection id="part-fit" title="Fit">
       {!verdict && measurements.length > 0 && (
@@ -143,10 +145,10 @@ function FitSection({ item, onMeasure }: { item: Item; onMeasure: () => void }) 
   );
 }
 
-/** Offered until the label was photographed, or what is on it is known. */
 function ScanLabelButton({ item }: { item: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { step, upload } = usePhotoUpload(item);
+
   if (step) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
@@ -154,10 +156,12 @@ function ScanLabelButton({ item }: { item: Item }) {
       </p>
     );
   }
+
   const isRead = item.src.comp === 'label' && item.comp.length > 0;
   if (item.photos.label || isRead || !canDo(state, 'read')) {
     return null;
   }
+
   return (
     <FileButton
       variant="outline"
@@ -173,17 +177,19 @@ function ScanLabelButton({ item }: { item: Item }) {
   );
 }
 
-/** Saved when the field is left. */
 function GarmentNotes({ item }: { item: Item }) {
   const { submitChange } = useApp();
   const [draft, setDraft] = useState<string | null>(null);
   const saved = item.notes ?? '';
+
   const save = async () => {
     if (draft !== null && draft.trim() !== saved) {
       await submitChange('PATCH', `/api/items/${item.id}`, { notes: draft.trim() }, 'Saved');
     }
+
     setDraft(null);
   };
+
   return (
     <Textarea
       aria-label="Notes"
@@ -200,16 +206,15 @@ function GarmentNotes({ item }: { item: Item }) {
 interface GarmentDetailsProps {
   item: Item;
   pictures: GarmentPictures;
-  /** The address asks for the fit, so it shows before there are measurements. */
   isFitAsked: boolean;
   onMeasure: () => void;
 }
 
 const LookText = ({ item }: { item: Item }) => item.look && <p className="text-sm">{item.look}</p>;
 
-/** What is known about it. */
 function Facts({ item, isFitAsked, onMeasure }: Omit<GarmentDetailsProps, 'pictures'>) {
   const isMeasured = listMeasurements(item).length > 0;
+
   return (
     <>
       <CareLabel item={item}>
@@ -226,7 +231,6 @@ function Facts({ item, isFitAsked, onMeasure }: Omit<GarmentDetailsProps, 'pictu
   );
 }
 
-/** What the person wrote about it and did with it. */
 const OwnRecords = ({ item }: { item: Item }) => (
   <>
     <GarmentTags item={item} />

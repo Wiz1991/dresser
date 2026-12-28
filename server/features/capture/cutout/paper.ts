@@ -1,9 +1,7 @@
-// A white sheet of paper or a grey card lying beside the garment. It shows the colour of the light.
 import { type Lab } from '../../../../domain/clothes/lab.ts';
 import { getPalette } from '../colour-space.ts';
 import { type Blob, findBlobs, getFillShare } from './shapes.ts';
 
-/** Flat and even: a sheet of paper or a grey card, not a white shoe. */
 export function isEven(
   lab: Float32Array,
   id: Int32Array,
@@ -14,6 +12,7 @@ export function isEven(
   let sum = 0;
   let squares = 0;
   let count = 0;
+
   for (let y = blob.y0; y <= blob.y1; y += 2) {
     for (let x = blob.x0; x <= blob.x1; x += 2) {
       if (id[y * width + x] === own) {
@@ -24,10 +23,10 @@ export function isEven(
       }
     }
   }
+
   return count > 20 && Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2)) < 5;
 }
 
-/** A sheet on the background that was not marked as an object: a bright, even, straight-sided patch that differs from its surroundings. */
 export function findStrayPaper(
   lab: Float32Array,
   garment: Float32Array,
@@ -38,8 +37,10 @@ export function findStrayPaper(
   if (!ground) {
     return;
   }
+
   const leastLight = Math.max(66, ground[0] + 9);
   const bright = new Uint8Array(garment.length);
+
   for (let i = 0; i < bright.length; i++) {
     if (
       garment[i] < 0.1 &&
@@ -49,8 +50,10 @@ export function findStrayPaper(
       bright[i] = 1;
     }
   }
+
   const { id, list } = findBlobs(bright, width, height);
   let best = 0;
+
   for (let k = 1; k < list.length; k++) {
     const blob = list[k];
     const share = blob.n / bright.length;
@@ -61,6 +64,7 @@ export function findStrayPaper(
       best = k;
     }
   }
+
   return best ? getPalette(lab, i => id[i] === best, 14, 1)[0].lab : undefined;
 }
 

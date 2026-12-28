@@ -11,37 +11,41 @@ import type { LaundryEntry } from './laundry-entries.ts';
 import { describeRun } from './run-text.ts';
 import { describeSetting } from './wash-text.ts';
 
-/** Without the movements that still run. */
 function measureTop(element: Element) {
   let { y } = element.getBoundingClientRect();
+
   for (let box: Element | null = element; box; box = box.parentElement) {
     y -= new DOMMatrix(getComputedStyle(box).transform).m42;
   }
+
   return y;
 }
 
-/** The one that was open above it closes, which would push this one out of sight. It moves only as far as it has to: until all of it can be seen, at most to the top. The page is scrolled at once, and the list slides there with everything else (lib/motion/moving.tsx). */
 function useScrollOnOpen(isOpen: boolean) {
   const row = useRef<HTMLLIElement>(null);
   const wasOpen = useRef(isOpen);
-  /** Where it stood on the screen when it was tapped. */
   const top = useRef(0);
+
   useLayoutEffect(() => {
     const element = row.current;
     const hasOpened = isOpen && !wasOpen.current;
     wasOpen.current = isOpen;
+
     if (!hasOpened || !element) {
       return;
     }
+
     const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
     const highest = Number.parseFloat(scrollMarginTop);
     const lowest = innerHeight - Number.parseFloat(scrollMarginBottom) - element.offsetHeight;
     const requested = Math.max(highest, Math.min(top.current, lowest));
     scrollBy({ top: measureTop(element) - requested, behavior: 'instant' });
   }, [isOpen]);
+
   const noteTop = () => {
     top.current = row.current ? measureTop(row.current) : 0;
   };
+
   return { row, noteTop };
 }
 
@@ -50,13 +54,10 @@ interface LoadListProps {
   open?: LaundryEntry;
   state: State;
   isWide: boolean;
-  /** With an empty string the one that is open closes. */
   onChoose: (id: string) => void;
-  /** On a phone the open one stands in the list. */
   renderDetails: (entry: LaundryEntry) => ReactNode;
 }
 
-/** The line belongs to the row below it, so that it goes along when the one above opens. One that fades away has none. */
 const ROWS_WITH_LINES = '[&>li:not([data-leaving])~li]:border-t';
 
 export function LoadList({ entries, open, state, isWide, onChoose, renderDetails }: LoadListProps) {
@@ -66,9 +67,11 @@ export function LoadList({ entries, open, state, isWide, onChoose, renderDetails
         const isOpen = entry === open;
         const status = <EntryStatus entry={entry} state={state} isLong={isOpen && !isWide} />;
         const row = { entry, isOpen, status };
+
         if (isWide) {
           return <WideRow key={entry.id} {...row} onOpen={() => onChoose(entry.id)} />;
         }
+
         return (
           <PhoneRow key={entry.id} {...row} onToggle={() => onChoose(isOpen ? '' : entry.id)}>
             {isOpen && renderDetails(entry)}
@@ -93,13 +96,14 @@ const AddMachineRow = () => (
 interface EntryStatusProps {
   entry: LaundryEntry;
   state: State;
-  /** Also says what it is needed for. */
   isLong?: boolean;
 }
+
 function EntryStatus({ entry, state, isLong }: EntryStatusProps) {
   if (entry.run) {
     return <span className="text-[13px]">{describeRun(entry.run, state)}</span>;
   }
+
   const { due } = entry.load;
   return <LoadDeadline load={entry.wash} by={due?.by} reason={isLong ? due?.for : undefined} />;
 }
@@ -158,10 +162,12 @@ function PhoneRow({
   children,
 }: RowProps & { onToggle: () => void; children: ReactNode }) {
   const { row, noteTop } = useScrollOnOpen(isOpen);
+
   const toggle = () => {
     noteTop();
     onToggle();
   };
+
   return (
     <li ref={row} className="scroll-mt-16 scroll-mb-4 max-lg:scroll-mb-20">
       <button
@@ -174,7 +180,6 @@ function PhoneRow({
           <span className="block truncate text-base font-medium">{entry.name}</span>
           {status}
         </span>
-        {/* they fade where they are, and the words get their room */}
         <span
           aria-hidden={isOpen}
           className={cn(

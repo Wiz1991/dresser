@@ -1,4 +1,3 @@
-// What someone without a login, a paired tablet and another website must not be able to do.
 import { type AddressInfo, connect } from 'node:net';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,8 +32,10 @@ beforeEach(async () => {
     DRESSER_READ_LIMIT: undefined,
     WEB_DIR: '/nonexistent/web',
   });
+
   await start();
 });
+
 afterEach(() => dresser.close());
 
 async function start() {
@@ -45,6 +46,7 @@ async function start() {
   const paired = await tryCode(await newCode());
   tablet = clientWith(cookieIn(paired.cookies[0]), server);
 }
+
 async function restartBehindProxy() {
   await dresser.close();
   withEnv({ TRUST_PROXY: '1' });
@@ -52,10 +54,10 @@ async function restartBehindProxy() {
 }
 
 const newCode = async (): Promise<string> => (await owner.post('/api/tablets/code')).body.code;
+
 const tryCode = (code: string, from?: RequestOptions) =>
   stranger.post('/api/tablets/pair', { code }, from);
 
-/* ---------- who may do what ---------- */
 const OPEN_TO_ALL = [
   'GET /healthz',
   'GET /api/session',
@@ -65,8 +67,9 @@ const OPEN_TO_ALL = [
   'POST /api/logout',
   'POST /api/tablets/pair',
 ];
-/** The key in the address says whose it is, so a cookie neither helps nor is needed. */
+
 const BY_KEY = ['POST /api/share/:key'];
+
 const FOR_TABLETS = [
   'GET /api/state',
   'GET /api/events',
@@ -92,6 +95,7 @@ const FOR_TABLETS = [
 
 describe('every route', () => {
   const closedRoutes = () => [...routes].filter(route => !OPEN_TO_ALL.includes(route));
+
   const callRoute = (client: Client, route: string) => {
     const [method, url] = route.split(' ');
     const address = url.replace(/:\w+/g, 'zz9').replace('*', 'zz9');
@@ -100,6 +104,7 @@ describe('every route', () => {
 
   it('is known here, so that the lists above are about routes that exist', () => {
     expect(routes.size).toBeGreaterThan(60);
+
     for (const route of [...OPEN_TO_ALL, ...BY_KEY, ...FOR_TABLETS]) {
       expect([...routes], route).toContain(route);
     }
@@ -107,6 +112,7 @@ describe('every route', () => {
 
   it('refuses a stranger, apart from the few that are open', async () => {
     const letIn: string[] = [];
+
     for (const route of closedRoutes()) {
       const { status } = await callRoute(stranger, route);
       if (status !== 401) {
@@ -119,7 +125,7 @@ describe('every route', () => {
 
   it('refuses a tablet, apart from its own short list', async () => {
     const reached: string[] = [];
-    // the stream of events never ends
+
     for (const route of closedRoutes().filter(one => one !== 'GET /api/events')) {
       const { status, body } = await callRoute(tablet, route);
       const isRefused = BY_KEY.includes(route)
@@ -131,11 +137,11 @@ describe('every route', () => {
     }
 
     expect(reached.filter(route => !FOR_TABLETS.includes(route))).toEqual([]);
-    // a picture is on the list, but one that is not on the wall is refused with the same words
     const notTried = ['GET /api/events', 'GET /media/:id', 'GET /media/:id/tile'];
     const missing = FOR_TABLETS.filter(
       route => !reached.includes(route) && !notTried.includes(route),
     );
+
     expect(missing).toEqual([]);
   });
 });
@@ -174,7 +180,6 @@ describe('an address written in another way', () => {
     expect((await owner.get(url)).headers['cache-control']).toBe('no-store');
   });
 
-  // the full address in the request line, as a proxy would send it
   it.each([
     'GET http://x/api/state',
     'GET http://x/healthz/../api/state',
@@ -191,14 +196,17 @@ describe('an address written in another way', () => {
     const { app } = dresser.server;
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as AddressInfo;
+
     return new Promise<string>(done => {
       let answer = '';
       const socket = connect(port, '127.0.0.1', () =>
         socket.write(`${line} HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n`),
       );
+
       socket.on('data', data => {
         answer += data;
       });
+
       socket.on('close', () => done(answer));
     });
   }
@@ -236,6 +244,7 @@ describe('another website', () => {
     const { headers } = await owner.get('/api/state', { headers: { origin: EVIL } });
 
     expect(headers['access-control-allow-origin']).toBeUndefined();
+
     expect(headers).toMatchObject({
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
@@ -248,6 +257,7 @@ describe('another website', () => {
     const { headers } = await owner.get('/api/state');
 
     const policy = String(headers['content-security-policy']);
+
     for (const rule of [
       "default-src 'self'",
       "frame-ancestors 'none'",
@@ -257,17 +267,18 @@ describe('another website', () => {
     ]) {
       expect(policy).toContain(rule);
     }
+
     expect(policy).not.toMatch(/script-src[^;]*'unsafe-(?:inline|eval)'/);
   });
 });
 
-/* ---------- cookies ---------- */
 describe('the cookies', () => {
   const signIn = async (headers: Record<string, string> = {}) => {
     const token = await createOneTimeToken(dresser.server.auth, OWNER_EMAIL);
     const url = `/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`;
     return stranger.get(url, { headers });
   };
+
   const pairTablet = async (headers: Record<string, string> = {}) =>
     tryCode(await newCode(), { headers });
   const getCookie = (reply: Reply) => String(reply.headers['set-cookie']);
@@ -305,15 +316,16 @@ describe('the cookies', () => {
   });
 });
 
-/* ---------- guessing ---------- */
 describe('guessing the code of a tablet', () => {
   const WRONG = '000000';
-  /** Gives the status of each try. */
+
   async function guess(times: number, from: (attempt: number) => RequestOptions) {
     const statuses: number[] = [];
+
     for (let attempt = 0; attempt < times; attempt++) {
       statuses.push((await tryCode(WRONG, from(attempt))).status);
     }
+
     return statuses;
   }
 
@@ -333,6 +345,7 @@ describe('guessing the code of a tablet', () => {
       ip: '127.0.0.1',
       headers: { 'x-forwarded-for': `198.51.100.${attempt}, 203.0.113.9` },
     }));
+
     const ofSomebodyElse = await guess(1, () => ({
       ip: '127.0.0.1',
       headers: { 'x-forwarded-for': '203.0.113.10' },
@@ -370,7 +383,6 @@ describe('guessing the code of a tablet', () => {
   });
 });
 
-/* ---------- the tablet, and pictures ---------- */
 describe('a tablet', () => {
   let photos: Record<'front' | 'label' | 'body' | 'receipt', string>;
 
@@ -378,19 +390,23 @@ describe('a tablet', () => {
     const { store, media } = dresser.server;
     const photo = await aPhoto();
     const save = async (kind: string) => (await media.save(photo, kind)).id;
+
     photos = {
       front: await save('front'),
       label: await save('label'),
       body: await save('body'),
       receipt: await save('receipt'),
     };
+
     await owner.post('/api/sample');
+
     await owner.patch('/api/settings', {
       calendars: ['https://cal.example/private-abc/basic.ics'],
       ntfy: 'https://ntfy.sh/secret-topic',
       budget: 90,
       body: { height: 183.4, chest: 97 },
     });
+
     store.change(() =>
       store.save('item', {
         ...store.getOrFail('item', 's7'),
@@ -408,6 +424,7 @@ describe('a tablet', () => {
     const seen = await tablet.state();
 
     expect(seen.role).toBe('tablet');
+
     for (const secret of [
       'private-abc',
       'secret-topic',
@@ -420,6 +437,7 @@ describe('a tablet', () => {
     ]) {
       expect(JSON.stringify(seen), secret).not.toContain(secret);
     }
+
     expect(JSON.stringify(await owner.state()), 'the owner does').toContain('private-abc');
   });
 
@@ -473,6 +491,7 @@ describe('pictures', () => {
     })
       .png({ compressionLevel: 9 })
       .toBuffer();
+
     expect(bomb.length).toBeLessThan(3e6);
 
     await expect(save(bomb)).rejects.toThrow();

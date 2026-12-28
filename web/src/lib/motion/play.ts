@@ -1,7 +1,5 @@
-/** Somebody asked their device for less motion. Then things fade instead of moving. */
 export const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** One of the springs in theme.css. */
 export function getSpring(name: 'move' | 'page') {
   const look = getComputedStyle(document.documentElement);
   const time = look.getPropertyValue(`--${name}-time`).trim();

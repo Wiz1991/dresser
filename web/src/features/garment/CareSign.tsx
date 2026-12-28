@@ -1,16 +1,16 @@
-// The usual care symbols, as they are on a label.
 import type { ReactNode } from 'react';
 import type { Care } from '../../../../domain/types.ts';
 import { cn } from '../../lib/cn.ts';
 
 const Cross = () => <path d="M5 3l30 28M35 3L5 31" />;
 const Square = () => <path d="M6 3h28v28H6z" />;
+
 const Tub = () => (
   <path d="M3 8l4 22h26l4-22M3 11c3-3 6-3 8.500 0s6 3 8.500 0 6-3 8.500 0 6 3 8.500 0" />
 );
+
 const Iron = () => <path d="M4 27c1-8 6-12 14-12h13l4 12zM12 8h16c2 0 2.500 2 3 7" />;
 
-/** One dot is a low heat, two a normal one. */
 const HeatDots = ({ heat, y }: { heat: 1 | 2; y: number }) =>
   (heat === 2 ? [17, 23] : [20]).map(x => (
     <circle key={x} cx={x} cy={y} r="1.500" fill="currentColor" stroke="none" />
@@ -24,7 +24,6 @@ const Dryer = ({ heat }: { heat: 1 | 2 }) => (
   </>
 );
 
-/** For after the wash: dryer on low or normal heat, hang, lie flat, iron, iron cool or medium, do not iron. */
 const SIGNS = {
   low: <Dryer heat={1} />,
   normal: <Dryer heat={2} />,
@@ -93,11 +92,11 @@ const SignLetter = ({ y, size, children }: { y: string; size: string; children: 
   </text>
 );
 
-/** Two bars under the tub for wool, one for a gentle programme. */
 function GentleBars({ care }: { care: Care }) {
   if (care.wash === 'wool') {
     return <path d="M9 31.400h22M9 33.400h22" />;
   }
+
   return care.mild ? <path d="M9 32.600h22" /> : null;
 }
 
@@ -150,6 +149,7 @@ function chooseDryingSign(care: Care): CareSignName {
   if (care.tumble) {
     return care.heat === 2 ? 'normal' : 'low';
   }
+
   return care.wash === 'wool' ? 'flat' : 'hang';
 }
 
@@ -168,7 +168,6 @@ function drawCareStep(step: CareStep, care: Care) {
 
 export type CareStep = 'wash' | 'dry' | 'iron' | 'bleach';
 
-/** The sign for one step, as the care of a garment asks for it. */
 export const CareStepSign = ({ step, care }: { step: CareStep; care: Care }) => (
   <SignFrame className="h-6 w-7 shrink-0">{drawCareStep(step, care)}</SignFrame>
 );

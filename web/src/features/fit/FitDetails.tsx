@@ -1,4 +1,3 @@
-// The numbers and the drawing behind a verdict. The same on the page of an owned piece and for something from a shop.
 import type { ReactNode } from 'react';
 import { useId, useMemo } from 'react';
 import type { FitRow } from '../../../../domain/clothes/fit.ts';
@@ -19,24 +18,23 @@ import { describeDifference } from '../../lib/fitcheck/wording.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useUnit } from './use-unit.ts';
 
-/** From this formality on, a piece is drawn with smart clothes. */
 const SMART = 3.6;
 const COOL_DAY = 9;
 const MILD_DAY = 17;
 
-/** The kinds that stay as they are when an outfit is made around a piece: the piece, and nothing over it. */
 function lockAround(item: Item, kind: Slot) {
   const lock: Partial<Record<keyof Outfit, Item | null>> = { [kind]: item };
+
   if (kind !== 'outer') {
     lock.outer = null;
   }
   if (kind === 'top' || kind === 'full') {
     lock.mid = null;
   }
+
   return lock;
 }
 
-/** What to draw around a piece: the best outfit with it, without anything that would cover it. */
 function dressAround(state: State, item: Item): Item[] {
   const kind = getSlot(item);
   const occasion = (item.f ?? TYPES[item.type].f) >= SMART ? 'smart' : 'casual';
@@ -48,6 +46,7 @@ function dressAround(state: State, item: Item): Item[] {
   const outfit: Outfit = best?.o ?? { [kind]: item };
   const coversWaist = (other: Item) =>
     kind === 'bottom' && getSlot(other) === 'mid' && !!outfit.top;
+
   return Object.values(outfit).filter(
     (other): other is Item => !!other && getSlot(other) !== 'extra' && !coversWaist(other),
   );
@@ -58,17 +57,18 @@ interface DressedFigureProps {
   rows: FitRow[];
 }
 
-/** A piece on the body of the person, to scale. */
 function DressedFigure({ item, rows }: DressedFigureProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { body, dept: department } = state.settings;
   const uid = useId();
   const unit = useUnit();
   const items = useMemo(() => dressAround(state, item), [state.items, item]);
+
   const drawing = useMemo(
     () => drawFigure(items, body, { uid, dept: department, rows, focus: item.id, unit }),
     [items, body, department, rows, item.id, unit, uid],
   );
+
   return (
     <div className="max-w-md">
       <div
@@ -87,7 +87,6 @@ interface ResultTableProps {
   children: ReactNode;
 }
 
-/** The numbers behind a verdict, one row for each part of the garment. */
 const ResultTable = ({ caption, columns, children }: ResultTableProps) => (
   <table className="w-full border-y text-[13px] sm:text-sm">
     {caption}
@@ -132,7 +131,6 @@ interface Measure {
   onGarment: (fit: GarmentFit) => number | undefined;
 }
 
-/** The same measure on the person and on the garment, both all the way round where that is how it is worn. */
 const MEASURES: Record<string, Measure | undefined> = {
   Chest: { onBody: body => body.chest, onGarment: fit => fit.chest && fit.chest * 2 },
   Shoulders: { onBody: body => body.shoulder, onGarment: fit => fit.shoulder },
@@ -147,25 +145,27 @@ const isOff = (row: FitRow) => row.k === 'tight' || row.k === 'loose';
 interface FitTableProps {
   judged: Judged;
   body: Body;
-  /** The measurements of the garment. */
   fit?: GarmentFit;
 }
 
-/** The person beside the garment. */
 function FitTable({ judged, body, fit }: FitTableProps) {
   const unit = useUnit();
+
   if (!judged.rows.length) {
     return null;
   }
+
   const format = (length?: number) => (length === undefined ? '' : formatLength(length, unit));
   const canBeTailored = judged.rows.some(row => isOff(row) && row.fix);
   const offState = judged.k === 'warn' ? 'warn' : 'bad';
+
   return (
     <ResultTable
       columns={['Part', 'You', 'Garment', 'Result', ...(canBeTailored ? ['Tailor'] : [])]}
     >
       {judged.rows.map(row => {
         const measure = MEASURES[row.part];
+
         return (
           <tr key={row.part}>
             <PartCell>{row.part}</PartCell>
@@ -188,19 +188,21 @@ const RESULTS = {
   size: { state: 'bad', text: 'A size apart' },
 } as const;
 
-/** The difference from the best-fitting piece. */
 function ComparisonTable({ best, judged }: { best: Item; judged: Judged }) {
   const unit = useUnit();
+
   if (!judged.ref) {
     return null;
   }
-  // with rows of its own the verdict has a title above this table already
+
   const isTitled = judged.rows.length > 0;
+
   const caption = (
     <caption className={isTitled ? 'sr-only' : 'pb-2 text-left text-[13px] text-muted-foreground'}>
       Compared with {best.name}
     </caption>
   );
+
   return (
     <ResultTable caption={caption} columns={['Part', 'Difference', 'Result']}>
       {judged.ref.rows.map(row => (
@@ -214,12 +216,12 @@ function ComparisonTable({ best, judged }: { best: Item; judged: Judged }) {
   );
 }
 
-/** The numbers, and the two closed details under them. */
 export function FitDetails({ item, judged }: { item: Item; judged: Judged }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const best = findReference(state, item);
   const comparison = best && judged.ref && <ComparisonTable best={best} judged={judged} />;
   const hasNumbers = judged.rows.length > 0;
+
   return (
     <>
       {hasNumbers ? (

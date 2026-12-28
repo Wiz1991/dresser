@@ -12,14 +12,11 @@ interface SwapSheetProps {
   outfit: Outfit;
   context: OutfitContext;
   items: Item[];
-  /** Pieces promised to a plan, by id. */
   planned?: Map<string, { title: string; at: number }>;
-  /** `null` leaves the slot empty. */
   onPick: (id: string | null) => void;
   close: () => void;
 }
 
-/** Another piece for one slot of the outfit. */
 export function SwapSheet({
   place,
   outfit,
@@ -29,19 +26,23 @@ export function SwapSheet({
   onPick,
   close,
 }: SwapSheetProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const current = outfit[place];
   const { ready, unavailable, used } = useSlotChoices(place, outfit, context, items);
+
   const pick = (id: string | null) => {
     if (id !== (current?.id ?? null)) {
       onPick(id);
     }
+
     close();
   };
+
   const describe = (item: Item) => {
     const plan = planned?.get(item.id);
     return plan ? `Planned ${formatFullDate(plan.at)}` : getStatusText(item, state.settings);
   };
+
   return (
     <PieceSheet
       title={SLOT_NAMES[place]}

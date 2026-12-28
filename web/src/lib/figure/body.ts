@@ -10,7 +10,6 @@ const STANDARD_BODIES: Record<Department, FullBody> = {
   any: { height: 172, chest: 95, waist: 80, hip: 100, shoulder: 42, arm: 60, inseam: 78 },
 };
 
-/** Fill in what has not been measured, in proportion to what has. */
 export function completeBody(body: Body = {}, department: Department = 'any'): FullBody {
   const standard = STANDARD_BODIES[department] ?? STANDARD_BODIES.any;
   const girths = (['chest', 'waist', 'hip'] as const)
@@ -18,6 +17,7 @@ export function completeBody(body: Body = {}, department: Department = 'any'): F
     .map(key => body[key]! / standard[key]);
   const girth = girths.length ? girths.reduce((sum, share) => sum + share, 0) / girths.length : 1;
   const height = (body.height ?? standard.height) / standard.height;
+
   return {
     height: body.height ?? standard.height,
     chest: body.chest ?? Math.round(standard.chest * girth),
@@ -29,7 +29,6 @@ export function completeBody(body: Body = {}, department: Department = 'any'): F
   };
 }
 
-/** Where the parts of the body are on the drawing: heights from the floor, and half widths from the middle. */
 export interface Landmarks {
   height: number;
   crotch: number;
@@ -52,13 +51,11 @@ export interface Landmarks {
   upperArm: number;
   elbow: number;
   wrist: number;
-  /** Half the width of the torso, seen from the front, at a height. */
   torsoAt: (y: number) => number;
-  /** Centre and half width of one leg at a height. */
   legAt: (y: number) => LegSection;
-  /** A point along the arm: distance from the shoulder, and how far to the outside. */
   armAt: (distance: number, outwards?: number, corner?: 0 | 1) => Point;
 }
+
 interface LegSection {
   centre: number;
   half: number;
@@ -68,6 +65,7 @@ export function findLandmarks(body: FullBody): Landmarks {
   const { height, inseam: crotch } = body;
   const shoulder = Math.max(height * 0.818, crotch + 42);
   const upTorso = (share: number) => mix(crotch, shoulder, share);
+
   const marks = {
     height,
     crotch,
@@ -91,6 +89,7 @@ export function findLandmarks(body: FullBody): Landmarks {
     elbow: body.chest * 0.042,
     wrist: Math.min(3.3, body.chest * 0.029),
   };
+
   return {
     ...marks,
     torsoAt: makeTorso(marks),
@@ -98,6 +97,7 @@ export function findLandmarks(body: FullBody): Landmarks {
     armAt: makeArm(marks),
   };
 }
+
 type Measures = Omit<Landmarks, 'torsoAt' | 'legAt' | 'armAt'>;
 
 function makeTorso(marks: Measures): Landmarks['torsoAt'] {
@@ -108,23 +108,27 @@ function makeTorso(marks: Measures): Landmarks['torsoAt'] {
     [marks.hipHalf, marks.hip],
     [marks.hipHalf * 0.985, marks.crotch],
   ];
+
   return y => {
     if (y >= sections[0][1]) {
       return sections[0][0];
     }
+
     const lower = sections.findIndex(([, sectionY]) => y >= sectionY);
     if (lower < 0) {
       return sections[4][0];
     }
+
     const [upperHalf, upperY] = sections[lower - 1];
     const [lowerHalf, lowerY] = sections[lower];
     const share = (upperY - y) / (upperY - lowerY);
-    return mix(upperHalf, lowerHalf, share * share * (3 - 2 * share)); // eased, so the waist is round
+    return mix(upperHalf, lowerHalf, share * share * (3 - 2 * share));
   };
 }
 
 function makeLeg(marks: Measures, hipGirth: number): Landmarks['legAt'] {
   const scale = (hipGirth / 99) ** 0.6;
+
   const sections: (LegSection & { y: number })[] = [
     { centre: marks.hipHalf * 0.5, half: marks.hipHalf * 0.475, y: marks.crotch - 3 },
     { centre: 9.2 * scale, half: 6 * scale, y: marks.knee + 5 },
@@ -132,17 +136,21 @@ function makeLeg(marks: Measures, hipGirth: number): Landmarks['legAt'] {
     { centre: 9.8 * scale, half: 5.8 * scale, y: marks.calf },
     { centre: 10 * scale, half: 3.6, y: marks.ankle },
   ];
+
   return y => {
     if (y >= sections[0].y) {
       return sections[0];
     }
+
     const at = sections.findIndex(section => y >= section.y);
     if (at < 0) {
       return sections[4];
     }
+
     const upper = sections[at - 1];
     const lower = sections[at];
     const share = (upper.y - y) / (upper.y - lower.y);
+
     return {
       centre: mix(upper.centre, lower.centre, share),
       half: mix(upper.half, lower.half, share),
@@ -150,7 +158,6 @@ function makeLeg(marks: Measures, hipGirth: number): Landmarks['legAt'] {
   };
 }
 
-/** The arm hangs a little away from the body: just far enough to clear the chest and the hips. */
 function makeArm(marks: Measures): Landmarks['armAt'] {
   const { armLength, elbow, wrist } = marks;
   const jointX = marks.shoulderHalf - 4;
@@ -158,6 +165,7 @@ function makeArm(marks: Measures): Landmarks['armAt'] {
   const clearOfChest = (marks.chestHalf + 1.2 + elbow - jointX) / (0.42 * armLength);
   const clearOfHips = (marks.hipHalf + 3 + wrist - jointX) / armLength;
   const angle = Math.asin(clamp(Math.max(clearOfChest, clearOfHips), 0.15, 0.45));
+
   return (distance, outwards = 0, corner) => [
     jointX + Math.sin(angle) * distance + Math.cos(angle) * outwards,
     jointY - Math.cos(angle) * distance + Math.sin(angle) * outwards,
@@ -165,15 +173,15 @@ function makeArm(marks: Measures): Landmarks['armAt'] {
   ];
 }
 
-/** The right half of the body below the chin, from the neck over the arm and down the leg to the crotch. */
 export function outlineBody(marks: Landmarks): Point[] {
   return [...outlineNeckAndArm(marks), ...outlineTorsoAndLeg(marks)];
 }
-/** How many points at the start of `outlineBody` belong to the neck. */
+
 export const NECK_POINTS = 3;
 
 function outlineNeckAndArm(marks: Landmarks): Point[] {
   const { armLength, upperArm, elbow, wrist, neckHalf, armAt } = marks;
+
   return [
     [0, marks.chin + 3],
     [neckHalf * 0.94, marks.chin + 2.5],
@@ -206,6 +214,7 @@ function outlineTorsoAndLeg(marks: Landmarks): Point[] {
   const knee = marks.legAt(marks.knee);
   const calf = marks.legAt(marks.calf);
   const ankle = marks.legAt(marks.ankle);
+
   return [
     [marks.chestHalf + 0.5, marks.armpit - 1, 1],
     [marks.chestHalf, marks.chest - 1],
@@ -233,6 +242,7 @@ function outlineTorsoAndLeg(marks: Landmarks): Point[] {
 export function drawHead({ chin, height }: Landmarks): string {
   const headHeight = height - chin;
   const half = height * 0.0425;
+
   return drawWhole([
     [0, height],
     [half * 0.72, height - headHeight * 0.1],

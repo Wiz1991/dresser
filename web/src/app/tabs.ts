@@ -15,7 +15,6 @@ export const TABS: Tab[] = [
   { name: 'plan', title: 'Plan', icon: 'plan' },
 ];
 
-/** The tab that stays marked on a screen that has none of its own. */
 const PARENT_TABS: Record<string, Tab['name']> = {
   item: 'wardrobe',
   add: 'wardrobe',
@@ -26,15 +25,16 @@ export const isTabOf = (tab: Tab, screen: string) => (PARENT_TABS[screen] ?? scr
 
 const DUE_SOON = 1.5 * 24 * 60 * 60_000;
 
-/** What the dot beside a tab says. Undefined: no dot. */
 export function describeTabNews(tab: Tab, state: State) {
   if (tab.name === 'laundry') {
     const due = getWashTasks(state).filter(task => task.by < state.now + DUE_SOON).length;
     return due > 0 ? `${due} due` : undefined;
   }
+
   if (tab.name === 'wardrobe') {
     const toReview = state.drafts.filter(draft => draft.state !== 'working').length;
     return toReview > 0 ? `${toReview} to review` : undefined;
   }
+
   return undefined;
 }

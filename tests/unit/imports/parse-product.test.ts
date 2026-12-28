@@ -1,4 +1,3 @@
-// What is read from invented shop pages in the shapes that real shops use.
 import { describe, expect, it } from 'vitest';
 import { getPicturesOfColour } from '../../../server/features/imports/product/garment-pictures.ts';
 import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
@@ -9,6 +8,7 @@ const productOn = (html: string, url: string) => parseProduct(html, url)!.produc
 
 const aPage = (head: string, body = '') =>
   `<html><head>${head}</head><body><main>${body}</main></body></html>`;
+
 const jsonLd = (data: object) =>
   `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 
@@ -32,6 +32,7 @@ describe('a page with every variant in its data, as at H&M', () => {
       comp: [{ fibre: 'cotton', pct: 100 }],
       care: { wash: 'machine', temp: 40, tumble: false },
     });
+
     expect(product.images[0]).toBe('https://www2.hm.com/img/blue.jpg');
   });
 
@@ -104,6 +105,7 @@ describe('a page that sells several colours, as at Uniqlo', () => {
   const ADDRESS = 'https://www.uniqlo.com/uk/en/products/E450535-000/00';
   const GREY_PICTURE = 'https://i.example/07.jpg';
   const NAVY_PICTURE = 'https://i.example/69.jpg';
+
   const state = {
     filler: 'x'.repeat(90),
     entity: {
@@ -129,6 +131,7 @@ describe('a page that sells several colours, as at Uniqlo', () => {
       },
     },
   };
+
   const html = aPage(
     `<meta property="og:image" content="${GREY_PICTURE}"><script>window.__PRELOADED_STATE__ = ${JSON.stringify(state)}</script>`,
     '<h1>Merino Crew Neck Jumper</h1>',
@@ -174,6 +177,7 @@ describe('a page with price and stock beside the product, as at ASOS', () => {
       },
       { productId: 9, productPrice: { current: { value: 12 }, currency: 'GBP' }, variants: [] },
     ];
+
     const shirt = {
       id: 212166678,
       name: 'ASOS DESIGN oversized twill shirt in dark green',
@@ -184,6 +188,7 @@ describe('a page with price and stock beside the product, as at ASOS', () => {
       ],
       images: [{ url: 'https://i.example/a.jpg' }],
     };
+
     const html = aPage(
       `<script>window.asos.pdp.config.product = ${JSON.stringify(shirt)};window.asos.pdp.config.stockPriceResponse = '${JSON.stringify(live)}';</script>`,
     );
@@ -237,6 +242,7 @@ describe('other things that real pages do', () => {
 
   it('takes the picture of the group when the only variant shows another colour', () => {
     const name = 'The Flannel Shirt';
+
     const html = aPage(
       jsonLd({
         '@type': 'ProductGroup',

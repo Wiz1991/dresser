@@ -8,15 +8,11 @@ import { cn } from '../../lib/cn.ts';
 interface PieceLineProps {
   item: Item;
   note?: string;
-  /** How it is dried. */
   method?: string;
-  /** Stays out of this wash. */
   isFaded?: boolean;
-  /** Buttons at the end. */
   children?: ReactNode;
 }
 
-/** One piece of a wash, with how to prepare and dry it. */
 export const PieceLine = ({ item, note, method, isFaded, children }: PieceLineProps) => (
   <li className="flex min-h-[67px] items-center gap-3 border-t py-1.5 text-[15px]">
     <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" isFaded={isFaded} />

@@ -1,4 +1,3 @@
-// Planning trips and events with a model (stand-ins only): every service, what the model is told, and changes to what is there.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { getPieces } from '../../../domain/outfits/outfit.ts';
@@ -21,6 +20,7 @@ const KEYS = {
   gemini: { GEMINI_API_KEY: 'fake' },
   openrouter: { OPENROUTER_API_KEY: 'fake' },
 };
+
 type Service = keyof typeof KEYS;
 
 let services: AssistantServices;
@@ -29,29 +29,33 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   const { store } = dresser.server;
+
   runAsUser('owner', () =>
     store.change(() => TRAVEL_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
+
 afterEach(() => dresser.close());
 
 const useService = (service: Service) => withEnv(KEYS[service]);
 const say = (text: string, more?: { about?: string }) => converse(dresser, text, more);
 const trips = async () => (await dresser.state()).trips;
 const plans = async () => (await dresser.state()).plans;
-/** What the tools answered, as the model got it at this step. */
+
 const resultsAt = (step: number): any[] =>
   services.ai.calls[step].results.map(result => result.output);
+
 const undo = (token: string) => dresser.post(`/api/undo/${token}`);
 
 describe('A trip in one sentence', () => {
-  /** Several steps with tools, streamed, that end in a finished trip. */
   async function makesTheTrip(service: Service | 'other') {
     const reply = await say(LISBON_IN_WORDS);
 
@@ -59,12 +63,15 @@ describe('A trip in one sentence', () => {
     expect(seen.filter(request => request.startsWith('refused'))).toEqual([]);
     expect(reply.error).toBe('');
     expect(calls.map(call => call.from)).toEqual([service, service, service]);
+
     expect(calls[2].results.map(result => result.name)).toEqual([
       'weather',
       'wardrobe',
       'save_trip',
     ]);
+
     const [trip] = await trips();
+
     expect(trip).toMatchObject({
       place: 'Lisbon',
       lat: 38.72509,
@@ -72,12 +79,16 @@ describe('A trip in one sentence', () => {
       acts: ['casual', 'sporty', 'sporty', 'smartcasual', 'casual'],
       how: { bag: 'hand', what: { 1: 'Hiking', 2: 'Hiking', 3: 'Dinner' }, sweat: { 1: 2 } },
     });
+
     expect(new Date(trip.from).toLocaleDateString('en-GB')).toBe('03/01/2027');
+
     for (const { outfit } of planTripOutfits(await dresser.state(), trip).days) {
       expect(getSlots(outfit!.o)).toEqual(expect.arrayContaining(['top', 'shoes']));
     }
+
     return { reply, trip };
   }
+
   const getSlots = (outfit: Parameters<typeof getPieces>[0]) => getPieces(outfit).map(getSlot);
 
   it.each(Object.keys(KEYS) as Service[])('is planned with %s', async service => {
@@ -105,6 +116,7 @@ describe('A trip in one sentence', () => {
 
       expect(reply.text).toBe(WORDS_ABOUT_LISBON);
       expect(reply.cards.at(-1)).toEqual({ kind: 'trip', id: trip.id });
+
       expect(reply.steps).toEqual(
         expect.arrayContaining([
           'Checking the weather in Lisbon',
@@ -112,6 +124,7 @@ describe('A trip in one sentence', () => {
           'Packing for Lisbon',
         ]),
       );
+
       expect(new Set(reply.chunks.map(chunk => chunk.type))).toEqual(
         new Set([
           'start',
@@ -123,9 +136,10 @@ describe('A trip in one sentence', () => {
           'finish',
         ]),
       );
+
       expect(reply.raw).toContain('[DONE]');
-      // the ids are random letters, and those can spell "gpt"
       const withoutIds = reply.raw.replace(/"(?:id|messageId)":"[^"]*"/g, '');
+
       expect(withoutIds).not.toMatch(
         /anthropic|openai|gemini|openrouter|llama|claude|gpt|merino|save_trip/i,
       );
@@ -171,6 +185,7 @@ describe('What the model is told', () => {
       state: 'ready',
       can_be_worn: 'more than one day, one if sweaty',
     });
+
     expect(told('jeans').can_be_worn).toBe('several days');
   });
 });
@@ -180,6 +195,7 @@ describe('Changing what is planned', () => {
     useService('openai');
     await say('Lisbon');
     const [before] = await trips();
+
     const change = {
       id: before.id,
       place: null,
@@ -194,12 +210,14 @@ describe('Changing what is planned', () => {
       temperature: null,
       rain: null,
     };
+
     services.usesThenSays([{ name: 'save_trip', input: change }], 'Without boots now.');
 
     await say('no boots', { about: before.id });
 
     const after = await trips();
     expect(after).toHaveLength(1);
+
     expect(after[0]).toMatchObject({
       id: before.id,
       from: before.from,
@@ -207,6 +225,7 @@ describe('Changing what is planned', () => {
       acts: before.acts,
       how: { bag: 'hand', wash: [2], not: ['boot', 'chinos'], sweat: { 1: 2, 4: 1 } },
     });
+
     const packed = planTripOutfits(await dresser.state(), after[0]).list.map(garment => garment.id);
     expect(packed).not.toContain('boots');
     const last = services.ai.calls.at(-1)!;
@@ -232,6 +251,7 @@ describe('Changing what is planned', () => {
   it('makes an event with its outfit, and deletes it with a way back', async () => {
     useService('gemini');
     const outfit = ['shirt', 'chinos', 'loafers', 'coat'];
+
     const event = {
       title: 'Dinner with Anna',
       date: '2026-12-25',
@@ -239,6 +259,7 @@ describe('Changing what is planned', () => {
       style: 'smartcasual',
       pieces: outfit,
     };
+
     services.usesThenSays([{ name: 'save_event', input: event }], 'Shirt and chinos.');
 
     const made = await say('dinner with Anna Friday at 8');
@@ -258,10 +279,12 @@ describe('Changing what is planned', () => {
 
   it('moves an event to another hour or another day, and finds another outfit', async () => {
     useService('gemini');
+
     const save = (input: object) => {
       services.usesThenSays([{ name: 'save_event', input }], 'Done.');
       return say('the dinner');
     };
+
     await save({ title: 'Dinner', date: '2026-12-26', time: '20:00', style: 'smartcasual' });
     const [{ id }] = await plans();
     const when = async () => new Date((await plans())[0].at).toString();

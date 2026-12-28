@@ -1,5 +1,3 @@
-// Google's services as people know them. The marks are Google's own, unchanged, as its brand rules ask.
-
 interface MarkProps {
   size?: number;
 }

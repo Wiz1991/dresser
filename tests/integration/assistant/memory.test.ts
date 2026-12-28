@@ -1,4 +1,3 @@
-// What the assistant keeps in mind: only what the person said, always visible, and gone when they want it gone.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runAsUser } from '../../../server/current-user.ts';
 import { addMemory, MOST_MEMORIES } from '../../../server/features/assistant/memory.ts';
@@ -13,24 +12,30 @@ let dresser: TestDresser;
 beforeAll(async () => {
   ai = await startFakeAI();
 });
+
 afterAll(() => ai.close());
+
 beforeEach(async () => {
   withEnv({ ...ai.env, ANTHROPIC_API_KEY: 'fake' });
   ai.calls.length = 0;
   dresser = await startDresser({ modules: ['chat', 'memory'] });
 });
+
 afterEach(() => dresser.close());
 
 const modelUses = (name: string, input: object) => {
   ai.answers.chat = (call: Call): Say | string =>
     call.results.length ? 'Done.' : { use: [{ name, input }] };
 };
+
 const remember = (message: string, sentence: string, replaces?: string) => {
   modelUses('remember', { sentence, replaces });
   return say(dresser, message);
 };
+
 const memories = async (): Promise<{ id: string; text: string }[]> =>
   (await dresser.get('/api/memory')).body.data;
+
 const texts = async () => (await memories()).map(memory => memory.text);
 
 describe('Remembering', () => {
@@ -125,6 +130,7 @@ describe('Forgetting', () => {
     await remember('I hate ironing', 'Hates ironing');
     await remember('I cycle to work', 'Cycles to work');
     const [first, second] = await memories();
+
     ai.answers.chat = (call: Call): Say | string =>
       call.results.length
         ? 'Done.'

@@ -1,5 +1,3 @@
-// One good picture of the person, made by AI from their own photos. Try-ons start from the one they choose.
-
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
@@ -21,19 +19,19 @@ import { usePhotoConsent } from '../you/use-photo-consent.tsx';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 import { findLatestPhoto } from './body-photos.ts';
 
-/** What has to be there first, in words for the person. */
 function findMissing({ bodyPhotos }: State): string {
   const hasFront = !!findLatestPhoto(bodyPhotos, 'front');
   const hasFace = !!findLatestPhoto(bodyPhotos, 'face');
+
   if (!hasFront) {
     return hasFace ? 'Add a front photo first' : 'Add a front and a face photo first';
   }
+
   return hasFace ? '' : 'Add a face photo first';
 }
 
-/** The studio photo that is used, the ones to choose from, and what can be done with them. */
 function useStudioPhoto() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [pose, setPose] = useState<StudioPose>('relaxed');
   const [isBusy, run] = useBusy();
   const chosen = getChosenStudioPhoto(state.bodyPhotos);
@@ -44,10 +42,8 @@ function useStudioPhoto() {
 
   return {
     chosen,
-    /** Not the one in use: that one is shown by itself. */
     choices: orders.filter(({ state: at, media }) => at === 'ready' && media !== chosen?.id),
     working: orders.find(order => order.state === 'working'),
-    /** Only while it is the last thing that happened. */
     error: latest?.state === 'failed' ? (latest.error ?? 'No picture this time') : '',
     missing: findMissing(state),
     isBusy,
@@ -76,6 +72,7 @@ export function StudioPhoto() {
   const service = usePhotoServices(true)?.tryon;
   const { chosen, choices, working, error, missing, isBusy } = studio;
   const hasAny = !!chosen || choices.length > 0;
+
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-[15px] text-muted-foreground">

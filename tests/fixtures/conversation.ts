@@ -1,4 +1,3 @@
-// Talks to the assistant the way the web app does, and takes the answer apart.
 import type { ChatDone, ChatMessage } from '../../domain/types.ts';
 import type { TestDresser } from './dresser.ts';
 
@@ -14,10 +13,12 @@ export async function say(
   more: { about?: string; page?: string } = {},
 ): Promise<Reply> {
   const response = await dresser.post('/api/chat', { text, ...more });
+
   const chunks = String(response.body)
     .split('\n\n')
     .filter(line => line.startsWith('data: {'))
     .map(line => JSON.parse(line.slice('data: '.length)));
+
   return {
     status: response.status,
     text: chunks.flatMap(chunk => (chunk.type === 'text-delta' ? [chunk.delta] : [])).join(''),

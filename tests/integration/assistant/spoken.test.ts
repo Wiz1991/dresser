@@ -1,4 +1,3 @@
-// Talking without looking at the screen: what the model is told, answering "Which one?" in words, and taking something back.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../../../domain/types.ts';
 import { runAsUser } from '../../../server/current-user.ts';
@@ -23,13 +22,16 @@ const TEES = [
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   withEnv({ ANTHROPIC_API_KEY: 'fake' });
   dresser = await startDresser({ modules: ['chat'] });
   const { store } = dresser.server;
   const [example] = DESCRIBED_CLOTHES;
+
   runAsUser('owner', () =>
     store.change(() => {
       for (const tee of TEES) {
@@ -45,6 +47,7 @@ beforeEach(async () => {
     }),
   );
 });
+
 afterEach(() => dresser.close());
 
 const speak = (text: string) => converse(dresser, text, { spoken: true });
@@ -52,12 +55,12 @@ const isThere = async (id: string) => (await dresser.state()).items.some(item =>
 const lastContext = () => JSON.stringify(services.ai.calls.at(-1)!.text);
 const lastResult = () => services.ai.calls.at(-1)!.results.at(-1)!.output;
 
-/** "Delete the boxy tee", of which there are two. */
 async function askWhichToDelete() {
   const pieces = [{ words: 'the boxy tee', ids: TEES.map(tee => tee.id) }];
   services.usesThenSays([{ name: 'delete_clothes', input: { pieces } }], 'The black or the white?');
   return speak('I threw away the boxy tee');
 }
+
 const answer = (garment: string | null) =>
   services.usesThenSays([{ name: 'answer_which_one', input: { garment } }], 'Done.');
 
@@ -79,6 +82,7 @@ describe('What the model is told', () => {
         .garments.map((one: { id: string }) => one.id)
         .sort(),
     ).toEqual(TEES.map(tee => tee.id).sort());
+
     expect(await isThere('spoken-black')).toBe(true);
   });
 });
@@ -95,9 +99,11 @@ describe('"Which one?" answered in words', () => {
     expect(await isThere('spoken-black')).toBe(false);
     expect(await isThere('spoken-white')).toBe(true);
     const changed = reply.chunks.find(chunk => chunk.type === 'data-changed')!.data as ChatMessage;
+
     expect(changed.parts.find(part => part.type === 'data-ask')).toMatchObject({
       data: { state: 'done' },
     });
+
     const stored = await getMessages(dresser);
     expect(JSON.stringify(stored)).not.toContain('"state":"open"');
   });

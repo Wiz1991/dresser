@@ -19,9 +19,9 @@ const HOUR = 36e5;
 const HOME_CLOTHES: string[] = [SAMPLE.sweatpants, SAMPLE.oldTee];
 const getDate = (at: number) => new Date(at).getDate();
 
-/** The sample wardrobe with its plans. The settings say what is worn at home. */
 function stateAt(now: number, details: Partial<State> = {}): State {
   const { items, plans, trips, outfits } = createSampleWardrobe(now);
+
   return aState({
     now,
     items,
@@ -32,6 +32,7 @@ function stateAt(now: number, details: Partial<State> = {}): State {
     ...details,
   });
 }
+
 const getSource = (state: State): WeekSource => ({
   state,
   upcoming: getUpcomingOutfits(state),
@@ -102,6 +103,7 @@ describe('what is worn on a day', () => {
       ids: [...jumperAndChinos, 'gone'],
       occ: 'smart' as const,
     };
+
     const source = getSource(stateAt(THURSDAY, { log: [worn] }));
 
     it('comes from the log, without garments that are gone', () => {
@@ -129,6 +131,7 @@ describe('what is worn on a day', () => {
         ids: jumperAndChinos,
         did: {},
       };
+
       const source = getSource(stateAt(THURSDAY, { day: [morning] }));
 
       const outfits = listOutfitsOn(TODAY, source);
@@ -143,6 +146,7 @@ describe('what is worn on a day', () => {
       const state = stateAt(THURSDAY);
       const drinks = drinksAt(THURSDAY + HOUR);
       state.plans.push(drinks);
+
       state.day = [
         {
           id: 'for-drinks',

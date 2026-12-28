@@ -5,7 +5,6 @@ import { GarmentPicture } from './GarmentPicture.tsx';
 const ON_PHONE = 3;
 const ON_WIDE = 5;
 
-/** Small pictures in a row. Phones show three. */
 export const GarmentThumbnails = ({ items }: { items: Item[] }) => (
   <div className="flex shrink-0 gap-1">
     {items.slice(0, ON_WIDE).map((item, index) => (

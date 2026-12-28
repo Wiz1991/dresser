@@ -1,11 +1,11 @@
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import { findItems } from '../../../domain/clothes/find-items.ts';
 import { mentionsOnlyUnderwear } from '../../../domain/clothes/garment-words.ts';
 import { getShortName } from '../../../domain/clothes/names.ts';
 import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
 import { getDay } from '../../../domain/day/day.ts';
 import { startWash as startLoad } from '../../../domain/day/laundry.ts';
-import { AppError } from '../../../domain/fail.ts';
 import { getLoad } from '../../../domain/laundry/loads.ts';
 import { formatSetting } from '../../../domain/laundry/wash-words.ts';
 import { sortIntoWashes, type Wash } from '../../../domain/laundry/washes.ts';
@@ -37,10 +37,8 @@ import {
 } from './turn.ts';
 
 type LoadSaid = 'dark' | 'light' | 'delicate' | 'wool' | 'all';
-/** `how`: what to select on the machine. `which`: the names of the loads when it is not plain which one is meant. */
 type StartedWash = { wash: Wash; how: string } | { which: string[] };
 
-/** Starts one load out of the basket, sorted the way the laundry page does it. */
 function startWash(turn: Turn, said: LoadSaid): StartedWash {
   const { items, machine, settings } = getCurrentState(turn);
   const basket = items.filter(item => item.status === 'basket');
@@ -48,16 +46,19 @@ function startWash(turn: Turn, said: LoadSaid): StartedWash {
   if (!all.length) {
     throw new AppError(409, 'empty', 'The laundry is empty.');
   }
+
   const fitting = all.filter(wash => isMeant(wash, said));
   if (!fitting.length || (said === 'all' && fitting.length > 1)) {
     return { which: all.map(wash => wash.name) };
   }
+
   const largest = fitting.sort((one, other) => other.items.length - one.items.length)[0];
   putInMachine(turn, largest);
   return { wash: largest, how: formatSetting(largest) };
 }
 
 const NOT_IN_MACHINE = ['hand', 'clean', 'wipe'];
+
 function isMeant({ k: kind, shade, items }: Wash, said: LoadSaid): boolean {
   if (said === 'all') {
     return !NOT_IN_MACHINE.includes(kind);
@@ -65,25 +66,28 @@ function isMeant({ k: kind, shade, items }: Wash, said: LoadSaid): boolean {
   if (said === 'dark' || said === 'light') {
     return shade === said && ![...NOT_IN_MACHINE, 'wool'].includes(kind);
   }
+
   return kind === said || items.every(item => getLoad(item) === said);
 }
 
 function putInMachine(turn: Turn, wash: Wash) {
   const { store } = turn.r;
   const ids = wash.items.map(item => item.id);
+
   const { undo } = store.change(
     () => startLoad(store, getDay(store), { ids, minutes: wash.set?.programme.minutes }),
     'Wash started',
   );
+
   turn.done({ id: createId('e'), text: 'Washing', ids, undo });
 }
 
-/** Something new goes the way every new thing goes: looked up in the background, then shown before it is in the wardrobe. */
 function addNew(turn: Turn, words: string) {
   const link = findLink(words);
   if (link) {
-    parseWebUrl(link); // refuses an address that must not be opened
+    parseWebUrl(link);
   }
+
   const from = link || words.length > 300 ? 'link' : 'code';
   const draft = createDraft(turn.r, { from, step: 'Starting' });
   turn.r.jobs.add('draft.link', { id: draft.id, text: words });
@@ -94,18 +98,17 @@ export const createClothesTools: Kit = turn => ({
   wardrobe: createWardrobeTool(turn),
   find_clothes: findTool(turn),
   show_clothes: showTool(turn),
-  worn_now: wornNowTool(turn),
+  worn_now: createWornNowTool(turn),
   wear: wearTool(turn),
   put_clothes: putTool(turn),
   start_wash: startWashTool(turn),
   change_clothes: createChangeClothesTool(turn),
   delete_clothes: deleteTool(turn),
   add_clothes: addTool(turn),
-  weather_today: weatherTool(turn),
-  outfits_with: outfitsWithTool(turn),
+  weather_today: createWeatherTool(turn),
+  outfits_with: createOutfitsWithTool(turn),
 });
 
-/* ---------- looking ---------- */
 const findTool = (turn: Turn) =>
   createTool(
     turn,
@@ -119,6 +122,7 @@ const findTool = (turn: Turn) =>
       const othersOfThisKind = now.items.filter(
         item => !found.length || (item.type === found[0].type && !found.includes(item)),
       );
+
       return {
         certain: sure,
         garments: found
@@ -129,6 +133,7 @@ const findTool = (turn: Turn) =>
       };
     },
   );
+
 const showTool = (turn: Turn) =>
   createTool(
     turn,
@@ -139,10 +144,12 @@ const showTool = (turn: Turn) =>
       if (owned.length) {
         turn.card({ kind: 'items', id: createId('l'), ids: owned });
       }
+
       return { shown: owned.length };
     },
   );
-const wornNowTool = (turn: Turn) =>
+
+const createWornNowTool = (turn: Turn) =>
   createTool(turn, 'What the person has on right now, at home or out.', z.object({}), () => {
     turn.step('Checking what is on');
     const now = getCurrentState(turn);
@@ -150,6 +157,7 @@ const wornNowTool = (turn: Turn) =>
     if (worn) {
       return { at: worn.at, garments: worn.items.map(describeItem) };
     }
+
     return {
       at: 'unknown',
       usually_at_home: now.settings.homeSet.flatMap(
@@ -157,13 +165,15 @@ const wornNowTool = (turn: Turn) =>
       ),
     };
   });
-const weatherTool = (turn: Turn) =>
+
+const createWeatherTool = (turn: Turn) =>
   createTool(
     turn,
     'The weather where the person lives, now and for the rest of the day.',
     z.object({}),
     () => {
       turn.step('Checking the weather');
+
       return (
         getWeatherToday(getCurrentState(turn)) ?? {
           error: 'No town is set. It is chosen in the settings.',
@@ -171,7 +181,8 @@ const weatherTool = (turn: Turn) =>
       );
     },
   );
-const outfitsWithTool = (turn: Turn) =>
+
+const createOutfitsWithTool = (turn: Turn) =>
   createTool(
     turn,
     'Outfits that go with one garment, one for each style it suits, shown as pictures under the answer.',
@@ -183,10 +194,12 @@ const outfitsWithTool = (turn: Turn) =>
       if (!garment) {
         throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
       }
+
       const looks = getOutfitsWith(now, garment, request.style);
       if (looks.length) {
         turn.card({ kind: 'looks', id: createId('l'), looks });
       }
+
       return {
         outfits: looks.map(look => ({
           style: OCCASION_INFO[look.style].label,
@@ -198,7 +211,6 @@ const outfitsWithTool = (turn: Turn) =>
     },
   );
 
-/* ---------- wearing and washing ---------- */
 const wearTool = (turn: Turn) =>
   createTool(
     turn,
@@ -218,9 +230,11 @@ const wearTool = (turn: Turn) =>
         ...(occasion && { style: occasion }),
         ...(more && { more }),
       };
+
       return runAction(turn, action, pieces);
     },
   );
+
 const PLACES = {
   wear_again: { do: 'put', to: 'again' },
   worn: { do: 'put', to: 'worn' },
@@ -231,6 +245,7 @@ const PLACES = {
   in_repair: { do: 'away', to: 'repair' },
   back: { do: 'away', to: 'ready' },
 } as const satisfies Record<string, AssistantAction>;
+
 const putTool = (turn: Turn) =>
   createTool(
     turn,
@@ -241,6 +256,7 @@ const putTool = (turn: Turn) =>
     }),
     ({ pieces, to }) => runAction(turn, PLACES[to], pieces),
   );
+
 const startWashTool = (turn: Turn) =>
   createTool(
     turn,
@@ -256,6 +272,7 @@ const startWashTool = (turn: Turn) =>
       if ('which' in started) {
         return { not_done: 'There are several loads, or none like that.', loads: started.which };
       }
+
       return {
         done: 'Washing',
         load: started.wash.name,
@@ -265,7 +282,6 @@ const startWashTool = (turn: Turn) =>
     },
   );
 
-/* ---------- old ones and new ones ---------- */
 const deleteTool = (turn: Turn) =>
   createTool(
     turn,
@@ -279,13 +295,16 @@ const deleteTool = (turn: Turn) =>
           'Something was deleted already. Ask the person to say so again for the next one.',
         );
       }
+
       const outcome = proposeAction(turn, { do: 'delete' }, toPieces(pieces));
       if ('did' in outcome) {
         turn.deleted++;
       }
+
       return describeOutcome(turn, outcome);
     },
   );
+
 const addTool = (turn: Turn) =>
   createTool(
     turn,
@@ -295,8 +314,10 @@ const addTool = (turn: Turn) =>
       if (!findLink(words) && mentionsOnlyUnderwear(words)) {
         return UNKEPT;
       }
+
       turn.step('Looking it up');
       addNew(turn, words);
+
       return {
         started: true,
         note: 'It appears under the answer and waits for the person to check it.',

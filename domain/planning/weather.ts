@@ -1,15 +1,12 @@
-// The weather to dress for at a moment, and the question that makes for an outfit.
 import type { OutfitContext } from '../outfits/context.ts';
 import { getPerson } from '../stylist/person.ts';
 import { HOUR } from '../time.ts';
 import type { Occasion, State, Weather } from '../types.ts';
 
-/** Weather that somebody said, which goes before any forecast. */
 type Given = { temp?: number; rain?: boolean };
 
 const getSum = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
 
-/** How it feels in the hours around `at`. `known`: from the forecast or the person, not a guess. */
 export function getWeatherAt(
   state: Pick<State, 'forecast'>,
   at: number,
@@ -18,12 +15,15 @@ export function getWeatherAt(
   if (given?.temp !== undefined) {
     return { temp: given.temp, rain: !!given.rain, known: true };
   }
+
   const { forecast } = state;
   if (!forecast) {
     return { temp: 12, rain: false, known: false };
   }
+
   const { hours, days } = forecast;
   const near = hours.filter(hour => hour.at >= at - HOUR && hour.at <= at + 5 * HOUR);
+
   if (near.length) {
     return {
       temp: Math.round(getSum(near.map(hour => hour.feels)) / near.length),
@@ -31,15 +31,19 @@ export function getWeatherAt(
       known: true,
     };
   }
+
   const last = hours.at(-1);
+
   if (last && at > last.at) {
     const middles = days.map(day => (day.min + day.max) / 2);
+
     return {
       temp: Math.round(getSum(middles) / Math.max(1, days.length)),
       rain: false,
       known: false,
     };
   }
+
   return { temp: Math.round(forecast.now.feels), rain: forecast.now.rain, known: true };
 }
 
@@ -51,6 +55,7 @@ export function getOutfitContext(
 ): OutfitContext {
   const { settings } = state;
   const { temp, rain } = getWeatherAt(state, at ?? state.now, given);
+
   return {
     occ: style,
     now: state.now,

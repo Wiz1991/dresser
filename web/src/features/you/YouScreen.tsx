@@ -1,5 +1,3 @@
-// #you. Everything about the person: sizes, style, photos of them with what they tried on, and the settings. A laptop has the list beside the page; on a phone #you is the list, with the settings below it.
-
 import type { ReactNode } from 'react';
 import type { State, TryOn } from '../../../../domain/types.ts';
 import { DepartmentControl } from '../../components/DepartmentControl.tsx';
@@ -43,14 +41,11 @@ const SECTION_TITLES: Record<SectionName, string> = {
 };
 
 interface SectionAddress {
-  /** Undefined for #you itself. */
   section?: SectionName;
-  /** The part of the settings to show first. */
   group?: SettingsSectionName;
   sheet?: SettingsSheetName;
 }
 
-/** Addresses that open one thing in the settings. Alerts, bookmarks and version 0.1 use them. */
 const SHEETS: Record<string, [SettingsSectionName, SettingsSheetName]> = {
   weather: ['connections', 'weather'],
   place: ['connections', 'weather'],
@@ -62,21 +57,24 @@ const SHEETS: Record<string, [SettingsSectionName, SettingsSheetName]> = {
 
 const isAbout = (id: string): id is AboutSectionName =>
   ABOUT_SECTIONS.includes(id as AboutSectionName);
+
 const isSettingsGroup = (id: string): id is SettingsSectionName =>
   SETTINGS_SECTIONS.includes(id as SettingsSectionName);
 
-/** What #you-<id> opens. */
 function findSection(id: string): SectionAddress {
   if (isAbout(id)) {
     return { section: id };
   }
+
   if (Object.hasOwn(SHEETS, id)) {
     const [group, sheet] = SHEETS[id];
     return { section: 'settings', group, sheet };
   }
+
   if (isSettingsGroup(id)) {
     return { section: 'settings', group: id };
   }
+
   return id === 'settings' ? { section: 'settings' } : {};
 }
 
@@ -89,6 +87,7 @@ function summariseStyle({ settings: { look } }: State) {
   if (look.skin) {
     return look.build ? 'Colours and build' : 'Colours';
   }
+
   return look.build ? 'Build' : '';
 }
 
@@ -97,7 +96,6 @@ function summarisePhotos({ bodyPhotos }: State) {
   return `${taken.length} of ${PHOTO_KINDS.length}`;
 }
 
-/** What is filled in already, so that nobody has to open a page to look. */
 function summariseSection(section: AboutSectionName, state: State): string {
   switch (section) {
     case 'size':
@@ -111,7 +109,6 @@ function summariseSection(section: AboutSectionName, state: State): string {
 
 interface TitledSectionProps {
   title: string;
-  /** Stands at the other end of the heading. */
   action?: ReactNode;
   children: ReactNode;
 }
@@ -123,11 +120,11 @@ const TitledSection = ({ title, action, children }: TitledSectionProps) => (
   </section>
 );
 
-/** Photos of the person, and what they tried on. */
 function PhotosSection() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const tryOns = listOwnTryOns(state);
   const canTryOn = hasAbility(state, 'tryon');
+
   return (
     <div className="grid gap-8">
       <section aria-label="Your photos" className="grid gap-3">
@@ -163,6 +160,7 @@ function TryOnGrid({ tryOns }: { tryOns: TryOn[] }) {
   if (!tryOns.length) {
     return <EmptyState title="Nothing yet" drawing="mirror" />;
   }
+
   return (
     <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-5">
       {tryOns.map(tryOn => (
@@ -175,8 +173,6 @@ function TryOnGrid({ tryOns }: { tryOns: TryOn[] }) {
     </ul>
   );
 }
-
-// The way to the pages under You: a column beside the page, or a page of its own on a phone.
 
 const SECTIONS = [...ABOUT_SECTIONS, 'settings'] as const;
 
@@ -199,7 +195,8 @@ const SectionNav = ({ current }: { current: SectionName }) => (
 );
 
 function SectionList() {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   return (
     <nav aria-label="You">
       <ul className="divide-y border-b">
@@ -223,8 +220,9 @@ function SectionList() {
 }
 
 function SizeSection() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const save = useSaveSettings();
+
   return (
     <div className="grid gap-8">
       <TitledSection
@@ -249,10 +247,11 @@ function SizeSection() {
 export function YouScreen({ id }: { id: string }) {
   const isWide = useWide();
   const { section, group, sheet } = findSection(id);
-  // the key: another address starts afresh, also when it is in the same section
   const settings = <SettingsSection key={id} group={group} sheet={sheet} />;
+
   if (isWide) {
     const shown = section ?? 'size';
+
     return (
       <Page>
         <div className="grid grid-cols-[200px_minmax(0,1000px)] gap-11">
@@ -269,7 +268,9 @@ export function YouScreen({ id }: { id: string }) {
       </Page>
     );
   }
+
   const about = section === 'settings' ? undefined : section;
+
   return (
     <Page>
       <SectionTopBar about={about} />

@@ -2,9 +2,7 @@ import type { ReactNode } from 'react';
 
 interface SectionHeadingProps {
   title: ReactNode;
-  /** Muted, right after the title. */
   note?: ReactNode;
-  /** Buttons at the other end. */
   children?: ReactNode;
 }
 

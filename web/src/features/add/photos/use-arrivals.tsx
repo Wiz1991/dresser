@@ -14,7 +14,6 @@ interface ArrivalSheetProps {
   close: () => void;
 }
 
-/** A few photos came together: is that one garment, or one each? */
 const ArrivalSheet = ({ files, onSameGarment, onOneEach, close }: ArrivalSheetProps) => (
   <Sheet title={`${files.length} photos`} close={close}>
     <FilePreviews files={files} />
@@ -29,11 +28,13 @@ const ArrivalSheet = ({ files, onSameGarment, onOneEach, close }: ArrivalSheetPr
 
 function FilePreviews({ files }: { files: File[] }) {
   const [urls, setUrls] = useState<string[]>([]);
+
   useEffect(() => {
     const created = files.map(file => URL.createObjectURL(file));
     setUrls(created);
     return () => created.forEach(url => URL.revokeObjectURL(url));
   }, [files]);
+
   return (
     <div className="grid grid-cols-4 gap-2">
       {urls.map(url => (
@@ -46,11 +47,9 @@ function FilePreviews({ files }: { files: File[] }) {
 export type Say = Drafts['say'];
 export type TakeFiles = (files: File[], kind?: ShotKind) => void;
 
-/** The name counts too: a phone does not always say what a HEIC file is. */
 const isPicture = (file: File) =>
   file.type.startsWith('image/') || /\.(jpe?g|png|webp|hei[cf])$/i.test(file.name);
 
-/** A second photo is of the care label far more often than of the cloth. */
 const LIKELY_ORDER: ShotKind[] = ['front', 'label', 'texture', 'back'];
 
 const listMissingShots = () => {
@@ -58,28 +57,32 @@ const listMissingShots = () => {
   return LIKELY_ORDER.filter(kind => !garment?.shots[kind]);
 };
 
-/** All of one garment: the one that is being photographed, or a new one. Gives back how many had no place. */
 function addToOneGarment(files: File[]) {
   const kinds = listMissingShots();
   let garmentId = findOpenGarment()?.id;
+
   files.slice(0, kinds.length).forEach((file, index) => {
     garmentId = addShot(kinds[index], file, garmentId);
   });
+
   return Math.max(0, files.length - kinds.length);
 }
 
-/** Files that arrive several at a time: into the garment being photographed, or one garment each. */
 export function useArrivals(say: Say) {
   const [asked, setAsked] = useState<File[] | null>(null);
+
   const addOneEach = (files: File[]) => {
     const leftOut = addMany(files);
     if (leftOut) {
       say(`${MOST_AT_ONCE} at once, ${leftOut} left out`);
     }
+
     navigate('add');
   };
+
   const take: TakeFiles = (files, kind) => {
     const pictures = files.filter(isPicture);
+
     if (!pictures.length) {
       if (files.length) {
         say('Only photos work here', { bad: true });
@@ -97,6 +100,7 @@ export function useArrivals(say: Say) {
       setAsked(pictures);
     }
   };
+
   const sheet = asked && (
     <ArrivalSheet
       files={asked}
@@ -106,7 +110,9 @@ export function useArrivals(say: Say) {
         if (leftOut) {
           say(`${leftOut} left out, all four photos are there`, { bad: true });
         }
+
         setAsked(null);
+
         if (!location.hash.startsWith('#add-photos')) {
           navigate('add-photos');
         }
@@ -117,5 +123,6 @@ export function useArrivals(say: Say) {
       }}
     />
   );
+
   return { take, sheet };
 }

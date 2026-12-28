@@ -1,4 +1,3 @@
-// Servers that do not use Google: a name and a password, or no sign-in at all.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OWNER } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
@@ -13,25 +12,32 @@ const ANN = { name: 'Ann', password: PASSWORD };
 const BEN = { name: 'Ben', password: 'bens password' };
 
 let household: Household;
+
 const start = async (env: Record<string, string | undefined>) => {
   withEnv({ OWNER_EMAIL: undefined, ALLOWED_EMAILS: undefined, SIGN_IN: undefined, ...env });
   household = await startHousehold();
 };
+
 const restartWith = async (env: Record<string, string | undefined>) => {
   withEnv(env);
   await household.restart();
 };
+
 afterEach(() => household.close());
 
 const getClient = (reply: Reply): Client => {
   expect(reply.status, reply.text).toBe(200);
   return household.client(reply.cookies.map(cookieIn).join('; '));
 };
+
 const session = async (options?: RequestOptions) =>
   (await household.stranger.get('/api/session', options)).body;
+
 const setUp = async () => getClient(await household.stranger.post('/api/setup', ANN));
+
 const signIn = (person: { name: string; password: string }, options?: RequestOptions) =>
   household.stranger.post('/api/sign-in', person, options);
+
 const itemNames = async (person: Client) => (await person.state()).items.map(item => item.name);
 
 describe('how a server decides who gets in', () => {
@@ -63,12 +69,14 @@ describe('how a server decides who gets in', () => {
       expect((await household.stranger.post(url, ANN)).status, url).toBe(401);
       expect((await ann.post(url, ANN)).status, url).toBe(404);
     }
+
     expect(await session()).toEqual({ role: null, google: false, owner: true });
   });
 });
 
 describe('a name and a password', () => {
   let ann: Client;
+
   beforeEach(async () => {
     await start({});
     ann = await setUp();
@@ -98,6 +106,7 @@ describe('a name and a password', () => {
   it('counts the tries', async () => {
     const ip = '192.168.1.9';
     const tries = [];
+
     for (let count = 0; count < 11; count++) {
       tries.push((await signIn({ ...ANN, password: 'guess' + count }, { ip })).status);
     }
@@ -109,9 +118,11 @@ describe('a name and a password', () => {
   it('counts the wrong passwords for one account from many addresses', async () => {
     const guess = (count: number) =>
       signIn({ ...ANN, password: 'guess' + count }, { ip: `203.0.113.${count}` });
+
     for (let count = 1; count <= 20; count++) {
       expect((await guess(count)).status).toBe(403);
     }
+
     await ann.post('/api/people', BEN);
 
     expect((await guess(21)).status).toBe(429);
@@ -122,9 +133,11 @@ describe('a name and a password', () => {
 
   it('cannot be got around through the addresses of Better Auth', async () => {
     const body = { email: 'x@example.com', provider: 'google', ...ANN };
+
     for (const path of ['sign-in/email', 'sign-up/email', 'sign-in/social', 'sign-in/magic-link']) {
       expect((await household.stranger.post(`/api/auth/${path}`, body)).status, path).toBe(404);
     }
+
     expect((await ann.post('/api/auth/change-password', {})).status).toBe(404);
   });
 
@@ -162,6 +175,7 @@ describe('a name and a password', () => {
     expect(await itemNames(ben)).toEqual([]);
     expect((await ben.state()).settings.name).toBe('Ben');
     expect((await ann.post('/api/people', { ...BEN, name: 'ben' })).body.code).toBe('name_taken');
+
     expect((await ann.get('/api/people')).body.data.map((one: any) => one.name)).toEqual([
       'Ann',
       'Ben',
@@ -225,6 +239,7 @@ describe('a name and a password', () => {
 describe('no sign-in', () => {
   const enter = async (id = OWNER) =>
     getClient(await household.stranger.post(`/api/profiles/${id}`));
+
   beforeEach(() => start({ SIGN_IN: 'none' }));
 
   it('lets everybody at home choose who they are', async () => {
@@ -237,6 +252,7 @@ describe('no sign-in', () => {
       { id: OWNER, name: 'Me' },
       { id, name: 'Ben' },
     ]);
+
     expect(await itemNames(me)).toEqual([]);
     expect(await itemNames(ben)).toEqual(['Ben tee']);
   });

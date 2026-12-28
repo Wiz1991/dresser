@@ -1,5 +1,3 @@
-// Opening an email: its words, the pictures inside it, and an order in it or in a PDF that is attached.
-
 import { type ParsedMail, simpleParser } from 'mailparser';
 import { DAY } from '../../../../domain/time.ts';
 import type { AppContext } from '../../../context.ts';
@@ -22,6 +20,7 @@ export function toMessage(mail: ParsedMail): Message {
   const sender = mail.from?.value[0];
   const sent = Number(mail.date ?? 0);
   const isDateBelievable = sent > 0 && sent < Date.now() + DAY;
+
   return {
     from: sender?.address ?? '',
     name: sender?.name || undefined,
@@ -32,13 +31,13 @@ export function toMessage(mail: ParsedMail): Message {
   };
 }
 
-/** Pictures that travelled inside the message, saved for the lines that show them. Gives their media ids by what the lines call them. */
 export async function saveInlinePictures(
   context: AppContext,
   mail: ParsedMail,
   lines: Line[],
 ): Promise<Map<string, string>> {
   const saved = new Map<string, string>();
+
   for (const { image = '' } of lines) {
     const contentId = /^cid:(.+)$/i.exec(image)?.[1];
     const attachment =
@@ -47,31 +46,32 @@ export async function saveInlinePictures(
     if (!attachment || !attachment.contentType.startsWith('image/') || saved.has(image)) {
       continue;
     }
+
     try {
       saved.set(image, (await context.media.save(attachment.content, 'shop', { max: 2000 })).id);
     } catch (error) {
       if (isStorageUnavailable(error)) {
         throw error;
       }
-      // else it was not a picture after all
     }
   }
+
   return saved;
 }
 
-/** The words in a PDF. Empty for a scan. */
 export const getPdfText = (pdf: Buffer): Promise<string> =>
   runInChildProcess('pdf', new Uint8Array(pdf));
 
-/** An order from a message, looking into an attached PDF when the message itself lists nothing. */
 export async function readOrderFromMessage(context: AppContext, mail: ParsedMail): Promise<Order> {
   const order = await parseOrder(context, toMessage(mail));
   if (order.kind !== 'order' || order.lines.length) {
     return order;
   }
+
   const pdfs = mail.attachments
     .filter(({ contentType, size }) => contentType === 'application/pdf' && size < LARGEST_PDF)
     .slice(0, MOST_PDFS);
+
   for (const pdf of pdfs) {
     const text = await getPdfText(pdf.content).catch(() => '');
     const { currency } = context.store.getSettings();
@@ -80,5 +80,6 @@ export async function readOrderFromMessage(context: AppContext, mail: ParsedMail
       return { ...order, lines, id: order.id ?? findOrderNumber(text) };
     }
   }
+
   return order;
 }

@@ -1,5 +1,3 @@
-// Clothes on the person, made from their own photo. First what goes on, then the picture with the fit beside it. The fit is worked out from sizes and never read from the picture, because pictures flatter.
-
 import { type ReactNode, useEffect, useState } from 'react';
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import { getOutfitContext } from '../../../../domain/planning/weather.ts';
@@ -50,7 +48,6 @@ const Message = ({ title, text }: { title: ReactNode; text: string }) => (
   </div>
 );
 
-/** The picture, or how far it is. */
 function TryOnPicture({ tried, name }: { tried: TryOn; name: string }) {
   if (tried.state === 'ready' && tried.media) {
     return (
@@ -66,6 +63,7 @@ function TryOnPicture({ tried, name }: { tried: TryOn; name: string }) {
       </figure>
     );
   }
+
   if (tried.state === 'working') {
     const title = (
       <>
@@ -75,8 +73,10 @@ function TryOnPicture({ tried, name }: { tried: TryOn; name: string }) {
         </p>
       </>
     );
+
     return <Message title={title} text="About 1 minute. You can leave." />;
   }
+
   const title = (
     <>
       <Icon name="warn" />
@@ -85,6 +85,7 @@ function TryOnPicture({ tried, name }: { tried: TryOn; name: string }) {
       </p>
     </>
   );
+
   return <Message title={title} text={tried.error?.replace(/\.$/, '') ?? 'Try again'} />;
 }
 
@@ -94,13 +95,13 @@ interface EarlierTryOnsProps {
 }
 
 function EarlierTryOns({ chosenId, onChoose }: EarlierTryOnsProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const tryOns = listOwnTryOns(state);
-  // the one on screen already is no choice
   const hasChoice = tryOns.length > 1 || (tryOns.length === 1 && tryOns[0].id !== chosenId);
   if (!hasChoice) {
     return null;
   }
+
   return (
     <section aria-label="Earlier">
       <h2 className="mb-2 font-medium">Earlier</h2>
@@ -131,11 +132,11 @@ const TryOnTitle = ({ items, onBack }: { items: Item[]; onBack: () => void }) =>
   </>
 );
 
-/** Asks the server for a picture. `chosenId`: the try-on on screen, empty while the clothes are chosen. */
 function useTryOn(startId: string) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [chosenId, setChosenId] = useState(startId);
   const [isSending, run] = useBusy();
+
   const send = async (ids: string[], photo?: string) => {
     const answer = await run(() =>
       submitChange('POST', '/api/tryon', { ids, ...(photo && { photo }) }),
@@ -144,19 +145,18 @@ function useTryOn(startId: string) {
       setChosenId((answer.data as TryOn).id);
     }
   };
+
   const tried = state.tryons.find(tryOn => tryOn.id === chosenId);
   return { tried, chosenId, setChosenId, isSending, send };
 }
 
 export interface TryOnScreenProps {
-  /** The pieces to start with. */
   id: string;
-  /** A picture that was made before. */
   part: string;
 }
 
 export function TryOnScreen({ id, part }: TryOnScreenProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const isWide = useWide();
   const { askFirst, sheet: consentSheet } = usePhotoConsent();
   const [ids, setIds] = useState(() => (id ? id.split(',') : listClothesOfToday(state)));
@@ -164,6 +164,7 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
   const { tried, chosenId, setChosenId, isSending, send } = useTryOn(part);
   const shown = findItems(state, tried ? tried.ids : ids);
   const items = sortCoatDown(shown.filter(item => getSlot(item) !== 'base'));
+
   useEffect(() => {
     scrollTo(0, 0);
   }, [chosenId]);
@@ -177,11 +178,14 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
       navigate('today');
     }
   };
+
   const sendClothes = (photo: string) => {
     const usable = items.filter(hasPhoto).map(item => item.id);
     askFirst(() => send(usable, photo));
   };
+
   const title = <TryOnTitle items={items} onBack={goBack} />;
+
   const actions = tried && (
     <TryOnActions
       tried={tried}
@@ -247,7 +251,6 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
 interface ChooseClothesProps {
   items: Item[];
   isWide: boolean;
-  /** Opens the picker, at one kind of clothes or at the first. */
   onPick: (kind: Slot | 'any') => void;
 }
 
@@ -262,6 +265,7 @@ function ChooseClothes({ items, isWide, onPick }: ChooseClothesProps) {
       </EmptyState>
     );
   }
+
   return (
     <>
       <h2 className="sr-only">Clothes</h2>

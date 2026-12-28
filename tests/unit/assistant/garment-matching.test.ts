@@ -1,4 +1,3 @@
-// Which garment "the Google shirt" is, from the labels and from the names the person gave.
 import { describe, expect, it } from 'vitest';
 import { findItems } from '../../../domain/clothes/find-items.ts';
 import { LABELLED_GARMENTS } from '../../fixtures/labelled-garments.ts';

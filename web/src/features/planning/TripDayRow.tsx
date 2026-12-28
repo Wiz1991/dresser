@@ -16,11 +16,11 @@ import { nameTripDay } from './trip-words.ts';
 const PICTURE_BOX =
   'block h-18 min-w-0 max-w-15 flex-1 bg-tile p-1 has-[.photo]:p-0 sm:h-[102px] sm:max-w-21 [&_.photo]:object-contain!';
 
-/** A picture of the outfit. With `onSwap` it is a button. */
 function OutfitPiece({ item, onSwap }: { item: Item; onSwap?: () => void }) {
   const picture = (
     <GarmentPicture item={item} width={240} alt="" className="size-full object-contain" />
   );
+
   if (!onSwap) {
     return (
       <span className={PICTURE_BOX} title={item.name}>
@@ -28,6 +28,7 @@ function OutfitPiece({ item, onSwap }: { item: Item; onSwap?: () => void }) {
       </span>
     );
   }
+
   return (
     <button
       type="button"
@@ -57,16 +58,15 @@ interface TripDayRowProps {
   trip: Trip;
   day: TripDay;
   canEdit: boolean;
-  /** Worn that day although it should be washed first. */
   staleItems: Item[];
-  /** Opens the choice for one kind of garment, or for the whole outfit. */
   onSwap: (kind?: Slot) => void;
 }
-/** What a day is for and what to wear on it. Each picture opens the choice for that piece. */
+
 export function TripDayRow({ trip, day, canEdit, staleItems, onSwap }: TripDayRowProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const dayDate = formatFullDate(day.at);
   const items = day.outfit ? getPieces(day.outfit.o) : [];
+
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[172px_minmax(0,1fr)_auto]">
       <div className="col-span-2 flex items-baseline justify-between gap-3 sm:col-span-1 sm:block">

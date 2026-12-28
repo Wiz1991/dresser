@@ -1,10 +1,8 @@
-// What the app itself needs to run.
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { Integration, Notice } from '../../../domain/types.ts';
 import { json, time, word } from './columns.ts';
 import { ownedColumns, ownedKey, ownerColumn } from './owner-columns.ts';
 
-/** Single values: settings, today's outfits, the washing machine, the forecast, encrypted keys (secret:…). */
 export const values = sqliteTable(
   'user_values',
   {
@@ -68,7 +66,6 @@ export const jobs = sqliteTable(
   table => [...ownedKey(table), index('jobs_next').on(table.state, table.runAt)],
 );
 
-/** What was there before a change, for ten minutes. */
 export const undo = sqliteTable(
   'undo',
   {
@@ -81,7 +78,6 @@ export const undo = sqliteTable(
   table => [index('undo_at').on(table.at)],
 );
 
-/** Things that were handled once: an email, an alert, a find. */
 export const seen = sqliteTable(
   'seen',
   {

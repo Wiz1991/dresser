@@ -12,10 +12,10 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 );
 
-/** In the currency of the person, with what was paid under it when that was another one. */
 function Price({ price, currency }: { price: number; currency: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const paid = formatPaidPrice(state, price, currency);
+
   return (
     <>
       {formatPrice(state, price, currency)}
@@ -39,6 +39,7 @@ function Shop({ item }: { item: Item }) {
   if (!item.url || !/^https:\/\//i.test(item.url)) {
     return item.store;
   }
+
   return (
     <a
       className="hit-x underline underline-offset-4"
@@ -52,9 +53,10 @@ function Shop({ item }: { item: Item }) {
 }
 
 export function PurchaseSection({ item }: { item: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const currency = item.currency ?? state.settings.currency;
   const perWear = getCostPerWear(item);
+
   return (
     <GarmentSection id="part-details" title="Bought">
       <dl className="divide-y border-t">

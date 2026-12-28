@@ -15,7 +15,6 @@ describe('a chart of the garment', () => {
 
     expect(chart).toMatchObject({
       kind: 'garment',
-      // a sleeve measured from the middle of the back is 85 less half the shoulders
       fit: { chest: 55, shoulder: 46, length: 70, sleeve: 62 },
     });
   });

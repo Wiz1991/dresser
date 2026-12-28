@@ -1,4 +1,3 @@
-// Clothes and when they are worn.
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type {
   Art,

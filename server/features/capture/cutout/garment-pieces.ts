@@ -1,5 +1,3 @@
-// Which of the shapes that were found belong to the garment: the largest piece, its twin when it is one of a pair, and small parts lying right next to it.
-
 import { type Lab } from '../../../../domain/clothes/lab.ts';
 import { getColourDifference, getPalette } from '../colour-space.ts';
 import { isEven } from './paper.ts';
@@ -13,18 +11,14 @@ import {
   toMask,
 } from './shapes.ts';
 
-/** Below this much cloth in a pixel the background really shows. */
 const CLEARLY_OPEN = 0.3;
 
 interface Pieces {
-  /** the largest piece, when there is any */
   main?: Blob;
   paper?: Lab;
-  /** something else of a similar size lies there too */
   hasOthers: boolean;
 }
 
-/** Clears everything in `garment` that is not part of it. */
 export function keepOneGarment(
   garment: Float32Array,
   lab: Float32Array,
@@ -39,13 +33,16 @@ export function keepOneGarment(
   const pieces: Pieces = { hasOthers: false, ...(largest && { main }) };
   const getColour = (own: number) =>
     getPalette(lab, i => id[i] === own, 14, 1)[0]?.lab ?? ([0, 0, 0] as Lab);
+
   for (let k = 1; largest && k < list.length; k++) {
     const piece = list[k];
     const size = piece.n / main.n;
     if (k === largest || size < 0.004) {
       continue;
     }
+
     const colour = getColour(k);
+
     if (size < 0.7 && couldBePaper(piece, colour) && isEven(lab, id, k, piece, width)) {
       pieces.paper = colour;
     } else if (size > 0.5 && getColourDifference(colour, getColour(largest)) < 16) {
@@ -56,21 +53,25 @@ export function keepOneGarment(
       pieces.hasOthers = true;
     }
   }
+
   for (let i = 0; i < garment.length; i++) {
     if (on[i] && !keep.has(id[i])) {
       garment[i] = 0;
     }
   }
+
   return pieces;
 }
 
 function getLargest(list: Blob[]) {
   let largest = 0;
+
   for (let k = 1; k < list.length; k++) {
     if (!largest || list[k].n > list[largest].n) {
       largest = k;
     }
   }
+
   return largest;
 }
 
@@ -84,7 +85,6 @@ function isNextTo(main: Blob, piece: Blob) {
   return Math.hypot(gapX, gapY) < length * 0.035;
 }
 
-/** Pinholes are mistakes (a button, a bright thread); real gaps between sleeve and body are larger and stay open. Gives the garment's area before they were filled. */
 export function fillPinholes(garment: Float32Array, width: number, height: number): number {
   const off = toInverseMask(garment);
   const area = off.length - countOn(off);
@@ -92,24 +92,27 @@ export function fillPinholes(garment: Float32Array, width: number, height: numbe
   const isPinhole = list.map(
     (hole, k) => k > 0 && hole.n < area * 0.0006 && isEnclosed(hole, width, height),
   );
+
   for (let i = 0; i < garment.length; i++) {
     if (isPinhole[id[i]]) {
       garment[i] = 1;
     }
   }
+
   return area;
 }
 
-/** A white print on dark cloth can look half like background to the model. Without a really clear spot in it, such a patch is cloth, not a gap. Changes `alpha`. */
 export function fillFaintPatches(alpha: Float32Array, width: number, height: number) {
   const isFaint = Uint8Array.from(alpha, cover => (cover < 1 ? 1 : 0));
   const { id, list } = findBlobs(isFaint, width, height);
   const isGap = new Uint8Array(list.length);
+
   for (let i = 0; i < alpha.length; i++) {
     if (alpha[i] < CLEARLY_OPEN) {
       isGap[id[i]] = 1;
     }
   }
+
   for (let i = 0; i < alpha.length; i++) {
     const patch = list[id[i]];
     if (isFaint[i] && patch && !isGap[id[i]] && isEnclosed(patch, width, height)) {

@@ -1,5 +1,3 @@
-// Trips: packing, leaving and coming back.
-
 import { z } from 'zod';
 import { getDay } from '../../../domain/day/day.ts';
 import { removeEmptyFields } from '../../../domain/day/patch.ts';
@@ -24,6 +22,7 @@ const tripPatch = z
     state: z.enum(['planned', 'away', 'done']),
   })
   .partial();
+
 const newTrip = tripPatch.required({ place: true, from: true, days: true });
 const SAID = { planned: 'Changed', away: 'Have a good trip', done: 'Welcome back' };
 
@@ -32,6 +31,7 @@ export function addTripRoutes({ app, store }: AppContext) {
 
   app.post('/api/trips', async request => {
     const fields = newTrip.parse(request.body);
+
     return store.change(
       () =>
         store.save('trip', {
@@ -44,13 +44,16 @@ export function addTripRoutes({ app, store }: AppContext) {
       'Trip added',
     );
   });
+
   app.patch<ById>('/api/trips/:id', async request => {
     const patch = tripPatch.parse(request.body);
+
     return store.change(
       () => changeTrip(store, day, request.params.id, patch),
       patch.state ? SAID[patch.state] : 'Changed',
     );
   });
+
   app.delete<ById>('/api/trips/:id', async request =>
     store.change(() => deleteTrip(store, day, request.params.id), 'Removed'),
   );

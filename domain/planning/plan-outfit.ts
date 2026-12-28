@@ -1,4 +1,3 @@
-// The outfit for one plan, after everything that comes before it.
 import { getSlot } from '../clothes/kinds.ts';
 import { type Availability, checkAvailability } from '../laundry/availability.ts';
 import { buildOutfits } from '../outfits/build-outfits.ts';
@@ -30,22 +29,17 @@ import {
 } from './planned-use.ts';
 import { getOutfitContext } from './weather.ts';
 
-/** The same piece on top is not worn twice within this time. */
 const REPEATS_AFTER = 6 * DAY;
 const CHOICES = 8;
 
 const hasChosen = (plan: Plan) => !!plan.ids?.length;
 
-/** What is known about one plan when its turn comes. */
 interface Turn {
   timeline: Timeline;
   plan: Plan;
   context: OutfitContext;
-  /** What was seen on somebody shortly before. */
   shownNear: Timeline['shown'];
-  /** In the laundry by then, because something before this wears it. */
   spent: Map<string, Use>;
-  /** On since earlier the same day. */
   stillOn: Set<string>;
   availOf: (item: Item) => Availability;
 }
@@ -57,11 +51,14 @@ export function planOutfit(timeline: Timeline, plan: Plan): Planned {
   if (away) {
     return fromSuitcase(timeline, plan, away);
   }
-  const earlier = sameEarlierThatDay(timeline, plan);
+
+  const earlier = getEarlierSameDay(timeline, plan);
   if (earlier) {
-    return keptOn(plan, earlier);
+    return getPiecesKeptOn(plan, earlier);
   }
+
   const spent = getSoiledItems(uses, plan.at, plan.id);
+
   return dressFor({
     timeline,
     plan,
@@ -86,6 +83,7 @@ function fromSuitcase(
   const { trip, day } = away;
   const packing = getPacking(state, trip, getSoiledItems(uses, trip.from, trip.id));
   const { outfit } = packing.days[day];
+
   return {
     plan,
     answer: { ready: outfit ? [outfit] : [], wash: null, soonest: null, missing: [] },
@@ -95,8 +93,7 @@ function fromSuitcase(
   };
 }
 
-/** Two work things on one day: nobody changes in between. */
-const sameEarlierThatDay = ({ planned }: Timeline, plan: Plan) =>
+const getEarlierSameDay = ({ planned }: Timeline, plan: Plan) =>
   hasChosen(plan) || plan.skip
     ? undefined
     : planned.findLast(
@@ -106,7 +103,8 @@ const sameEarlierThatDay = ({ planned }: Timeline, plan: Plan) =>
           other.plan.occ === plan.occ &&
           new Date(other.plan.at).toDateString() === new Date(plan.at).toDateString(),
       );
-const keptOn = (plan: Plan, earlier: Planned): Planned => ({
+
+const getPiecesKeptOn = (plan: Plan, earlier: Planned): Planned => ({
   plan,
   answer: {
     ready: [earlier.pick!],
@@ -122,19 +120,20 @@ const keptOn = (plan: Plan, earlier: Planned): Planned => ({
 function dressFor(turn: Turn): Planned {
   const { plan } = turn;
   const found = answerFor(turn);
-  const chosen = hasChosen(plan) ? chosenOutfit(turn) : null;
-  // the wash suggestion is offered, never assumed, unless nothing clean fits
+  const chosen = hasChosen(plan) ? getChosenOutfit(turn) : null;
   const pick =
     chosen ?? found.ready[(plan.skip ?? 0) % found.ready.length] ?? found.wash?.outfit ?? null;
   if (!pick) {
     return { plan, answer: found, pick, reserve: [] };
   }
-  const gave = hasChosen(plan) || plan.skip ? undefined : givenAway(turn, pick);
-  const clash = wornOut(turn, pick);
+
+  const gave = hasChosen(plan) || plan.skip ? undefined : getPiecesGivenAway(turn, pick);
+  const clash = getPiecesWornOut(turn, pick);
   noteUse(turn, pick);
+
   return {
     plan,
-    answer: hasChosen(plan) ? { ...found, wash: washForChosen(turn, pick) } : found,
+    answer: hasChosen(plan) ? { ...found, wash: getWashForChosen(turn, pick) } : found,
     pick,
     reserve: toLaundry(getPieces(pick.o)),
     ...(gave && { gave }),
@@ -142,7 +141,6 @@ function dressFor(turn: Turn): Planned {
   };
 }
 
-/** Other clothes first than what something before this one wears. */
 function answerFor(turn: Turn): OutfitSuggestion {
   const { timeline, context, shownNear, spent, stillOn, availOf: getAvailability } = turn;
   const { items } = timeline.state;
@@ -158,28 +156,32 @@ function answerFor(turn: Turn): OutfitSuggestion {
   if (first.ready.length) {
     return first;
   }
+
   const second = suggestOutfit(unworn, context, { n: CHOICES, ban: wasShown });
   if (second.ready.length || !(shownNear.length || spent.size || stillOn.size)) {
     return second;
   }
-  // a small wardrobe repeats itself, then washes in between, rather than giving up
+
   let last = suggestOutfit(unspent, context, { n: CHOICES });
+
   for (const availability of [getAvailability, undefined]) {
     if (!last.ready.length && !last.wash && !second.wash) {
       last = suggestOutfit(items, context, { n: CHOICES, avail: availability });
     }
   }
+
   return { ...last, wash: second.wash ?? last.wash };
 }
 
-function chosenOutfit({ timeline, plan }: Turn): Scored | null {
+function getChosenOutfit({ timeline, plan }: Turn): Scored | null {
   const outfit = createOutfitFromIds(plan.ids!, timeline.state.items);
   return getUpperPiece(outfit) ? { score: 0, o: outfit, ids: getOutfitIds(outfit) } : null;
 }
-/** Something better that an earlier plan got. */
-function givenAway(turn: Turn, pick: Scored): Planned['gave'] {
+
+function getPiecesGivenAway(turn: Turn, pick: Scored): Planned['gave'] {
   const { timeline, plan, context, shownNear } = turn;
   const { items, now, settings } = timeline.state;
+
   for (const { item, plan: earlier } of shownNear) {
     const best = buildOutfits(items, context, {
       n: 1,
@@ -192,16 +194,21 @@ function givenAway(turn: Turn, pick: Scored): Planned['gave'] {
     }
   }
 }
-function wornOut({ spent, availOf: getAvailability }: Turn, pick: Scored): Planned['clash'] {
+
+function getPiecesWornOut(
+  { spent, availOf: getAvailability }: Turn,
+  pick: Scored,
+): Planned['clash'] {
   const item = getPieces(pick.o).find(one => spent.has(one.id) && getAvailability(one).k === 'no');
   return item && { item, with: spent.get(item.id)! };
 }
-/** What this plan wears counts for everything after it. */
+
 function noteUse({ timeline, plan }: Turn, pick: Scored) {
   const main = getUpperPiece(pick.o);
   if (main) {
     timeline.shown.push({ item: main, plan });
   }
+
   if (!timeline.started.has(plan.id)) {
     timeline.uses.push({
       id: plan.id,
@@ -212,10 +219,15 @@ function noteUse({ timeline, plan }: Turn, pick: Scored) {
     });
   }
 }
-function washForChosen({ availOf: getAvailability }: Turn, pick: Scored): OutfitSuggestion['wash'] {
+
+function getWashForChosen(
+  { availOf: getAvailability }: Turn,
+  pick: Scored,
+): OutfitSuggestion['wash'] {
   const need = getPieces(pick.o)
     .map(item => ({ item, avail: getAvailability(item) }))
     .filter(({ avail: availability }) => availability.k === 'wash');
+
   return need.length
     ? {
         need: need.map(({ item }) => item),

@@ -1,4 +1,3 @@
-// What a model answers about a care label. Everything is empty; name only what the test is about.
 import type { LabelAnswer } from '../../server/features/capture/care-label.schema.ts';
 
 export const aLabelAnswer = (details: Partial<LabelAnswer> = {}): LabelAnswer => ({

@@ -12,6 +12,7 @@ import { useSaveSettings } from './use-save-settings.ts';
 type Theme = 'system' | 'light' | 'dark';
 
 const STORAGE_KEY = 'dresser.theme';
+
 const THEMES: [Theme, string][] = [
   ['system', 'System'],
   ['light', 'Light'],
@@ -23,7 +24,6 @@ function readTheme(): Theme {
   return theme === 'light' || theme === 'dark' ? theme : 'system';
 }
 
-/** Kept on this device. web/public/theme.js applies it before the first paint. */
 function applyTheme(theme: Theme) {
   writeStored(STORAGE_KEY, theme === 'system' ? null : theme);
   const { dresserTheme } = window as unknown as { dresserTheme?: (theme: string) => void };
@@ -32,10 +32,12 @@ function applyTheme(theme: Theme) {
 
 function ThemeRow() {
   const [theme, setTheme] = useState(readTheme);
+
   const choose = (chosen: Theme) => {
     setTheme(chosen);
     applyTheme(chosen);
   };
+
   return (
     <SettingRow title="Theme">
       <SegmentedControl label="Theme" value={theme} onChange={choose} options={THEMES} />
@@ -49,9 +51,10 @@ const LANGUAGE_NAMES = LANGUAGES.map((code): [string, string] => [
 ]).sort(([, one], [, other]) => one.localeCompare(other));
 
 export function GeneralSettings() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const save = useSaveSettings();
   const { name, country, currency, language, flatAuto } = state.settings;
+
   return (
     <SettingRows>
       <SettingRow title="Name">

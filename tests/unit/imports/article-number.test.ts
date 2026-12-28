@@ -1,4 +1,3 @@
-// The number on a label against the one in a web address.
 import { expect, it } from 'vitest';
 import { getCodeFromUrl } from '../../../server/features/imports/product/product-address.ts';
 import { getArticle } from '../../../server/features/imports/product-finder/article-number.ts';
@@ -10,6 +9,7 @@ it.each([
 ])('%s is the article at %s', (number, address) => {
   expect(getArticle(number)).toBe(getCodeFromUrl(address));
 });
+
 it('leaves a number of no known shape alone', () => {
   expect(getArticle('12')).toBeUndefined();
 });

@@ -1,7 +1,3 @@
-// The words that turn a photo taken at home into a product picture.
-// The shadow is added afterwards (soft-shadow.ts): a drawn one gets cut along with the garment.
-// Colour is not described: a named colour pulls the picture towards that name. It is measured and put right afterwards (cloth-colour.ts).
-
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { getKindName } from '../../../domain/clothes/names.ts';
 import type { Item } from '../../../domain/types.ts';
@@ -10,11 +6,8 @@ import { getBackgroundColour } from './ground.ts';
 import { toPlainText } from './plain-text.ts';
 
 export interface References {
-  /** Which picture is a close-up of the cloth, counted from 1. */
   closeup?: number;
-  /** Which picture shows the back. */
   back?: number;
-  /** What an earlier version got wrong. */
   mistakes?: string[];
 }
 
@@ -25,23 +18,27 @@ function getLayout(item: Item): string {
   if (item.type === 'bag') {
     return 'standing upright, seen straight from the front';
   }
+
   return 'freshly steamed and laid flat with a little natural volume, front up, seen straight from above, straight and symmetrical, closed the way it is made to close, sleeves or legs straight and relaxed';
 }
 
 function describeReferences({ closeup, back }: References): string {
   const lines = ['Picture 1 is the reference photo.'];
+
   if (closeup) {
     lines.push(`Picture ${closeup} is a close-up of its cloth: use it only for the weave.`);
   }
   if (back) {
     lines.push(`Picture ${back} shows its back: use it only to understand it, never show it.`);
   }
+
   return lines.join(' ');
 }
 
 export function buildProductPicturePrompt(item: Item, references: References = {}): string {
   const kind = `${PATTERN[item.pattern] ?? ''}${getKindName(item)}`;
   const mistakes = (references.mistakes ?? []).map(mistake => toPlainText(mistake, 120));
+
   return [
     describeReferences(references),
     `A product photo for the web shop of a fashion brand, of the ${kind} in the reference photo: the same physical garment, now ${getLayout(item)}, whole garment in frame with an even margin, on an empty, perfectly even ground of colour ${getBackgroundColour(item.hex)}.`,

@@ -21,19 +21,18 @@ interface SendTryOnProps {
   onSend: (photoId: string) => void;
 }
 
-/** From which photo, the button, and before anything is sent: to whom. */
 export function SendTryOn({ items, isSending, onSend }: SendTryOnProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const [chosenView, setChosenView] = useState<View>('front');
   const service = usePhotoServices(true)?.tryon;
   const studioPhoto = getChosenStudioPhoto(state.bodyPhotos);
-  // seen from the front, the studio photo stands in for the photo it was made from
   const findPhoto = (kind: View) =>
     (kind === 'front' ? studioPhoto : undefined) ?? findLatestPhoto(state.bodyPhotos, kind);
   const views = VIEWS.filter(findPhoto);
   const view = views.includes(chosenView) ? chosenView : views[0];
   const photo = view && findPhoto(view);
   const hasUsable = items.some(hasPhoto);
+
   if (!canDo(state, 'tryon')) {
     return null;
   }
@@ -45,6 +44,7 @@ export function SendTryOn({ items, isSending, onSend }: SendTryOnProps) {
     if (items.length && !hasUsable) {
       return 'These clothes have no photo yet';
     }
+
     const face = findLatestPhoto(state.bodyPhotos, 'face') ? ' and face' : '';
     const receiver = service ? ` to ${service}` : '';
     return `Sends your photo${face}${receiver}. About 1 minute`;

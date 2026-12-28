@@ -17,7 +17,6 @@ const REASONS: [Refusal, string][] = [
   ['have', 'Have one'],
 ];
 
-/** One find: a card on a wide screen, a row on a phone. */
 export function FindCard({ deal }: { deal: Deal }) {
   const { submitChange } = useApp();
   const [isAsking, setIsAsking] = useState(false);
@@ -26,6 +25,7 @@ export function FindCard({ deal }: { deal: Deal }) {
   const save = () => submitChange('PATCH', address, { state: 'saved' }, 'Saved');
   const refuse = (refused?: Refusal) =>
     submitChange('PATCH', address, { state: 'hidden', refused }, 'Removed');
+
   return (
     <li className="flex min-w-0 flex-col gap-2.5 text-sm max-sm:py-3.5">
       <div className="flex flex-1 gap-3.5 sm:flex-col sm:gap-2">
@@ -74,6 +74,7 @@ export function FindCard({ deal }: { deal: Deal }) {
 function FindFacts({ deal, link }: { deal: Deal; link?: string }) {
   const formatPrice = usePrice();
   const isPriceKnown = deal.priceConfirmed ?? deal.verified;
+
   return (
     <div className="min-w-0 flex-1">
       <a
@@ -124,7 +125,6 @@ interface RefusalReasonsProps {
   close: () => void;
 }
 
-/** The answer teaches the next search. Skipping it removes the find all the same. */
 const RefusalReasons = ({ onPick, close }: RefusalReasonsProps) => (
   <div
     role="group"

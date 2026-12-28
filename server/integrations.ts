@@ -3,7 +3,6 @@ import type { AppContext } from './context.ts';
 
 const HOUR = 36e5;
 
-/** Record whether an outside service works, so Settings can show it. Only writes when something changed. */
 export function setIntegrationStatus(
   { store }: AppContext,
   id: Integration['id'],
@@ -15,5 +14,6 @@ export function setIntegrationStatus(
   if (isSame && Date.now() - (known.checked ?? 0) < HOUR) {
     return;
   }
+
   store.change(() => store.save('integration', { id, state, detail, checked: Date.now() }));
 }

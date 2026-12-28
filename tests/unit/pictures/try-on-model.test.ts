@@ -1,4 +1,3 @@
-// Which model makes a try-on: the best one for own clothes, a cheap one for a shop find, another one after a wrong colour.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Item, TryOn } from '../../../domain/types.ts';
 import type { AppContext } from '../../../server/context.ts';
@@ -11,7 +10,8 @@ const tee = { id: 'tee', type: 'tee' } as Item;
 const jeans = { id: 'jeans', type: 'jeans' } as Item;
 
 const dresserWith = (...tryons: TryOn[]) =>
-  ({ store: { all: () => tryons } }) as unknown as AppContext;
+  ({ store: { getAll: () => tryons } }) as unknown as AppContext;
+
 const finished = (more: Partial<TryOn>): TryOn => ({
   id: 't1',
   ids: ['tee'],
@@ -46,6 +46,7 @@ describe('the model for a try-on', () => {
 
   test('is another one after a picture with a wrong colour', () => {
     const own = pickModel(dresserWith(finished({})), [tee], { photo: 'me' });
+
     const find = pickModel(dresserWith(finished({ deal: 'd1', ids: [], model: MUSE })), [tee], {
       photo: 'me',
       deal: 'd1',

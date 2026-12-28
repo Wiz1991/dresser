@@ -15,9 +15,9 @@ interface NamedPicture {
   name: string;
 }
 
-/** Each picture once, the one it will get first. */
 function listPictures(item: Partial<Item>): NamedPicture[] {
   const { photos = {} } = item;
+
   const all: [string | undefined, string][] = [
     [photos.shop, 'Shop'],
     [photos.flat, 'AI image'],
@@ -27,13 +27,17 @@ function listPictures(item: Partial<Item>): NamedPicture[] {
     ...(photos.labelMore ?? []).map((id, index): [string, string] => [id, `Label ${index + 2}`]),
     [photos.back, 'Back'],
   ];
+
   const pictures = new Map<string, NamedPicture>();
+
   for (const [id, name] of all) {
     if (id && !pictures.has(id)) {
       pictures.set(id, { id, name });
     }
   }
+
   const mainId = findPictureId(item);
+
   return [...pictures.values()].sort(
     (one, other) => Number(other.id === mainId) - Number(one.id === mainId),
   );
@@ -45,20 +49,19 @@ const isLabelPhoto = ({ photos }: Partial<Item>, id: string) =>
 interface DraftPicturesProps {
   draft: Draft;
   item: Partial<Item>;
-  /** Goes beside the picture. */
   children: ReactNode;
 }
 
-/** The picture it will get, and small beside it what that was made from, so a mistake shows at a glance. All of them open larger. */
 export function DraftPictures({ draft, item, children }: DraftPicturesProps) {
   const [enlarged, setEnlarged] = useState<NamedPicture | null>(null);
   const { submitChange } = useApp();
   const [main, ...others] = listPictures(item);
-  /** The rest of the label is read again without it. */
+
   const deleteLabel = (id: string) => {
     setEnlarged(null);
     submitChange('DELETE', `/api/drafts/${draft.id}/label/${id}`, undefined, 'Photo deleted');
   };
+
   return (
     <div className="flex gap-4">
       {main ? (
@@ -150,18 +153,20 @@ const SmallPicture = ({ item, picture, onClick }: PictureButtonProps) => (
   </button>
 );
 
-/** Changes which of the two stands for it, when there is a picture of the shop and one that was made. */
 function PictureSwitch({ draft, item }: Pick<DraftPicturesProps, 'draft' | 'item'>) {
   const { submitChange } = useApp();
   const { flat, shop, shown } = item.photos ?? {};
   if (!flat || !shop) {
     return null;
   }
+
   const isShopShown = shown === 'shop';
+
   const change = () =>
     submitChange('PATCH', `/api/drafts/${draft.id}`, {
       item: { photos: { shown: isShopShown ? 'flat' : 'shop' } },
     });
+
   return (
     <Button variant="link" size="sm" className="justify-self-start px-0" onClick={change}>
       {isShopShown ? 'Use AI image' : 'Use shop photo'}

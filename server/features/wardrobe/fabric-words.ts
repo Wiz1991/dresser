@@ -1,8 +1,5 @@
-// What a garment is made of and how the cloth looks, from the words of a shop or a label.
-
 import type { Fibre, GarmentType, Pattern, Texture } from '../../../domain/types.ts';
 
-/** The first one that is mentioned wins. */
 const PATTERNS: [Pattern, RegExp][] = [
   ['colourblock', /colou?r ?-?block/i],
   [
@@ -22,7 +19,6 @@ const PATTERNS: [Pattern, RegExp][] = [
 export const findPattern = (text: string): Pattern =>
   PATTERNS.find(([, words]) => words.test(text))?.[0] ?? 'plain';
 
-/** The first one that is mentioned wins. */
 const TEXTURES: [Texture, RegExp][] = [
   ['cord', /cord(?:uroy)?\b|velours côtelé|pana\b|sztruks/i],
   ['cable', /cable|zopf|torsad|warkocz/i],
@@ -39,7 +35,7 @@ const TEXTURES: [Texture, RegExp][] = [
   ['knit', /knit|strick|maille|jumper|sweater|merino|cashmere|dzianin|sweter|kaszmir/i],
   ['jersey', /jersey/i],
 ];
-/** What a kind of garment usually looks like, when no word says it. */
+
 const USUAL_TEXTURE: Partial<Record<GarmentType, Texture>> = {
   jeans: 'denim',
   chinos: 'twill',
@@ -65,9 +61,9 @@ const USUAL_TEXTURE: Partial<Record<GarmentType, Texture>> = {
 
 export function findTexture(text: string, type?: GarmentType | null): Texture {
   const named = TEXTURES.find(
-    // an Oxford shoe is a cut, not a cloth
     ([texture, words]) => words.test(text) && !(texture === 'oxford' && type === 'loafer'),
   );
+
   return named?.[0] ?? USUAL_TEXTURE[type ?? 'tee'] ?? 'jersey';
 }
 
@@ -108,19 +104,19 @@ const FIBRES: [string, RegExp][] = [
   ['elastomultiester', /elastomultiester/],
 ];
 
-/** Fibre content written as percentages. Reads the main fabric (shell, outer), not the lining. Empty when it does not add up. */
 export function parseFibres(text: string): Fibre[] {
   const lower = text.replace(/\u00a0/g, ' ').toLowerCase();
+
   const mainFabric =
     /(?:outer(?: ?shell| fabric)?|shell|main(?: fabric| material)?|obermaterial|oberstoff|tissu (?:principal|extérieur)|exterior|esterno|upper|body|materia[łl] (?:zewn[ęe]trzny|g[łl][óo]wny|podstawowy|pierwszy)|tkanina (?:zewn[ęe]trzna|g[łl][óo]wna)|warstwa zewn[ęe]trzna|wierzch|cholewka)\s*[:\-–]?\s*([\s\S]{0,160})/.exec(
       lower,
     );
-  const ofMainFabric = mainFabric ? percentagesIn(mainFabric[1]) : [];
-  return ofMainFabric.length ? ofMainFabric : percentagesIn(lower);
+
+  const ofMainFabric = mainFabric ? getPercentagesIn(mainFabric[1]) : [];
+  return ofMainFabric.length ? ofMainFabric : getPercentagesIn(lower);
 }
 
-/** "98% cotton" first, then "cotton 98%". */
-function percentagesIn(text: string): Fibre[] {
+function getPercentagesIn(text: string): Fibre[] {
   const numberFirst = text.matchAll(
     /(?<percent>\d{1,3}(?:[.,]\d)?)\s*%\s*(?<words>[a-zà-ž][a-zà-ž -]{1,40})/g,
   );
@@ -128,32 +124,38 @@ function percentagesIn(text: string): Fibre[] {
   if (fibres.length) {
     return fibres;
   }
+
   const wordsFirst = text.matchAll(
     /(?<words>[a-zà-ž][a-zà-ž -]{1,40}?)\s*[:(]?\s*(?<percent>\d{1,3}(?:[.,]\d)?)\s*%/g,
   );
+
   return addUp(wordsFirst);
 }
 
-/** Takes fibres until they make 100%. None when they do not. */
 function addUp(matches: Iterable<RegExpExecArray>): Fibre[] {
   const fibres: Fibre[] = [];
   const total = () => fibres.reduce((sum, { pct }) => sum + pct, 0);
+
   for (const { groups } of matches) {
     const pct = parseFloat(groups!.percent.replace(',', '.'));
     const fibre = FIBRES.find(([, words]) => words.test(groups!.words))?.[0];
     if (!fibre || !pct || pct > 100) {
       continue;
     }
+
     const known = fibres.find(one => one.fibre === fibre);
+
     if (known) {
       known.pct += pct;
     } else {
       fibres.push({ fibre, pct });
     }
+
     if (total() >= 99.5) {
       break;
     }
   }
+
   const isWhole = total() >= 97 && total() <= 103;
   return isWhole ? fibres.sort((a, b) => b.pct - a.pct) : [];
 }

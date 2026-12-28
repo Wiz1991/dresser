@@ -1,20 +1,22 @@
-// Changes that wait for a connection: kept, sent in order, once each.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type * as OutboxModule from '../offline/outbox.ts';
 
 type Answer = () => Response | Promise<Response>;
 
 const done: Answer = () => Response.json({ undo: 'token' });
+
 const refuse: Answer = () =>
   Response.json({ error: 'That is gone', code: 'missing' }, { status: 404 });
+
 const loseConnection: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
 const showSignInPage: Answer = () => new Response('<html>', { status: 502 });
 
 const stumble: Answer = () =>
   Response.json({ error: 'Something went wrong', code: 'server' }, { status: 500 });
-/** The connection breaks in the middle of the answer. */
+
 const breakOff: Answer = () =>
   new Response('{"undo":"to', { headers: { 'content-type': 'application/json' } });
+
 const isBusy: Answer = () =>
   Response.json({ error: 'Too many', code: 'slow_down' }, { status: 429 });
 
@@ -22,7 +24,6 @@ let kept: Map<string, string>;
 let answers: Answer[];
 let sent: { url: string; key: string | null; ago: number }[];
 
-/** The page as it is after opening the app. What was stored before is still there. */
 async function openApp(): Promise<typeof OutboxModule> {
   vi.resetModules();
   return import('../offline/outbox.ts');
@@ -35,11 +36,13 @@ const wash = (key: string, at = Date.now()) => ({
   key,
   at,
 });
+
 const wear = (key: string) => ({
   ...wash(key),
   url: '/api/wear',
   body: { ids: ['tee'], style: 'casual' },
 });
+
 const takeOff = (key: string) => ({ ...wash(key), url: '/api/wear/cancel', body: {} });
 
 beforeEach(() => {
@@ -47,21 +50,26 @@ beforeEach(() => {
   answers = [];
   sent = [];
   vi.stubGlobal('addEventListener', () => {});
+
   vi.stubGlobal('localStorage', {
     getItem: (name: string) => kept.get(name) ?? null,
     setItem: (name: string, value: string) => kept.set(name, value),
     removeItem: (name: string) => kept.delete(name),
   });
+
   vi.stubGlobal('fetch', async (url: string, { headers }: RequestInit) => {
     const given = new Headers(headers);
+
     sent.push({
       url,
       key: given.get('x-dresser-change'),
       ago: Number(given.get('x-dresser-ago')),
     });
+
     return (answers.shift() ?? done)();
   });
 });
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -182,6 +190,7 @@ describe('with a connection', () => {
     const outbox = await openApp();
     outbox.addToOutbox(wash('first'));
     let isAdded = false;
+
     const addOne = async () => {
       if (!isAdded) {
         isAdded = true;
@@ -221,12 +230,14 @@ describe('with a connection', () => {
     const onRefused = vi.fn();
 
     let stop = outbox.startSending(onRefused, refresh);
+
     for (let tap = 0; tap < 30; tap++) {
       await vi.advanceTimersByTimeAsync(1000);
       stop();
       outbox.addToOutbox(wash(`tap ${tap}`));
       stop = outbox.startSending(onRefused, refresh);
     }
+
     await vi.advanceTimersByTimeAsync(LONG);
 
     expect(onRefused).not.toHaveBeenCalled();

@@ -1,4 +1,3 @@
-// The rules must hold for any wardrobe, not just the sample one. So most tests here use wardrobes put together at random, the same ones on every run.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { getSlot, TYPES } from '../../../domain/clothes/kinds.ts';
@@ -19,10 +18,10 @@ import type { GarmentType, Item, Occasion } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem, aTrip } from '../../fixtures/wardrobe.ts';
 
-/** Wednesday 14 October 2026, 8:30. */
 const WEDNESDAY_MORNING = new Date(2026, 9, 14, 8, 30).getTime();
 
 const GARMENT_TYPES = Object.keys(TYPES) as GarmentType[];
+
 const COLOURS = [
   '#ffffff',
   '#111111',
@@ -33,6 +32,7 @@ const COLOURS = [
   '#d9a441',
   '#8fa7c4',
 ];
+
 const TEXTURES: Item['texture'][] = [
   'jersey',
   'rib',
@@ -43,8 +43,10 @@ const TEXTURES: Item['texture'][] = [
   'leather',
   'fleece',
 ];
+
 const PATTERNS: Item['pattern'][] = ['plain', 'plain', 'stripe', 'check'];
 const STATUSES: Item['status'][] = ['ready', 'ready', 'ready', 'basket', 'washing', 'away'];
+
 const FIBRES: (Item['comp'] | undefined)[] = [
   [{ fibre: 'Cotton', pct: 100 }],
   [
@@ -54,9 +56,9 @@ const FIBRES: (Item['comp'] | undefined)[] = [
   undefined,
 ];
 
-/** Numbers from 0 to 1 that look random and are the same for the same seed. */
 function randomFrom(seed: number) {
   let current = seed;
+
   return () => {
     current = (current * 1664525 + 1013904223) >>> 0;
     return current / 2 ** 32;
@@ -66,6 +68,7 @@ function randomFrom(seed: number) {
 function randomWardrobe(size: number, seed: number, types = GARMENT_TYPES): Item[] {
   const random = randomFrom(seed);
   const pick = <Choice>(choices: Choice[]) => choices[Math.floor(random() * choices.length)];
+
   return Array.from({ length: size }, (_, index) =>
     anItem({
       id: `item-${index}`,
@@ -74,7 +77,6 @@ function randomWardrobe(size: number, seed: number, types = GARMENT_TYPES): Item
       hex: pick(COLOURS),
       texture: pick(TEXTURES),
       pattern: pick(PATTERNS),
-      // older garments may have no fibre content at all, which the type does not allow for
       comp: pick(FIBRES) as Item['comp'],
       wears: Math.floor(random() * 3),
       total: Math.floor(random() * 40),
@@ -89,6 +91,7 @@ function randomWardrobe(size: number, seed: number, types = GARMENT_TYPES): Item
 }
 
 const allClean = (items: Item[]) => items.map((item): Item => ({ ...item, status: 'ready' }));
+
 const allForGoingOut = (items: Item[]) =>
   items.map((item): Item => ({ ...item, home: false, sport: false }));
 
@@ -102,6 +105,7 @@ describe('every outfit suggested from a random wardrobe', () => {
     scored: Scored;
     availabilityOf: Map<string, Availability>;
   }
+
   const suggested: Suggested[] = [];
 
   beforeAll(() => {
@@ -111,6 +115,7 @@ describe('every outfit suggested from a random wardrobe', () => {
         items.map(item => [item.id, checkAvailability(item, WEDNESDAY_MORNING, WEDNESDAY_MORNING)]),
       );
       const isRaining = seed % 2 === 0;
+
       for (const style of OCCASIONS) {
         for (const temp of [-5, 8, 18, 30]) {
           const { ready } = askFor(items, style, temp, isRaining);
@@ -126,6 +131,7 @@ describe('every outfit suggested from a random wardrobe', () => {
       const hasTopAndBottom = !!(top && bottom);
 
       expect(!!full).not.toBe(hasTopAndBottom);
+
       if (full) {
         expect(top ?? bottom).toBeUndefined();
       }
@@ -183,12 +189,12 @@ describe('every outfit suggested from a random wardrobe', () => {
 });
 
 describe('a wash that is offered', () => {
-  // for an outfit that is needed right now there is never time to wash
   it.each([
     { needed: 'now', hours: 0, isOffered: false },
     { needed: 'in two days', hours: 48, isOffered: true },
   ])('names the pieces and can be done in time: outfit needed $needed', ({ hours, isOffered }) => {
     const at = WEDNESDAY_MORNING + hours * HOUR;
+
     const answers = Array.from({ length: 12 }, (_, index) => randomWardrobe(70, index + 1)).flatMap(
       items =>
         OCCASIONS.flatMap(style =>
@@ -201,6 +207,7 @@ describe('a wash that is offered', () => {
     const washes = answers.flatMap(({ wash }) => wash ?? []);
 
     expect(washes.length > 0).toBe(isOffered);
+
     for (const wash of washes) {
       expect(wash.by).toBeGreaterThan(WEDNESDAY_MORNING);
       expect(wash.need.length).toBeGreaterThan(0);
@@ -276,16 +283,17 @@ describe('a wardrobe without shoes', () => {
 });
 
 describe('the deadline of a wash', () => {
-  /** Every piece of a random wardrobe in the basket, needed after a few hours or days. */
   const deadlines = randomWardrobe(80, 9).flatMap(item =>
     [6, 20, 40, 90, 200].flatMap(hours => {
       const neededAt = WEDNESDAY_MORNING + hours * HOUR;
+
       const { k: answered, by: deadline } = checkAvailability(
         { ...item, status: 'basket' },
         neededAt,
         WEDNESDAY_MORNING,
         { dryer: false },
       );
+
       return answered === 'wash' ? [{ item, neededAt, by: deadline! }] : [];
     }),
   );
@@ -324,6 +332,7 @@ describe.each([
     temp: 17,
     laundry,
   });
+
   const items = allClean(randomWardrobe(90, 21));
   const packing = planTripOutfits(aState({ now: WEDNESDAY_MORNING, items, trips: [trip] }), trip);
 
@@ -334,7 +343,6 @@ describe.each([
   it('never wears an item more often than it can take before a wash', () => {
     const WEARS_BEFORE_WASH = { laundry: 1, worn: 4, wardrobe: Infinity };
     const washCycles = laundry && days > 7 ? Math.ceil(days / 7) : 1;
-    // nothing else was left on that day, and the list says so
     const isMarkedStale = (day: number, item: Item) =>
       packing.stale.some(stale => stale.d === day && stale.item.id === item.id);
 

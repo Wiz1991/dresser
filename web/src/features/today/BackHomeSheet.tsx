@@ -1,5 +1,3 @@
-// Coming home: every piece that was worn is already sorted by its kind, so usually one tap on Done is all. The same sheet puts away an outfit that was changed for another one outside.
-
 import { useState } from 'react';
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
@@ -24,8 +22,10 @@ export function BackHomeSheet({ outing, close, onSaved }: BackHomeSheetProps) {
     close();
     onSaved?.();
   });
+
   const [hasStain, setHasStain] = useState(false);
   const washable = sorting.items.filter(canTreatStain);
+
   return (
     <Sheet title={outing.end ? OCCASION_INFO[outing.occ].label : 'Back home'} close={close}>
       <ul className="divide-y border-y">
@@ -71,6 +71,7 @@ export function BackHomeSheet({ outing, close, onSaved }: BackHomeSheetProps) {
 
 function StainNote({ item }: { item: Item }) {
   const stain = getStain(item);
+
   return (
     stain && (
       <span className="block text-[13px] text-muted-foreground">Stain, {STAINS[stain].label}</span>

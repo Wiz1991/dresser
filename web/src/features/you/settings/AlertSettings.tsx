@@ -10,16 +10,16 @@ import { getHost } from './setting-text.ts';
 import { findIntegration } from './setting-types.ts';
 import { useSaveSettings } from './use-save-settings.ts';
 
-/** Whether alerts are on in this browser. Null until it has answered. */
 function useDeviceAlerts() {
   const { submitChange, showToast } = useApp();
   const [state, setState] = useState<PushState | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  // the permission can change in the settings of the browser, so look again on the way back
+
   useEffect(() => {
     const look = () => {
       getPushState().then(setState, () => setState('unsupported'));
     };
+
     look();
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
@@ -30,39 +30,47 @@ function useDeviceAlerts() {
     setState('off');
     showToast('Alerts off');
   };
+
   const turnOn = async () => {
     const reached = await enablePush();
     setState(reached);
+
     if (reached === 'on') {
       await submitChange('POST', '/api/push/test', undefined, 'Alerts on');
     }
   };
+
   const toggle = async () => {
     if (isBusy) {
       return;
     }
+
     setIsBusy(true);
+
     try {
       await (state === 'on' ? turnOff() : turnOn());
     } catch (error) {
       showToast((error as Error).message, { bad: true });
     }
+
     setIsBusy(false);
   };
+
   return { state, toggle };
 }
 
 const FIRST_HOUR = 5;
+
 const HOURS = Array.from({ length: 18 }, (_, index): [string, string] => {
   const hour = String(FIRST_HOUR + index);
   return [hour, `${hour.padStart(2, '0')}:00`];
 });
 
-/** `url` is the address of the server, once it is known. */
 export function AlertSettings({ url }: { url: string | null }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const save = useSaveSettings();
   const { ntfy, notifyAt, morning } = state.settings;
+
   return (
     <SettingRows>
       <DeviceAlertsRow url={url} />
@@ -101,6 +109,7 @@ function HttpsNote({ url }: { url: string | null }) {
   if (!url?.startsWith('https:')) {
     return 'Needs https on the server';
   }
+
   return (
     <>
       Needs https. Open{' '}
@@ -131,6 +140,7 @@ function describeAlerts(state: PushState, url: string | null): ReactNode {
 function DeviceAlertsRow({ url }: { url: string | null }) {
   const { submitChange } = useApp();
   const { state, toggle } = useDeviceAlerts();
+
   return (
     <SettingRow title="This device" note={state && describeAlerts(state, url)}>
       {state === 'on' && (

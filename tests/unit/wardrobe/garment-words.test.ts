@@ -1,4 +1,3 @@
-// What the words of shops, labels and receipts say about a garment.
 import { describe, expect, it } from 'vitest';
 import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
 import { findColour, getColourHex } from '../../../server/features/wardrobe/colour-words.ts';
@@ -116,6 +115,7 @@ describe('colours', () => {
       pattern: 'stripe',
       hex: '#f3f2ee',
     });
+
     expect(describeGarment('SPÓDNICA ZE SZTRUKSU W KRATĘ', 'Brązowy')).toMatchObject({
       type: 'skirt',
       pattern: 'check',
@@ -138,6 +138,7 @@ describe('fibres', () => {
       { fibre: 'organic cotton', pct: 95 },
       { fibre: 'elastane', pct: 5 },
     ]);
+
     expect(parseFibres('Baumwolle 100 %')).toEqual([{ fibre: 'cotton', pct: 100 }]);
   });
 
@@ -147,13 +148,16 @@ describe('fibres', () => {
       { fibre: 'merino wool', pct: 15 },
       { fibre: 'elastane', pct: 5 },
     ]);
+
     expect(
       parseFibres('50% WISKOZA, 26% POLIESTER, 24% POLIAMID').map(({ fibre }) => fibre),
     ).toEqual(['viscose', 'polyester', 'polyamide']);
+
     expect(parseFibres('Skład: len 55%, bawelna 45%').map(({ fibre }) => fibre)).toEqual([
       'linen',
       'cotton',
     ]);
+
     expect(
       parseFibres('Podszewka: 100% poliester. Materiał zewnętrzny: 70% wełna, 30% kaszmir'),
     ).toEqual([
@@ -176,6 +180,7 @@ describe('care, money and sizes', () => {
       iron: 1,
       bleach: false,
     });
+
     expect(parseCare('Dry clean only')?.wash).toBe('dryclean');
   });
 

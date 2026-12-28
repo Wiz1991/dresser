@@ -1,5 +1,3 @@
-// What stands under an answer: a trip with its days, an event with its outfit, garments, what was done with a way back, and "Which one?" with pictures to tap.
-
 import { useMemo, useState } from 'react';
 import { capitalise, getShortName } from '../../../../domain/clothes/names.ts';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
@@ -28,12 +26,13 @@ import { pickGarment, undoAction } from './conversation.ts';
 import { DraftCard } from './DraftCard.tsx';
 import { TripCard } from './TripCard.tsx';
 
-/** Runs one action at a time. What goes wrong is shown as a message. */
 function useBusyAction() {
   const { showToast: showMessage } = useApp();
   const [isBusy, setIsBusy] = useState(false);
+
   const run = async (action: () => Promise<void>) => {
     setIsBusy(true);
+
     try {
       await action();
     } catch (error) {
@@ -42,19 +41,22 @@ function useBusyAction() {
       setIsBusy(false);
     }
   };
+
   return { isBusy, run };
 }
 
 const describeItem = (item: Item) => [item.colour, item.brand].filter(Boolean).join(', ');
 
-/** Nothing has happened yet: the person says with a tap which one it is. */
 function AskCard({ ask }: { ask: ChatAsk }) {
   const { getItem } = useApp();
   const { isBusy, run } = useBusyAction();
+
   if (ask.state !== 'open') {
     return null;
   }
+
   const pick = (group: number, id?: string) => run(() => pickGarment(ask.id, group, id));
+
   return (
     <div className="grid gap-4">
       {ask.groups.map(({ words, ids, chosen }, group) =>
@@ -90,33 +92,38 @@ function AskCard({ ask }: { ask: ChatAsk }) {
   );
 }
 
-/** How far ahead outfits are looked for at least. */
 const LEAST_DAYS = 14;
 
-/** An event with its outfit. */
 function PlanCard({ id }: { id: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const plan = state.plans.find(other => other.id === id && !other.hidden);
+
   const planned = useMemo(() => {
     if (!plan) {
       return undefined;
     }
+
     const daysAhead = Math.ceil((plan.at - state.now) / DAY) + 1;
     const coming = getUpcomingOutfits(state, Math.max(LEAST_DAYS, daysAhead));
     return coming.find(other => other.plan.id === id);
   }, [state, plan]);
+
   if (!plan) {
     return null;
   }
+
   const weather = getWeatherAt(state, Math.max(plan.at, state.now), plan);
   const items = planned?.pick ? getPieces(planned.pick.o) : [];
+
   const facts = [
     `${formatFullDate(plan.at)}, ${formatTimeOfDay(plan.at)}`,
     weather.known && formatWeather(weather),
     plan.place,
   ];
+
   const needsWash = !planned?.answer.ready.length || !!plan.ids?.length;
   const wash = needsWash ? planned?.answer.wash : null;
+
   return (
     <section aria-label={plan.title} className="rounded-lg border">
       <CardLink
@@ -138,19 +145,17 @@ function PlanCard({ id }: { id: string }) {
   );
 }
 
-/** As long as the server remembers how to take it back. */
 const UNDO_TIME = 10 * 60_000;
 const PICTURES_SHOWN = 4;
 
-/** What was done, to what, and the way back. */
 function DoneCard({ done }: { done: ChatDone }) {
-  const { state: state, getItem } = useApp();
+  const { state, getItem } = useApp();
   const { isBusy, run } = useBusyAction();
   const items = done.was ?? (done.ids ?? []).flatMap(id => getItem(id) ?? []);
   const canUndo = !!done.undo && !done.undone && state.now - done.at < UNDO_TIME;
-  // several pictures say more than their names in a row
   const hasName = items.length < 2 || !!done.title;
   const isGone = !!(done.was || done.title) && !done.undone;
+
   return (
     <div className="flex min-h-14 items-center gap-3 rounded-lg border p-2 pl-3 text-sm">
       {items.length > 0 && (
@@ -180,13 +185,12 @@ function DoneCard({ done }: { done: ChatDone }) {
   );
 }
 
-// How to wash some garments on the machine that is on file: what to select, how to dry, and the page of the manual that says so.
-
 function Load({ load }: { load: Wash }) {
   const { state } = useApp();
   const page = load.set?.programme.page;
   const manual = page ? getManualLink(state.machine, page) : undefined;
   const drying = getDryingSteps(load).join(' · ');
+
   return (
     <section aria-label={load.name} className="grid gap-3 rounded-lg border px-4 py-3">
       <GarmentStrip items={load.items} isRow />
@@ -219,13 +223,13 @@ function WashCard({ ids }: { ids: string[] }) {
   return loads.map(load => <Load key={load.id} load={load} />);
 }
 
-/** Garments, each leading to its page. */
 function GarmentsCard({ ids }: { ids: string[] }) {
-  const { state: state, getItem } = useApp();
+  const { state, getItem } = useApp();
   const items = ids.flatMap(id => getItem(id) ?? []);
   if (!items.length) {
     return null;
   }
+
   return (
     <ul className="grid grid-cols-3 gap-x-2 gap-y-4 @xl:grid-cols-5">
       {items.map(item => (
@@ -239,9 +243,9 @@ function GarmentsCard({ ids }: { ids: string[] }) {
   );
 }
 
-/** One outfit for each style. */
 function LooksCard({ looks }: Pick<Extract<ChatCard, { kind: 'looks' }>, 'looks'>) {
   const { getItem } = useApp();
+
   return (
     <ul className="divide-y rounded-lg border">
       {looks.map(({ style, ids }, index) => (
@@ -256,7 +260,6 @@ function LooksCard({ looks }: Pick<Extract<ChatCard, { kind: 'looks' }>, 'looks'
 
 interface AnswerCardProps {
   part: Message['parts'][number];
-  /** It belongs to the last message, so its buttons still answer something. */
   isLast: boolean;
 }
 

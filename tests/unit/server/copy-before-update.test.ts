@@ -1,5 +1,3 @@
-// An update that changes the database copies it first.
-
 import {
   cpSync,
   existsSync,
@@ -20,14 +18,18 @@ import journal from '../../../server/migrations/meta/_journal.json' with { type:
 import { MIGRATIONS_DIR } from '../../../server/paths.ts';
 
 let folder: string;
+
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'update-'));
 });
+
 afterEach(() => rmSync(folder, { recursive: true }));
 
 const file = () => join(folder, 'dresser.db');
+
 const copies = () =>
   existsSync(join(folder, 'backups')) ? readdirSync(join(folder, 'backups')).sort() : [];
+
 const countMigrations = (path: string) => {
   const database = new Database(path);
   const count = database.prepare('select count(*) from __drizzle_migrations').pluck().get();
@@ -35,7 +37,6 @@ const countMigrations = (path: string) => {
   return count;
 };
 
-/** A database of the version before the last migration. */
 function makeOldDatabase() {
   const older = join(folder, 'migrations');
   cpSync(MIGRATIONS_DIR, older, { recursive: true });
@@ -65,9 +66,11 @@ it('keeps three copies and leaves the nightly ones alone', () => {
   makeOldDatabase();
   mkdirSync(join(folder, 'backups'));
   const older = ['2025-01-01', '2025-01-02', '2025-01-03'].map(day => `before-update-${day}.db`);
+
   for (const name of [...older, 'dresser-2025-01-01.db']) {
     writeFileSync(join(folder, 'backups', name), 'copy');
   }
+
   openDb(file()).$client.close();
   expect(copies()).toHaveLength(4);
   expect(copies()).not.toContain(older[0]);

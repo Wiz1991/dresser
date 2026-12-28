@@ -1,9 +1,6 @@
-// What people call a colour of cloth.
-
 import { hexToLab, type Lab } from '../../../domain/clothes/lab.ts';
 import { getColourDifference } from './colour-space.ts';
 
-// Words people use for clothes. Greys, whites and blacks are decided by rule below, the rest by the nearest of these.
 const NAMES: Record<string, string> = {
   cream: '#f1e4c4',
   oatmeal: '#d6c8b0',
@@ -60,18 +57,18 @@ const NAMES: Record<string, string> = {
   lavender: '#a9a0d2',
   plum: '#6a2f55',
 };
+
 const ANCHORS = Object.entries(NAMES).map(([name, hex]) => ({ name, lab: hexToLab(hex) }));
 
 export function getColourName(colour: string | Lab): string {
   const lab = typeof colour === 'string' ? hexToLab(colour) : colour;
-  return neutralName(lab) ?? nearestName(lab);
+  return getNeutralName(lab) ?? getNearestName(lab);
 }
 
-/** Black, white or a grey, or nothing when the colour has a hue that people would name. */
-function neutralName([L, a, b]: Lab): string | undefined {
+function getNeutralName([L, a, b]: Lab): string | undefined {
   const chroma = Math.hypot(a, b);
   const isWarm = b > 0 && a > -4;
-  // the darker a cloth is, the less its slight tint matters; near white the smallest tint is visible
+
   if (L < 20 && chroma < 5 + L * 0.12) {
     return 'black';
   }
@@ -84,16 +81,19 @@ function neutralName([L, a, b]: Lab): string | undefined {
   if (L >= 82 && isWarm && chroma < 10) {
     return 'off-white';
   }
-  return chroma < greyLimit(L, b) ? greyName(L) : undefined;
+
+  return chroma < getGreyLimit(L, b) ? getGreyName(L) : undefined;
 }
-/** The chroma up to which a colour still counts as grey. */
-function greyLimit(L: number, b: number) {
+
+function getGreyLimit(L: number, b: number) {
   if (L > 60) {
     return 4.6;
   }
+
   return L < 32 && b < 2 ? 8 : 5.6;
 }
-function greyName(L: number) {
+
+function getGreyName(L: number) {
   if (L < 38) {
     return 'charcoal';
   }
@@ -103,18 +103,22 @@ function greyName(L: number) {
   if (L < 70) {
     return 'grey';
   }
+
   return L < 86 ? 'light grey' : 'white';
 }
 
-function nearestName(lab: Lab) {
+function getNearestName(lab: Lab) {
   let nearest = ANCHORS[0];
   let nearestDistance = Infinity;
+
   for (const anchor of ANCHORS) {
     const distance = getColourDifference(lab, anchor.lab);
+
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = anchor;
     }
   }
+
   return nearest.name;
 }

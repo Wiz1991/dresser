@@ -1,13 +1,9 @@
-// Which kind of garment a name means, in English, German, Dutch, French, Spanish and Italian, and what is not clothing at all. Polish has a file of its own.
-
 import type { GarmentType } from '../../../domain/types.ts';
 import { findBestMatch } from './best-match.ts';
 import { findPolishKind } from './polish-words.ts';
 
-/** 'unkept': socks and underwear, which Dresser does not keep. They are known, so that they are left out and not taken for something else. */
 type Kind = GarmentType | 'unkept';
 
-// [kind, words where the last one names the thing (English, German, Dutch), words where the first one does (French, Spanish, Italian)]
 const KINDS: [Kind, RegExp, RegExp?][] = [
   [
     'overshirt',
@@ -178,9 +174,9 @@ const KINDS: [Kind, RegExp, RegExp?][] = [
 
 const NOT_CLOTHES =
   /gift ?(?:card|wrap|box|voucher|receipt)|geschenk(?:karte|gutschein)|carte cadeau|e-?voucher|shipping|delivery|postage|versand|livraison|envío|packaging|carrier bag|shopping bag|paper bag|tragetasche|sac (?:papier|kraft)|perfume|parfum|eau de|fragrance|cologne|candle|kerze|bougie|diffuser|make-?up|lipstick|mascara|nail polish|shampoo|soap|lotion|sunscreen|towel|handtuch|serviette|duvet|bed ?(?:ding|linen|sheet)|bettwäsche|pillow|cushion|curtain|blanket|rug\b|lamp|vase|mug|plate|bowl|kitchen|chair|table\b|poster|book\b|toy|puzzle|umbrella|regenschirm|parapluie|phone case|water bottle|lunch|insurance|membership|donation|charity|shoe (?:care|polish|cleaner|trees?)|laces?\b|insoles?|hanger|laundry|detergent|sewing|repair|alteration|earrings?|necklace|bracelet|\brings?\b|watch\b|jewell?ery|sunglasses|sonnenbrille|keyring|key ?chain|hair (?:clip|band|tie)|dog|cat\b|baby grow/i;
-/** After one of the words above: "Tee with dog print" is a tee. */
+
 const DECORATION = /print|graphic|motif|with|mit\b|avec/i;
-/** Words from the list above that are also part of names of clothes, such as "Watch cap" and "Table tennis shoes". */
+
 const CAN_BE_IN_A_NAME =
   /^(?:book|rings?|watch|plate|bowl|dog|cat|toy|table|laces?|towel|repair)$/i;
 
@@ -188,14 +184,17 @@ export const isNotClothing = (name: string) => {
   if (isUntracked(name)) {
     return true;
   }
+
   const polish = findPolishKind(name);
   if (polish) {
     return polish === 'thing';
   }
+
   const match = NOT_CLOTHES.exec(name);
   if (!match || DECORATION.test(name.slice(match.index))) {
     return false;
   }
+
   return !(findType(name) && CAN_BE_IN_A_NAME.test(match[0]));
 };
 
@@ -204,31 +203,33 @@ export const findType = (name: string): GarmentType | null => {
   return kind === 'unkept' ? null : kind;
 };
 
-/** Socks or underwear by its name. */
 export const isUntracked = (name: string) => getKind(name) === 'unkept';
 
 function getKind(name: string): Kind | null {
   const polish = findPolishKind(name);
+
   if (polish) {
     if (polish === 'thing') {
       return null;
     }
     if (polish === 'loafer') {
-      return kindOfShoe(name);
+      return getKindOfShoe(name);
     }
+
     return polish;
   }
-  for (const text of [mainPart(name), name]) {
-    const kind = kindByLastWord(text) ?? kindByFirstWord(text);
+
+  for (const text of [getMainPart(name), name]) {
+    const kind = getKindByLastWord(text) ?? getKindByFirstWord(text);
     if (kind) {
-      return kind === 'loafer' ? kindOfShoe(text) : kind;
+      return kind === 'loafer' ? getKindOfShoe(text) : kind;
     }
   }
+
   return null;
 }
 
-/** The part of a product name that says what it is: before "with", "in", "made of", brackets and commas. */
-const mainPart = (name: string) =>
+const getMainPart = (name: string) =>
   name
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
     .split(
@@ -238,21 +239,19 @@ const mainPart = (name: string) =>
 
 const LAST_WORDS = KINDS.map(([kind, words]) => [kind, words] as const);
 const FIRST_WORDS = KINDS.map(([kind, , words]) => [kind, words] as const);
-/** The word that ends last names the thing. Of two that end together, the longer one. */
-const kindByLastWord = (text: string) => findBestMatch(LAST_WORDS, text, 'last');
+const getKindByLastWord = (text: string) => findBestMatch(LAST_WORDS, text, 'last');
 
-/** The word that starts first names the thing. Of two that start together, the longer one. */
-const kindByFirstWord = (text: string) => findBestMatch(FIRST_WORDS, text, 'first');
+const getKindByFirstWord = (text: string) => findBestMatch(FIRST_WORDS, text, 'first');
 
 const MORE_EXACT_SHOES: Kind[] = ['sandal', 'heel', 'boot', 'sneaker'];
 
-/** "Shoes" alone says little: an earlier word such as "Samba" or "running" decides. */
-function kindOfShoe(text: string): Kind {
+function getKindOfShoe(text: string): Kind {
   const exact = KINDS.find(
     ([kind, words]) => MORE_EXACT_SHOES.includes(kind) && new RegExp(words.source, 'i').test(text),
   );
   if (exact) {
     return exact[0];
   }
+
   return /\b(?:running|sport|training|skate|court)\w*\b/i.test(text) ? 'sneaker' : 'loafer';
 }

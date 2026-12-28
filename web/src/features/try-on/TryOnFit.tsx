@@ -8,8 +8,9 @@ import { describeFit } from '../fit/fit-note.ts';
 import { VerdictIcon } from '../fit/Verdict.tsx';
 
 function FitOfPiece({ item }: { item: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const note = describeFit(item, state);
+
   return (
     <li>
       <a
@@ -29,9 +30,9 @@ function FitOfPiece({ item }: { item: Item }) {
   );
 }
 
-/** What can be said about the fit, and what the picture changed besides the clothes. */
 export function TryOnFit({ items, tried }: { items: Item[]; tried: TryOn }) {
   const changes = tried.checks?.filter(check => !check.ok) ?? [];
+
   return (
     <>
       <h2 className="mb-2 font-medium">Fit</h2>

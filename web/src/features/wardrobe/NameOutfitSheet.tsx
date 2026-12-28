@@ -7,19 +7,19 @@ import { suggestName } from './looks.ts';
 
 interface NameOutfitSheetProps {
   items: Item[];
-  /** Left out for an outfit that is not saved yet. */
   saved?: SavedOutfit;
   close: () => void;
 }
 
-/** The name of a saved outfit, new or changed. */
 export function NameOutfitSheet({ items, saved, close }: NameOutfitSheetProps) {
   const { submitChange } = useApp();
   const [name, setName] = useState(saved?.name ?? suggestName(items));
+
   const save = () =>
     saved
       ? submitChange('PATCH', `/api/outfits/${encodeURIComponent(saved.id)}`, { name }, 'Saved')
       : submitChange('POST', '/api/outfits', { name, ids: items.map(item => item.id) }, 'Saved');
+
   return (
     <Sheet
       title={saved ? 'Rename' : 'Save outfit'}

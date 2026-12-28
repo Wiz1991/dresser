@@ -1,4 +1,3 @@
-// A washer-dryer that does not exist, for tests. The figures are made up, in the shape manuals print them.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Machine, Programme } from '../../domain/types.ts';
@@ -16,6 +15,7 @@ const p = (name: string, o: Partial<Programme>): Programme => ({
   page: 14,
   ...o,
 });
+
 export const PROGRAMMES: Programme[] = [
   p('Cottons', {
     fabrics: ['cotton', 'towels'],
@@ -127,8 +127,9 @@ export const PROGRAMMES: Programme[] = [
     page: 16,
   }),
 ];
-/** What the server makes of the drying programmes for everybody's settings. */
+
 export const DRIES = PROGRAMMES.filter(programme => programme.use === 'dry');
+
 export const MACHINE: Machine = {
   brand: 'Norda',
   model: 'WX 840',
@@ -143,17 +144,17 @@ export const MACHINE: Machine = {
   manual: { title: 'Norda WX 840 user manual', pages: 40, at: 0 },
 };
 
-/* ---------- its manual, on the maker's site ---------- */
 const row = (programme: Programme) =>
   programme.use === 'dry'
     ? `${programme.name}   ${programme.fabrics.join(', ')}   ${programme.action === 'normal' ? 'normal heat' : 'low heat'}   max. ${programme.kg} kg   ${programme.minutes} min`
     : `${programme.name}   ${{ cottons: 'Hard-wearing cotton and linen', wool: 'Wool and hand-washable wool' }[programme.id] ?? programme.fabrics.join(', ')}   ${programme.temps.length ? `${programme.temps[0] ? programme.temps[0] + ' °C' : 'cold'} to ${programme.temps.at(-1)} °C` : '-'}   ${programme.spin} rpm   ${programme.kg ? `max. ${programme.kg} kg` : '-'}   ${programme.minutes ?? '-'} min`;
-/** Forty pages: English first, then the same in German, as makers do it. */
+
 export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
   const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib');
   const d = await PDFDocument.create();
   const font = await d.embedFont(StandardFonts.Helvetica);
   const model = o.model ?? 'WX 840';
+
   const fill = (de: boolean) =>
     de
       ? [
@@ -164,8 +165,10 @@ export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
           'Please read this manual and keep it with your appliance. Do not reach into the drum with your hand',
           'while the machine is running. The appliance is for use in the home and for laundry of the household',
         ];
+
   d.setCreationDate(new Date(0));
-  d.setModificationDate(new Date(0)); // the same bytes every time, also a second later
+  d.setModificationDate(new Date(0));
+
   const own: Record<number, string[]> = {
     1: [`Norda washing machine ${model}`, 'Instruction manual'],
     9: [
@@ -200,18 +203,21 @@ export async function manualPdf(o: { model?: string; scan?: boolean } = {}) {
       'The detergent drawer leaks: clean the detergent drawer and the compartment.',
     ],
   };
+
   for (let n = 1; n <= 40; n++) {
     const p = d.addPage([595, 842]);
     const de = n > 20;
+
     if (!o.scan) {
       [...(own[de ? n - 20 : n] ?? []), ...fill(de), `${n}`].forEach((text, i) =>
         p.drawText(text, { x: 40, y: 790 - i * 20, size: 9, font }),
       );
     }
   }
+
   return Buffer.from(await d.save());
 }
-/** What a careful reader finds in it. */
+
 export const READING: Read = {
   kg: 8,
   dryKg: 5,
@@ -239,26 +245,32 @@ export const READING: Read = {
     page: programme.page!,
   })),
 };
-/** The maker's site: a support page with several PDFs, and the manual itself. */
+
 export async function startMaker() {
   const pdf = await manualPdf();
   const other = await manualPdf({ model: 'ZZ 100' });
+
   const server = http.createServer((q, s) => {
     if (q.url === '/manuals/wx840_en.pdf' || q.url === '/manuals/zz100_en.pdf') {
       s.writeHead(200, { 'content-type': 'application/pdf' });
       return s.end(q.url.includes('zz') ? other : pdf);
     }
+
     if (q.url !== '/support/wx840') {
       s.writeHead(404);
       return s.end();
     }
+
     s.writeHead(200, { 'content-type': 'text/html' });
+
     s.end(
       '<html><h1>WX 840</h1><a href="/docs/energy-label.pdf">Energy label</a><a href="/manuals/wx840_en.pdf">Instruction manual WX 840 (English)</a></html>',
     );
   });
+
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
   return {
     url,
     env: {} as Record<string, string>,
@@ -269,7 +281,7 @@ export async function startMaker() {
       }),
   };
 }
-/** Answers for the stand-in for Claude. */
+
 export const answersFor = (site: string) => ({
   'identify-machine': { brand: 'Norda', model: 'WX 840', kg: 8, washer: true },
   'find-manual': {

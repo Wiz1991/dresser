@@ -126,3 +126,29 @@ Every one of these protects against paying twice.
 - A date is stored as noon, so that it is the same day in every time zone nearby.
 - `web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
 - Another tab that is busy with a photo keeps it, or both would make a draft of it.
+
+## Service worker and styles
+
+- `web/public/sw.js` stores each version of the app whole. An open page keeps its own version until it asks for the new one, so old and new files never mix.
+- It asks with `no-store`, or the browser holds back the next question while an earlier one still waits.
+- An answer that is not JSON where JSON was expected comes from a proxy in front of a server that is down.
+- Pictures from Pinterest (`/looks/`) are never stored, which its rules forbid.
+- When the person changes, `epoch` goes up, so an answer that was on its way for the one before is not kept.
+- `web/public/theme.js` is a file of its own: it must run before the first paint, and the content policy allows no script in the page. For the same reason the build puts nothing inline.
+- In `web/src/theme.css` clothes always lie on something light, or black jeans vanish in the dark theme.
+- Pages and the sidebar move with `translate`, because the keyboard of a phone moves the sidebar with `transform`.
+- Safari before 17.2 does not know `linear()`. Without the fallback nothing moves there, and code that reads a spring fails.
+- What was put back for its way out has `data-leaving`, and nothing in it starts to come in again. A sheet is found by its slot and not by its class, which is called `max-sm:animate-sheet`.
+- When a picture grows into its page, the new one comes over the old one. With both half there, the tile behind them would show.
+
+## Scripts and tests
+
+- `scripts/fetch-models.ts` needs nothing but Node, so it can be a cached layer of the image. Files are pinned to a revision and checked by their sum.
+- It also rewrites the model of the cut-out. The published one imitates deformable convolution with giant tables and needs over 10 GB for one picture. With the operator of ONNX for it, and three places with huge tables rearranged, it gives the same mask in a tenth of the memory and a third of the time. Full precision is the source, because half precision is slower on a CPU.
+- `scripts/draw.ts` makes pictures and not SVG, because Safari needs long for the clothes in them.
+- `scripts/next-version.ts`: a branch that is older than the last version still writes its lines where "Unreleased" was then. After the merge they stand in that version, so they move up again.
+- The Shortcut takes no HEIC, which the server cannot read, and leaves out where a photo was taken.
+- The browser tests run at noon whenever they are started (`tests/e2e/support/`), because some screens show something else in the evening on purpose.
+- Failing requests are made in the stand-in and not with `page.route()`. In Safari the service worker sends them, which that does not see.
+- In fixtures the app is loaded late, so that mocks and the environment of the test are in place.
+- `tests/fakes/s3.ts` answers with short pages, so that turning them is tried.

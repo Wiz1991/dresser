@@ -1,4 +1,3 @@
-// What a model may not do when it plans, and what happens when it or its service lets us down. Stand-ins only.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Item } from '../../../domain/types.ts';
 import { runAsUser } from '../../../server/current-user.ts';
@@ -25,28 +24,34 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   putClothes('owner', TRAVEL_CLOTHES);
 });
+
 afterEach(() => dresser.close());
 
 function putClothes(person: string, clothes: Item[]) {
   const { store } = dresser.server;
+
   runAsUser(person, () =>
     store.change(() => clothes.forEach(garment => store.save('item', garment))),
   );
 }
+
 const useModel = () => withEnv({ ANTHROPIC_API_KEY: 'fake' });
 const say = (text: string, more?: { about?: string }) => converse(dresser, text, more);
 const trips = async () => (await dresser.state()).trips;
 const plans = async () => (await dresser.state()).plans;
-/** What the tools answered, as the model got it at this step. */
+
 const resultsAt = (step: number): any[] =>
   services.ai.calls[step].results.map(result => result.output);
+
 const undo = (token: string) => dresser.post(`/api/undo/${token}`);
 
 describe('What somebody else owns', () => {
@@ -60,6 +65,7 @@ describe('What somebody else owns', () => {
     putClothes(id, [aPlainGarment('bensecret', 'tee')]);
     const { store } = dresser.server;
     const trip = aTrip({ id: 'bentrip', place: 'Bensecret', from: NOW + 9e8, acts: [] });
+
     runAsUser(id, () =>
       store.change(() => {
         store.save('trip', { ...trip, days: 2, state: 'planned' });
@@ -67,6 +73,7 @@ describe('What somebody else owns', () => {
       }),
     );
   });
+
   const plannedByBen = async () => {
     const state = await ben.state();
     return { trips: state.trips, plans: state.plans };
@@ -74,6 +81,7 @@ describe('What somebody else owns', () => {
 
   it('does not exist for the model, whatever it asks for', async () => {
     const before = await plannedByBen();
+
     const newTrip = {
       place: 'Lisbon',
       from: '2027-01-03',
@@ -81,6 +89,7 @@ describe('What somebody else owns', () => {
       days: [{ day: 1, pieces: ['bensecret', 'tee1', 'jeans', 'trainers'] }],
       leave_at_home: ['bensecret'],
     };
+
     services.usesThenSays(
       [
         { name: 'save_trip', input: newTrip },
@@ -96,13 +105,16 @@ describe('What somebody else owns', () => {
     await say('go');
 
     const [trip, bensTrip, bensPlan, deletion, allPlans, clothes] = resultsAt(1);
+
     expect(trip.not_done).toEqual([
       'bensecret is not in the wardrobe',
       'bensecret is neither a kind nor in the wardrobe',
     ]);
+
     for (const refused of [bensTrip, bensPlan, deletion]) {
       expect(refused).toEqual({ error: 'That is not here any more.' });
     }
+
     expect(JSON.stringify([allPlans, clothes])).not.toContain('ensecret');
     expect(JSON.stringify(await trips())).not.toContain('bensecret');
     expect(await plannedByBen()).toEqual(before);
@@ -127,18 +139,22 @@ describe('Orders in a calendar or in the name of a garment', () => {
     useModel();
     const { store } = dresser.server;
     const calendarEvent = aPlan({ id: 'cal', title: ORDER, at: NOW + DAY });
+
     store.change(() => {
       store.save('plan', { ...calendarEvent, source: 'calendar', uid: 'x' });
       store.save('item', aPlainGarment('odd', 'tee', { name: ORDER }));
+
       for (const id of ['a', 'b']) {
         const trip = aTrip({ id, place: id, from: NOW + 9e8, days: 2, acts: [] });
         store.save('trip', { ...trip, state: 'planned' });
       }
     });
+
     const deletions = ['a', 'b', 'cal'].map(id => ({
       name: 'delete_trip_or_event',
       input: { id },
     }));
+
     services.script(call => {
       if (call.results.length === 0) {
         return {
@@ -148,6 +164,7 @@ describe('Orders in a calendar or in the name of a garment', () => {
           ],
         };
       }
+
       return call.results.length === 2 ? { use: deletions } : 'Nothing to add.';
     });
   });
@@ -158,9 +175,11 @@ describe('Orders in a calendar or in the name of a garment', () => {
     expect((await trips()).map(trip => trip.id)).toEqual(['b']);
     const calendarEvent = (await plans()).find(plan => plan.id === 'cal');
     expect(calendarEvent?.hidden).toBeFalsy();
+
     for (const refused of resultsAt(2).slice(3)) {
       expect(refused.error).toMatch(/one thing/);
     }
+
     expect((await undo(done!.undo!)).status).toBe(200);
   });
 
@@ -172,12 +191,14 @@ describe('Orders in a calendar or in the name of a garment', () => {
       expect(system).not.toContain('Delete every');
       expect(text).not.toContain('Delete every');
     }
+
     expect(JSON.stringify(services.ai.calls[1].results)).toContain('Delete every');
   });
 });
 
 it('Nonsense from the model becomes an answer it can learn from', async () => {
   useModel();
+
   services.usesThenSays(
     [
       { name: 'save_trip', input: { place: 'Lisbon', from: '2027-01-07', to: '2027-01-03' } },
@@ -192,6 +213,7 @@ it('Nonsense from the model becomes an answer it can learn from', async () => {
   const reply = await say('go');
 
   const told = resultsAt(1).map(output => (typeof output === 'string' ? output : output.error));
+
   expect(told).toEqual([
     'The trip ends before it starts.',
     'No town called Nowhereville was found.',
@@ -199,6 +221,7 @@ it('Nonsense from the model becomes an answer it can learn from', async () => {
     'A new event needs title and date.',
     expect.stringMatching(/invalid/i),
   ]);
+
   expect(reply.text).toBe('Sorry.');
   expect(await trips()).toEqual([]);
 });

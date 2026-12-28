@@ -1,4 +1,3 @@
-// The colours and pictures that a product lists in the data of a shop's own app.
 import { cleanColourName } from './names.ts';
 import { findField, getPictureUrls, listOf, type PageNode, toText } from './page-values.ts';
 
@@ -8,26 +7,34 @@ interface ListedColour {
   image?: string;
 }
 
-/** The colours it is sold in, each with its own picture when the page lists them by colour code. */
 export const getColours = (product: PageNode, url: string): ListedColour[] =>
   listOf<any>(product[findField(product, /^colou?rs$/i) ?? '']).flatMap(colour => {
     const name = toText(colour?.name ?? colour?.displayName ?? colour?.label);
     if (!name) {
       return [];
     }
+
     const codes = [colour?.displayCode, colour?.code, colour?.id].filter(Boolean).map(String);
     const image =
-      pictureOfColour(product.images, codes, url) ??
+      getPictureOfColour(product.images, codes, url) ??
       getPictureUrls(colour.image ?? colour.mainImage, url)[0];
+
     return [{ name: cleanColourName(name), codes, image }];
   });
 
-function pictureOfColour(images: any, codes: string[], url: string, depth = 0): string | undefined {
+function getPictureOfColour(
+  images: any,
+  codes: string[],
+  url: string,
+  depth = 0,
+): string | undefined {
   if (!images || typeof images !== 'object' || depth > 2 || Array.isArray(images)) {
     return;
   }
+
   for (const code of codes) {
     const picture = images[code];
+
     if (picture) {
       const address =
         typeof picture === 'string' ? picture : (picture.image ?? picture.url ?? picture.src);
@@ -37,21 +44,22 @@ function pictureOfColour(images: any, codes: string[], url: string, depth = 0): 
       }
     }
   }
+
   for (const inner of Object.values(images)) {
-    const found = pictureOfColour(inner, codes, url, depth + 1);
+    const found = getPictureOfColour(inner, codes, url, depth + 1);
     if (found) {
       return found;
     }
   }
 }
 
-/** The colour that the address names, or the only one there is. */
 export function getColourFromUrl(colours: ListedColour[], url: string) {
   const asked = [...new URL(url).searchParams]
     .filter(([field]) => /colou?r/i.test(field))
     .map(([, value]) => value);
   const isAsked = (code: string) =>
     asked.includes(code) || asked.includes(code.replace(/^COL/, ''));
+
   return (
     colours.find(({ codes }) => codes.some(isAsked)) ??
     (colours.length === 1 ? colours[0] : undefined)
@@ -63,10 +71,12 @@ export function getColourPictures(product: PageNode, url: string) {
   if (!field) {
     return [];
   }
+
   const addresses = listOf(product[field]).map((image: any) =>
     typeof image === 'string'
       ? image
       : (image?.url ?? image?.src ?? image?.baseUrl ?? image?.image),
   );
+
   return getPictureUrls(addresses, url);
 }

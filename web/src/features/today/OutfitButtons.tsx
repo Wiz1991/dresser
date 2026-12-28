@@ -9,11 +9,9 @@ import { EDGE_MENU_BUTTON } from '../planning/control-classes.ts';
 import { SaveOutfitButton } from '../wardrobe/SaveOutfitButton.tsx';
 import type { Today } from './use-today.ts';
 
-/** With an outfit to put on, or once somebody is outside. */
 export const hasOutfitButtons = ({ view, outfit, outside }: Today) =>
   view === 'suggestion' ? !!outfit : !!outside;
 
-/** The main buttons: put on what is shown, or come home. */
 export const OutfitButtons = ({ today }: { today: Today }) =>
   today.view === 'suggestion' ? (
     <>
@@ -46,10 +44,10 @@ const listPieces = ({ worn, outfit }: Today) => (outfit ? getPieces(outfit) : wo
 
 export const hasPieces = (today: Today) => listPieces(today).length > 0;
 
-/** What else can be done with the outfit that is shown. */
 export function OutfitTools({ today }: { today: Today }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const items = listPieces(today);
+
   return (
     <div className="flex gap-2 *:flex-1">
       {hasAbility(state, 'tryon') && (

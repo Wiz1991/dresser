@@ -1,8 +1,6 @@
-// Which events in a calendar are trips, and where they go.
 import { DAY } from '../../../domain/time.ts';
 import type { CalendarEvent } from './calendar-events.ts';
 
-/** Also people, feasts and animals: only taken as a place after "to" or "in". */
 const ALSO_NAMES = new Set([
   'Easter',
   'Troll',
@@ -22,7 +20,7 @@ const ALSO_NAMES = new Set([
   'Jersey',
   'Phoenix',
 ]);
-/** Places people go on holiday that the runtime does not know. */
+
 const HOLIDAY_PLACES = [
   'New York',
   'NYC',
@@ -134,47 +132,52 @@ const HOLIDAY_PLACES = [
   'Galway',
 ];
 
-const citiesOfTimeZones = () =>
+const getCitiesOfTimeZones = () =>
   Intl.supportedValuesOf('timeZone')
     .filter(zone => /^(Africa|America|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//.test(zone))
     .map(zone => zone.split('/').pop()!.replaceAll('_', ' '));
-/** Tries every code of two letters, because the runtime has no list of them. */
-function countries() {
+
+function getCountries() {
   const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
   const nameOf = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+
   return letters
     .flatMap(first => letters.map(second => nameOf.of(first + second) ?? ''))
     .filter(name => name.length > 3);
 }
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let placePattern: RegExp | null = null;
-/** City and country names that ship with the runtime, plus places people go on holiday, so no title has to be sent anywhere to recognise one. */
+
 function placeIn(text: string): string | undefined {
   placePattern ??= buildPlacePattern();
   return placePattern.exec(text)?.[1];
 }
+
 function buildPlacePattern() {
-  const fromRuntime = [...citiesOfTimeZones(), ...countries()].filter(
+  const fromRuntime = [...getCitiesOfTimeZones(), ...getCountries()].filter(
     name => !ALSO_NAMES.has(name),
   );
   const names = [...new Set([...fromRuntime, ...HOLIDAY_PLACES])]
     .map(escapeRegExp)
     .sort((one, other) => other.length - one.length);
+
   return new RegExp(`(?<![\\p{L}])(${names.join('|')})(?![\\p{L}])`, 'u');
 }
 
 const TRAVEL =
   /\b(trip|travel\w*|holidays?|vacation|city ?break|weekend away|getaway|flights?|flying|fly|hotel|airbnb|hostel|stay|skiing|ski)\b/i;
-/** Words that say somebody comes here, or that a place name means something else. */
+
 const NOT_LEAVING =
   /\b(visit(s|ing)?|staying with us|over from|birthday|anniversary|nanny|closed)\b/i;
+
 const NO_TRIP = /\b(cancell?ed|birthday|bank holiday|school holidays?)\b/i;
 const NAME_AFTER_TO = /\b(?:to|in|at)\s+(\p{Lu}[\p{L}'-]+(?:\s\p{Lu}[\p{L}'-]+){0,2})/u;
-const capitalised = (text: string) =>
+
+const capitalise = (text: string) =>
   text.replace(/(?<!\p{L})\p{Ll}/gu, letter => letter.toUpperCase());
 
-/** Where an all-day event of two days or more takes someone, '' when it is a trip but does not say where, null when it is no trip. */
 export function getTripDestination({
   title,
   at,
@@ -186,13 +189,15 @@ export function getTripDestination({
   if (!allDay || Math.round(length / DAY) < 2 || length > 60 * DAY || NO_TRIP.test(title)) {
     return null;
   }
+
   const saysTravel = TRAVEL.test(title);
-  const place = placeIn(title) ?? (saysTravel ? placeIn(capitalised(title)) : undefined);
+  const place = placeIn(title) ?? (saysTravel ? placeIn(capitalise(title)) : undefined);
   if (place && (saysTravel || !NOT_LEAVING.test(title))) {
     return place;
   }
   if (!saysTravel) {
     return null;
   }
+
   return NAME_AFTER_TO.exec(title)?.[1] ?? placeIn(where ?? '') ?? '';
 }

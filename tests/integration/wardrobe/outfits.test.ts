@@ -9,18 +9,21 @@ import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 const OFFICE = ['s12', 's6', 's16', 's19'];
 let dresser: TestDresser;
 const state = () => dresser.state();
+
 const outfitFrom = (s: State, ids: string[]) =>
   createOutfit(s.items.filter(item => ids.includes(item.id)));
 
 beforeEach(async () => {
   dresser = await startDresser({ modules: ['outfits'], sample: true });
 });
+
 afterEach(() => dresser.close());
 
 describe('saved outfits', () => {
   it('can be saved, renamed and deleted, and undo brings one back', async () => {
     const saved = (await dresser.call('POST', '/api/outfits', { name: 'Friday', ids: OFFICE })).body
       .data;
+
     await dresser.call('PATCH', `/api/outfits/${saved.id}`, { name: 'Friday office' });
     expect((await state()).outfits[0]).toMatchObject({ name: 'Friday office', ids: OFFICE });
 
@@ -68,6 +71,7 @@ describe('outfits that were passed over', () => {
     expect(getRestingOutfits(once)(outfitFrom(once, OFFICE))).toBe(false);
 
     const user = once.who!;
+
     runAsUser(user, () =>
       dresser.server.store.change(() =>
         getDay(dresser.server.store).skip(OFFICE, Date.now() + 3 * DAY),
@@ -76,6 +80,7 @@ describe('outfits that were passed over', () => {
 
     const twice = { ...(await state()), now: Date.now() + 4 * DAY };
     expect(getRestingOutfits(twice)(outfitFrom(twice, OFFICE))).toBe(true);
+
     expect(
       getRestingOutfits({ ...twice, now: twice.now + 30 * DAY })(outfitFrom(twice, OFFICE)),
     ).toBe(false);

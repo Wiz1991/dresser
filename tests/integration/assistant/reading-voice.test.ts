@@ -1,4 +1,3 @@
-// The voice that this server makes: what it is asked, what it gives back, and what happens without it. The model itself is not here; the image has it.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ describe('Words for the model', () => {
     expect(prepareText('Wear the “navy” jumper — it’s cold 🧥', 'en-GB')).toBe(
       `<en>Wear the "navy" jumper - it's cold.</en>`,
     );
+
     expect(prepareText('Gotowe!', 'pl')).toBe('<pl>Gotowe!</pl>');
     expect(prepareText('Готово.', 'mk'), 'a language it never learned').toBe('<na>Готово.</na>');
   });
@@ -48,16 +48,20 @@ describe('A server without the model', () => {
   let cookie = '';
   const dir = mkdtempSync(join(tmpdir(), 'dresser-say-'));
   const before = process.env.MODELS_DIR;
+
   beforeAll(async () => {
     process.env.MODELS_DIR = join(dir, 'none');
     const { buildApp } = await import('../../../server/app.ts');
+
     const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
       import('../../../server/features/wardrobe/wardrobe.routes.ts'),
       import('../../../server/features/assistant/voice.routes.ts'),
     ]);
+
     context = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });
     cookie = await signIn(context);
   });
+
   afterAll(async () => {
     await context.app.close();
     process.env.MODELS_DIR = before;
@@ -71,6 +75,7 @@ describe('A server without the model', () => {
       headers: { 'x-dresser': '1', cookie },
       payload: { text: 'Hello', language: 'en' },
     });
+
     expect(answer.statusCode).toBe(409);
     expect(answer.json().code).toBe('no_voice');
     const state = await context.app.inject({ url: '/api/state', headers: { cookie } });

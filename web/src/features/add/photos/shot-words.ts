@@ -1,4 +1,3 @@
-// The four photos of a garment: what they are called, how to take them, and what a check says in a few words.
 import type { CheckResult } from '../../../../../domain/types.ts';
 import { removeFullStop } from '../../../lib/drop-full-stop.ts';
 import { findAdvice } from '../../../lib/photo/check.ts';
@@ -17,7 +16,6 @@ export const SHOT_WORDS: Record<ShotKind, { name: string; tip: string }> = {
   back: { name: 'Back', tip: 'Optional' },
 };
 
-/** "Label", and then "Label 2". */
 export function nameShot(slot: ShotSlot) {
   const number = getShotNumber(slot);
   return SHOT_WORDS[getShotKind(slot)].name + (number > 1 ? ` ${number}` : '');
@@ -32,6 +30,7 @@ function describeLight({ state, label }: Advice) {
   if (/detail/i.test(label)) {
     return 'Needs more light';
   }
+
   return state === 'bad' ? 'Too dark' : 'A bit dark';
 }
 
@@ -39,6 +38,7 @@ function describeText({ label }: Advice) {
   if (/blurred/i.test(label)) {
     return 'Blurred, hold still';
   }
+
   return /small/i.test(label) ? 'Move closer' : 'No text found';
 }
 
@@ -46,6 +46,7 @@ function describeFrame({ label }: Advice) {
   if (/small/i.test(label)) {
     return 'Move closer';
   }
+
   return /find|background/i.test(label) ? 'Use a plain background' : 'Step back';
 }
 
@@ -59,15 +60,12 @@ const DESCRIPTIONS: Record<CheckResult['id'], (advice: Advice) => string> = {
   size: () => 'Photo is small',
 };
 
-/** What is wrong, as the thing to do next. The long version stays in lib/photo. */
 export const describeAdvice = (advice?: Advice) => (advice ? DESCRIPTIONS[advice.id](advice) : '');
 
-/** One line for one picture. Empty when it is good. */
 export const describePhoto = (photo: QueuedPhoto) =>
   photo.state === 'failed'
     ? removeFullStop(photo.error ?? 'Photo could not be opened')
     : describeAdvice(findAdvice(photo.check));
 
-/** Waits for the person: the check found something, or it could not be opened or sent. */
 export const needsDecision = (photo?: QueuedPhoto) =>
   photo?.state === 'ask' || photo?.state === 'failed';

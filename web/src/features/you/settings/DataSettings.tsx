@@ -12,29 +12,26 @@ import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { formatBytes } from './setting-text.ts';
 import type { ServerInfo, SettingsSheetName } from './setting-types.ts';
 
-// What the assistant remembers about the person, each with a way to delete it. Shows nothing while there is nothing.
-
 interface Memory {
   id: string;
   text: string;
 }
 
 function Remembered() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [memories, setMemories] = useState<Memory[]>([]);
-  // every change on the server raises the number, an Undo as well
+
   useEffect(() => {
     api<{ data: Memory[] }>('GET', '/api/memory').then(
       answer => setMemories(answer.data),
-      () => {
-        /* offline: what is on the page stays */
-      },
+      () => {},
     );
   }, [state.rev]);
 
   if (!memories.length) {
     return null;
   }
+
   return (
     <section aria-label="Remembered">
       <SectionHeading title="Remembered" />
@@ -58,12 +55,13 @@ function Remembered() {
   );
 }
 
-/** "24 items, 80 pictures, 12 MB". Without the pictures while there are none, or they are not counted yet. */
 function describeBackup(itemCount: number, pictures?: ServerInfo['pictures']) {
   const items = formatCount(itemCount, 'item');
+
   if (!pictures?.n) {
     return items;
   }
+
   return `${items}, ${formatCount(pictures.n, 'picture')}, ${formatBytes(pictures.bytes)}`;
 }
 
@@ -73,7 +71,8 @@ interface DataSettingsProps {
 }
 
 export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   return (
     <>
       <SettingRows>
@@ -104,6 +103,7 @@ export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
 
 function SampleRow({ count }: { count: number }) {
   const { submitChange } = useApp();
+
   return (
     <SettingRow title="Sample wardrobe" note={count ? formatCount(count, 'item') : undefined}>
       {count ? (

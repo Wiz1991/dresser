@@ -32,4 +32,5 @@ export const Reading = z.object({
     .max(40),
   notes: z.array(z.object({ text: z.string().max(140), page: z.number().nullable() })).max(8),
 });
+
 export type Read = z.infer<typeof Reading>;

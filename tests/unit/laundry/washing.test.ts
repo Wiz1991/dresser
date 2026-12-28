@@ -1,4 +1,3 @@
-// What washes together, and on which programme.
 import { describe, expect, it } from 'vitest';
 import { getWashAction } from '../../../domain/laundry/cloths.ts';
 import { getSafeProgrammes } from '../../../domain/laundry/programmes.ts';
@@ -16,7 +15,6 @@ import {
 } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';
 
-/** A tub without a bar under it: a normal programme is allowed. */
 const NORMAL_40 = aCareLabel({ temp: 40, mild: false });
 const NORMAL_30 = aCareLabel({ temp: 30, mild: false });
 const GENTLE_30 = aCareLabel({ temp: 30, mild: true });
@@ -77,6 +75,7 @@ describe('which programme', () => {
         comp: getMade('viscose'),
         care: aCareLabel({ temp: 30 }),
       });
+
       const jeans = inBasket({ type: 'jeans', hex: '#27344f', care: aCareLabel() });
 
       const sorted = sortIntoWashes([silkShirt, dress, jeans], MACHINE);
@@ -85,11 +84,13 @@ describe('which programme', () => {
         'Delicates: Delicates, 30°, 600 rpm',
         'Darks: Dark Wash, 30°, 1200 rpm',
       ]);
+
       expect(sorted[0].tips.find(tip => tip.text === 'Mesh bag')!.ids).toHaveLength(2);
     });
 
     it('may go on a mild one that names silk', () => {
       const delicates = MACHINE.programmes.find(programme => programme.name === 'Delicates')!;
+
       const machine: Machine = {
         ...MACHINE,
         programmes: [{ ...delicates, name: 'Delicate/Silk', action: 'mild' }],
@@ -182,6 +183,7 @@ describe('which programme', () => {
 
   it('a figure that still has to be checked is passed on', () => {
     const jumper = inBasket({ type: 'knit', hex: '#333333', comp: getMade('wool') });
+
     const unsure: Machine = {
       ...MACHINE,
       programmes: MACHINE.programmes.map(programme =>
@@ -196,11 +198,12 @@ describe('which programme', () => {
 
 describe('a special programme', () => {
   const [cottons, , easyCare] = MACHINE.programmes;
-  /** A machine with cottons, and this one made from Easy Care. */
+
   const machineWith = (special: Pick<Programme, 'name' | 'special' | 'fabrics'>): Machine => ({
     ...MACHINE,
     programmes: [{ ...easyCare, ...special }, cottons],
   });
+
   const whiteTee = inBasket({ hex: WHITE, care: NORMAL_40 });
   const whiteShirt = inBasket({ type: 'shirt', hex: WHITE, care: NORMAL_40 });
 

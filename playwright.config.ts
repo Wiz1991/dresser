@@ -1,8 +1,6 @@
-// Every test gets its own container of the built image, so the screens can run at the same time. Start with scripts/e2e.sh.
 import { defineConfig, devices } from '@playwright/test';
 import { zoneAt } from './tests/e2e/support/time.ts';
 
-// the server, the browsers and the scenarios themselves agree on the hour
 process.env.E2E_TZ ??= zoneAt(12);
 process.env.TZ = process.env.E2E_TZ;
 
@@ -32,7 +30,6 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    // what does not depend on a screen
     { name: 'server', testMatch: SERVER, use: laptop },
     {
       name: 'laptop',
@@ -44,7 +41,6 @@ export default defineConfig({
       testIgnore: SERVER,
       use: { ...iphone, viewport: { width: 390, height: 844 } },
     },
-    // only looks at what a very small screen can break
     {
       name: 'iphone-se',
       testMatch: ['screens.spec.ts', 'today.spec.ts'],
@@ -55,7 +51,6 @@ export default defineConfig({
       testIgnore: SERVER,
       use: { ...ipad, viewport: { width: 810, height: 1080 } },
     },
-    // the slow ones do nothing here that upright does not; screens.spec.ts still looks at them
     {
       name: 'ipad-wide',
       testIgnore: [SERVER, 'add.spec.ts', 'pictures.spec.ts'],

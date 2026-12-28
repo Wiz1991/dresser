@@ -15,19 +15,17 @@ const tabClass = cva(
     },
   },
 );
+
 const ICON_SIZES = { default: 20, big: 28 };
 
 interface StyleTabsProps {
   tabs: StyleTab[];
   chosenKey: string;
-  /** What is worn now. */
   currentKey: string;
   onChoose: (tab: StyleTab) => void;
-  /** Big is for the wall. */
   size?: 'default' | 'big';
 }
 
-/** Everything fits side by side, on a small phone too: the word under the icon, and beside it where there is room. */
 export const StyleTabs = ({ tabs, chosenKey, currentKey, onChoose, size }: StyleTabsProps) => (
   <div className="@container">
     <div
@@ -61,6 +59,7 @@ function StyleTabButton(props: StyleTabButtonProps) {
   const { tab, isChosen, isCurrent, onChoose, size = 'default' } = props;
   const TabIcon = findTabIcon(tab);
   const label = [tab.label, tab.note, isCurrent && 'on now'].filter(Boolean).join(', ');
+
   return (
     <button
       type="button"
@@ -71,7 +70,6 @@ function StyleTabButton(props: StyleTabButtonProps) {
     >
       <span className="relative shrink-0">
         <TabIcon size={ICON_SIZES[size]} />
-        {/* what is on, when something else is being looked at */}
         {isCurrent && !isChosen && (
           <span className="absolute -top-0.5 -right-2 size-1.5 rounded-full bg-foreground" />
         )}

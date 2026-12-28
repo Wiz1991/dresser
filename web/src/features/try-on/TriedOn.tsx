@@ -10,18 +10,18 @@ import { findItems, nameClothes } from './try-ons.ts';
 interface TriedOnProps {
   tried: TryOn;
   isChosen?: boolean;
-  /** For the box of the picture. */
   className: string;
   children?: ReactNode;
 }
 
-/** A try-on made before, as a small picture. Used by Try on and by the photos under You. */
 export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   const name = useMemo(() => {
     const items = findItems(state, tried.ids);
     return items.length ? nameClothes(items) : 'Outfit';
   }, [state.items, tried.ids]);
+
   return (
     <>
       <span

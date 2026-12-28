@@ -31,7 +31,6 @@ import { type CheckedPage, deleteDraft } from './check-draft.ts';
 import { judgeSizes } from './judge-sizes.ts';
 import { useShopCheck } from './use-shop-check.ts';
 
-/** Colours to draw a kind of garment in, as long as its own is not known. */
 const USUAL_COLOURS: Partial<Record<GarmentType, string>> = {
   jeans: '#2b3f66',
   shirt: '#dfe5ee',
@@ -40,6 +39,7 @@ const USUAL_COLOURS: Partial<Record<GarmentType, string>> = {
   trousers: '#4a4d55',
   coat: '#3b3d42',
 };
+
 const PLAIN_COLOUR = '#5f6f86';
 const SMART_FORMALITY = 3.6;
 const MOST_MATCHES = 5;
@@ -49,11 +49,9 @@ interface Product {
   name: string;
   size: string;
   fit?: GarmentFit;
-  /** What the shop says about it. */
   about?: Partial<Item>;
 }
 
-/** A product, before anything is known of it, as a garment that rules and drawings can work with. */
 const createProductItem = ({ type, name, size, fit, about }: Product): Item =>
   createItem({
     hex: USUAL_COLOURS[type] ?? PLAIN_COLOUR,
@@ -66,18 +64,19 @@ const createProductItem = ({ type, name, size, fit, about }: Product): Item =>
     id: 'check',
   });
 
-/** Own pieces from the best outfits with it, the closest first. */
 function listGoesWith(state: State, item: Item): Item[] {
   const own = state.items.filter(other => !other.home && !other.sport && other.status !== 'away');
   const formality = item.f ?? TYPES[item.type].f;
   const style = formality >= SMART_FORMALITY ? 'smart' : 'casual';
   const part = getSlot(item);
   const temp = part === 'outer' || part === 'mid' ? 9 : 17;
+
   const best = buildOutfits(
     [...own, item],
     { ...getOutfitContext(state, style), temp, rain: false },
     { lock: { [part]: item }, n: 3 },
   );
+
   return [...new Set(best.flatMap(({ o: outfit }) => getPieces(outfit)))]
     .filter(other => other.id !== item.id && getSlot(other) !== 'extra')
     .slice(0, MOST_MATCHES);
@@ -90,21 +89,24 @@ interface ProductCardProps {
   size?: string;
 }
 
-/** The product itself, and the two things that can be done about it. */
 function ProductCard({ page, name, url, size }: ProductCardProps) {
   const { submitChange } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const { about } = page;
   const watchPrice = () =>
     submitChange('POST', '/api/watches', { url, ...(size && { size }) }, 'Added');
+
   const addBought = async () => {
     setIsAdding(true);
+
     if (await submitChange('POST', '/api/lookup', { text: url }, 'Bought')) {
       deleteDraft();
       navigate('add');
     }
+
     setIsAdding(false);
   };
+
   return (
     <div className="flex gap-4">
       {about && (
@@ -132,6 +134,7 @@ function ProductCard({ page, name, url, size }: ProductCardProps) {
 function ProductFacts({ about, name, url }: { about: ShopPage; name: string; url: string }) {
   const formatPrice = usePrice();
   const link = getShopLink(url);
+
   return (
     <div className="text-sm">
       {link ? (
@@ -158,17 +161,19 @@ function ProductFacts({ about, name, url }: { about: ShopPage; name: string; url
 
 const MOST_ALIKE = 5;
 
-/** What is owned already: the same kind in the same colour, and what it would be worn with. */
 function ProductMatches({ product }: { product: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { items } = state;
   const { type, hex } = product;
+
   const alike = useMemo(
     () =>
       items.filter(item => item.type === type && isSameColour(item.hex, hex)).slice(0, MOST_ALIKE),
     [items, type, hex],
   );
+
   const goesWith = useMemo(() => listGoesWith(state, product), [items, type, hex]);
+
   return (
     <>
       <OwnedRow title="You own" items={alike} />
@@ -181,6 +186,7 @@ function OwnedRow({ title, items }: { title: string; items: Item[] }) {
   if (!items.length) {
     return null;
   }
+
   return (
     <div>
       <h3 className="mb-2 text-sm font-medium">{title}</h3>
@@ -202,14 +208,14 @@ function OwnedRow({ title, items }: { title: string; items: Item[] }) {
   );
 }
 
-/** Is it worth buying? From a product page; a pasted size chart or typed numbers say at least whether it fits. */
 export function ShopCheck() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const check = useShopCheck();
   const { draft, page } = check;
   const verdict = judgeSizes(draft, state);
   const selected = verdict?.selected;
   const name = page ? draft.name.trim() : '';
+
   const product = useMemo(
     () =>
       createProductItem({
@@ -221,6 +227,7 @@ export function ShopCheck() {
       }),
     [draft.type, name, selected?.size, selected?.fit, page?.about],
   );
+
   return (
     <section aria-label="Check" className="scroll-mt-20">
       <SectionHeading title="Check">

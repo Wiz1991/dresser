@@ -16,7 +16,6 @@ import { ShopPrice, WantedCard } from './WantedCard.tsx';
 const MOST_PRICES = 5;
 
 interface PriceAlertSheetProps {
-  /** Without it, a new one is made. */
   watch?: Watch;
   close: () => void;
 }
@@ -38,6 +37,7 @@ function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
       },
       'Added',
     );
+
   const sendChange = (id: string) =>
     submitChange(
       'PATCH',
@@ -45,18 +45,22 @@ function usePriceAlertForm({ watch, close }: PriceAlertSheetProps) {
       { size: size.trim() || null, target: target ?? null },
       'Saved',
     );
+
   const save = async () => {
     if (!watch && !looksLikeLink(url)) {
       throw new Error('Paste a product link');
     }
+
     return watch ? sendChange(watch.id) : sendNew();
   };
+
   return { url, setUrl, size, setSize, target, setTarget, save };
 }
 
 export function PriceAlertSheet({ watch, close }: PriceAlertSheetProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const form = usePriceAlertForm({ watch, close });
+
   return (
     <Sheet title={watch ? 'Edit price alert' : 'Add price alert'} close={close} onDo={form.save}>
       {watch ? (
@@ -98,13 +102,13 @@ export function PriceAlertSheet({ watch, close }: PriceAlertSheetProps) {
   );
 }
 
-/** The last prices, the newest first. One alone says nothing. */
 function PastPrices({ watch }: { watch: Watch }) {
   const formatPrice = usePrice();
   const past = [...(watch.prices ?? [])].reverse().slice(0, MOST_PRICES);
   if (past.length < 2) {
     return null;
   }
+
   return (
     <dl className="divide-y border-y text-sm">
       {past.map(({ at, price }) => (
@@ -119,10 +123,10 @@ function PastPrices({ watch }: { watch: Watch }) {
 
 export const isBroken = (watch: Watch) => watch.state === 'broken';
 
-/** A product whose price is read every day. */
 export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void }) {
   const { submitChange } = useApp();
   const address = `/api/watches/${watch.id}`;
+
   return (
     <WantedCard
       title={watch.title}
@@ -158,16 +162,18 @@ function describeSize({ size, inStock }: Watch) {
   if (!size || inStock === undefined) {
     return size;
   }
+
   return `${size} ${inStock ? 'in stock' : 'sold out'}`;
 }
 
-/** The size, and the price it is waiting for. */
 function WatchFacts({ watch }: { watch: Watch }) {
   const formatPrice = usePrice();
+
   const alert =
     watch.target === undefined
       ? 'price alert'
       : `alert below ${formatPrice(watch.target, watch.currency)}`;
+
   return <p>{capitalise([describeSize(watch), alert].filter(Boolean).join(', '))}</p>;
 }
 
@@ -179,6 +185,7 @@ function WatchStatus({ watch }: { watch: Watch }) {
       </p>
     );
   }
+
   return watch.state === 'off' && <p>Paused</p>;
 }
 
@@ -188,5 +195,6 @@ function WatchPrice({ watch }: { watch: Watch }) {
       <ShopPrice price={watch.price} before={watch.prices?.[0]?.price} currency={watch.currency} />
     );
   }
+
   return !watch.error && watch.state === 'on' && <Spinner label="Reading" />;
 }

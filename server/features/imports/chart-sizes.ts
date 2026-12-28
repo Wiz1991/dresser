@@ -1,5 +1,3 @@
-// Sizes as size charts write them: "M", "EU 40", "Large", "32/34".
-
 const NAMED_SIZES: Record<string, string> = {
   'EXTRA SMALL': 'XS',
   SMALL: 'S',
@@ -11,9 +9,10 @@ const NAMED_SIZES: Record<string, string> = {
   '2XL': 'XXL',
   '3XL': 'XXXL',
 };
-const shortSize = (size: string) => NAMED_SIZES[size] ?? size;
 
-const bareSize = (text: string) =>
+const getShortSize = (size: string) => NAMED_SIZES[size] ?? size;
+
+const getBareSize = (text: string) =>
   text
     .toUpperCase()
     .replace(/\b(?:SIZE|EU|EUR|UK|US|W|TAILLE|GRÖSSE|GRÖßE|GR)\b\.?:?/g, ' ')
@@ -21,21 +20,22 @@ const bareSize = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** How well a cell of a chart names a size: 3 exactly, 2 among others, 1 only the first part of it, 0 not. */
 export function getSizeMatch(cell: string, size: string) {
-  const inCell = bareSize(cell);
-  const requested = bareSize(size);
+  const inCell = getBareSize(cell);
+  const requested = getBareSize(size);
   if (!inCell || !requested) {
     return 0;
   }
-  if (shortSize(inCell) === shortSize(requested)) {
+  if (getShortSize(inCell) === getShortSize(requested)) {
     return 3;
   }
-  const parts = inCell.split(/[\s/(),|]+/).map(shortSize);
-  if (parts.includes(shortSize(requested))) {
+
+  const parts = inCell.split(/[\s/(),|]+/).map(getShortSize);
+  if (parts.includes(getShortSize(requested))) {
     return 2;
   }
-  const firstPart = shortSize(requested.split(/[/\s(]/)[0]);
+
+  const firstPart = getShortSize(requested.split(/[/\s(]/)[0]);
   return parts.length <= 3 && parts.includes(firstPart) ? 1 : 0;
 }
 

@@ -1,4 +1,3 @@
-// One trip as its page shows it, and everything that can be done with it there.
 import { useMemo, useRef, useState } from 'react';
 import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
@@ -11,20 +10,17 @@ import { getBasicId, getSuitcase, getTripStage, type Suitcase } from './suitcase
 import { writeTripAsText } from './trip-list.ts';
 import { useLiveState, useNow } from './use-live-state.ts';
 
-/** What is on its way to the server. */
 interface Queue {
   last: Promise<unknown>;
   openCount: number;
-  /** what is ticked once all of it has arrived */
   packed: string[];
 }
+
 interface TickOptions {
-  /** outfits that have to stay as they are from now on */
   swaps?: Trip['swaps'];
   toast?: string;
 }
 
-/** Ticks show at once and are sent one after the other, so quick fingers on a slow phone never undo each other. */
 function usePackingTicks(saved: Trip) {
   const { submitChange } = useApp();
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -32,6 +28,7 @@ function usePackingTicks(saved: Trip) {
   if (!queue.current.openCount) {
     queue.current.packed = saved.packed;
   }
+
   const trip = useMemo(() => (draft ? { ...saved, packed: draft } : saved), [saved, draft]);
 
   const tick = (ids: string[], isPacked: boolean, { swaps, toast }: TickOptions = {}) => {
@@ -39,9 +36,11 @@ function usePackingTicks(saved: Trip) {
     const packed = isPacked
       ? [...new Set([...current.packed, ...ids])]
       : current.packed.filter(id => !ids.includes(id));
+
     current.packed = packed;
     current.openCount++;
     setDraft(packed);
+
     const send = async () => {
       const answer = await submitChange(
         'PATCH',
@@ -49,20 +48,24 @@ function usePackingTicks(saved: Trip) {
         { packed, ...(swaps && { swaps }) },
         toast,
       );
+
       current.openCount--;
+
       if (!current.openCount) {
         setDraft(null);
       }
+
       return answer;
     };
+
     const sent = current.last.then(send);
     current.last = sent;
     return sent;
   };
+
   return { trip, tick, waitForTicks: () => queue.current.last };
 }
 
-/** The outfits of all days, as they are now. */
 const getOutfitIds = ({ packing }: Suitcase): Record<number, string[]> =>
   Object.fromEntries(packing.days.flatMap(day => (day.outfit ? [[day.d, day.outfit.ids]] : [])));
 
@@ -71,19 +74,21 @@ export function useTrip(saved: Trip) {
   const now = useNow(30_000);
   const state = useLiveState(now);
   const suitcase = useMemo(() => getSuitcase(state, trip), [state, trip]);
+
   const getAvailability = useMemo(
     () => getAvailabilityAt(state, trip.from, trip.id),
     [state, trip],
   );
+
   const { items, basics, tickedIds } = suitcase;
   const isPacked = (item: Item) => tickedIds.has(item.id);
   const stage = getTripStage(trip);
 
-  /** Once something is in the case, the other days stop moving: the list must not change under the person's hands. */
   const tickItems = (ids: string[], isTicked: boolean, toast?: string) => {
     const swaps = !trip.swaps && isTicked ? getOutfitIds(suitcase) : undefined;
     return tick(ids, isTicked, { swaps, toast });
   };
+
   return {
     trip,
     state,
@@ -101,6 +106,7 @@ export function useTrip(saved: Trip) {
     waitForTicks,
   };
 }
+
 export type TripView = ReturnType<typeof useTrip>;
 
 export function useTripActions(view: TripView) {
@@ -110,17 +116,18 @@ export function useTripActions(view: TripView) {
   const allIds = [...items.map(item => item.id), ...basics.map(basic => getBasicId(basic.what))];
   const patch = (changes: Record<string, unknown>, toast: string) =>
     submitChange('PATCH', getTripUrl(trip), changes, toast);
+
   return {
-    /** Without `isAll`, what is not ticked stays at home. */
     leave: async (isAll: boolean) => {
       await waitForTicks();
       const packed = isAll ? [...new Set([...trip.packed, ...allIds])] : trip.packed;
-      // what stays at home cannot be worn there: those days are dressed again from the suitcase
+
       const swaps = Object.fromEntries(
         Object.entries(getOutfitIds(suitcase)).filter(
           ([, ids]) => isAll || ids.every(id => tickedIds.has(id)),
         ),
       );
+
       return patch({ state: 'away', packed, swaps }, 'Packed');
     },
     finish: () =>
@@ -135,6 +142,7 @@ export function useTripActions(view: TripView) {
     resetOutfits: () => patch({ swaps: null }, 'Shuffled'),
     copyList: async () => {
       const isCopied = await copyText(writeTripAsText(trip, suitcase));
+
       if (isCopied) {
         showToast('Copied');
       } else {
@@ -148,9 +156,9 @@ export function useTripActions(view: TripView) {
     },
   };
 }
+
 export type TripActions = ReturnType<typeof useTripActions>;
 
-/** What can still be added to the list, from the coat down. */
 export const listAddable = ({ state, suitcase, getAvailability }: TripView) =>
   state.items
     .filter(item => !suitcase.items.some(({ id }) => id === item.id))

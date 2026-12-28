@@ -9,7 +9,6 @@ import { pinOutfit, type Session, updateSession, useSession } from './suggestion
 
 export interface CurrentSuggestion extends Suggestion {
   session: Session;
-  /** The plans of the next days. */
   coming: Planned[];
 }
 
@@ -17,8 +16,10 @@ export function useSuggestion(state: State): CurrentSuggestion {
   const session = useSession(getWardrobeDay(state.now));
   const coming = useMemo(() => getUpcomingOutfits(state), [state]);
   const suggestion = useMemo(() => getSuggestion(state, coming, session), [state, coming, session]);
+
   useEffect(() => {
     const { outfit, needs, context } = suggestion;
+
     if (!session.pin && outfit && !needs.length) {
       pinOutfit(session.day, {
         o: listSlotIds(outfit),
@@ -27,10 +28,10 @@ export function useSuggestion(state: State): CurrentSuggestion {
       });
     }
   }, [session, suggestion]);
+
   return { ...suggestion, session, coming };
 }
 
-/** The next best outfit of the same style. Says so when the row starts again or when there is only one. */
 export function showAnotherOutfit({
   outfit,
   ready,
@@ -41,12 +42,12 @@ export function showAnotherOutfit({
   if (!others.length) {
     return 'No other outfit';
   }
+
   const hasUnseen = others.some(scored => !session.seen.includes(getLookKey(scored.o)));
   updateSession({ pin: null, seen: hasUnseen ? [...session.seen, current] : [current] });
   return hasUnseen ? null : 'Back to the first';
 }
 
-/** Changes exactly one piece and leaves the rest as it is on screen. `null` takes it off. */
 export function swapPiece(
   { outfit, context, session }: Pick<CurrentSuggestion, 'outfit' | 'context' | 'session'>,
   place: Slot,

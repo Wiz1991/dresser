@@ -1,5 +1,3 @@
-// One load on the wall, in letters that can be read from beside the machine: what goes in, what to prepare, detergent, what to select, drying, ironing.
-
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { getDryingText } from '../../../../domain/laundry/availability.ts';
@@ -23,9 +21,8 @@ import { isDueSoon } from '../planning/plan-words.ts';
 import { AfterWash } from './AfterWash.tsx';
 import { LoadPart, LoadStep, LoadWarning } from './LoadStep.tsx';
 
-/** Which pieces of a load go in now. What is left out stays in the laundry, and the settings follow what is in. */
 function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [leftOutIds, setLeftOutIds] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const now = Date.now();
@@ -34,7 +31,7 @@ function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
   const [firstDue] = items
     .flatMap(item => due.get(item.id) ?? [])
     .sort((one, other) => one.by - other.by);
-  // as if it started now
+
   const washing = items.map(
     (item): Item => ({
       ...item,
@@ -43,14 +40,17 @@ function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
       washMin: wash.set?.programme.minutes,
     }),
   );
+
   const start = async () => {
     setIsBusy(true);
+
     if (await startLoad(submitChange, wash)) {
       close();
     } else {
       setIsBusy(false);
     }
   };
+
   return {
     now,
     items,
@@ -65,16 +65,17 @@ function useLoadChoice(load: Wash, due: Map<string, Due>, close: () => void) {
     leaveOut: (some: Item[]) => setLeftOutIds([...leftOutIds, ...some.map(item => item.id)]),
   };
 }
+
 type LoadChoice = ReturnType<typeof useLoadChoice>;
 
 const roundKilos = (kilos: number) => String(Math.round(kilos * 10) / 10);
 
-/** "3.2 of 5 kg, too full". */
 function describeWeight({ kg, set }: Wash) {
   const limit = set?.max;
   if (!limit) {
     return undefined;
   }
+
   const isTooFull = kg > limit + 0.01;
   return `${roundKilos(kg)} of ${roundKilos(limit)} kg${isTooFull ? ', too full' : ''}`;
 }
@@ -85,26 +86,30 @@ interface PutInStepProps {
   choice: LoadChoice;
 }
 
-/** The pieces, each with a tick, and which ones better stay out. */
 function PutInStep({ load, due, choice }: PutInStepProps) {
   const { wash, items, now, isIn, setIsIn, leaveOut } = choice;
+
   const describe = (item: Item) => {
     if (wash.because?.id === item.id) {
       return `Max ${wash.temp}°`;
     }
+
     const deadline = due.get(item.id);
     return deadline ? `By ${formatSoon(deadline.by)}` : item.colour;
   };
+
   const isUrgent = (item: Item) => {
     const deadline = due.get(item.id);
     return !!deadline && isDueSoon(deadline.by, now);
   };
+
   const renderLeaveOut = (some: Item[]) =>
     some.length < items.length && (
       <Button variant="outline" size="lg" onClick={() => leaveOut(some)}>
         Leave out
       </Button>
     );
+
   return (
     <LoadStep
       icon="basket"
@@ -137,7 +142,6 @@ function PutInStep({ load, due, choice }: PutInStepProps) {
   );
 }
 
-/** The tick lies on a photo, so it has the same colours in the dark. */
 const TICK_ON_PHOTO =
   'absolute! top-1.5 left-1.5 border-neutral-500! bg-white! data-checked:border-neutral-900! data-checked:bg-neutral-900! data-checked:text-white!';
 
@@ -149,7 +153,6 @@ interface TickedGarmentProps {
   isUrgent: boolean;
 }
 
-/** A piece with a tick. Without it the piece stays in the laundry for another time. */
 const TickedGarment = ({ item, isIn, onChange, note, isUrgent }: TickedGarmentProps) => (
   <li className="min-w-0">
     <label className="block cursor-pointer">
@@ -189,6 +192,7 @@ interface WallLoadSheetProps {
 export function WallLoadSheet({ load, due, close }: WallLoadSheetProps) {
   const choice = useLoadChoice(load, due, close);
   const { wash, items, firstDue } = choice;
+
   return (
     <Sheet title={load.name} close={close} isWide>
       {firstDue && (
@@ -212,12 +216,12 @@ export function WallLoadSheet({ load, due, close }: WallLoadSheetProps) {
   );
 }
 
-/** What to do with single pieces before they go in. */
 function PrepareStep({ choice: { wash, items } }: { choice: LoadChoice }) {
   const tips = wash.tips.filter(tip => tip.ids);
   if (!tips.length) {
     return null;
   }
+
   return (
     <LoadStep icon="hand" title="Prepare">
       {tips.map(tip => (
@@ -232,12 +236,15 @@ function PrepareStep({ choice: { wash, items } }: { choice: LoadChoice }) {
 }
 
 function DetergentStep({ wash }: { wash: Wash }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   if (!wash.detergent) {
     return null;
   }
+
   const drawer = wash.set && state.machine?.drawer.main;
   const options = wash.tips.filter(tip => !tip.ids).map(tip => tip.text);
+
   return (
     <LoadStep icon="soap" title="Detergent" note={drawer && `Drawer ${drawer}`}>
       <p className="text-lg">
@@ -253,6 +260,7 @@ function DetergentStep({ wash }: { wash: Wash }) {
 
 function SelectStep({ wash }: { wash: Wash }) {
   const alternative = wash.also ?? wash.both;
+
   return (
     <LoadStep icon="washing" title="Select">
       <MachineSettings load={wash} isBig />

@@ -15,17 +15,18 @@ interface TagSheetProps {
   onChange: (change: TagChange, toast: string) => void;
 }
 
-/** A tag for all chosen pieces: a new one, or one that is used already. */
 export function TagSheet({ chosen, close, onChange }: TagSheetProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const [text, setText] = useState('');
   const usedTags = [...new Set(state.items.flatMap(item => item.tags))].sort();
+
   const addTag = (typed: string) => {
     const tag = typed.trim().slice(0, LONGEST_TAG);
     if (tag) {
       onChange({ tag }, 'Tagged');
     }
   };
+
   return (
     <Sheet title="Tag" close={close}>
       <form
@@ -53,6 +54,7 @@ export function TagSheet({ chosen, close, onChange }: TagSheetProps) {
         <div className="flex flex-wrap gap-2">
           {usedTags.map(tag => {
             const isOn = chosen.every(item => item.tags.includes(tag));
+
             return (
               <Chip
                 key={tag}

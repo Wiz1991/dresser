@@ -1,5 +1,3 @@
-// The stylist: looks at the photos of the person and at the clothes they wear most, and says what works on them. Only when asked.
-
 import { type ReactNode, useState } from 'react';
 import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
@@ -26,20 +24,22 @@ const listAdvisedPieces = ({ advice, items }: State): AdvisedPiece[] =>
   });
 
 export function StylistAdvice() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const { advice } = state;
   const canAsk = canDo(state, 'read');
   const isBusy = state.notices.some(notice => notice.key === 'style:running');
   const failure = state.notices.find(notice => notice.key === 'style');
   const hasPhotos = state.bodyPhotos.some(({ kind }) => kind === 'face' || kind === 'front');
   const [choice, setChoice] = useState<boolean | null>(null);
-  // once is enough: what was seen is kept
   const sendsPhotos = hasPhotos && (choice ?? !advice);
   const service = usePhotoServices(canAsk && hasPhotos)?.read;
+
   if (!canAsk && !advice) {
     return null;
   }
+
   const pieces = listAdvisedPieces(state);
+
   return (
     <section aria-label="Advice">
       <SectionHeading title="Advice" note={advice && !isBusy ? formatDate(advice.at) : undefined}>
@@ -85,6 +85,7 @@ function PieceList({ title, pieces }: { title: string; pieces: AdvisedPiece[] })
   if (!pieces.length) {
     return null;
   }
+
   return (
     <div>
       <h3 className="mb-2 text-sm text-muted-foreground">{title}</h3>

@@ -1,4 +1,3 @@
-// The Style tab: colouring from a photo or by hand, build and age, comparing colours, likes and dislikes, advice.
 import { button, chooseFromList, exactButton } from './support/controls.ts';
 import { asFile, asForm, FACE, face, garment, person } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';
@@ -7,11 +6,11 @@ import { WORDS } from './support/words.ts';
 
 const LOOK = WORDS.look;
 
-/** How far two colours are apart: the largest difference in red, green or blue, 0 to 255. */
 function distance(one: string, other: string) {
   const channels = (colour: string) =>
     [1, 3, 5].map(start => Number.parseInt(colour.slice(start, start + 2), 16));
   const channelsOfOther = channels(other);
+
   return Math.max(
     ...channels(one).map((value, channel) => Math.abs(value - channelsOfOther[channel])),
   );
@@ -35,17 +34,20 @@ test('colouring by hand, build, age and a dislike, without a photo or a key', as
 
   await test.step('skin, hair and eyes', async () => {
     await exactButton(page, LOOK.change).click();
+
     const choices = [
       { part: LOOK.skin, index: 3 },
       { part: LOOK.hair, index: 2 },
       { part: LOOK.eyes, index: 1 },
     ];
+
     for (const { part, index } of choices) {
       const colours = page.getByRole('group', { name: part, exact: true });
       const colour = colours.getByRole('button').nth(index);
       await colour.click();
       await expect(colour).toHaveAttribute('aria-pressed', 'true');
     }
+
     await dresser.until(({ settings: { look } }) => look.skin && look.hair && look.eyes);
     expect((await look()).src).toEqual({ skin: 'you', hair: 'you', eyes: 'you' });
   });
@@ -118,14 +120,18 @@ test.describe('with a photo and a key', () => {
 
     await test.step('who gets the photos is said before', async () => {
       const PHOTOS = { face: face(), front: person() };
+
       for (const [kind, picture] of Object.entries(PHOTOS)) {
         const form = await asForm(picture, { kind, anyway: '1' });
         await dresser.call('POST', '/api/body/photos', form);
       }
+
       await page.reload();
+
       const notice = page.getByText(
         /^Finds your skin, hair, eyes and build\. Your selfie and full-length photo go to /,
       );
+
       await expect(notice, 'who gets them is said before').toBeVisible();
     });
 
@@ -134,13 +140,16 @@ test.describe('with a photo and a key', () => {
 
       const known = page.getByLabel('What is known');
       await expect(known.getByText('Green')).toBeVisible();
+
       await expect(
         known.getByText('Average'),
         'the tape measure knows the build better than a picture',
       ).toBeVisible();
+
       const found = await look();
       expect(found.build).toBe('athletic');
       expect(found.src).toEqual({ skin: 'photo', hair: 'photo', eyes: 'photo', build: 'photo' });
+
       for (const part of ['skin', 'hair', 'eyes'] as const) {
         const colour = found[part]!;
         const drawn = FACE[part];
@@ -151,9 +160,11 @@ test.describe('with a photo and a key', () => {
     await test.step('compare colours', async () => {
       const sheet = page.getByRole('dialog');
       await button(page, LOOK.compare).click();
+
       for (let comparison = 0; comparison < 14; comparison++) {
         await sheet.locator('button:has(img)').first().click();
       }
+
       await exactButton(sheet, WORDS.save).click();
       await expect(sheet).toHaveCount(0);
       const { tones } = await look();

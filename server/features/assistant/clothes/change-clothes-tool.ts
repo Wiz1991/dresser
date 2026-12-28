@@ -1,7 +1,6 @@
-// The tool a model changes facts about a garment with.
 import { z } from 'zod';
+import { AppError } from '../../../../domain/app-error.ts';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
-import { AppError } from '../../../../domain/fail.ts';
 import { STAIN_NAMES } from '../../../../domain/laundry/stains.ts';
 import type { AssistantAction } from '../actions/action.ts';
 import { isFromMessage } from '../memory-tools.ts';
@@ -31,6 +30,7 @@ const Request = z.object({
   ),
   no_longer_called: optional(optionalText(60)),
 });
+
 type Request = z.output<typeof Request>;
 
 export const createChangeClothesTool = (turn: Turn) =>
@@ -42,6 +42,7 @@ export const createChangeClothesTool = (turn: Turn) =>
       if (request.they_call_it && request.pieces.length > 1) {
         throw new AppError(400, 'invalid', 'A name of their own belongs to one garment.');
       }
+
       if (request.they_call_it && !isFromMessage(turn.message, request.they_call_it)) {
         throw new AppError(
           400,
@@ -49,16 +50,17 @@ export const createChangeClothesTool = (turn: Turn) =>
           'The person did not call it that in their last message.',
         );
       }
-      const changes = changesIn(request);
+
+      const changes = getChangesIn(request);
       if (!Object.keys(changes).length) {
         throw new AppError(400, 'invalid', 'Nothing to change was given.');
       }
+
       return runAction(turn, { do: 'set', ...changes }, request.pieces);
     },
   );
 
-/** Only what was given: a field that is there changes the garment. */
-const changesIn = (request: Request): Omit<Extract<AssistantAction, { do: 'set' }>, 'do'> => ({
+const getChangesIn = (request: Request): Omit<Extract<AssistantAction, { do: 'set' }>, 'do'> => ({
   ...(request.only_at_home != null && { home: request.only_at_home }),
   ...(request.stain && { stain: request.stain }),
   ...(request.fits_now && { fits: request.fits_now }),

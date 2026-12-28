@@ -1,5 +1,3 @@
-// What a shared text and a web address give away before anything is opened.
-
 import { capitalise } from '../../../../domain/clothes/names.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { decodeUrl } from '../../../http/decode-url.ts';
@@ -9,7 +7,6 @@ import { getCodeFromUrl, removeTrackingParameters } from '../product/product-add
 import { getShopByUrl } from '../product/shops.ts';
 import { getGuessedFields } from './drafts.ts';
 
-/** Finds the web address in what a phone shares: "Look at this shirt https://…". */
 export function findLink(text: string): string | null {
   const address = /https?:\/\/[^\s<>"']+/i.exec(text)?.[0].replace(/[).,;!?]+$/, '');
   const isBareAddress = /^(?:[\w-]+\.)+[a-z]{2,}\/\S*$/i;
@@ -17,6 +14,7 @@ export function findLink(text: string): string | null {
   if (!link) {
     return null;
   }
+
   try {
     return removeTrackingParameters(link);
   } catch {
@@ -24,7 +22,6 @@ export function findLink(text: string): string | null {
   }
 }
 
-/** The words in the path of a web address. */
 export const getPathWords = (url: string) =>
   decodeUrl(new URL(url).pathname)
     .split('/')
@@ -36,7 +33,6 @@ export const getPathWords = (url: string) =>
         .trim(),
     );
 
-/** What a web address says by itself: the shop, the code, and often the name. */
 export function getFactsFromUrl(url: string): Partial<Item> {
   const shop = getShopByUrl(new URL(url).hostname);
   const code = getCodeFromUrl(url);
@@ -45,6 +41,7 @@ export function getFactsFromUrl(url: string): Partial<Item> {
     .sort((a, b) => b.length - a.length)[0];
   const name = words && words.length < 90 ? capitalise(words) : undefined;
   const described = name ? parseGarmentWords(name) : {};
+
   return {
     ...described,
     ...(name && { name }),

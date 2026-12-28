@@ -1,4 +1,3 @@
-// A stain on a garment: what to do before the wash, and that no dryer sets it.
 import { describe, expect, it } from 'vitest';
 import {
   getStain,
@@ -14,6 +13,7 @@ import { getMade, inBasket, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';
 
 const forDryer = aCareLabel({ mild: false, tumble: true, heat: 2 });
+
 const stained = (stain: Stain, details: Partial<Item> = {}) =>
   inBasket({ tags: setStainTag([], stain), care: forDryer, ...details });
 
@@ -57,6 +57,7 @@ describe('the treatment', () => {
       text: 'Soak in cold water, 30 min',
       ids: [items[0].id, 'second'],
     });
+
     expect(wash.tips.map(tip => tip.text)).not.toContain('Treat stain');
   });
 });

@@ -1,6 +1,5 @@
-// People in one home share a machine: whoever comes later takes over what is already read. Only the machine, never who it belongs to.
 import { z } from 'zod';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import type { Machine } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getCurrentUserId, runAsUser } from '../../current-user.ts';
@@ -13,7 +12,7 @@ export function sharedMachineRoutes(context: AppContext) {
   const { app, store, media } = context;
 
   app.get('/api/machine/home', async request => ({
-    data: machinesOfOthers(context, getMachineKind(request)).map(
+    data: getMachinesOfOthers(context, getMachineKind(request)).map(
       ({ machine: { brand, model } }) => ({
         brand,
         model,
@@ -24,18 +23,21 @@ export function sharedMachineRoutes(context: AppContext) {
   app.post('/api/machine/home', SLOW_ROUTE, async request => {
     const { brand, model } = Chosen.parse(request.body);
     const which = getMachineKind(request);
-    const chosen = machinesOfOthers(context, which).find(
+    const chosen = getMachinesOfOthers(context, which).find(
       other => other.machine.brand === brand && other.machine.model === model,
     );
     if (!chosen) {
       throw new AppError(404, 'not_found', 'That machine is not here any more');
     }
+
     const theirManual = runAsUser(chosen.owner, () => getManualFile(context, which));
     const hasManual = !!(await media.files.head(theirManual));
     if (hasManual) {
       await media.files.copy(theirManual, getManualFile(context, which));
     }
+
     const { manual } = chosen.machine;
+
     return store.change(() => {
       saveMachine(context, which, {
         ...chosen.machine,
@@ -46,17 +48,18 @@ export function sharedMachineRoutes(context: AppContext) {
         found: undefined,
         ...(manual && { manual: { ...manual, file: hasManual } }),
       });
+
       return getMachine(context, which);
     }, 'Machine added');
   });
 }
 
-/** Each model once, and only those with programmes on file. */
-function machinesOfOthers(
+function getMachinesOfOthers(
   context: AppContext,
   which: MachineKind,
 ): { owner: string; machine: Machine }[] {
   const seen = new Set<string>();
+
   return context.people
     .getAll()
     .filter(({ id }) => id !== getCurrentUserId())
@@ -71,5 +74,6 @@ function machinesOfOthers(
       return isNew;
     });
 }
+
 const isWorthTaking = ({ sample, state, programmes }: Machine) =>
   !sample && state !== 'working' && programmes.length > 0;

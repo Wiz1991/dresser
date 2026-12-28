@@ -1,4 +1,3 @@
-// One load of the machine: how to wash it, what could go wrong, and when it is dry.
 import { describe, expect, it } from 'vitest';
 import { formatDryTime, getDryingText } from '../../../domain/laundry/availability.ts';
 import { createSampleWardrobe } from '../../../domain/sample.ts';
@@ -19,6 +18,7 @@ describe('when a wash is dry', () => {
     washAt: TUESDAY_MORNING,
     load: 'load',
   });
+
   const wetShirt = inTheWash(SAMPLE.blueShirt);
   const wetJeans = inTheWash(SAMPLE.indigoJeans);
 

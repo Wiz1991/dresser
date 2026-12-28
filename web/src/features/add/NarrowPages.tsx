@@ -1,5 +1,3 @@
-// Without room for two columns, the list, each way in and each draft is a page of its own.
-
 import { useEffect, useRef } from 'react';
 import { TopBar } from '../../components/TopBar.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -16,20 +14,24 @@ import { useProgress } from './use-progress.ts';
 import { WayContent } from './WayContent.tsx';
 import { OtherWayLinks, WayLinks } from './WayLinks.tsx';
 
-/** With nothing on its way, the photos can be taken right here. They go on as a page of their own, because the list comes in as soon as one is finished. */
 export function AddHome({ drafts }: { drafts: Drafts }) {
   const { held, going, reading, justSent, open } = useProgress(drafts.state.drafts);
+
   const isIdle =
     !drafts.state.drafts.length &&
     [held, going, reading, justSent].every(list => !list.length) &&
     !open;
+
   const wasIdle = useRef(isIdle);
+
   useEffect(() => {
     if (wasIdle.current && open) {
       navigate('add-photos');
     }
+
     wasIdle.current = isIdle;
   }, [isIdle, !!open]);
+
   return (
     <div className="grid gap-7">
       <TopBar isAlone>
@@ -49,8 +51,8 @@ export function AddHome({ drafts }: { drafts: Drafts }) {
 }
 
 export function WayPage({ way, drafts }: { way: Way; drafts: Drafts }) {
-  // the photos have a heading and a place for problems of their own
   const isPhotos = way.id === 'photos';
+
   return (
     <>
       <TopBar isAlone>
@@ -68,6 +70,7 @@ export function WayPage({ way, drafts }: { way: Way; drafts: Drafts }) {
 
 export function ReviewPage({ id, drafts }: { id: string; drafts: Drafts }) {
   const { draft, index, count, step, goOnAfter } = useReview(id, drafts);
+
   return (
     <>
       <TopBar isAlone>

@@ -1,4 +1,3 @@
-// What Today says about the weather, from forecasts with and without the details.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Forecast, Hour } from '../../../../../domain/types.ts';
 import { fetchForecast } from '../../../../../server/features/planning/open-meteo.ts';
@@ -14,7 +13,7 @@ const MINUTE = 6e4;
 describe('rain on Today', () => {
   const NINE = december(22, 9);
   const LIKELY_RAIN = { chance: 80, code: 61 };
-  /** Two days with rain in these hours, counted from the first midnight. */
+
   const rainIn = (wetHours: number[], details: Partial<Hour> = LIKELY_RAIN): Forecast => ({
     place: 'x',
     fetched: NINE,
@@ -28,6 +27,7 @@ describe('rain on Today', () => {
       ...(wetHours.includes(hour) && details),
     })),
   });
+
   const restOfTheDay = Array.from({ length: 15 }, (_, i) => 9 + i);
 
   it.each([
@@ -81,11 +81,13 @@ describe('the word for the sky', () => {
 describe('a forecast from the service', () => {
   let weather: Awaited<ReturnType<typeof startFakeWeather>>;
   let forecast: Forecast;
+
   beforeEach(async () => {
     weather = await startFakeWeather({ rain: 0.4 });
     withEnv(weather.env);
     forecast = await fetchForecast(51.51, -0.13, 'London', 7);
   });
+
   afterEach(() => weather.close());
 
   it('has sky, wind, humidity and rain for now', () => {

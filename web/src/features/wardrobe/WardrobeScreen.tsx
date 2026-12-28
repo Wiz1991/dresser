@@ -1,4 +1,3 @@
-// The wardrobe: everything owned, the saved outfits and what is wanted, each on a tab.
 import { useState } from 'react';
 import { Page } from '../../components/Page.tsx';
 import { TWO_COLUMNS } from '../../components/SidePanel.tsx';
@@ -21,6 +20,7 @@ const TABS = [
   ['outfits', 'Outfits'],
   ['wanted', 'Wanted'],
 ] as const;
+
 type TabName = (typeof TABS)[number][0];
 
 const TAB =
@@ -30,12 +30,14 @@ const chooseTab = (id: string): TabName => (id === 'wanted' || id === 'outfits' 
 const openTab = (name: string) => navigate(name === 'clothes' ? 'wardrobe' : `wardrobe-${name}`);
 
 function WardrobeTabs({ hasCounts }: { hasCounts: boolean }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   const counts: Record<TabName, number> = {
     clothes: state.items.length,
     outfits: state.outfits.length,
     wanted: countWanted(state),
   };
+
   return (
     <Tabs.List className="slides flex shrink-0 gap-1 max-[359px]:gap-0">
       {TABS.map(([name, label]) => (
@@ -48,10 +50,10 @@ function WardrobeTabs({ hasCounts }: { hasCounts: boolean }) {
   );
 }
 
-/** With a red dot when something that was added waits for a look. */
 function AddButton({ isWide }: { isWide: boolean }) {
   const { drafts } = useApp().state;
   const toReview = drafts.filter(draft => draft.state !== 'working').length;
+
   return (
     <Button
       href="#add"
@@ -76,7 +78,6 @@ const WantedAdd = ({ isWide }: { isWide: boolean }) => (
   </span>
 );
 
-/** `id`: the tab, or `search` for the clothes with the search field ready. */
 export function WardrobeScreen({ id }: { id: string }) {
   const { items } = useApp().state;
   const [view, setView] = useState<ClothesView>(() => getKeptPlace()?.view ?? FRESH_VIEW);
@@ -84,6 +85,7 @@ export function WardrobeScreen({ id }: { id: string }) {
   const tab = chooseTab(id);
   const isSearching = id === 'search';
   const change = (changes: Partial<ClothesView>) => setView(before => ({ ...before, ...changes }));
+
   return (
     <Page>
       <h1 className="sr-only">Wardrobe</h1>

@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBodyShape } from '../../../domain/stylist/shape.ts';
 import type { Look } from '../../../domain/types.ts';
-import { mostWorn } from '../../../server/features/shop/finds/style-from-pictures.ts';
+import { getMostWorn } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { garment } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
@@ -10,11 +10,12 @@ import { withEnv } from '../../fixtures/environment.ts';
 import { startShopSearch } from '../../fixtures/shop-search.ts';
 
 const SKIN = '#c89f7f';
-/** Plain skin colour all over: enough to measure one spot. */
+
 const facePhoto = () =>
   sharp({ create: { width: 600, height: 800, channels: 3, background: SKIN } })
     .jpeg()
     .toBuffer();
+
 const ADVICE = {
   sum: 'Warm, deep colours suit you.',
   suits: ['Straight trousers.', 'Warm colours near the face'],
@@ -22,6 +23,7 @@ const ADVICE = {
   pieces: [],
   ideas: [],
 };
+
 const LIKED = {
   words: 'Loose, layered and in earth colours.',
   onYou: ['Keep the trousers straight.'],
@@ -35,6 +37,7 @@ const LIKED = {
 
 let ai: FakeAI;
 let dresser: TestDresser;
+
 beforeEach(async () => {
   ai = await startFakeAI();
   withEnv({ ANTHROPIC_BASE_URL: ai.url, ANTHROPIC_API_KEY: 'fake' });
@@ -42,6 +45,7 @@ beforeEach(async () => {
   ai.answers.style = ADVICE;
   ai.answers['style:liked'] = LIKED;
   ai.answers['style:build'] = { build: 'athletic' };
+
   ai.answers['style:spots'] = {
     skin: { x: 0.5, y: 0.5 },
     hair: null,
@@ -50,6 +54,7 @@ beforeEach(async () => {
     bald: null,
   };
 });
+
 afterEach(async () => {
   vi.restoreAllMocks();
   await dresser.close();
@@ -59,28 +64,32 @@ afterEach(async () => {
 const look = async () => (await dresser.state()).settings.look;
 const setLook = (change: Look) => dresser.patch('/api/settings', { look: change });
 const questions = (what: string) => ai.calls.filter(call => call.what === what);
+
 const addPhoto = async (kind: 'face' | 'front') => {
   const { media, store } = dresser.server;
   const photo = await media.save(await facePhoto(), 'body');
   store.change(() => store.save('bodyphoto', { id: photo.id, kind, at: Date.now() }));
 };
+
 const getAdvice = async (photos: boolean) => {
   await dresser.post('/api/style/advice', { photos });
   await dresser.jobsDone();
 };
+
 const likePictures = async (count = 2) => {
   const data = await garment('#585b3b');
+
   const files = Array.from({ length: count }, () => ({
     name: 'look.jpg',
     type: 'image/jpeg',
     data,
   }));
+
   return dresser.upload('/api/style/liked', files);
 };
 
 describe('advice from photos of the person', () => {
   beforeEach(async () => {
-    // the sample brings measurements, and those say more about a build than a photo
     await dresser.patch('/api/settings', { body: {} });
     await addPhoto('face');
     await addPhoto('front');
@@ -94,6 +103,7 @@ describe('advice from photos of the person', () => {
     expect(saved.src?.skin).toBe('photo');
     expect(saved.build).toBe('athletic');
   });
+
   it('never replaces what the person chose', async () => {
     await setLook({ skin: '#604134', build: 'slim' });
 
@@ -101,6 +111,7 @@ describe('advice from photos of the person', () => {
 
     expect(await look()).toMatchObject({ skin: '#604134', build: 'slim' });
   });
+
   it('goes on without the colours when they cannot be measured', async () => {
     ai.answers['style:spots'] = { odd: 'answer' };
 
@@ -109,10 +120,12 @@ describe('advice from photos of the person', () => {
     expect((await dresser.state()).advice?.sum).toBe(ADVICE.sum);
     expect((await look()).skin).toBeUndefined();
   });
+
   it('goes on without a face photo that is damaged', async () => {
     const { store } = dresser.server;
     const face = store.getAll('bodyphoto').find(photo => photo.kind === 'face')!;
     const read = dresser.server.media.read.bind(dresser.server.media);
+
     vi.spyOn(dresser.server.media, 'read').mockImplementation(async id =>
       id === face.id ? Buffer.from('damaged') : read(id),
     );
@@ -124,6 +137,7 @@ describe('advice from photos of the person', () => {
     expect(questions('style')[0].images).toBe(1);
     expect((await dresser.state()).advice?.sum).toBe(ADVICE.sum);
   });
+
   it('sends no photo and changes nothing about the person unless asked', async () => {
     await getAdvice(false);
 
@@ -149,6 +163,7 @@ describe('reading the photos of the person', () => {
     expect(saved.build).toBe('athletic');
     expect(saved.src).toMatchObject({ skin: 'photo', build: 'photo' });
   });
+
   it('keeps what one photo shows, and says what is wrong with the other', async () => {
     await addPhoto('face');
     await addPhoto('front');
@@ -159,6 +174,7 @@ describe('reading the photos of the person', () => {
     expect(answer.body.data.problem).toMatch(/front photo/);
     expect((await look()).skin).toBeDefined();
   });
+
   it('replaces an earlier reading, and never what was changed by hand', async () => {
     await addPhoto('face');
     await addPhoto('front');
@@ -170,6 +186,7 @@ describe('reading the photos of the person', () => {
 
     expect(await look()).toMatchObject({ skin: '#604134', build: 'broad' });
   });
+
   it('does not ask about the same photo again for advice when the build cannot be seen in it', async () => {
     await addPhoto('front');
     ai.answers['style:build'] = { build: null };
@@ -179,6 +196,7 @@ describe('reading the photos of the person', () => {
 
     expect(questions('style:build')).toHaveLength(1);
   });
+
   it('reads only the new photo for advice when one was read before', async () => {
     await addPhoto('front');
     await read();
@@ -190,10 +208,12 @@ describe('reading the photos of the person', () => {
     expect(questions('style:spots')).toHaveLength(1);
     expect((await look()).skin).toBeDefined();
   });
+
   it('asks for a photo when there is none', async () => {
     expect((await read()).body.code).toBe('no_photo');
     expect(ai.calls).toEqual([]);
   });
+
   it('is less sure of a build than measurements are', async () => {
     await addPhoto('front');
     await read();
@@ -207,11 +227,13 @@ describe('advice about the clothes they own', () => {
   it('looks at the pictures and keeps what was said about each piece', async () => {
     const { store, media } = dresser.server;
     const photo = await media.save(await garment('#4b4f3a'), 'cut');
+
     store.change(() =>
       store
         .getAll('item')
         .forEach(item => store.save('item', { ...item, photos: { cut: photo.id } })),
     );
+
     ai.answers.style = {
       ...ADVICE,
       pieces: [
@@ -225,11 +247,13 @@ describe('advice about the clothes they own', () => {
 
     const { advice, items } = await dresser.state();
     expect(questions('style')[0].images).toBe(1);
+
     expect(advice).toMatchObject({
       suits: ['Straight trousers', 'Warm colours near the face'],
       avoid: ['Skinny jeans'],
       pieces: [{ works: true, text: 'The straight cut balances your shoulders' }],
     });
+
     expect(items.map(item => item.id)).toContain(advice!.pieces![0].id);
   });
 });
@@ -238,12 +262,15 @@ describe('a garment picture that cannot be read', () => {
   it.each(['missing', 'damaged'])('does not shift the advice when it is %s', async how => {
     const { store, media } = dresser.server;
     const data = await garment('#4b4f3a');
+
     for (const item of store.getAll('item')) {
       const photo = await media.save(data, 'cut');
       store.change(() => store.save('item', { ...item, photos: { cut: photo.id } }));
     }
-    const [first, second, third] = mostWorn(store.getAll('item'));
+
+    const [first, second, third] = getMostWorn(store.getAll('item'));
     const read = media.read.bind(media);
+
     vi.spyOn(media, 'read').mockImplementation(async id => {
       if (id !== second.photos.cut) {
         return read(id);
@@ -251,8 +278,10 @@ describe('a garment picture that cannot be read', () => {
       if (how === 'missing') {
         throw new Error('gone');
       }
+
       return Buffer.from('damaged');
     });
+
     ai.answers.style = {
       ...ADVICE,
       pieces: [
@@ -276,18 +305,22 @@ describe('pictures of looks somebody likes', () => {
     expect((await likePictures()).status).toBe(200);
 
     const saved = await look();
+
     expect(saved.liked).toMatchObject({
       words: LIKED.words,
       onYou: ['Keep the trousers straight'],
       pictures: 2,
     });
+
     expect(saved.rules).toMatchObject([
       { say: 'love', tone: 'olive', from: 'pictures' },
       { say: 'love', type: 'hoodie', from: 'pictures' },
       { say: 'love', type: 'jeans', cut: 'wide', from: 'pictures' },
     ]);
+
     expect(files()).toBe(before);
   });
+
   it('never contradict what the person said', async () => {
     await setLook({ rules: [{ id: 'mine', say: 'never', type: 'hoodie', at: 1 }] });
 
@@ -296,6 +329,7 @@ describe('pictures of looks somebody likes', () => {
     const hoodies = (await look()).rules!.filter(rule => rule.type === 'hoodie');
     expect(hoodies).toMatchObject([{ id: 'mine', say: 'never' }]);
   });
+
   it('are read with the person in mind, and with what earlier pictures said', async () => {
     await setLook({ build: 'broad' });
     await likePictures(1);
@@ -307,6 +341,7 @@ describe('pictures of looks somebody likes', () => {
     expect(second.text).toContain(LIKED.words);
     expect((await look()).liked!.pictures).toBe(3);
   });
+
   it('can be forgotten, and likes added by hand stay', async () => {
     await setLook({ rules: [{ id: 'mine', say: 'love', type: 'coat', at: 1 }] });
     await likePictures();
@@ -317,6 +352,7 @@ describe('pictures of looks somebody likes', () => {
     expect(saved.liked).toBeUndefined();
     expect(saved.rules!.map(rule => rule.id)).toEqual(['mine']);
   });
+
   it('are refused when there are too many or one is not a picture', async () => {
     const broken = await dresser.upload('/api/style/liked', [
       { name: 'look.jpg', type: 'image/jpeg', data: Buffer.from('not a picture') },
@@ -331,10 +367,12 @@ describe('pictures of looks somebody likes', () => {
 describe('a search for clothes', () => {
   it('compares pieces with the person in mind, and tells the web nothing about them', async () => {
     const search = await startShopSearch();
+
     try {
       await search.photographClothes();
       search.shop.goods.trousers.sizes = { 32: true };
       search.offers({ page: 'trousers', for: '(?:trousers|chinos|jeans)' });
+
       await search.dresser.patch('/api/settings', {
         body: { height: 183, chest: 97, waist: 86 },
         look: { skin: '#a07e56', eyes: '#3b2418', born: 1997 },
@@ -345,6 +383,7 @@ describe('a search for clothes', () => {
       expect(search.questions('finds:compare')[0].text).toMatch(
         /Build: tall, average[\s\S]*medium skin/,
       );
+
       for (const what of ['finds:search', 'finds:style']) {
         expect(search.questions(what)[0].text).not.toMatch(
           /skin|eyes|#a07e56|183|1997|\b97\b|\b86\b/i,

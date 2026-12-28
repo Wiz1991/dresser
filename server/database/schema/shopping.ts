@@ -1,4 +1,3 @@
-// Clothes that somebody might buy, and garments on their way into the wardrobe.
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { Deal, Draft, Watch } from '../../../domain/types.ts';
 import { flag, json, time, word } from './columns.ts';
@@ -17,7 +16,6 @@ export const drafts = sqliteTable(
     notes: json<string[]>('notes'),
     candidates: json<NonNullable<Draft['candidates']>>('candidates'),
     sizes: json<string[]>('sizes'),
-    /** Not written any more. It stays, so that an older version can still open the database. */
     either: json<unknown>('either'),
     orderId: text('order_id'),
     orderedAt: time('ordered_at'),

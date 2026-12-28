@@ -1,4 +1,3 @@
-// The things of the wardrobe that the store reads and writes by the name of their kind.
 import type { SQLiteTableWithColumns } from 'drizzle-orm/sqlite-core';
 import type {
   BodyPhoto,
@@ -36,6 +35,7 @@ export const TABLES = {
   bodyphoto: bodyPhotos,
   integration: integrations,
 };
+
 export interface Kinds {
   item: Item;
   plan: Plan;
@@ -51,15 +51,18 @@ export interface Kinds {
   bodyphoto: BodyPhoto;
   integration: Integration;
 }
+
 export type Kind = keyof Kinds;
 
-// The compiler checks that no field of a thing is missing from its table: a new field without a column is an error here, not a value that quietly gets lost.
 type Missing = {
   [K in Kind]: Exclude<keyof Kinds[K], keyof (typeof TABLES)[K]['$inferSelect']>;
 }[Kind];
+
 type MissingInLog = Exclude<keyof WearLog, keyof (typeof wearLog)['$inferSelect']>;
+
 const isNothingMissing: [Missing | MissingInLog] extends [never] ? true : Missing | MissingInLog =
   true;
+
 void isNothingMissing;
 
 export type AnyTable = SQLiteTableWithColumns<any>;

@@ -1,4 +1,3 @@
-// The sample wardrobe. Brands are real shops, everything else about these items is invented.
 import { DAY } from './time.ts';
 import type {
   Art,
@@ -17,6 +16,7 @@ import type {
 } from './types.ts';
 
 type Raw = Omit<Partial<Item>, 'last' | 'art'> & { art?: Partial<Art>; daysAgo?: number | null };
+
 const RAW: Raw[] = [
   {
     id: 's1',
@@ -486,8 +486,8 @@ const RAW: Raw[] = [
     daysAgo: 3,
   },
 ];
-/** Things for a full basket, so that every kind of load is there: some that may go in the dryer, wool, something delicate, sportswear. Numbers that are missing here were socks and underwear once and are not used again. */
-const whole = (raw: Raw): Raw =>
+
+const createWholeItem = (raw: Raw): Raw =>
   ({
     home: false,
     tags: [],
@@ -499,6 +499,7 @@ const whole = (raw: Raw): Raw =>
     ...raw,
     art: { type: raw.type, color: raw.hex, tex: raw.texture, ...raw.art },
   }) as Raw;
+
 const BASICS: [
   id: string,
   type: GarmentType,
@@ -553,8 +554,8 @@ const BASICS: [
     { home: true, f: 1.5 },
   ],
 ];
-/** Their care labels. Only the figures a label has: the rest is worked out. */
-const care = (
+
+const createCare = (
   wash: Care['wash'],
   temp: number,
   tumble: 0 | 1 | 2,
@@ -570,32 +571,33 @@ const care = (
   bleach: false,
   ...x,
 });
+
 export const CARE: Record<string, Care> = {
-  s1: care('machine', 40, 1, 2),
-  s2: care('machine', 40, 1, 2),
-  s3: care('machine', 30, 0, 2),
-  s4: care('machine', 40, 0, 2),
-  s5: care('machine', 40, 0, 2),
-  s6: care('wool', 30, 0, 1),
-  s7: care('wool', 30, 0, 1),
-  s8: care('hand', 30, 0, 1),
-  s9: care('machine', 30, 0, 1, { mild: true }),
-  s10: care('machine', 30, 1, 1),
-  s11: care('machine', 30, 0, 1),
-  s14: care('machine', 30, 0, 2),
-  s15: care('machine', 30, 0, 2),
-  s16: care('machine', 40, 0, 2),
-  s23: care('machine', 30, 1, 1),
-  s24: care('machine', 40, 1, 2),
-  s25: care('machine', 30, 0, 0, { mild: true }),
-  s30: care('machine', 30, 0, 1, { mild: true }),
-  s32: care('machine', 30, 0, 0, { mild: true }),
-  s33: care('machine', 60, 2, 2),
-  s34: care('machine', 60, 2, 2),
-  s35: care('machine', 40, 1, 1),
-  s36: care('wool', 30, 0, 1),
+  s1: createCare('machine', 40, 1, 2),
+  s2: createCare('machine', 40, 1, 2),
+  s3: createCare('machine', 30, 0, 2),
+  s4: createCare('machine', 40, 0, 2),
+  s5: createCare('machine', 40, 0, 2),
+  s6: createCare('wool', 30, 0, 1),
+  s7: createCare('wool', 30, 0, 1),
+  s8: createCare('hand', 30, 0, 1),
+  s9: createCare('machine', 30, 0, 1, { mild: true }),
+  s10: createCare('machine', 30, 1, 1),
+  s11: createCare('machine', 30, 0, 1),
+  s14: createCare('machine', 30, 0, 2),
+  s15: createCare('machine', 30, 0, 2),
+  s16: createCare('machine', 40, 0, 2),
+  s23: createCare('machine', 30, 1, 1),
+  s24: createCare('machine', 40, 1, 2),
+  s25: createCare('machine', 30, 0, 0, { mild: true }),
+  s30: createCare('machine', 30, 0, 1, { mild: true }),
+  s32: createCare('machine', 30, 0, 0, { mild: true }),
+  s33: createCare('machine', 60, 2, 2),
+  s34: createCare('machine', 60, 2, 2),
+  s35: createCare('machine', 40, 1, 1),
+  s36: createCare('wool', 30, 0, 1),
 };
-/** An invented washer-dryer, so that the laundry shows everything it can. No such machine and no manual exist, and it says "Example" on the screen. */
+
 const does = (
   use: Programme['use'],
   name: string,
@@ -617,6 +619,7 @@ const does = (
   by: 'example',
   ...x,
 });
+
 export const MACHINE: Machine = {
   brand: 'Exempla',
   model: 'WD 96',
@@ -696,7 +699,7 @@ export const MACHINE: Machine = {
     does('other', 'Drum Clean', [], 'normal', undefined, 120),
   ],
 };
-/** Things worth buying, scored against what is owned by gaps(). `for` limits an idea to one department. Ids are kept on finds, so never renumber: add at the end. */
+
 type Idea = [
   type: GarmentType,
   name: string,
@@ -713,6 +716,7 @@ type Idea = [
     comp?: Item['comp'];
   },
 ];
+
 const IDEAS: Idea[] = [
   [
     'trousers',
@@ -831,8 +835,10 @@ const IDEAS: Idea[] = [
   ['boot', 'Heeled ankle boots', 'Black', '#1f1d1d', 'leather', 3.9, 'leather', { for: 'women' }],
   ['sandal', 'Leather sandals', 'Tan', '#a5713f', 'leather', 2.8, 'leather', { for: 'women' }],
 ];
+
 const fill = (raw: Raw, now: number): Item => {
   const { daysAgo, ...i } = raw;
+
   return {
     brand: '',
     size: '',
@@ -857,6 +863,7 @@ const fill = (raw: Raw, now: number): Item => {
     ...(daysAgo != null && { last: now - daysAgo * DAY, bought: now - 400 * DAY }),
   } as Item;
 };
+
 export function createSampleWardrobe(now = Date.now()): {
   items: Item[];
   plans: Plan[];
@@ -869,9 +876,10 @@ export function createSampleWardrobe(now = Date.now()): {
     d.setHours(h, m, 0, 0);
     return d.getTime();
   };
+
   return {
     items: [
-      ...RAW.map(whole),
+      ...RAW.map(createWholeItem),
       ...BASICS.map(
         ([id, type, name, colour, hex, comp, x]): Raw => ({
           id,
@@ -894,10 +902,11 @@ export function createSampleWardrobe(now = Date.now()): {
       ),
     ].map(raw => {
       const i = fill(raw, now);
-      const c = CARE[i.id];
+      const care = CARE[i.id];
+
       return {
         ...i,
-        ...(c && { care: c, src: { ...i.src, care: 'label' as const } }),
+        ...(care && { care, src: { ...i.src, care: 'label' as const } }),
         sample: true,
       };
     }),
@@ -944,8 +953,9 @@ export function createSampleWardrobe(now = Date.now()): {
     },
   };
 }
+
 const WOMENS = ['dress', 'skirt', 'jumpsuit', 'heel'];
-/** Things worth buying for one department. 'any' gives all of them. */
+
 export const getSampleIdeas = (now = Date.now(), department: Settings['dept'] = 'any'): Item[] => [
   ...IDEAS.map(([type, name, colour, hex, texture, f, fibre, x], n) => ({
     x,
@@ -969,13 +979,14 @@ export const getSampleIdeas = (now = Date.now(), department: Settings['dept'] = 
     .filter(({ x }) => department === 'any' || !x?.for || x.for === department)
     .map(({ i }) => i),
 ];
-/** The ideas that make sense for this wardrobe: without a department set, somebody who owns no dress, skirt or heels is not told they lack one. */
+
 export const getIdeasForWardrobe = (
   s: Pick<State, 'items' | 'settings' | 'advice'>,
   now = Date.now(),
 ): Item[] => {
   const d = s.settings.dept;
   const wears = d !== 'any' || s.items.length < 8 || s.items.some(i => WOMENS.includes(i.type));
+
   return [
     ...(s.advice?.ideas ?? []),
     ...getSampleIdeas(now, d).filter(

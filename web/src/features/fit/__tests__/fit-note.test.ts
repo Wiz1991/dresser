@@ -4,6 +4,7 @@ import { describeFit } from '../fit-note.ts';
 
 const shirt = (more: Partial<Item> = {}) =>
   ({ id: 'a', type: 'shirt', name: 'Shirt', size: 'M', ...more }) as Item;
+
 const wearing = (sizes: Settings['sizes'], body: Settings['body'] = {}) => ({
   items: [],
   settings: { sizes, body } as unknown as Settings,

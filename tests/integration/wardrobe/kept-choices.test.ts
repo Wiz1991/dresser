@@ -1,5 +1,3 @@
-// Faults that were found and fixed once: what was chosen, paid for or typed stays.
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
@@ -18,9 +16,11 @@ const { whiteTee, stripedTee, navyJumper, indigoJeans, blackJeans, chinos, train
   CLOTHES;
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   dresser = await startWithNothingOn();
 });
+
 afterEach(() => dresser.close());
 
 const wear = (...ids: string[]) => dresser.post('/api/wear', { ids });
@@ -52,11 +52,13 @@ describe('putting away', () => {
     await comeBack({ outing: first.id });
 
     const state = await dresser.state();
+
     expect(state.day[0].did).toEqual({
       [whiteTee]: 'basket',
       [indigoJeans]: 'worn',
       [trainers]: 'worn',
     });
+
     expect(state.wearing!.ids).toEqual([stripedTee, chinos, trainers]);
     expect(state.day[1].did).toEqual({});
     expect(state.homeAt).toBeNull();
@@ -120,6 +122,7 @@ describe('how a day felt', () => {
 
 describe('laundry only for what is washed', () => {
   const LEATHER = [{ fibre: 'leather', pct: 100 }];
+
   const sampleItem = (id: string, changes: Partial<Item>): Item => ({
     ...createSampleWardrobe().items.find(item => item.id === id)!,
     ...changes,
@@ -129,9 +132,11 @@ describe('laundry only for what is washed', () => {
     expect(getStatusAfterWearing(sampleItem(whiteTee, { type: 'blazer', sport: true }))).toBe(
       'wardrobe',
     );
+
     expect(getStatusAfterWearing(sampleItem(whiteTee, { type: 'cap', sport: true }))).toBe(
       'wardrobe',
     );
+
     expect(getStatusAfterWearing(sampleItem(blackJeans, { texture: 'twill', comp: LEATHER }))).toBe(
       'wardrobe',
     );
@@ -162,10 +167,12 @@ describe('laundry only for what is washed', () => {
 
 describe('what is suggested', () => {
   const now = new Date(2026, 11, 22, 9).getTime();
+
   const wardrobe = createSampleWardrobe(now).items.map(item => ({
     ...item,
     status: 'ready' as const,
   }));
+
   const forStyle = (occasion: Occasion, details: Partial<OutfitContext> = {}): OutfitContext => ({
     occ: occasion,
     now,
@@ -176,6 +183,7 @@ describe('what is suggested', () => {
 
   it('takes jeans from the worn pile before a clean pair', () => {
     const jeans = wardrobe.find(item => item.id === indigoJeans)!;
+
     const twoPairs = [
       ...wardrobe.filter(item => getSlot(item) !== 'bottom'),
       { ...jeans, id: 'clean', wears: 0, last: now - 30 * DAY },
@@ -200,6 +208,7 @@ describe('what is suggested', () => {
       const wrong = getPieces(outfit).filter(
         item => !item.sport && notForSport.includes(item.type),
       );
+
       expect(wrong).toEqual([]);
     }
   });
@@ -263,9 +272,11 @@ describe('a form that is not right', () => {
       status: 400,
       error: 'That is too little. The least is 0.',
     });
+
     expect((await change({ name: 'x'.repeat(5000) })).error).toMatch(
       /^That is too long\. The most/,
     );
+
     expect((await change({ name: 5 })).error).toBe('Something in that form is not right.');
   });
 });

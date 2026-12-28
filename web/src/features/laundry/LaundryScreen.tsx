@@ -1,5 +1,3 @@
-// What to wash and by when, what is in the machine and what is worn. The first load is open: beside the list, or in it on a phone.
-
 import { useEffect, useMemo, useState } from 'react';
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import { getLocation, isWorn } from '../../../../domain/laundry/availability.ts';
@@ -33,41 +31,41 @@ const PLAN_DAYS = 10;
 
 const usesMachine = (run: Run) => !['clean', 'hand', 'wipe'].includes(run.w.k);
 
-/** Everything the page shows, with a clock that keeps going. */
 function useLaundry() {
   const clock = useNow();
   const live = useLiveState(clock);
-  // whichever is later: the clock here ticks every few seconds, the state is as new as the last change
   const now = Math.max(clock, live.now);
   const state = useMemo(() => ({ ...live, now }), [live, now]);
+
   const { due, neededAt } = useMemo(() => {
     const coming = getUpcomingOutfits(state, PLAN_DAYS);
     const promised = coming.flatMap(planned =>
       planned.reserve.map(id => [id, planned.plan.at] as const),
     );
+
     return {
       due: findDeadlines(state, coming),
-      // promised to a plan while this is their last clean wear: washing them now could make them late.
-      // Reversed, so that the first plan that needs a piece counts
       neededAt: new Map(promised.reverse()),
     };
   }, [state]);
+
   const loads = useMemo(() => sortIntoLoads(state, due), [state, due]);
   const runs = useMemo(() => listRuns(state, now), [state, now]);
   const worn = useMemo(() => listWornPile(state), [state]);
   const ends = runs
     .filter(run => run.k === 'washing' && usesMachine(run))
     .map(run => findRunEnd(run, state));
+
   return {
     state,
     loads,
     worn,
-    /** When a piece is needed for a plan, by its id. */
     neededAt,
     entries: listEntries(runs, loads),
     machineFreeAt: ends.length ? Math.max(...ends) : undefined,
   };
 }
+
 type Laundry = ReturnType<typeof useLaundry>;
 
 const countOf = (count: number, one: string, many: string) =>
@@ -77,6 +75,7 @@ function describeLoads(loads: Laundry['loads']) {
   if (!loads.length) {
     return 'Laundry';
   }
+
   const pieces = loads.reduce((count, load) => count + load.w.items.length, 0);
   return `${countOf(pieces, 'piece', 'pieces')}, ${countOf(loads.length, 'wash', 'washes')}`;
 }
@@ -91,6 +90,7 @@ function LaundryHeader({
   onAdd: () => void;
 }) {
   const isWashDay = state.settings.washDays.includes(new Date(state.now).getDay());
+
   return (
     <ScreenHeader>
       <h1 className="truncate text-base font-medium">{describeLoads(loads)}</h1>
@@ -109,10 +109,10 @@ function LaundryHeader({
 
 const FEW = 6;
 
-/** What was worn and is not in the laundry yet. */
 function WornItems({ items, describe }: { items: Item[]; describe: (item: Item) => string }) {
   const [showsAll, setShowsAll] = useState(false);
   const shown = showsAll ? items : items.slice(0, FEW);
+
   return (
     <section aria-label="Worn, not in the laundry">
       <h2 className="mb-3 text-base font-medium">Worn, not in the laundry</h2>
@@ -146,7 +146,6 @@ const WornItem = ({ item, note }: { item: Item; note: string }) => (
   </li>
 );
 
-/** What is open: a load that waits, or a wash that runs or dries. The keys start each one afresh. */
 function EntryDetails({
   entry,
   laundry,
@@ -156,7 +155,6 @@ function EntryDetails({
 }: {
   entry: LaundryEntry;
   laundry: Laundry;
-  /** Says by when it has to start. In the list its row does. */
   hasDeadline: boolean;
   onDone: () => void;
   onEmptied: () => void;
@@ -172,6 +170,7 @@ function EntryDetails({
       />
     );
   }
+
   return (
     <LoadDetails
       key={entry.id}
@@ -184,9 +183,9 @@ function EntryDetails({
   );
 }
 
-/** What hangs in the wardrobe and is washed at some point: worn pieces first, the last worn on top. */
 function listWashable({ items, now, settings }: State) {
   const rankWorn = (item: Item) => Number(isWorn(item, now, settings));
+
   return items
     .filter(
       item =>
@@ -206,6 +205,7 @@ function AddToLaundry({
   close: () => void;
 }) {
   const { submitChange } = useApp();
+
   return (
     <PickSheet
       title="Add to laundry"
@@ -217,7 +217,6 @@ function AddToLaundry({
   );
 }
 
-/** #laundry-settings, #laundry-machine and #laundry-dryer are the page of the machine. Anything else after #laundry- is a load. */
 export function LaundryScreen({ id }: { id: string }) {
   if (id === 'settings' || id === 'machine') {
     return <MachineScreen />;
@@ -225,6 +224,7 @@ export function LaundryScreen({ id }: { id: string }) {
   if (id === 'dryer') {
     return <MachineScreen of="dryer" />;
   }
+
   return <LoadsPage key={id} first={id} />;
 }
 
@@ -233,14 +233,15 @@ function describeWorn(item: Item, { state, neededAt }: Laundry) {
   if (plannedAt !== undefined) {
     return `Needed ${formatFullDate(plannedAt)}`;
   }
+
   return item.wears > 0 ? `Worn ${item.wears}×` : getStatusText(item, state.settings);
 }
 
-/** Nothing is chosen at first, which opens the first one. An empty string: the person closed them all. */
 function findOpenEntry(entries: LaundryEntry[], chosen: string | null) {
   if (chosen === '') {
     return undefined;
   }
+
   return entries.find(entry => entry.id === chosen) ?? entries[0];
 }
 
@@ -251,12 +252,13 @@ function LoadsPage({ first }: { first: string }) {
   const [isAdding, setIsAdding] = useState(false);
   const { state, entries, worn } = laundry;
   const open = findOpenEntry(entries, chosen);
-  // another piece can change which load comes first: the one that is open stays open
+
   useEffect(() => {
     if (open && open.id !== chosen) {
       setChosen(open.id);
     }
   }, [open?.id, chosen]);
+
   const renderDetails = (entry: LaundryEntry) => (
     <EntryDetails
       entry={entry}
@@ -266,6 +268,7 @@ function LoadsPage({ first }: { first: string }) {
       onEmptied={() => setChosen(entry.id)}
     />
   );
+
   return (
     <Page>
       <div className={isWide && open ? TWO_COLUMNS : ''}>
@@ -313,6 +316,7 @@ function LoadsPage({ first }: { first: string }) {
 
 function NothingToWash({ state }: { state: State }) {
   const hasClothes = state.items.length > 0;
+
   return (
     <EmptyState
       title={hasClothes ? 'All clean' : 'No clothes yet'}

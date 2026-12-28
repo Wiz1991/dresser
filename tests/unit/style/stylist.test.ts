@@ -1,4 +1,3 @@
-// What the stylist says about one garment on one person: colour, build, age, and what they told it.
 import { describe, expect, it } from 'vitest';
 import { getSampleIdeas } from '../../../domain/sample.ts';
 import { getRegister } from '../../../domain/stylist/age-notes.ts';
@@ -21,9 +20,7 @@ import {
 import { someSettings } from '../../fixtures/state.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
-/** Without a name or a fabric, so that only what a test names is judged. */
 const aPiece = (details: Partial<Item>) => anItem({ name: '', colour: '', comp: [], ...details });
-/** Judged as something the person has already, not as something to buy. */
 const judgeOwned = (item: Item, person: Person) => judgePiece(item, person, { owned: true });
 
 describe('the name of a colour', () => {
@@ -173,6 +170,7 @@ describe('build', () => {
 
 describe('age', () => {
   const gilet = aPiece({ type: 'gilet', name: 'Light padded gilet', hex: '#29324f' });
+
   const printedHoodie = aPiece({
     type: 'hoodie',
     name: 'Printed hoodie',

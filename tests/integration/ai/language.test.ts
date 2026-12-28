@@ -1,4 +1,3 @@
-// The same questions, put to every service: what comes back is checked in the same way, and paid for.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -13,8 +12,8 @@ import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
 const SERVICES: Service[] = ['anthropic', 'openai', 'gemini', 'openrouter', 'other'];
-/** Those that open PDFs and search the web. */
 const PUBLIC_SERVICES = ['anthropic', 'openai', 'gemini', 'openrouter'] as const;
+
 const USUAL_MODEL: Record<Service, string> = {
   anthropic: 'claude-sonnet-5-6',
   openai: 'gpt-6.2-sol',
@@ -22,6 +21,7 @@ const USUAL_MODEL: Record<Service, string> = {
   openrouter: 'anthropic/claude-sonnet-5.6',
   other: 'llama-4',
 };
+
 const NOTHING_SET_UP = {
   AI_PROVIDER: undefined,
   ANTHROPIC_API_KEY: undefined,
@@ -45,15 +45,16 @@ const aQuestion = {
       .nullable(),
   }),
 };
+
 const aSearch = {
   ...aQuestion,
   web: { maxUses: 3, country: 'gb', domains: ['zara.com'] },
 };
+
 const A_SHIRT = { name: 'Shirt', price: 3, tags: null };
 
 let fake: FakeAI;
 let dresser: TestDresser;
-/** What the server wrote in its log, a line for each entry. */
 let log: string[];
 
 beforeEach(async () => {
@@ -62,6 +63,7 @@ beforeEach(async () => {
   dresser = await startDresser();
   log = recordLog();
 });
+
 afterEach(async () => {
   await dresser.close();
   await fake.close();
@@ -69,29 +71,35 @@ afterEach(async () => {
 
 function recordLog() {
   const lines: string[] = [];
+
   for (const level of ['info', 'warn', 'error'] as const) {
     dresser.server.log[level] = ((...entry: unknown[]) => {
       lines.push(JSON.stringify(entry));
     }) as never;
   }
+
   return lines;
 }
 
-/** Sets up this service and no other. */
 function useOnly(service: Service, { key = 'fake', model = '' } = {}) {
   withEnv(NOTHING_SET_UP);
+
   if (service === 'other') {
     withEnv({ AI_BASE_URL: fake.home, AI_API_KEY: key, AI_MODEL: model || USUAL_MODEL.other });
     return;
   }
+
   withEnv({ [`${service.toUpperCase()}_API_KEY`]: key });
+
   if (model) {
     withEnv({ AI_PROVIDER: service, AI_MODEL: model });
   }
 }
+
 const answerWith = (answer: unknown) => {
   fake.answers[aQuestion.what] = answer;
 };
+
 const ask = <T>(question: ModelRequest<T>) =>
   runAsUser(OWNER, () => askModel(dresser.server, question));
 
@@ -101,11 +109,12 @@ const aPicture = (width = 40) =>
   })
     .png()
     .toBuffer();
-/** The first JPEG in what was sent to a service. */
+
 function pictureIn(body: unknown) {
   const [, encoded] = /"((?:data:image\/jpeg;base64,)?\/9j\/[A-Za-z0-9+/=]{100,})"/.exec(
     JSON.stringify(body),
   )!;
+
   return Buffer.from(encoded.replace(/^data:.*?,/, ''), 'base64');
 }
 
@@ -229,13 +238,14 @@ describe.each(SERVICES)('a question to %s', service => {
     });
 
     it('is asked in words after the schema was refused', async () => {
-      // a model of its own: the server remembers which ones refuse schemas
       useOnly(service, { model: 'refuses-schemas' });
+
       fake.odd.push({
         status: 400,
         type: 'invalid_request_error',
         message: 'Invalid schema for response_format',
       });
+
       answerWith(A_SHIRT);
 
       const answer = await ask(aQuestion);
@@ -300,20 +310,23 @@ describe('a service that is away', () => {
 });
 
 describe('web search', () => {
-  /** The model names a page the search returned, and one it made up. */
   async function searchWith(service: Service) {
     useOnly(service);
     fake.unnamed.push('made-up');
+
     answerWith({
       name: 'https://www.zara.com/p/1 and https://www.zara.com/p/made-up',
       price: 3,
       tags: null,
     });
+
     const listed: string[] = [];
+
     const answer = await ask({
       ...aSearch,
       web: { ...aSearch.web, listed: address => listed.push(address) },
     });
+
     return { answer, listed, call: fake.calls[0] };
   }
 
@@ -343,6 +356,7 @@ describe('web search', () => {
       filters: { allowed_domains: ['zara.com'] },
       user_location: { country: 'GB' },
     });
+
     expect(call.body).toMatchObject({ max_tool_calls: 3, store: false });
     expect(call.body.include).toContain('web_search_call.action.sources');
   });
@@ -395,6 +409,7 @@ describe('a PDF', () => {
     'Oxford shirt, light blue, size M, 39.90 GBP',
     'Delivered on 3 December to your address',
   ]);
+
   const scan = pdf([]);
 
   it.each(PUBLIC_SERVICES)('goes to %s as it is', async service => {
@@ -485,16 +500,19 @@ describe('which model is used', () => {
       AI_PROVIDER: 'OpenAI',
       AI_MODEL: 'gpt-6-luna',
     });
+
     answerWith(A_SHIRT);
 
     await ask(aQuestion);
     await ask({ ...aQuestion, job: 'think' });
 
     const sent = fake.calls.map(call => [call.model, call.body.reasoning.effort]);
+
     expect(sent).toEqual([
       ['gpt-6-luna', 'low'],
       ['gpt-6-luna', 'medium'],
     ]);
+
     expect(fake.calls[0].body.reasoning.summary ?? null).toBeNull();
   });
 
@@ -519,10 +537,12 @@ describe("a server of one's own", () => {
 
   it('cannot redirect the question to another address', async () => {
     const target = Buffer.from(fake.home).toString('base64url');
+
     withEnv({
       AI_BASE_URL: `${fake.url}/other/grounding-api-redirect/${target}`,
       AI_MODEL: 'llama-4',
     });
+
     answerWith(A_SHIRT);
 
     await expect(ask(aQuestion)).rejects.toMatchObject({ code: 'ai_down' });

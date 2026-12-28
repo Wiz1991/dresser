@@ -1,13 +1,11 @@
-// The manual of a washing machine: which pages are worth reading, and how two readings of them become one.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mentionsModel } from '../../../server/features/laundry/machine-job.ts';
-import { pagesFor } from '../../../server/features/laundry/manual-reader/manual-reader.agent.ts';
+import { getPagesFor } from '../../../server/features/laundry/manual-reader/manual-reader.agent.ts';
 import type { Read } from '../../../server/features/laundry/manual-reader/manual-reader.schema.ts';
 import { settle } from '../../../server/features/laundry/manual-reader/merge-readings.ts';
 import { runInChildProcess } from '../../../server/jobs/child-process.ts';
 import { manualPdf, PROGRAMMES, READING } from '../../fakes/machine.ts';
 
-/** The words on each page of the manual. */
 let pages: string[];
 const getPages = (pdf: Buffer) => runInChildProcess('pages', new Uint8Array(pdf));
 
@@ -16,23 +14,26 @@ beforeAll(async () => {
 });
 
 type ReadProgramme = Read['programmes'][number];
+
 const getProgramme = (reading: Read, name: string) =>
   reading.programmes.find(one => one.name === name)!;
-/** A reading that saw something else in some programmes. */
+
 const readingWith = (differences: Record<string, Partial<ReadProgramme>>): Read => {
   const reading = structuredClone(READING);
+
   for (const [name, details] of Object.entries(differences)) {
     Object.assign(getProgramme(reading, name), details);
   }
+
   return reading;
 };
-/** One programme as it comes out of two readings. */
+
 const settled = (name: string, first: Read, second: Read) =>
   settle(first, second, pages).programmes.find(one => one.name === name)!;
 
 describe('The pages worth reading', () => {
   it('are the programme tables, the drawer, the settings and how to prepare laundry, in one language', () => {
-    const chosen = pagesFor(pages);
+    const chosen = getPagesFor(pages);
 
     expect(chosen).toEqual(expect.arrayContaining([9, 10, 11, 14, 15, 16]));
     expect(Math.max(...chosen)).toBeLessThanOrEqual(20);
@@ -42,7 +43,7 @@ describe('The pages worth reading', () => {
   it('are none when the PDF only holds pictures', async () => {
     const scan = await getPages(await manualPdf({ scan: true }));
 
-    expect(pagesFor(scan)).toEqual([]);
+    expect(getPagesFor(scan)).toEqual([]);
   });
 });
 
@@ -74,12 +75,14 @@ describe('Two readings of what washes', () => {
     expect(machine.programmes.map(one => [one.name, one.unsure])).toEqual(
       PROGRAMMES.map(one => [one.name, []]),
     );
+
     expect(machine).toMatchObject({
       kg: 8,
       dryKg: 5,
       spins: [0, 400, 600, 800, 1000, 1200, 1400],
       drawer: { main: 'II', softener: 'III' },
     });
+
     expect(settled('Wool', READING, READING)).toMatchObject({
       temps: [0, 20, 30, 40],
       spin: 800,
@@ -135,6 +138,7 @@ describe('Two readings of what washes', () => {
       temps: [0, 20, 30, 40, 60, 90],
       unsure: [],
     });
+
     expect(settled('Eco 40-60', range, range).temps).toEqual([40]);
   });
 
@@ -162,8 +166,10 @@ describe('Two readings of what dries', () => {
       temps: [],
       page: 16,
     });
+
     expect(cupboard.spin).toBeUndefined();
     expect(settled('Low Heat Dry', READING, READING).action).toBe('mild');
+
     expect(settled('Wash and Dry 60', READING, READING)).toMatchObject({
       use: 'washdry',
       temps: [30, 40],
@@ -182,6 +188,7 @@ describe('Two readings of what dries', () => {
       level: 'cupboard',
       unsure: ['kg', 'level'],
     });
+
     expect(settled('Low Heat Dry', READING, other)).toMatchObject({
       action: 'normal',
       unsure: ['fabrics'],

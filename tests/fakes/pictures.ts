@@ -1,6 +1,3 @@
-// A stand-in for the pictures of OpenRouter. It gives back a processed copy of what was sent, so the whole flow runs with no key and nothing leaves this machine.
-// In a test:  const f = await startFakePictures(); Object.assign(process.env, f.env); … await f.close();
-// By hand:    node tests/fakes/pictures.ts 8898   then start the app with the variables it prints
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import sharp, { type OverlayOptions } from 'sharp';
@@ -15,7 +12,7 @@ export interface Order {
   body: any;
   headers: http.IncomingHttpHeaders;
 }
-/** Something else than a normal answer, used once for the next order: an HTTP error, a refusal of the content, no picture at all, or a broken line after the order was taken. */
+
 export type Odd = { status: number; body?: unknown } | 'content' | 'empty' | 'cut';
 type Draw = (order: Order, k: number) => Promise<Buffer>;
 
@@ -34,53 +31,64 @@ function getPlaceOnBody(name: string) {
 
   return [0.17, 0.36, 1.05];
 }
+
 const FEET = /trainers|boots|shoes|sandals|heels/;
 const HEAD = /beanie|cap/;
-/** Clothes pasted onto the figure where they belong, everything else untouched. */
+
 async function dress(order: Order): Promise<Buffer> {
   const [person, ...rest] = order.images;
+
   const { data, info } = await sharp(person)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+
   const b = getBounds(createMask(data, info.width, info.height), info.width, info.height) ?? {
     x: info.width * 0.2,
     y: info.height * 0.06,
     w: info.width * 0.6,
     h: info.height * 0.88,
   };
+
   const names = rest.map(
     (_, k) =>
       new RegExp(`([a-z -]+) \\(picture ${k + 2}\\)`).exec(order.prompt)?.[1] ?? order.prompt,
   );
+
   const closeups = order.prompt.match(/Picture \d+ is a close-up/g)?.length ?? 0;
   const put: OverlayOptions[] = [];
+
   for (const [k, buffer] of rest.slice(0, rest.length - closeups).entries()) {
     const n = names[k];
     const [y, h, w] = getPlaceOnBody(n);
+
     const cut = await sharp(await cutFromPlainBackground(buffer))
       .trim()
       .resize({ width: Math.round(b.w * w), height: Math.round(b.h * h), fit: 'inside' })
       .png()
       .toBuffer({ resolveWithObject: true });
+
     put.push({
       input: cut.data,
       left: Math.max(0, Math.round(b.x + b.w / 2 - cut.info.width / 2)),
       top: Math.max(0, Math.round(b.y + b.h * y)),
     });
   }
+
   return sharp(await sharp(person).composite(put).png().toBuffer())
     .resize({ height: 2048, withoutEnlargement: true })
     .png()
     .toBuffer();
 }
-/** The garment again, a touch smoother and lighter. The second version is wider, so there is something for the checks to say. */
+
 async function lay(order: Order, k: number): Promise<Buffer> {
   const m = await sharp(order.images[0]).metadata();
   const even = sharp(order.images[0]).blur(0.6).modulate({ brightness: 1.015 });
+
   if (!k) {
     return even.png().toBuffer();
   }
+
   return sharp(
     await even
       .resize({ width: Math.round(m.width! * 1.16), height: m.height, fit: 'fill' })
@@ -95,14 +103,17 @@ async function lay(order: Order, k: number): Promise<Buffer> {
     .png()
     .toBuffer();
 }
+
 const corner = async (b: Buffer) => {
   const [r, g, c] = await sharp(b)
     .extract({ left: 2, top: 2, width: 1, height: 1 })
     .removeAlpha()
     .raw()
     .toBuffer();
+
   return { r, g, b: c };
 };
+
 const DRAW: Draw = (order, k) =>
   /Edit picture 1/.test(order.prompt) ? dress(order) : lay(order, k);
 
@@ -110,35 +121,44 @@ const pic = (url: string) => {
   const match = /^data:image\/(?:png|jpeg);base64,(.+)$/s.exec(url ?? '');
   return match ? Buffer.from(match[1], 'base64') : null;
 };
+
 const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 
 export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
   const orders: Order[] = [];
   const odd: Odd[] = [];
   const seen: string[] = [];
+
   const self = {
     draw: o.draw ?? DRAW,
-    /** milliseconds before the answer comes */ slow: 0,
+    slow: 0,
   };
+
   const server = http.createServer(async (req, res) => {
     const parts: Buffer[] = [];
+
     for await (const p of req) {
       parts.push(p as Buffer);
     }
+
     const path = new URL(req.url ?? '/', `http://${req.headers.host}`).pathname;
     seen.push(`${req.method} ${path}`);
+
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
+
     const no = (status: number, code: string, message = code) =>
       send(status, { error: { message, code } });
+
     if (req.method !== 'POST' || path !== '/openrouter/v1/images') {
       return no(404, 'not_found');
     }
     if (!/^Bearer (?!bad)/.test(String(req.headers.authorization))) {
       return no(401, 'invalid_api_key', 'Incorrect API key provided: bad***key');
     }
+
     const body = JSON.parse(Buffer.concat(parts).toString());
     const images = (body.input_references ?? []).map((i: any) => pic(i.image_url?.url));
     const x = odd.shift();
@@ -148,6 +168,7 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     if (x === 'content') {
       return no(400, 'moderation_blocked', 'Your request was rejected by the safety system.');
     }
+
     const [w, h] = String(body.size ?? '')
       .split('x')
       .map(Number);
@@ -160,6 +181,7 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     if (self.slow) {
       await wait(self.slow);
     }
+
     const order: Order = {
       model: body.model,
       prompt: body.prompt,
@@ -168,24 +190,30 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
       body,
       headers: req.headers,
     };
+
     orders.push(order);
+
     if (x === 'cut') {
       return void res.destroy();
     }
+
     const made = x === 'empty' ? [] : [await self.draw(order, 0)];
+
     send(200, {
       created: 1,
       data: made.map(buffer => ({ b64_json: buffer.toString('base64'), media_type: 'image/png' })),
       usage: { prompt_tokens: 1400, completion_tokens: 600, total_tokens: 2000, cost: 0.0432 },
     });
   });
+
   await new Promise<void>(ok => server.listen(port, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
   return Object.assign(self, {
     url,
     orders,
-    /** every request, as "GET /path" */ seen,
-    /** one-off odd replies for the next orders */ odd,
+    seen,
+    odd,
     env: { OPENROUTER_BASE_URL: url + '/openrouter/v1', OPENROUTER_API_KEY: 'fake' },
     close: () =>
       new Promise<void>(ok => {
@@ -194,9 +222,12 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
       }),
   });
 }
+
 export type FakePictures = Awaited<ReturnType<typeof startFakePictures>>;
+
 if (import.meta.main) {
   const f = await startFakePictures({}, +(process.argv[2] ?? 8898));
+
   console.log(
     `fake picture services on ${f.url}\n${Object.entries(f.env)
       .map(([key, value]) => `${key}=${value}`)

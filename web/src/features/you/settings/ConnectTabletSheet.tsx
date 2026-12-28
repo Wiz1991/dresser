@@ -8,14 +8,15 @@ import { useApp } from '../../../lib/store.tsx';
 import { SheetProblem } from './SheetParts.tsx';
 import { TabletNameField } from './TabletNameField.tsx';
 
-/** A code of six digits that lets another device in. Made straight away, and again with `makeCode` once it has run out. */
 function useTabletCode() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [endsAt, setEndsAt] = useState(0);
   const [, setTick] = useState(0);
+
   const makeCode = () => {
     setError('');
+
     api<{ code: string; minutes: number }>('POST', '/api/tablets/code').then(
       answer => {
         setCode(answer.code);
@@ -24,45 +25,47 @@ function useTabletCode() {
       problem => setError(problem.message),
     );
   };
+
   useEffect(makeCode, []);
-  // draws again every second, so that the code goes away when it has run out
+
   useEffect(() => {
     const timer = setInterval(() => setTick(tick => tick + 1), 1000);
     return () => clearInterval(timer);
   }, []);
+
   const isValid = Math.round((endsAt - Date.now()) / 1000) > 0;
   return { code, isValid, error, makeCode };
 }
 
-/** Where another device finds this server. Null when only this computer can: it knows no other address of itself. */
 function findServerAddress(url: string | null) {
   if (url) {
     return url.replace(/\/+$/, '');
   }
+
   const isLocal = /^(localhost|127\.|\[?::1)/.test(location.hostname);
   return isLocal ? null : location.origin;
 }
 
-/** The tablet that came in after this sheet was opened. */
 function useNewTablet(tablets: Tablet[]) {
   const knownIds = useRef(new Set(tablets.map(tablet => tablet.id)));
   return tablets.find(tablet => !knownIds.current.has(tablet.id));
 }
 
 interface ConnectTabletSheetProps {
-  /** The address the server was given, once it is known. */
   url: string | null;
   close: () => void;
 }
 
 export function ConnectTabletSheet({ url, close }: ConnectTabletSheetProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const newTablet = useNewTablet(state.tablets);
   const { code, isValid, error, makeCode } = useTabletCode();
   const address = findServerAddress(url);
+
   if (newTablet) {
     return <TabletConnectedSheet tablet={newTablet} close={close} />;
   }
+
   return (
     <Sheet title="Connect a tablet" close={close}>
       {!address && (
@@ -89,6 +92,7 @@ export function ConnectTabletSheet({ url, close }: ConnectTabletSheetProps) {
 
 function CodeToScan({ content }: { content: string }) {
   const drawing = useMemo(() => renderSVG(content, { border: 2 }), [content]);
+
   return (
     <>
       <p className="text-sm">Scan this with the tablet's camera.</p>
@@ -122,14 +126,15 @@ function CodeToType({ address, code }: { address: string | null; code: string })
   );
 }
 
-/** It has only just come in, so this is the moment to say where it hangs. */
 function TabletConnectedSheet({ tablet, close }: { tablet: Tablet; close: () => void }) {
   const { submitChange } = useApp();
   const [name, setName] = useState('');
+
   const save = () => {
     const typed = name.trim();
     return !typed || submitChange('PATCH', `/api/tablets/${tablet.id}`, { name: typed }, 'Saved');
   };
+
   return (
     <Sheet title="Tablet connected" close={close} onDo={save} action="Done">
       <TabletNameField

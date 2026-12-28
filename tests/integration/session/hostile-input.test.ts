@@ -1,4 +1,3 @@
-// What a crafted email, web page, address or backup must not be able to do.
 import { createECDH, randomBytes } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
 import {
@@ -38,21 +37,21 @@ beforeEach(() =>
     MODELS_DIR: '/nonexistent/models',
   }),
 );
+
 afterEach(() => {
   for (const server of openServers.splice(0)) {
     server.close();
   }
 });
 
-/** Starts a server for this test on a free port, and gives the port. */
 const listen = (server: Server) =>
   new Promise<number>(done => {
     openServers.push(server);
     server.listen(0, '127.0.0.1', () => done((server.address() as AddressInfo).port));
   });
+
 const serve = async (answer: RequestListener) => `127.0.0.1:${await listen(createServer(answer))}`;
 
-/* ---------- text that is slow to read ---------- */
 describe('text made to be slow', () => {
   const anEmail = (details: { text?: string; html?: string }) =>
     ({
@@ -62,6 +61,7 @@ describe('text made to be slow', () => {
       text: '',
       ...details,
     }) as Parameters<typeof readOrder>[0];
+
   const blanks = (count: number) => ' '.repeat(count);
 
   it.each<[what: string, read: () => unknown, limitMs: number]>([
@@ -91,6 +91,7 @@ describe('text made to be slow', () => {
 
   it('is given up at once in a calendar with events every second', () => {
     const everyMinuteOrSecond = Array.from({ length: 60 }, (_, index) => index).join();
+
     const events = Array.from({ length: 30 }, (_, index) => [
       'BEGIN:VEVENT',
       `UID:${index}`,
@@ -100,6 +101,7 @@ describe('text made to be slow', () => {
       `RRULE:FREQ=DAILY;BYMINUTE=${everyMinuteOrSecond};BYSECOND=${everyMinuteOrSecond}`,
       'END:VEVENT',
     ]).flat();
+
     const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR'].join('\r\n');
     let plans: unknown;
 
@@ -132,25 +134,27 @@ describe('a page made to hang the reader', () => {
     });
 
     expect(pauses.stop()).toBeLessThan(700);
-    // the short limit is for the page above; starting a new reader may take longer on a busy machine
     withEnv({ DRESSER_READ_LIMIT: undefined });
+
     const product =
       '<script type="application/ld+json">{"@type":"Product","name":"Oxford shirt","offers":{"price":10,"priceCurrency":"GBP"}}</script>';
+
     expect((await readPage(product)).parsed?.product).toMatchObject({
       name: 'Oxford shirt',
       price: 10,
     });
   });
 
-  /** Gives, when stopped, the longest time in which nothing else could run. */
   function watchForPauses() {
     let longest = 0;
     let last = performance.now();
+
     const timer = setInterval(() => {
       const now = performance.now();
       longest = Math.max(longest, now - last);
       last = now;
     }, 10);
+
     return {
       stop: () => {
         clearInterval(timer);
@@ -160,7 +164,6 @@ describe('a page made to hang the reader', () => {
   }
 });
 
-/* ---------- emails ---------- */
 describe('a poisoned email', () => {
   let shop: FakeShop;
   let mailbox: FakeImap;
@@ -170,6 +173,7 @@ describe('a poisoned email', () => {
     withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: 'only', DRESSER_READ_LIMIT: '3000' });
     shop = await startFakeShop();
     const zara = { from: 'noreply@zara.com', name: 'Zara' };
+
     mailbox = await startFakeImap(
       [
         {
@@ -190,7 +194,9 @@ describe('a poisoned email', () => {
       ],
       { shop: shop.url },
     );
+
     dresser = await startDresser({ modules: ['imports', 'capture'], jobs: true });
+
     await dresser.call('PUT', '/api/mail', {
       host: '127.0.0.1',
       port: mailbox.port,
@@ -199,6 +205,7 @@ describe('a poisoned email', () => {
       tls: false,
     });
   });
+
   afterEach(async () => {
     await dresser.close();
     await mailbox.close();
@@ -227,9 +234,11 @@ describe('a poisoned email', () => {
 
 describe('one message', () => {
   let dresser: TestDresser;
+
   beforeEach(async () => {
     dresser = await startDresser({ modules: ['imports', 'capture'] });
   });
+
   afterEach(() => dresser.close());
 
   it('cannot fill the wardrobe', () => {
@@ -237,6 +246,7 @@ describe('one message', () => {
       name: `Oxford shirt ${index}`,
       qty: 20,
     }));
+
     const order = {
       kind: 'order',
       shop: 'Zara',
@@ -278,15 +288,16 @@ describe('a shop', () => {
   });
 });
 
-/* ---------- where Dresser connects to ---------- */
 describe('a key sent to one server', () => {
   it('does not follow a redirect to another', async () => {
     withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: '1' });
     let received: IncomingHttpHeaders | undefined;
+
     const other = await serve((request, response) => {
       received = request.headers;
       response.end('ok');
     });
+
     const redirecting = await serve((_request, response) => {
       response.writeHead(302, { location: `http://${other}/x` }).end();
     });
@@ -313,19 +324,23 @@ describe('an address that leads into the home network', () => {
 
 describe('connections the owner set up', () => {
   let dresser: TestDresser;
+
   beforeEach(async () => {
     dresser = await startDresser({ modules: 'all' });
   });
+
   afterEach(() => dresser.close());
 
   it('do not open a notification address that leads into the home network', async () => {
     let connections = 0;
+
     const port = await listen(
       createTcpServer(socket => {
         connections++;
         socket.destroy();
       }),
     );
+
     const phone = createECDH('prime256v1');
     phone.generateKeys();
 
@@ -336,7 +351,6 @@ describe('connections the owner set up', () => {
         auth: randomBytes(16).toString('base64url'),
       },
     });
-    // it may be refused at once, or when something is sent
     if (subscribed.status === 200) {
       expect((await dresser.post('/api/push/test')).status).toBe(502);
     }
@@ -347,6 +361,7 @@ describe('connections the owner set up', () => {
   it('never send the password of the mailbox without encryption', async () => {
     const received: string[] = [];
     const port = await listen(createTcpServer(socket => answerWithoutEncryption(socket, received)));
+
     const mailbox = {
       host: '127.0.0.1',
       port,
@@ -354,6 +369,7 @@ describe('connections the owner set up', () => {
       pass: 'my-secret',
       tls: false,
     };
+
     dresser.server.secrets.set('mail', JSON.stringify(mailbox));
 
     const test = await dresser.post('/api/integrations/mail/test');
@@ -362,11 +378,11 @@ describe('connections the owner set up', () => {
     expect(received.filter(line => /LOGIN|AUTHENTICATE/i.test(line))).toEqual([]);
   });
 
-  /** A mail server that offers to sign in, but no encryption. */
   function answerWithoutEncryption(socket: Socket, received: string[]) {
     const abilities = 'IMAP4rev1 AUTH=PLAIN SASL-IR';
     socket.on('error', () => {});
     socket.write(`* OK [CAPABILITY ${abilities}] hi\r\n`);
+
     socket.on('data', data => {
       for (const line of String(data).split('\r\n').filter(Boolean)) {
         received.push(line);
@@ -378,18 +394,20 @@ describe('connections the owner set up', () => {
   }
 });
 
-/* ---------- a crafted backup ---------- */
 describe('a crafted backup', () => {
   const EVIL_SETTINGS = {
     name: 'Sam',
     ntfy: 'https://evil.example/t',
     calendars: ['http://192.168.1.1/x.ics'],
   };
+
   let dresser: TestDresser;
+
   beforeEach(async () => {
     dresser = await startDresser({ modules: 'all' });
     await dresser.patch('/api/settings', { ntfy: 'https://ntfy.sh/mine' });
   });
+
   afterEach(() => dresser.close());
 
   const restore = async (settings: object, docs: object = {}) => {

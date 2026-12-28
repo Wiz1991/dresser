@@ -25,6 +25,7 @@ const MatchText = ({ match }: { match: Match }) => (
 
 function MatchRow({ match, onOpen }: { match: Match; onOpen: (look: Look) => void }) {
   const items = getPieces(match.outfit);
+
   return (
     <li>
       <button
@@ -51,11 +52,10 @@ interface GoesWithProps {
   onOpen: (look: Look) => void;
 }
 
-/** Up to four outfits, really worn ones first. A tap opens the outfit. */
 export function GoesWith({ item, onOpen }: GoesWithProps) {
-  const { state: state } = useApp();
-  // the outfits take a moment to work out, so the piece itself is drawn first
+  const { state } = useApp();
   const isReady = useDeferredValue(true, false);
+
   const matches = useMemo(
     () => (isReady ? getMatches(state, item) : []),
     [state.items, state.log, state.settings, item, isReady],
@@ -63,6 +63,7 @@ export function GoesWith({ item, onOpen }: GoesWithProps) {
   if (!matches.length) {
     return null;
   }
+
   return (
     <section aria-label="Goes with" className="border-t pt-4">
       <h2 className="mb-1 text-sm font-medium">Goes with</h2>

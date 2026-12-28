@@ -10,7 +10,6 @@ interface FoldedProps
   className?: string;
 }
 
-/** A closed line that opens to what few people want. */
 export const Folded = ({ title, children, className, ...props }: FoldedProps) => (
   <Collapsible.Root className="border-b" {...props}>
     <Collapsible.Trigger className="flex w-full items-center justify-between gap-4 rounded-md py-4 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-panel-open:[&>svg]:rotate-180">

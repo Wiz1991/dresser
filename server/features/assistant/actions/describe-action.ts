@@ -10,11 +10,13 @@ const PUT: Record<ActionOfKind<'put'>['to'], string> = {
   washing: 'Washing',
   clean: 'Clean',
 };
+
 const AWAY: Record<ActionOfKind<'away'>['to'], string> = {
   away: 'Lent or stored',
   repair: 'In repair',
   ready: 'Back',
 };
+
 const FITS: Record<NonNullable<ActionOfKind<'set'>['fits']>, string> = {
   good: 'Fits',
   snug: 'Snug',
@@ -23,7 +25,6 @@ const FITS: Record<NonNullable<ActionOfKind<'set'>['fits']>, string> = {
   big: 'Too big',
 };
 
-/** What a card says under the garment. */
 export function nameDeed(action: AssistantAction): string {
   switch (action.do) {
     case 'wear':
@@ -40,6 +41,7 @@ export function nameDeed(action: AssistantAction): string {
       return nameChange(action);
   }
 }
+
 function nameChange({ home, fits, style, stain }: ActionOfKind<'set'>): string {
   if (home) {
     return 'Only at home';
@@ -50,6 +52,7 @@ function nameChange({ home, fits, style, stain }: ActionOfKind<'set'>): string {
   if (stain) {
     return stain === 'none' ? 'Stain gone' : `Stain: ${STAINS[stain].label.toLowerCase()}`;
   }
+
   const occasion = style && findStyle(style);
   return occasion ? OCCASION_INFO[occasion].label : 'Saved';
 }

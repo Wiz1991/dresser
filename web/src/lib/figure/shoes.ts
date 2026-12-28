@@ -11,7 +11,6 @@ import {
 } from './paths.ts';
 
 interface Shoe {
-  /** the middle of the right foot */
   x: number;
   colour: string;
   sole: string;
@@ -27,6 +26,7 @@ export function drawShoes({ item, marks, colour }: GarmentInput): DrawnGarment {
     dark: shadeColour(colour, -0.3),
     lace: cleanHex(item.art?.lace, lightness(colour) > 0.6 ? '#ffffff' : shadeColour(colour, 0.5)),
   };
+
   switch (item.type) {
     case 'heel':
       return drawHeel(shoe);
@@ -50,10 +50,10 @@ function drawSole({ x, sole }: Shoe, height: number, extraWidth = 0): string {
     [x + 5.7 + extraWidth, 0, 1],
     [x - 4.7 - extraWidth, 0, 1],
   ];
+
   return drawPatch(outline, sole, 0.3);
 }
 
-/** Seen from the front the toe points at you, so it is drawn over the trouser hem. */
 function drawToe({ x, colour }: Shoe, height: number, extraWidth = 0): string {
   const outline: Point[] = [
     [x - 4.6 - extraWidth, 0.9, 1],
@@ -63,6 +63,7 @@ function drawToe({ x, colour }: Shoe, height: number, extraWidth = 0): string {
     [x + 5.3 + extraWidth, height * 0.62],
     [x + 5.6 + extraWidth, 0.9, 1],
   ];
+
   return drawPatch(outline, colour, 0.4);
 }
 
@@ -77,11 +78,13 @@ function drawHeel({ x }: Shoe): DrawnGarment {
     [x - 2.4, 0.7],
     [x - 3.6, 4],
   ];
+
   return { cloth: drawPair(outline), details: '', notes: {} };
 }
 
 function drawSandal(shoe: Shoe): DrawnGarment {
   const { x, colour } = shoe;
+
   const ankleStrap: Point[] = [
     [x - 3.9, 9.4, 1],
     [x + 0.4, 8.4],
@@ -90,11 +93,13 @@ function drawSandal(shoe: Shoe): DrawnGarment {
     [x + 0.4, 7],
     [x - 3.9, 8, 1],
   ];
+
   const toeStrap: Point[] = [
     [x - 4.2, 2.4],
     [x + 0.4, 4.8],
     [x + 5, 2.4],
   ];
+
   return {
     cloth: drawPair(ankleStrap),
     details: '',
@@ -105,6 +110,7 @@ function drawSandal(shoe: Shoe): DrawnGarment {
 
 function drawBoot(shoe: Shoe): DrawnGarment {
   const { x, dark } = shoe;
+
   const outline: Point[] = [
     [x - 4.6, 17, 1],
     [x + 0.2, 16.4],
@@ -116,10 +122,12 @@ function drawBoot(shoe: Shoe): DrawnGarment {
     [x - 4.6, 5],
     [x - 4.4, 10],
   ];
+
   const elasticFrom = (topX: number, bottomX: number): Point[] => [
     [topX, 16.6],
     [bottomX, 9.5],
   ];
+
   return {
     cloth: drawPair(outline),
     details: drawBothSides(
@@ -133,6 +141,7 @@ function drawBoot(shoe: Shoe): DrawnGarment {
 
 function drawLoafer(shoe: Shoe): DrawnGarment {
   const { x, dark } = shoe;
+
   const outline: Point[] = [
     [x - 3.6, 7.4, 1],
     [x + 0.4, 6],
@@ -142,11 +151,13 @@ function drawLoafer(shoe: Shoe): DrawnGarment {
     [x - 4.6, 1.2, 1],
     [x - 4.5, 3.8],
   ];
+
   const strap: Point[] = [
     [x - 3.4, 3.7],
     [x + 0.5, 4.6],
     [x + 4.3, 3.7],
   ];
+
   return {
     cloth: drawPair(outline),
     details: '',
@@ -159,6 +170,7 @@ function drawLoafer(shoe: Shoe): DrawnGarment {
 
 function drawSneaker(shoe: Shoe): DrawnGarment {
   const { x, lace } = shoe;
+
   const outline: Point[] = [
     [x - 3.6, 9, 1],
     [x + 0.3, 8],
@@ -168,13 +180,16 @@ function drawSneaker(shoe: Shoe): DrawnGarment {
     [x - 4.8, 2, 1],
     [x - 4.7, 4.8],
   ];
+
   const laceAt = (y: number): Point[] => [
     [x - 1.8, y],
     [x + 2.4, y],
   ];
+
   const laces = [0, 1.5].map(
     down => drawLine(laceAt(7.4 - down), 0.7, 1, lace) + drawLine(laceAt(7 - down), 0.2, 0.3),
   );
+
   return {
     cloth: drawPair(outline),
     details: drawBothSides(laces.join('')),

@@ -1,4 +1,3 @@
-// On which day to wash, so that something is clean in time.
 import { describe, expect, it } from 'vitest';
 import { getWashStart } from '../../../domain/laundry/wash-time.ts';
 import { DAY, HOUR } from '../../../domain/time.ts';
@@ -6,14 +5,12 @@ import { DAY, HOUR } from '../../../domain/time.ts';
 const [SUNDAY, MONDAY, TUESDAY, , THURSDAY, , SATURDAY] = [0, 1, 2, 3, 4, 5, 6];
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
-/** Days after Sunday 20 December. */
 const at = (day: number, hour: number) => new Date(2026, 11, 20 + day, hour).getTime();
 const MONDAY_MORNING = at(1, 10);
 const THURSDAY_MORNING = at(4, 9);
 const THURSDAY_EVENING = at(4, 18);
 const FRIDAY_EVENING = at(5, 18);
 
-/** Weekday and hour. */
 const dayAndHour = (time?: number) => {
   const date = new Date(time!);
   return [date.getDay(), date.getHours()];
@@ -43,7 +40,6 @@ describe('the day to wash', () => {
 
   it('is never later than the deadline, whatever the days', () => {
     for (let hours = 0; hours < 7 * 24; hours += 5) {
-      // each bit of the number is one day of the week
       for (let chosen = 1; chosen < 127; chosen += 7) {
         const washDays = EVERY_DAY.filter(day => (chosen >> day) & 1);
         const deadline = MONDAY_MORNING + hours * HOUR;
@@ -51,6 +47,7 @@ describe('the day to wash', () => {
         const day = getWashStart(deadline, MONDAY_MORNING, washDays)!;
 
         expect(day).toBeGreaterThanOrEqual(MONDAY_MORNING);
+
         if (day > MONDAY_MORNING) {
           expect(day).toBeLessThan(deadline);
           expect(washDays).toContain(new Date(day).getDay());

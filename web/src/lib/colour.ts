@@ -1,5 +1,5 @@
-// Colours as people say them: a family for filtering, and a swatch for a typed colour name.
 import { getHsl } from '../../../domain/clothes/colour.ts';
+
 export const FAMILIES = [
   ['Black', '#1b1c20'],
   ['Grey', '#8d9096'],
@@ -15,7 +15,9 @@ export const FAMILIES = [
   ['Pink', '#e3a3b1'],
   ['Purple', '#75558f'],
 ] as const;
+
 export type Family = (typeof FAMILIES)[number][0];
+
 export function getColourFamily(hex: string): Family {
   const { h, s, l } = getHsl(hex);
   if (l < 0.1 || (l < 0.17 && s < 0.3)) {
@@ -27,6 +29,7 @@ export function getColourFamily(hex: string): Family {
   if (s < 0.1) {
     return 'Grey';
   }
+
   if (h < 14 || h >= 342) {
     if (l > 0.68) {
       return 'Pink';
@@ -34,20 +37,26 @@ export function getColourFamily(hex: string): Family {
     if (s < 0.3 && l < 0.4) {
       return 'Brown';
     }
+
     return 'Red';
   }
+
   if (h < 46) {
     if (l < 0.42) {
       return 'Brown';
     }
+
     if (s > 0.6 && l < 0.68) {
       if (h < 40) {
         return 'Orange';
       }
+
       return 'Yellow';
     }
+
     return 'Beige';
   }
+
   if (h < 70) {
     if (s > 0.45) {
       return 'Yellow';
@@ -55,11 +64,14 @@ export function getColourFamily(hex: string): Family {
     if (l > 0.6) {
       return 'Beige';
     }
+
     return 'Green';
   }
+
   if (h < 186) {
     return 'Green';
   }
+
   if (h < 256) {
     if (l < 0.33) {
       return 'Navy';
@@ -67,13 +79,17 @@ export function getColourFamily(hex: string): Family {
     if (s < 0.14) {
       return 'Grey';
     }
+
     return 'Blue';
   }
+
   if (h < 318) {
     return 'Purple';
   }
+
   return l > 0.5 ? 'Pink' : 'Red';
 }
+
 const NAMES: Record<string, string> = {
   'off-white': '#f3f2ee',
   'off white': '#f3f2ee',
@@ -138,18 +154,22 @@ const NAMES: Record<string, string> = {
   silver: '#c0c2c6',
   gold: '#c8a24a',
 };
+
 const BY_LENGTH = Object.keys(NAMES).sort((a, b) => b.length - a.length);
-/** The swatch for a typed colour: "Ecru and navy" gives ecru, because the main colour is said first. */
+
 export function getColourHex(name: string): string | null {
   const text = name.toLowerCase();
   let at = Infinity;
   let hit: string | null = null;
+
   for (const key of BY_LENGTH) {
     const x = text.search(new RegExp(`(^|[^a-z])${key}([^a-z]|$)`));
+
     if (x >= 0 && x < at) {
       at = x;
       hit = NAMES[key];
     }
   }
+
   return hit;
 }

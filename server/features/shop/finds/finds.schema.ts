@@ -17,10 +17,12 @@ export const SearchReply = z.object({
     }),
   ),
 });
+
 export type Offer = z.infer<typeof SearchReply>['offers'][number];
 
 export const VERDICTS = ['belongs', 'possible', 'no'] as const;
 export type Verdict = (typeof VERDICTS)[number];
+
 export const CompareReply = z.object({
   pieces: z.array(
     z.object({ number: z.number().int(), verdict: z.enum(VERDICTS), reason: z.string() }),

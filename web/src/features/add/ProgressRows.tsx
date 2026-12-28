@@ -1,5 +1,3 @@
-// Rows of "To review" for photos that are not a draft yet.
-
 import { FileButton } from '../../components/FileButton.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -12,16 +10,16 @@ import { PhotoCount } from './photos/PhotoCount.tsx';
 import { describePhoto, nameShot } from './photos/shot-words.ts';
 import { findProblemShot, getFirstPicture } from './use-progress.ts';
 
-/** A row of the list that waits, and the picture in it. */
 export const REVIEW_ROW = 'flex items-center gap-3.5 py-2 pr-2';
+
 export const REVIEW_PICTURE =
   'grid h-17 w-14 shrink-0 place-items-center overflow-hidden bg-tile text-neutral-400';
 
-/** A photo that did not pass its check, or could not be sent. Nothing happens to it until someone says so. */
 export function HeldPhotoRow({ garment }: { garment: QueuedGarment }) {
   const slot = findProblemShot(garment) ?? 'front';
   const photo = garment.shots[slot]!;
   const isBroken = photo.state === 'failed' || !!garment.stuck;
+
   return (
     <li className={cn(REVIEW_ROW, 'max-sm:flex-wrap')}>
       <span className={cn(REVIEW_PICTURE, 'lg:ml-2')}>
@@ -79,10 +77,10 @@ function describeHeld(garment: QueuedGarment, photo: QueuedPhoto, isBroken: bool
   if (isBroken) {
     return photo.error ?? garment.error ?? 'Not sent';
   }
+
   return describePhoto(photo) || 'Check the photo';
 }
 
-/** The one that is being photographed. */
 export const UnfinishedRow = ({ garment }: { garment: QueuedGarment }) => (
   <li className={REVIEW_ROW}>
     <span className={cn(REVIEW_PICTURE, 'lg:ml-2')}>

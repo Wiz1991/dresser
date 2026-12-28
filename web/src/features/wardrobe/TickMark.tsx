@@ -1,7 +1,6 @@
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 
-/** The round tick on a picture. The picture is light in both themes, so the colours do not follow the theme. */
 export const TickMark = ({ isOn }: { isOn?: boolean }) => (
   <span
     className={cn(

@@ -1,4 +1,3 @@
-// Styles: which pieces go into which, and what words ask for one.
 import { describe, expect, it } from 'vitest';
 import {
   findEvent,
@@ -15,6 +14,7 @@ import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const oxfordShirt = anItem({ id: 'oxford shirt', type: 'shirt', hex: '#e8edf5' });
 const hoodie = anItem({ id: 'hoodie', type: 'hoodie', hex: '#8f9499' });
+
 const WARDROBE = [
   oxfordShirt,
   anItem({ id: 'flannel shirt', type: 'shirt', pattern: 'check', hex: '#7a2f35' }),
@@ -36,11 +36,11 @@ const WARDROBE = [
   anItem({ id: 'sofa tee', type: 'tee', home: true }),
 ];
 
-/** The best outfits of a style, each as the ids of its pieces. */
 const bestOutfits = (style: Occasion, count: number) =>
   suggestOutfit(WARDROBE, { occ: style, now: NOW, temp: 13, rain: false }, { n: count }).ready.map(
     scored => getPieces(scored.o).map(piece => piece.id),
   );
+
 const bestOutfit = (style: Occasion) => bestOutfits(style, 1)[0];
 
 describe('the outfits of a style', () => {

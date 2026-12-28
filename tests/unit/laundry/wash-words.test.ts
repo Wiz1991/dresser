@@ -1,4 +1,3 @@
-// A wash in words: what to select, how to dry, what to do before, and what to iron.
 import { describe, expect, it } from 'vitest';
 import { getIronHeat } from '../../../domain/laundry/ironing.ts';
 import { formatSetting, getDryingSteps } from '../../../domain/laundry/wash-words.ts';
@@ -12,6 +11,7 @@ describe('in words', () => {
     hex: WHITE,
     care: aCareLabel({ mild: false, tumble: true, heat: 2 }),
   });
+
   const stainedShirt = inBasket({
     type: 'shirt',
     hex: WHITE,

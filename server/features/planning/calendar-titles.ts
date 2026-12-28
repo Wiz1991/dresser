@@ -1,4 +1,3 @@
-// Whether it matters what one wears to an event, judged by its title.
 import { z } from 'zod';
 import {
   findEvent,
@@ -14,38 +13,40 @@ import type { AppContext } from '../../context.ts';
 
 const CLOTHES_DO_NOT_MATTER =
   /\b(cancell?ed|declined|out of office|ooo|annual leave|day off|days off|bank holiday|public holiday|school holiday|wfh|working from home|work from home|home ?office|remote|on call|focus time|busy|blocked?|hold|reminder|deadline|due|payroll|rent|bins?|(release|launch|start|end|expiry|delivery|closing|target|best before) date|smart (meter|tv|home)|third.party)\b/i;
+
 const ON_A_SCREEN = /\b(call|phone|zoom|teams|webinar|online|virtual|video|dial.?in)\b/i;
 const SOCIAL = /\b(brunch|lunch|pub|cinema|friends?)\b/i;
 const PARTY = /\b(party|dinner|drinks|meal|bbq|restaurant)\b/i;
 const YEARLY_DATE = /\b(birthday|anniversar)/i;
 
-/** From the words alone: an occasion, false when clothes do not matter, null when the words do not say. */
 export function getOccasion(title: string, allDay = false): Occasion | false | null {
   const isOnlyADate = allDay && YEARLY_DATE.test(title) && !PARTY.test(title);
   if (CLOTHES_DO_NOT_MATTER.test(title) || isOnlyADate) {
     return false;
   }
+
   const event = findEvent(title);
   const isWorkOnScreen = event === 'work' && ON_A_SCREEN.test(title);
   const isPlainDay = event === 'day' && !SOCIAL.test(title);
   if (isWorkOnScreen || isPlainDay) {
     return false;
   }
+
   const style = findStyle(title);
   if (event || style) {
     return style;
   }
+
   return ON_A_SCREEN.test(title) ? false : null;
 }
 
-/** What was learned about titles, 0 for "does not matter". */
 type KnownTitles = Record<string, Occasion | 0>;
 const KNOWN_TITLES = 'calendar:titles';
 const MOST_KEPT = 2000;
 const MOST_ASKED = 180;
 const ASKED_AT_ONCE = 60;
 export const getTitleKey = (title: string) => title.toLowerCase().replace(/\s+/g, ' ').trim();
-/** What leaves this server: the title with addresses, links and long numbers taken out. */
+
 const withoutPrivateParts = (title: string) =>
   title
     .replace(/https?:\S+|\S+@\S+/gi, '')
@@ -54,7 +55,6 @@ const withoutPrivateParts = (title: string) =>
     .trim()
     .slice(0, 100);
 
-/** Ask about titles the rules do not know, once each. Without a key they are left out. */
 export async function classifyTitles(context: AppContext, titles: string[]): Promise<KnownTitles> {
   const { store, log } = context;
   const known = store.getValue<KnownTitles>(KNOWN_TITLES) ?? {};
@@ -64,6 +64,7 @@ export async function classifyTitles(context: AppContext, titles: string[]): Pro
   if (!unknown.length) {
     return known;
   }
+
   if (hasAI()) {
     for (let i = 0; i < Math.min(unknown.length, MOST_ASKED); i += ASKED_AT_ONCE) {
       try {
@@ -74,6 +75,7 @@ export async function classifyTitles(context: AppContext, titles: string[]): Pro
       }
     }
   }
+
   store.setValue(KNOWN_TITLES, Object.fromEntries(Object.entries(known).slice(-MOST_KEPT)));
   return known;
 }
@@ -86,10 +88,12 @@ const Answer = z.object({
     }),
   ),
 });
+
 async function askAbout(context: AppContext, titles: string[]): Promise<KnownTitles> {
   const kinds = OCCASIONS.map(
     occasion => `${occasion} (${OCCASION_INFO[occasion].label.toLowerCase()})`,
   );
+
   const answer = await askAI(context, {
     what: 'calendar',
     maxTokens: 4000,
@@ -100,11 +104,14 @@ async function askAbout(context: AppContext, titles: string[]): Promise<KnownTit
       titles.map((title, n) => `${n}. ${withoutPrivateParts(title)}`).join('\n'),
     ),
   });
+
   const learned: KnownTitles = Object.fromEntries(titles.map(title => [title, 0]));
+
   for (const { n, occasion } of answer.events) {
     if (titles[n] !== undefined && occasion !== 'none') {
       learned[titles[n]] = occasion;
     }
   }
+
   return learned;
 }

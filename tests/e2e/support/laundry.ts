@@ -8,19 +8,16 @@ import { WORDS } from './words.ts';
 
 const PLAN_DAYS = 10;
 
-/** The loads that wait, as the screens sort them. */
 export const loadsIn = (state: State): Wash[] =>
   sortIntoLoads(state, findDeadlines(state, getUpcomingOutfits(state, PLAN_DAYS))).map(
     load => load.w,
   );
 
-/** The load one piece goes in. */
 export const loadWith = (state: State, id: string) =>
   loadsIn(state).find(load => load.items.some(item => item.id === id))!;
 
 export const loadList = (page: Page) => page.getByRole('list', { name: WORDS.laundry.loads });
 
-/** Opens a load on Laundry, unless it is open: the first one is from the start. */
 export async function openLoad(page: Page, name: string) {
   const row = button(loadList(page), new RegExp(`^${name}`)).first();
   await expect(row).toBeVisible();
@@ -30,5 +27,4 @@ export async function openLoad(page: Page, name: string) {
   }
 }
 
-/** The way back on the page of the machine. */
 export const goBackToLaundry = (page: Page) => page.getByTitle('Laundry', { exact: true }).click();

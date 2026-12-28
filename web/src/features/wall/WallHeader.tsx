@@ -12,7 +12,6 @@ const formatDate = (at: number) =>
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 
-/** Whose wall this is. Nothing when it hangs there for one person, who knows. */
 function findOwnerName({ wall: people = [] }: State) {
   return people.length > 1 ? people.find(person => person.on)?.name : undefined;
 }
@@ -20,15 +19,14 @@ function findOwnerName({ wall: people = [] }: State) {
 interface HeaderProps {
   wall: Wall;
   isFit: boolean;
-  /** It stands in the column beside the outfit, not above it. */
   isBeside: boolean;
 }
 
-/** The clock, the date and the weather. */
 export function WallHeader({ wall, isFit, isBeside }: HeaderProps) {
   const { state } = wall;
   const ownerName = findOwnerName(state);
   const leave = !wall.isTablet && <LeaveButton />;
+
   return (
     <header
       className={clsx(
@@ -65,7 +63,6 @@ export function WallHeader({ wall, isFit, isBeside }: HeaderProps) {
   );
 }
 
-/** A tap opens what belongs to the tablet itself. */
 const Clock = ({ now, onOpen }: { now: number; onOpen: () => void }) => (
   <button
     type="button"
@@ -77,7 +74,6 @@ const Clock = ({ now, onOpen }: { now: number; onOpen: () => void }) => (
   </button>
 );
 
-/** Only where somebody is signed in: a tablet on the wall has nowhere else to go. */
 const LeaveButton = () => (
   <IconButton
     icon="close"
@@ -95,6 +91,7 @@ interface WeatherProps {
 
 function Weather({ weather, iconSize, isBeside }: WeatherProps) {
   const range = weather.range && `${weather.range.low} to ${weather.range.high}`;
+
   return (
     <div className={isBeside ? 'w-full' : 'text-right'}>
       <p

@@ -1,4 +1,3 @@
-// A plain ground to show a garment on, chosen so that the garment stands out.
 import sharp from 'sharp';
 import { hexToLab } from '../../../domain/clothes/lab.ts';
 
@@ -10,7 +9,6 @@ export const getBackgroundColour = (hex: string) => {
   return lightness > 84 ? DARKER_GROUND : PALE_GROUND;
 };
 
-/** A garment on plain ground that differs from it, as JPEG. */
 export async function addBackground(
   picture: Buffer,
   hex = '#808080',

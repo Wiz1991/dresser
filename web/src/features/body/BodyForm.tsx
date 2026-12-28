@@ -1,5 +1,3 @@
-// The measurements of the person, as one compact form.
-
 import { useMemo, useState } from 'react';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -20,7 +18,7 @@ import {
 } from './body-measures.ts';
 
 function useBodyForm(onSaved?: () => void) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const unit = useUnit();
   const saved = state.settings.body;
   const [changes, setChanges] = useState<BodyChanges>({});
@@ -28,13 +26,14 @@ function useBodyForm(onSaved?: () => void) {
   const body = useMemo(() => applyChanges(saved, changes), [saved, changes]);
   const impossible = listImpossibleParts(body);
   const change = (next: BodyChanges) => setChanges(old => ({ ...old, ...next }));
+
   const save = async () => {
-    // the whole body, because the server replaces it
     if (await run(() => submitChange('PATCH', '/api/settings', { body }, 'Saved'))) {
       setChanges({});
       onSaved?.();
     }
   };
+
   return {
     body,
     unit,
@@ -52,15 +51,17 @@ function useBodyForm(onSaved?: () => void) {
 type BodyFormState = ReturnType<typeof useBodyForm>;
 
 export function BodyForm({ onSaved, label = 'Save' }: { onSaved?: () => void; label?: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const form = useBodyForm(onSaved);
   const [activePart, setActivePart] = useState<BodyKey | null>(null);
   const { body, isInInches, hasChanges } = form;
   const { dept: department } = state.settings;
+
   const guide = useMemo(
     () => drawBodyGuide(body, activePart, department),
     [body, activePart, department],
   );
+
   return (
     <form
       onSubmit={event => {
@@ -110,6 +111,7 @@ interface MeasureFieldProps {
 function MeasureField({ part, name, form, onFocus, onBlur }: MeasureFieldProps) {
   const { body, unit, impossible, isInInches, setLength } = form;
   const isImpossible = impossible.includes(part);
+
   return (
     <Field
       label={name}

@@ -1,4 +1,3 @@
-// What people type or paste into a field for a price or a measurement.
 import { expect, test } from 'vitest';
 import { readNumber, readPrice } from '../read-number.ts';
 

@@ -10,22 +10,20 @@ function chooseSpan(count: number, index: number) {
   if (count < 4) {
     return ONE_ROW[count];
   }
+
   const isHalf = count === 4 || (count === 5 && index > 2);
   return isHalf ? 'col-span-3' : 'col-span-2';
 }
 
-/** Two rows from four pieces up: two and two, three and two. A phone always has two beside each other. */
 export const getTileSpan = (count: number, index: number) =>
   `max-sm:col-span-3! ${chooseSpan(count, index)}`;
 
 interface WallTilesProps {
   isFit: boolean;
-  /** A long list to choose from, which scrolls. */
   isLong?: boolean;
   children: ReactNode;
 }
 
-/** On a tablet the pictures share the height there is. */
 export const WallTiles = ({ isFit, isLong, children }: WallTilesProps) => (
   <div
     className={clsx(
@@ -44,7 +42,6 @@ export const WallTiles = ({ isFit, isLong, children }: WallTilesProps) => (
 
 export interface GarmentTileProps {
   item: Item;
-  /** Its columns, see `getTileSpan`. */
   span: string;
   isFit: boolean;
   isFaded?: boolean;
@@ -52,15 +49,12 @@ export interface GarmentTileProps {
   note?: string;
   label?: string;
   onTap?: () => void;
-  /** Under the name, part of the button. */
   footer?: ReactNode;
-  /** Under the button. */
   children?: ReactNode;
 }
 
 const COLUMN = 'flex min-h-0 min-w-0 flex-col text-left';
 
-/** A picture that takes the room it gets, over a name that can be read from the door. No link: a wet finger must not leave the wall. */
 export function GarmentTile({
   span,
   isFit,
@@ -72,6 +66,7 @@ export function GarmentTile({
 }: GarmentTileProps) {
   const className = clsx(COLUMN, isFit && 'flex-1');
   const body = <TileFace isFit={isFit} {...face} />;
+
   return (
     <div className={clsx(COLUMN, span)}>
       {onTap ? (
@@ -127,9 +122,9 @@ interface GarmentChoicesProps {
   onPick: (item: Item) => void;
 }
 
-/** Pieces of which one can be put on. */
 export function GarmentChoices({ items, isFit, describe, onPick }: GarmentChoicesProps) {
   const count = Math.min(items.length, MOST_AT_ONCE);
+
   return (
     <WallTiles isFit={isFit} isLong={items.length > MOST_AT_ONCE}>
       {items.map((item, index) => (

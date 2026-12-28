@@ -1,4 +1,3 @@
-// Several services in AI_PROVIDER: who is asked for what, and what happens when the account of one of them is empty.
 import { type ToolSet, tool } from 'ai';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -26,13 +25,14 @@ let keys = 0;
 beforeEach(async () => {
   service = await startAgentService('anthropic');
   dresser = await startDresser();
+
   withEnv({
-    // an account that turned us down is remembered by its key
     ANTHROPIC_API_KEY: `fake-${++keys}`,
     OPENROUTER_API_KEY: `fake-${keys}`,
     AI_PROVIDER: 'anthropic, openrouter',
   });
 });
+
 afterEach(async () => {
   await dresser.close();
   await service.close();
@@ -40,6 +40,7 @@ afterEach(async () => {
 
 const run = (job: Job, isWeb = false) => {
   service.script('some-job', answers({ name: 'Shirt' }));
+
   return askAI(dresser.server, {
     what: 'some-job',
     job,
@@ -48,10 +49,13 @@ const run = (job: Job, isWeb = false) => {
     ...(isWeb && { web: { maxUses: 1 } }),
   });
 };
+
 const asked = () => service.fake.calls.map(({ from, model }) => `${from}:${model}`);
+
 const chat = async (tools: ToolSet = {}, first?: ReturnType<typeof uses>) => {
   service.script('chat', ...(first ? [first] : []), { say: 'Hello.' });
   let said = '';
+
   const pieces = streamAnswer(dresser.server, {
     what: 'chat',
     system: 'Be brief.',
@@ -60,9 +64,11 @@ const chat = async (tools: ToolSet = {}, first?: ReturnType<typeof uses>) => {
     mostSteps: 12,
     signal: new AbortController().signal,
   });
+
   for await (const { text } of pieces) {
     said += text;
   }
+
   return said;
 };
 
@@ -115,6 +121,7 @@ describe('Anthropic with OpenRouter behind it', () => {
     expect(getConfiguredServices().bad).toMatch(
       /ANTHROPIC_API_KEY is empty.*OPENROUTER_API_KEY is empty/,
     );
+
     expect(getAbilities()).toMatchObject({ read: false });
   });
 });
@@ -144,6 +151,7 @@ describe('an account that is empty', () => {
     service.failNext(NO_CREDIT);
 
     expect(await chat()).toBe('Hello.');
+
     expect(asked()).toEqual([
       'anthropic:claude-sonnet-5-6',
       'openrouter:anthropic/claude-sonnet-5.6',
@@ -172,6 +180,7 @@ describe('an account that is empty', () => {
 
   it('does not start again after a tool was used', async () => {
     let used = 0;
+
     const look = tool({
       description: 'Looks',
       inputSchema: z.object({}),

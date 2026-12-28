@@ -1,10 +1,8 @@
-// What the words and numbers of a size chart mean: which measurement a label names, its unit, and how Dresser keeps it.
 import type { GarmentFit } from '../../../domain/types.ts';
 
 export type Field = keyof GarmentFit;
 export type Unit = 'cm' | 'in';
 
-// order matters: "sleeve length" is a sleeve, "waist" on its own comes after "body width"
 const FIELD_NAMES: [Field | null, RegExp][] = [
   [
     null,
@@ -26,6 +24,7 @@ const FIELD_NAMES: [Field | null, RegExp][] = [
   ['hip', /\bhips?\b|seat|hüfte|gesäß|hanche|bassin|cadera|fianchi/i],
   ['length', /length|länge|longueur|\blargo\b|lunghezza/i],
 ];
+
 const LIMITS: Record<Field, [number, number]> = {
   chest: [35, 85],
   shoulder: [30, 70],
@@ -40,7 +39,7 @@ const LIMITS: Record<Field, [number, number]> = {
 
 export const getMeasureField = (label: string) =>
   FIELD_NAMES.find(([, words]) => words.test(label))?.[0] ?? null;
-/** Whether a text speaks of any measurement that Dresser keeps. */
+
 export const mentionsMeasure = (text: string) =>
   FIELD_NAMES.some(([field, words]) => field && words.test(text));
 
@@ -63,21 +62,21 @@ export function getUnit(text: string): Unit | null {
   if (/\bcm\b|centimet|zentimeter/i.test(text)) {
     return 'cm';
   }
+
   return /\b(?:in|inch(?:es)?|zoll|pouces|pulgadas)\b\.?|\d\s?(?:"|”|″)/i.test(text) ? 'in' : null;
 }
 
-/** The number in a cell that has one. Of "54 cm / 21.3 in" the centimetres. */
 export function parseCentimetres(cell: string): number {
   const numbers = parseNumbers(cell);
   const hasBothUnits = /cm/i.test(cell) && /in|"|”|″/i.test(cell) && numbers.length > 1;
   if (!hasBothUnits) {
     return numbers[0];
   }
+
   const centimetres = cell.match(/([\d.,]+)\s*cm/i)?.[1] ?? '';
   return parseNumbers(centimetres)[0] ?? numbers[0];
 }
 
-/** Brings one number to centimetres and to the way Dresser measures: chest, shoulder, sleeve, length and hem flat, waist and hip all the way round. */
 export function toDresserMeasure(
   field: Field,
   label: string,
@@ -100,10 +99,12 @@ export function toDresserMeasure(
   if (field === 'hip' && !isRound && (isFlat || size < 76)) {
     size *= 2;
   }
+
   const isFromNeck = /cent(?:er|re) back|rückenmitte|milieu dos/i.test(label);
   if (field === 'sleeve' && isFromNeck && soFar.shoulder) {
     size -= soFar.shoulder / 2;
   }
+
   const [least, most] = LIMITS[field];
   return size >= least && size <= most ? Math.round(size * 10) / 10 : null;
 }

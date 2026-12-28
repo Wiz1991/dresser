@@ -5,7 +5,6 @@ import { getClothColourDifference } from '../../../server/features/capture/colou
 import { matchClothColour } from '../../../server/features/pictures/cloth-colour.ts';
 import { shirt } from '../../fakes/drawn.ts';
 
-/** The colour in the middle of the chest, or lower down. */
 async function colourAt(picture: Buffer, y = 700) {
   const { data, info } = await sharp(picture).raw().toBuffer({ resolveWithObject: true });
   const pixel = (y * info.width + 500) * info.channels;

@@ -1,4 +1,3 @@
-// How far somebody is with the first steps. It stays in the tab, so a look at something else or a reload loses nothing.
 import { createTabStorage, readStored, writeStored } from '../../lib/stored.ts';
 import type { FitDraft } from './fit-draft.ts';
 
@@ -8,7 +7,6 @@ const STORAGE_KEY = 'dresser.welcome';
 export interface WelcomeProgress {
   who: string;
   step: number;
-  /** What was typed in the step Fit and not saved yet. */
   fit?: FitDraft;
 }
 
@@ -19,9 +17,8 @@ export function readProgress(who: string): WelcomeProgress {
     if (progress?.who === who && progress.step >= 1 && progress.step <= STEP_COUNT) {
       return progress;
     }
-  } catch {
-    /* starts again */
-  }
+  } catch {}
+
   return { who, step: 1 };
 }
 

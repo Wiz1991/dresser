@@ -8,19 +8,18 @@ import { PieceSheet } from './GarmentChoices.tsx';
 import { useHomeChoices } from './use-home-choices.ts';
 
 interface HomePieceSheetProps {
-  /** The piece to change. Without it one is added. */
   current?: Item;
   close: () => void;
 }
 
-/** One piece for at home: a tap is enough. */
 export function HomePieceSheet({ current, close }: HomePieceSheetProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { on: outing } = findHomeOutfit(state);
   const { ready, unavailable, pick, takeOff } = useHomeChoices(current, close);
   const isWornNow =
     !!current && !state.wearing && outing?.ids.includes(current.id) && !outing.did[current.id];
   const describe = (item: Item) => getStatusText(item, state.settings);
+
   return (
     <PieceSheet
       title={current ? SLOT_NAMES[getSlot(current)] : 'Add'}

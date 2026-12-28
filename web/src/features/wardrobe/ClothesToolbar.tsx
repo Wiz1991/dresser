@@ -11,6 +11,7 @@ interface WardrobeSearchProps {
   change: (changes: Partial<ClothesView>) => void;
   hasFocus: boolean;
 }
+
 export const WardrobeSearch = ({ view, change, hasFocus }: WardrobeSearchProps) => (
   <SearchField
     className="min-w-0 flex-1"
@@ -26,8 +27,10 @@ interface FilterButtonProps {
   isOpen: boolean;
   onClick: () => void;
 }
+
 function FilterButton({ view, isOpen, onClick }: FilterButtonProps) {
   const count = view.statuses.length + view.colours.length;
+
   return (
     <Button
       variant={isOpen ? 'default' : 'outline'}
@@ -42,6 +45,7 @@ function FilterButton({ view, isOpen, onClick }: FilterButtonProps) {
 
 function CleanButton({ view, change }: Pick<WardrobeSearchProps, 'view' | 'change'>) {
   const isOn = view.statuses.includes('ready');
+
   return (
     <Button
       variant={isOn ? 'default' : 'outline'}
@@ -59,6 +63,7 @@ interface KindButtonProps {
   isOn: boolean;
   onClick: () => void;
 }
+
 const KindButton = ({ kind, isOn, onClick }: KindButtonProps) => (
   <button
     type="button"
@@ -72,7 +77,6 @@ const KindButton = ({ kind, isOn, onClick }: KindButtonProps) => (
 
 interface ClothesToolbarProps extends WardrobeSearchProps {
   isWide: boolean;
-  /** The kinds that are in the wardrobe. */
   kinds: Slot[];
   isFiltering: boolean;
   onFilter: () => void;
@@ -80,7 +84,6 @@ interface ClothesToolbarProps extends WardrobeSearchProps {
   onSelect: () => void;
 }
 
-/** Search stands here only on a phone; on a laptop it is beside the tabs. */
 export function ClothesToolbar({
   view,
   change,
@@ -93,6 +96,7 @@ export function ClothesToolbar({
   onSelect,
 }: ClothesToolbarProps) {
   const filterButton = <FilterButton view={view} isOpen={isFiltering} onClick={onFilter} />;
+
   return (
     <>
       {!isWide && (

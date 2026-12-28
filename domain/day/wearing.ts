@@ -1,4 +1,3 @@
-// Putting something on, outside and at home.
 import type { Occasion } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
@@ -7,7 +6,6 @@ interface OutfitWorn {
   ids: string[];
   occ: Occasion;
   planId?: string;
-  /** Other pieces in the outfit that is on now, instead of a new one. */
   change?: boolean;
 }
 
@@ -19,13 +17,9 @@ export function wearOutfit(day: Day, { ids, occ: occasion, planId, change }: Out
 }
 
 interface HomeOutfit {
-  /** False: the clothes for at home come off. */
   on?: boolean;
-  /** What is worn at home from now on. */
   ids?: string[];
-  /** What belongs to it, with what is in the laundry. */
   set?: string[];
-  /** One piece on top of the rest. */
   add?: string;
 }
 

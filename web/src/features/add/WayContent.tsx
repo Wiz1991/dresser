@@ -23,13 +23,11 @@ import { CodeWay } from './ways/CodeWay.tsx';
 import { MailWay } from './ways/MailWay.tsx';
 import { addPapers, changePapers, PAPER_TYPES, usePapers } from './ways/receipt-papers.ts';
 
-// Receipts: photos, PDF, saved emails or pasted text.
-
 const TEXT_EXAMPLE = '2 Nov 2026\nMerino crew neck, navy, M   39.90';
 
 function ReceiptWay({ drafts }: { drafts: Draft[] }) {
-  // a saved email comes back as mail
   const reading = drafts.find(draft => isBought(draft) && draft.state === 'working');
+
   return (
     <div className="grid gap-10">
       {reading && <Spinner label={reading.step ?? 'Reading receipt'} />}
@@ -44,11 +42,13 @@ function ReceiptForm() {
   const { files, text } = usePapers();
   const [isSending, run] = useBusy();
   const isEmpty = !files.length && !text.trim();
+
   const send = async () => {
     if (await run(() => submitChange('POST', '/api/receipts', createForm(files, text.trim())))) {
       changePapers({ files: [], text: '' });
     }
   };
+
   return (
     <div className="grid max-w-xl gap-4">
       <div className="flex flex-wrap gap-2">
@@ -86,19 +86,21 @@ function ReceiptForm() {
 
 function createForm(files: File[], text: string) {
   const form = new FormData();
+
   if (text) {
     form.append('text', text);
   }
+
   for (const file of files) {
     form.append('files', file, file.name);
   }
+
   return form;
 }
 
 const PaperList = ({ files }: { files: File[] }) => (
   <ul className="divide-y border-y">
     {files.map((file, index) => (
-      // the same file can be in the list twice
       <li key={index} className="flex items-center gap-3 py-1 text-sm">
         <Icon name="receipt" size={18} />
         <span className="flex-1 truncate">{file.name}</span>
@@ -114,13 +116,9 @@ const PaperList = ({ files }: { files: File[] }) => (
   </ul>
 );
 
-// Taking the photos. On a phone one at a time with the button under the picture; on wider screens all four next to each other, to drop files on.
-
 interface PhotoWayProps {
   say: Say;
-  /** It stands beside the list, so there is a title to write and less room. */
   isInPanel?: boolean;
-  /** The other ways stand below it. */
   isAtHome?: boolean;
 }
 
@@ -128,6 +126,7 @@ function PhotoWay({ say, isInPanel, isAtHome }: PhotoWayProps) {
   const garment = findOpenGarment(useQueue());
   const isPhone = useIsPhone();
   const { take, sheet } = useArrivals(say);
+
   return (
     <>
       <PhotoHeader
@@ -161,20 +160,21 @@ interface PhotoHeaderProps {
   take: TakeFiles;
 }
 
-/** Which one it is, and going on to the next. */
 function PhotoHeader({ garment, isInPanel, isAtHome, isPhone, take }: PhotoHeaderProps) {
   const number = countFinished() + 1;
   const isLater = number > 1 && !isAtHome;
   const hasPhotos = !!garment && Object.keys(garment.shots).length > 0;
+
   const finish = () => {
     if (garment) {
       finishGarment(garment.id);
     }
   };
-  // on a phone the bar at the top has the title, and there is nothing else to show yet
+
   if (isPhone && !hasPhotos && !isLater) {
     return <h2 className="sr-only">Photos</h2>;
   }
+
   return (
     <header className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h2
@@ -220,14 +220,13 @@ function PhotoHeader({ garment, isInPanel, isAtHome, isPhone, take }: PhotoHeade
 interface WayContentProps {
   way: Way;
   drafts: Drafts;
-  /** It stands beside the list. */
   isInPanel?: boolean;
-  /** The other ways stand below it. */
   isAtHome?: boolean;
 }
 
 export function WayContent({ way, drafts, isInPanel, isAtHome }: WayContentProps) {
   const listed = drafts.state.drafts;
+
   switch (way.id) {
     case 'photos':
       return <PhotoWay say={drafts.say} isInPanel={isInPanel} isAtHome={isAtHome} />;

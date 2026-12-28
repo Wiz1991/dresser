@@ -1,5 +1,3 @@
-// The question about names from shops: the same in the language of the person.
-
 import { getTypeInfo } from '../../../domain/clothes/kinds.ts';
 import { toOneLine } from '../../../domain/text.ts';
 import type { Item } from '../../../domain/types.ts';

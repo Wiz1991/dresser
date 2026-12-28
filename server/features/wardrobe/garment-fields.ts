@@ -1,5 +1,3 @@
-// The fields of a garment that a request may set, and a garment with nothing filled in.
-
 import { z } from 'zod';
 import { createItem } from '../../../domain/clothes/item-from.ts';
 import { isTracked, NOT_KEPT } from '../../../domain/clothes/kinds.ts';
@@ -22,7 +20,9 @@ const webAddress = z
   .url()
   .refine(address => /^https?:/.test(address))
   .or(z.literal(''));
+
 const pictureId = z.string().regex(/^m[\w-]{6,40}$/);
+
 const texture = z.enum([
   'jersey',
   'rib',
@@ -39,6 +39,7 @@ const texture = z.enum([
   'satin',
   'linen',
 ]);
+
 const measurements = z
   .object({
     chest: centimetres,
@@ -52,7 +53,9 @@ const measurements = z
     hem: centimetres,
   })
   .partial();
+
 const material = z.object({ fibre: textField(40).min(1), pct: number.min(0).max(100) });
+
 const care = z.object({
   wash: z.enum(['machine', 'wool', 'hand', 'dryclean', 'wipe']),
   temp: number.min(0).max(95).optional(),
@@ -62,6 +65,7 @@ const care = z.object({
   iron: z.union([z.literal(0), z.literal(1), z.literal(2)]),
   bleach: z.boolean(),
 });
+
 const photos = z
   .object({
     front: pictureId,
@@ -76,7 +80,7 @@ const photos = z
     shown: z.enum(['flat', 'cut', 'shop', 'front']),
   })
   .partial();
-/** Where each fact about the garment came from. */
+
 const sources = z.partialRecord(
   z.enum([
     'name',
@@ -137,6 +141,7 @@ export const itemPatch = z
     src: sources,
   })
   .partial();
+
 export type ItemPatch = z.infer<typeof itemPatch>;
 
 export const optionalField = (now = Date.now()): Item => createItem({ id: createId('i') }, now);

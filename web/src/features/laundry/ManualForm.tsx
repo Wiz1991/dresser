@@ -1,6 +1,3 @@
-import { SheetFooter } from '../../components/ui/Sheet.tsx';
-// Which manual: one that was found, a link, a PDF or photos of its pages.
-
 import { type FormEvent, useState } from 'react';
 import type { Machine } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
@@ -8,6 +5,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
+import { SheetFooter } from '../../components/ui/Sheet.tsx';
 import { prepareUpload } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
@@ -20,37 +18,45 @@ const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(
 
 async function packFiles(files: File[]) {
   const form = new FormData();
+
   for (const file of files.slice(0, MAX_FILES)) {
     form.append('file', isPdf(file) ? file : await prepareUpload(file), file.name);
   }
+
   return form;
 }
 
 function useManual(of: Which, { brand }: Machine, onDone?: () => void) {
   const { submitChange, showToast } = useApp();
   const [isBusy, run] = useBusy();
+
   const send = async (manual: FormData | { url: string; title?: string }) => {
     const isSent = await run(() => submitChange('POST', getMachineUrl(of, '/manual'), manual));
     if (isSent) {
       onDone?.();
     }
+
     return !!isSent;
   };
+
   const sendFiles = async (files: File[]) => {
     let isSent: boolean;
+
     try {
       isSent = await send(await run(() => packFiles(files)));
     } catch (error) {
-      // one of them cannot be opened as a picture
       showToast((error as Error).message, { bad: true });
       return;
     }
+
     if (isSent && files.length > MAX_FILES) {
       showToast(`Only the first ${MAX_FILES} pages were read`, { bad: true });
     }
   };
+
   const chooseModel = (model: string) =>
     run(() => submitChange('POST', getMachineUrl(of), { brand, model }));
+
   return { isBusy, send, sendFiles, chooseModel };
 }
 
@@ -65,6 +71,7 @@ export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormPro
   const { submitChange } = useApp();
   const { isBusy, send, sendFiles, chooseModel } = useManual(of, machine, onDone);
   const hasFailed = machine.state === 'failed';
+
   return (
     <div className="grid gap-5">
       {hasFailed && (
@@ -114,7 +121,6 @@ export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormPro
   );
 }
 
-/** What was typed is a series: which of its models is it? */
 const ModelChoices = ({
   models,
   isBusy,
@@ -187,10 +193,12 @@ const FoundManuals = ({
 
 function LinkForm({ isBusy, onSend }: { isBusy: boolean; onSend: (url: string) => void }) {
   const [url, setUrl] = useState('');
+
   const send = (event: FormEvent) => {
     event.preventDefault();
     onSend(url.trim());
   };
+
   return (
     <form className="flex items-end gap-2" onSubmit={send}>
       <div className="flex-1">

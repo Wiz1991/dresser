@@ -1,9 +1,7 @@
-// The assistant: one conversation for the whole wardrobe. What it can do comes in kits of tools, one for each part of the app; add a kit to KITS and it is there.
-// Everything goes through the store for me(). Ids are looked up there, so what somebody else owns simply does not exist here.
 import type { ModelMessage } from 'ai';
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import { getShortName } from '../../../domain/clothes/names.ts';
-import { AppError } from '../../../domain/fail.ts';
 import { formatSetting, getDryingSteps } from '../../../domain/laundry/wash-words.ts';
 import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { isOnTrip } from '../../../domain/planning/trip-rules.ts';
@@ -27,20 +25,18 @@ import {
   type Turn,
 } from './turn.ts';
 
-// What the assistant can put under its answer besides words: buttons to answer with, and how to set the machine. The cards carry ids, and the app draws them from what is on file.
-
 const Choice = z.object({
   label: optionalText(60).describe('What the button says, and what is sent when it is tapped'),
   garment: optional(optionalText(60)).describe(
     'Id of the garment it is about, to show its picture',
   ),
 });
+
 const Question = z.object({
   question: optionalText(120),
   choices: z.array(Choice).min(2).max(4),
 });
 
-/** Ids that do not exist are left out, so a made-up one only costs its picture. */
 const offerChoices = (turn: Turn) =>
   createTool(
     turn,
@@ -48,6 +44,7 @@ const offerChoices = (turn: Turn) =>
     z.object({ questions: z.array(Question).min(1).max(3) }),
     ({ questions }) => {
       const owned = new Set(getCurrentState(turn).items.map(item => item.id));
+
       turn.card({
         kind: 'choices',
         id: createId('q'),
@@ -59,6 +56,7 @@ const offerChoices = (turn: Turn) =>
           })),
         })),
       });
+
       return {
         shown: true,
         answer_with: turn.spoken
@@ -79,8 +77,10 @@ const showWash = (turn: Turn) =>
       if (!items.length) {
         throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
       }
+
       const loads = sortIntoWashes(items, now.machine, now.settings);
       turn.card({ kind: 'wash', id: createId('w'), ids: items.map(item => item.id) });
+
       return {
         loads: loads.map(load => ({
           garments: load.items.map(getShortName),
@@ -91,54 +91,59 @@ const showWash = (turn: Turn) =>
     },
   );
 
-const cardKit: Kit = turn => ({
+const createCardTools: Kit = turn => ({
   offer_choices: offerChoices(turn),
   show_wash: showWash(turn),
 });
-
-// The last check on what the assistant says, for when somebody talks the model into something else: an answer about clothes is a few sentences, never code and never an essay.
 
 interface Words {
   id: string;
   text: string;
 }
-/** Far more than the few sentences it is asked for, and too little to be of use for other work. */
+
 export const LONGEST_ANSWER = 1500;
 export const OFF_TOPIC = 'I only help with clothes, laundry, outfits and packing.';
 const CODE = '```';
 
-/** Passes the words on until there is code in them or there are too many. Then the answer ends, and with it what it costs. */
 export async function* limitAnswerText(answer: AsyncIterable<Words>): AsyncGenerator<Words> {
   let length = 0;
   let heldBack = '';
   let lastId = '';
+
   for await (const { id, text } of answer) {
     if (heldBack && id !== lastId) {
       yield { id: lastId, text: heldBack };
       heldBack = '';
     }
+
     lastId = id;
     const words = heldBack + text;
     const code = words.indexOf(CODE);
+
     if (code >= 0) {
       if (words.slice(0, code)) {
         yield { id, text: words.slice(0, code) };
       }
+
       yield { id: 'off-topic', text: OFF_TOPIC };
       return;
     }
-    // the mark of code can come in two pieces
+
     heldBack = /`{1,2}$/.exec(words)?.[0] ?? '';
     const ready = words.slice(0, words.length - heldBack.length);
+
     if (length + ready.length > LONGEST_ANSWER) {
       yield { id, text: `${ready.slice(0, LONGEST_ANSWER - length)}…` };
       return;
     }
+
     length += ready.length;
+
     if (ready) {
       yield { id, text: ready };
     }
   }
+
   if (heldBack) {
     yield { id: lastId, text: heldBack };
   }
@@ -148,12 +153,13 @@ const KITS: Kit[] = [
   createPlanTools,
   createClothesTools,
   createKnowledgeTools,
-  cardKit,
+  createCardTools,
   createMemoryTools,
   createAnswerTools,
 ];
-const tools: Kit = turn => Object.assign({}, ...KITS.map(kit => kit(turn)));
-/** How it is asked to work and to write. What matters is checked by the app all the same: which garment is meant (modules/assistant/deeds.ts), and what can be worn again (shared/logic.ts). */
+
+const createTools: Kit = turn => Object.assign({}, ...KITS.map(kit => kit(turn)));
+
 const MANNER = `You look after the wardrobe of the person: what they wear, their laundry, what is known about each garment, and what they pack and wear for trips and events.
 
 What you are for
@@ -203,18 +209,21 @@ When the context says that they spoke
 - What you changed is said with the garment, so that they hear a mistake: "The black jeans are in the laundry."
 - An outfit is its pieces. Washing is programme, temperature and spin. A trip is how many days, what is worn most, and what has to be washed first; the list is in the app.
 - A choice is asked with every option in the sentence, at most four: "The black one, the white one or the striped one?" Do not use offer_choices for it.`;
+
 const RECENT = 20;
-/** Only the words go back to the model, not the tools of earlier turns: those are looked up again, so they are never out of date. */
-const history = (m: ChatMessage[], context = ''): ModelMessage[] => {
+
+const getHistory = (m: ChatMessage[], context = ''): ModelMessage[] => {
   const l = m.slice(-RECENT).flatMap((x): ModelMessage[] => {
     const text = getMessageText(x);
     return text ? [{ role: x.role, content: text.slice(0, 4000) }] : [];
   });
-  // Anthropic refuses a conversation that begins with an answer
+
   while (l[0]?.role === 'assistant') {
     l.shift();
   }
+
   const last = l.at(-1);
+
   return context && last?.role === 'user'
     ? [
         ...l.slice(0, -1),
@@ -228,17 +237,20 @@ const history = (m: ChatMessage[], context = ''): ModelMessage[] => {
       ]
     : l;
 };
-/** For one answer. Planning a trip with every tool stays well below it. */
+
 const MOST_STEPS = 12;
+
 export async function* answerWithModel(turn: Turn, messages: ChatMessage[], signal: AbortSignal) {
   const state = getCurrentState(turn);
+
   const answer = streamAnswer(turn.r, {
     what: 'chat',
     mostSteps: MOST_STEPS,
-    messages: history(messages, describeNow(turn, messages)),
-    tools: tools(turn),
+    messages: getHistory(messages, describeNow(turn, messages)),
+    tools: createTools(turn),
     signal,
     system: `${MANNER}${state.settings.place ? `\n\nThey live in ${JSON.stringify(state.settings.place.name.slice(0, 80))}.` : ''}${state.trips.some(x => isOnTrip(x, state.now)) ? ' They are away on a trip now: only what is in the suitcase can be worn there, and what they say they wear is not at_home unless they say they are at home.' : ''}`,
   });
+
   yield* limitAnswerText(answer);
 }

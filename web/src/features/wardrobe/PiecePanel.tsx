@@ -1,4 +1,3 @@
-// One piece in the second column: what it is, what to do with it now, and what it goes with. Its whole page is behind Details.
 import { useState } from 'react';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import type { Item } from '../../../../domain/types.ts';
@@ -24,7 +23,6 @@ const DetailsLink = ({ item }: { item: Item }) => (
   </a>
 );
 
-/** Leads to the page too, but only for a finger or a mouse: Details is there for the others. */
 const PictureLink = ({ item }: { item: Item }) => (
   <a
     href={getGarmentLink(item)}
@@ -37,7 +35,6 @@ const PictureLink = ({ item }: { item: Item }) => (
   </a>
 );
 
-/** On a phone the picture stands beside the facts. */
 const PhoneSummary = ({ item }: { item: Item }) => (
   <div className="grid grid-cols-[132px_minmax(0,1fr)] gap-4">
     <div className="h-40 *:size-full">
@@ -64,13 +61,13 @@ const WideSummary = ({ item, hasPicture }: { item: Item; hasPicture: boolean }) 
 interface PiecePanelProps {
   item: Item;
   close: () => void;
-  /** Beside the whole page of the piece, which has the pictures already. */
   isBesidePage?: boolean;
 }
 
 export function PiecePanel({ item, close, isBesidePage = false }: PiecePanelProps) {
   const isWide = useWide();
   const [look, setLook] = useState<Look | null>(null);
+
   if (look) {
     return (
       <LookPanel
@@ -81,6 +78,7 @@ export function PiecePanel({ item, close, isBesidePage = false }: PiecePanelProp
       />
     );
   }
+
   return (
     <SidePanel
       title={item.name}

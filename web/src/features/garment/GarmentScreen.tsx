@@ -1,5 +1,3 @@
-// Everything about one piece: pictures, what it is made of, how to wash it, what it cost. On a laptop it takes the place of the list, and the panel beside it stays.
-
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
@@ -38,6 +36,7 @@ function useGarmentActions(item: Item) {
   const { submitChange } = useApp();
   const address = `/api/items/${item.id}`;
   const isToReplace = item.tags.includes(REPLACE_TAG);
+
   return {
     isToReplace,
     duplicate: async () => {
@@ -50,6 +49,7 @@ function useGarmentActions(item: Item) {
       const tags = isToReplace
         ? item.tags.filter(tag => tag !== REPLACE_TAG)
         : [...item.tags, REPLACE_TAG];
+
       submitChange('PATCH', address, { tags }, isToReplace ? 'Removed' : 'In Wanted');
     },
     sendToLaundry: () =>
@@ -64,13 +64,13 @@ function useGarmentActions(item: Item) {
 }
 
 function GarmentMenu({ item, onMeasure }: { item: Item; onMeasure: () => void }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const actions = useGarmentActions(item);
   const [hasStain, setHasStain] = useState(false);
   const place = getLocation(item, state.now, state.settings).k;
   const isMeasured = listMeasurements(item).length > 0;
-  // what goes back in the wardrobe after wearing has no other way to the laundry
   const canGoToLaundry = place === 'ready' && getStatusAfterWearing(item) === 'wardrobe';
+
   return (
     <>
       <MoreMenu>
@@ -114,7 +114,6 @@ interface GarmentHeaderProps {
   onMeasure: () => void;
 }
 
-/** The way back, Edit and the menu: a row above the page on a laptop, the top bar with the name on a phone. */
 const GarmentHeader = ({ isWide, ...rest }: GarmentHeaderProps) =>
   isWide ? <WideHeader {...rest} /> : <PhoneHeader {...rest} />;
 
@@ -162,14 +161,15 @@ const listGuesses = (item: Item) =>
     .filter(([, source]) => source === 'guess')
     .map(([field]) => field);
 
-/** The whole form as a page of its own, where the details were. */
 function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
   const { submitChange } = useApp();
   const [changes, setChanges] = useState<Partial<Item>>({});
   const edited = { ...item, ...changes };
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const hasChanges = Object.keys(changes).length > 0;
+
     if (
       !hasChanges ||
       (await submitChange('PATCH', `/api/items/${item.id}`, clearEmptyFields(changes), 'Saved'))
@@ -177,6 +177,7 @@ function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
       onDone();
     }
   };
+
   return (
     <form aria-label="Edit" className="mt-3 grid max-w-3xl gap-5" onSubmit={save}>
       <GarmentForm
@@ -200,7 +201,6 @@ function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
 
 export interface GarmentScreenProps {
   id: string;
-  /** What comes after the id in the address: `edit`, or the section to scroll to. */
   part: string;
 }
 
@@ -208,9 +208,11 @@ export function GarmentScreen({ id, part }: GarmentScreenProps) {
   const { getItem } = useApp();
   const item = getItem(id);
   useLeaveWhenUndone(id, item);
+
   if (item) {
     return <GarmentPage item={item} part={part} />;
   }
+
   return (
     <Page>
       <EmptyState title="Item not found" drawing="missing">
@@ -222,15 +224,16 @@ export function GarmentScreen({ id, part }: GarmentScreenProps) {
   );
 }
 
-/** Taken back with Undo while it was open: what it was made from is waiting again, so go there. */
 function useLeaveWhenUndone(id: string, item: Item | undefined) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const lastSeen = useRef({ id: '', drafts: [] as string[] });
+
   useEffect(() => {
     if (item) {
       lastSeen.current = { id, drafts: state.drafts.map(draft => draft.id) };
       return;
     }
+
     if (lastSeen.current.id === id) {
       const draft = state.drafts.find(({ id }) => !lastSeen.current.drafts.includes(id));
       location.replace(draft ? `#add-review-${encodeURIComponent(draft.id)}` : '#wardrobe');
@@ -243,10 +246,12 @@ function useScrollToPart(part: string) {
     if (!part || part === 'edit') {
       return;
     }
+
     const timer = setTimeout(
       () => document.getElementById(`part-${part}`)?.scrollIntoView({ block: 'start' }),
       50,
     );
+
     return () => clearTimeout(timer);
   }, []);
 }
@@ -256,14 +261,17 @@ function GarmentPage({ item, part }: { item: Item; part: string }) {
   const pictures = useGarmentViews(item);
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [look, setLook] = useState<Look | null>(null);
+
   useEffect(() => {
     document.title = `${item.name} · Komoda`;
   }, [item.name]);
+
   useScrollToPart(part);
 
   const isEditing = part === 'edit';
   const measure = () => setIsMeasuring(true);
   const details = { item, pictures, isFitAsked: part === 'fit', onMeasure: measure };
+
   return (
     <Page>
       <div className={cn(isWide && TWO_COLUMNS)}>

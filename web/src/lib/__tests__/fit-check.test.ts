@@ -1,4 +1,3 @@
-// Which size to take, and what to ask a shop that does not say how large a garment is.
 import { describe, expect, it } from 'vitest';
 import { chooseSize } from '../fitcheck/best-size.ts';
 import { judgeFit } from '../fitcheck/judge.ts';

@@ -1,6 +1,4 @@
-// Reading the product at an address: the page itself first. When the shop does not let servers in, a product service is asked, then a web search by a model.
-
-import { AppError } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/app-error.ts';
 import { hasSearch } from '../../../ai/language.ts';
 import type { AppContext } from '../../../context.ts';
 import { parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
@@ -15,11 +13,8 @@ import type { Found, FoundPage, MissedPage, Product } from './product-types.ts';
 import { getShopByUrl } from './shops.ts';
 import { getZaraPictures } from './zara-pictures.ts';
 
-// Shopify shops publish every size and its stock beside the page.
-
 const MOST_PICTURES = 16;
 
-/** Adds them to the product, when the page is from such a shop and did not say everything itself. */
 async function addShopifyData(product: Product, html: string, url: string) {
   const path = /\/products\/[^/?#]+/.exec(new URL(url).pathname)?.[0];
   const isShopify = /cdn\.shopify\.com|Shopify\.(?:theme|shop)/.test(html);
@@ -28,36 +23,38 @@ async function addShopifyData(product: Product, html: string, url: string) {
   if (!path || !isShopify || isComplete) {
     return;
   }
+
   try {
     const response = await safeFetch(new URL(`${path}.js`, url).href, {
       accept: 'application/json',
       timeout: 8000,
       max: 2 ** 21,
     });
+
     if (response.status === 200) {
       const data = JSON.parse(response.body.toString('utf8')) as PageNode;
       addVariants(product, data, new URL(url).searchParams.get('variant'));
       addPictures(product, data, url);
     }
-  } catch {
-    /* the page itself was enough */
-  }
+  } catch {}
 }
 
-/** Prices are in cents. */
 function addVariants(product: Product, data: PageNode, requested: string | null) {
   const options = listOf<any>(data.options).map(option => toText(option) ?? '');
   const sizeAt = options.findIndex(name => /size|größe|taille/i.test(name));
   const colourAt = options.findIndex(name => /colou?r|farbe|couleur/i.test(name));
   const variants = listOf<any>(data.variants);
+
   const shown =
     variants.find(variant => String(variant.id) === requested) ??
     variants.find(variant => variant.available) ??
     variants[0];
+
   const colour = colourAt >= 0 ? shown?.options?.[colourAt] : undefined;
   if (colour && !product.colour) {
     product.colour = cleanColourName(colour);
   }
+
   if (sizeAt >= 0) {
     product.sizes = variants
       .filter(variant => colourAt < 0 || variant.options?.[colourAt] === colour)
@@ -67,9 +64,11 @@ function addVariants(product: Product, data: PageNode, requested: string | null)
         price: variant.price / 100,
       }));
   }
+
   product.inStock = product.sizes.length
     ? product.sizes.some(size => size.inStock)
     : !!shown?.available;
+
   if (shown?.price) {
     product.price = shown.price / 100;
   }
@@ -85,6 +84,7 @@ function addPictures(product: Product, data: PageNode, url: string) {
       .map(medium => medium.src),
     ...listOf<any>(data.images),
   ];
+
   const withoutSize = (address: string) => address.split('?')[0];
   const known = product.images.map(withoutSize);
   const others = getPictureUrls(addresses, url).filter(
@@ -96,10 +96,8 @@ function addPictures(product: Product, data: PageNode, url: string) {
 }
 
 const LARGEST_PAGE = 12 * 2 ** 20;
-/** Walls in front of a page are smaller than this. */
 const SMALL_PAGE = 60_000;
 
-/** `web: false` never pays for a search. Private or malformed addresses throw. */
 export async function readProduct(
   context: AppContext,
   address: string,
@@ -107,20 +105,22 @@ export async function readProduct(
 ): Promise<Found> {
   const url = removeTrackingParameters(address);
   const page = await openPage(address, url);
+
   if (page.state === 'blocked') {
     const product = await lookUpProduct(context, url);
     if (product) {
       return withPictures(product);
     }
   }
+
   const isWorthASearch = page.state !== 'ok' && page.state !== 'gone';
   if (!isWorthASearch || options.web === false || !hasSearch()) {
     return page;
   }
+
   return searchInstead(context, page);
 }
 
-/** Neither the service nor a search has a picture of everything. */
 async function withPictures(product: Product): Promise<FoundPage> {
   const images = product.images.length ? product.images : await getZaraPictures(product.url);
   return { state: 'ok', product: { ...product, images }, text: '' };
@@ -128,16 +128,20 @@ async function withPictures(product: Product): Promise<FoundPage> {
 
 async function openPage(address: string, url: string): Promise<Found> {
   const shop = getShopByUrl(parseWebUrl(url).hostname).name;
+
   try {
     const response = await safeFetch(address.trim(), {
       accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
       max: LARGEST_PAGE,
     });
+
     const { status, type, body } = response;
     if (status === 404 || status === 410) {
       return { state: 'gone', message: `${shop} no longer has this page.`, url };
     }
-    const html = decoded(body, type);
+
+    const html = decodePage(body, type);
+
     const { parsed, isWall } = await runInChildProcess(
       'page',
       html,
@@ -145,30 +149,34 @@ async function openPage(address: string, url: string): Promise<Found> {
       status < 400 && /html|xml|^$/i.test(type),
       body.length < SMALL_PAGE,
     );
+
     if (parsed && !(isWall && !parsed.product.price)) {
       const { product, text } = parsed;
       await addShopifyData(product, html, response.url);
       return { state: 'ok', product, html, text };
     }
-    return missedPage(shop, url, status, isWall);
+
+    return getMissedPage(shop, url, status, isWall);
   } catch (error) {
     if (!(error instanceof AppError) || ['bad_url', 'private_url'].includes(error.code)) {
       throw error;
     }
+
     return { state: 'down', message: error.message, url };
   }
 }
 
-function decoded(body: Buffer, type: string) {
+function decodePage(body: Buffer, type: string) {
   const start = body.subarray(0, 2000).toString('latin1');
   const isLatin = /charset=["']?(?:iso-8859-1|windows-1252|latin1)/i.test(type + start);
   return body.toString(isLatin ? 'latin1' : 'utf8');
 }
 
-function missedPage(shop: string, url: string, status: number, isWall: boolean): MissedPage {
+function getMissedPage(shop: string, url: string, status: number, isWall: boolean): MissedPage {
   if (status >= 500 && !isWall) {
     return { state: 'down', message: `${shop} is not answering right now.`, url };
   }
+
   if (status >= 400 || isWall) {
     return {
       state: 'blocked',
@@ -176,6 +184,7 @@ function missedPage(shop: string, url: string, status: number, isWall: boolean):
       url,
     };
   }
+
   return {
     state: 'other',
     message:
@@ -192,7 +201,9 @@ async function searchInstead(context: AppContext, missed: MissedPage): Promise<F
     if (!(error instanceof AppError)) {
       throw error;
     }
+
     context.log.info({ code: error.code }, 'product search failed');
+
     return error.code === 'ai_used_up'
       ? { ...missed, message: `${missed.message} ${error.message}` }
       : missed;

@@ -1,10 +1,10 @@
-// The QR codes that brands print on care labels.
 import { describe, expect, it } from 'vitest';
 import { parseProductLink } from '../../../server/features/capture/product-link.ts';
 
 describe('the QR code of a care label', () => {
   it('gives the barcode number, the brand and the batch', () => {
     const url = 'https://id.northcote.com/01/05012345678900/10/4501000001';
+
     expect(parseProductLink(url)).toEqual({
       ean: '5012345678900',
       site: 'northcote.com',
@@ -12,14 +12,17 @@ describe('the QR code of a care label', () => {
       url,
     });
   });
+
   it('keeps the whole name of a brand under a two-part ending', () => {
     expect(parseProductLink('https://qr.northcote.co.uk/01/05012345678900')?.site).toBe(
       'northcote.co.uk',
     );
   });
+
   it('knows that the address of the standard says nothing about the brand', () => {
     expect(parseProductLink('https://id.gs1.org/01/05012345678900')).not.toHaveProperty('site');
   });
+
   it.each([
     ['a shop page', 'https://northcote.com/shirts/12345678'],
     ['a number with a wrong check digit', 'https://id.northcote.com/01/05012345678901'],

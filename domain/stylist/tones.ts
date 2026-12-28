@@ -1,4 +1,3 @@
-// Colours by name, and how far apart two of them look.
 import { getHsl } from '../clothes/colour.ts';
 import { hexToLab } from '../clothes/lab.ts';
 import type { Tone } from '../types.ts';
@@ -25,7 +24,6 @@ export const TONES = {
   purple: { name: 'Purple', hex: '#553a68', warm: -1 },
 } satisfies Record<string, { name: string; hex: string; warm: -1 | 0 | 1 }>;
 
-/** The family a colour belongs to, as people would call it. */
 export function getTone(hex: string): Tone {
   const { h, s, l } = getHsl(hex);
   if (l < 0.15 || (l < 0.2 && s < 0.15)) {
@@ -35,44 +33,50 @@ export function getTone(hex: string): Tone {
     return 'white';
   }
   if (s < 0.1 || (h > 190 && h < 260 && s < 0.16)) {
-    return greyTone(l);
+    return getGreyTone(l);
   }
   if (h < 14) {
-    return redTone(s, l);
+    return getRedTone(s, l);
   }
   if (h < 50) {
-    return brownTone(h, s, l);
+    return getBrownTone(h, s, l);
   }
   if (h < 95) {
-    return yellowTone(s, l);
+    return getYellowTone(s, l);
   }
   if (h < 150) {
     return 'green';
   }
   if (h < 200) {
-    return tealTone(h, l);
+    return getTealTone(h, l);
   }
   if (h < 262) {
-    return blueTone(l);
+    return getBlueTone(l);
   }
   if (h < 318) {
     return l > 0.72 ? 'pink' : 'purple';
   }
+
   return pinkTone(h, l);
 }
-function greyTone(l: number): Tone {
+
+function getGreyTone(l: number): Tone {
   if (l < 0.33) {
     return 'charcoal';
   }
+
   return l > 0.9 ? 'white' : 'grey';
 }
-function redTone(s: number, l: number): Tone {
+
+function getRedTone(s: number, l: number): Tone {
   if (l < 0.32) {
     return s < 0.35 ? 'brown' : 'burgundy';
   }
+
   return l > 0.7 ? 'pink' : 'red';
 }
-function brownTone(h: number, s: number, l: number): Tone {
+
+function getBrownTone(h: number, s: number, l: number): Tone {
   if (l > 0.76) {
     return 'cream';
   }
@@ -82,33 +86,42 @@ function brownTone(h: number, s: number, l: number): Tone {
   if (s > 0.52) {
     return h >= 38 ? 'yellow' : 'orange';
   }
+
   return l < 0.42 ? 'brown' : 'beige';
 }
-function yellowTone(s: number, l: number): Tone {
+
+function getYellowTone(s: number, l: number): Tone {
   if (l > 0.76) {
     return 'cream';
   }
   if (s > 0.5 && l > 0.45) {
     return 'yellow';
   }
+
   return l < 0.5 ? 'olive' : 'beige';
 }
-function tealTone(h: number, l: number): Tone {
+
+function getTealTone(h: number, l: number): Tone {
   if (l > 0.7) {
     return 'sky';
   }
+
   return h < 165 ? 'green' : 'teal';
 }
-function blueTone(l: number): Tone {
+
+function getBlueTone(l: number): Tone {
   if (l < 0.32) {
     return 'navy';
   }
+
   return l > 0.66 ? 'sky' : 'blue';
 }
+
 function pinkTone(h: number, l: number): Tone {
   if (l < 0.34) {
     return 'burgundy';
   }
+
   return l > 0.62 || h < 345 ? 'pink' : 'red';
 }
 
@@ -116,8 +129,9 @@ export const getColourDistance = (one: string, other: string) => {
   const [a, b] = [hexToLab(one), hexToLab(other)];
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 };
-/** The same colour to somebody looking into a wardrobe: navy is not burgundy, off-white is white. */
+
 export const isSameColour = (one: string, other: string) => getColourDistance(one, other) < 10;
+
 export const getNearestTone = <T>(hex: string, all: T[], getHex: (one: T) => string): T =>
   [...all].sort(
     (one, other) => getColourDistance(getHex(one), hex) - getColourDistance(getHex(other), hex),

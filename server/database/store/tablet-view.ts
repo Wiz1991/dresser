@@ -1,14 +1,10 @@
-// What a tablet on the wall gets to see. Anybody in the room can pick it up, so it gets no more than its screen needs.
 import { getDressAge, getPerson } from '../../../domain/stylist/person.ts';
 import type { Item, Look, Notice, Settings } from '../../../domain/types.ts';
 
-/** The pictures of a garment that the screen on the wall shows. */
 export const WALL_PHOTOS = ['front', 'back', 'flat', 'shop'];
-/** Ages between which the stylist judges the same way. A tablet gets the band, never the age. */
 const AGE_BANDS = [16, 21, 27, 31, 33];
 const WALL_NOTICES: Notice['kind'][] = ['wash', 'plan', 'trip'];
 
-/** How a garment looks, wears and washes. Not what it cost, where it came from or what was noted. */
 export const toTabletItem = (item: Item): Item => ({
   ...without(item, ['price', 'currency', 'store', 'url', 'code', 'bought', 'notes', 'calls']),
   src: {},
@@ -33,22 +29,24 @@ export const toTabletSettings = (settings: Settings, items: Item[]): Settings =>
   budget: undefined,
 });
 
-/** The conclusions of the stylist without what they were drawn from. */
 function lookForTablet(items: Item[], settings: Settings): Look {
   const wearer = getPerson(items, settings);
   const age = getDressAge(wearer);
+
   return {
     ...without(settings.look, ['note', 'born', 'src', 'seems', 'build', 'liked', 'board']),
-    derived: { shape: wearer.shape, ...(age && { age: ageBand(age) }) },
+    derived: { shape: wearer.shape, ...(age && { age: getAgeBand(age) }) },
   };
 }
 
-const ageBand = (age: number) => AGE_BANDS.findLast(from => from <= age) ?? AGE_BANDS[0];
+const getAgeBand = (age: number) => AGE_BANDS.findLast(from => from <= age) ?? AGE_BANDS[0];
 
 function without<T extends object, K extends keyof T>(thing: T, names: K[]): Omit<T, K> {
   const rest = { ...thing };
+
   for (const name of names) {
     delete rest[name];
   }
+
   return rest;
 }

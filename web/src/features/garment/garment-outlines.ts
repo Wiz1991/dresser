@@ -1,13 +1,10 @@
-// The outlines of clothes laid flat, and where the tape goes on each. All in a box of 300 by 300.
 import type { GarmentFit, GarmentType } from '../../../../domain/types.ts';
 
 export type Measure = keyof GarmentFit;
-/** From one end of the tape to the other: x1, y1, x2, y2. */
 export type TapeLine = [number, number, number, number];
 
 interface GarmentOutline {
   path: string;
-  /** In the order in which they are asked. */
   lines: Partial<Record<Measure, TapeLine>>;
 }
 
@@ -113,7 +110,6 @@ const OUTLINE_BY_TYPE: Partial<Record<GarmentType, keyof typeof OUTLINES>> = {
   jumpsuit: 'jumpsuit',
 };
 
-/** Undefined for what is not measured, such as shoes. */
 export function findOutline(type: GarmentType): GarmentOutline | undefined {
   const name = OUTLINE_BY_TYPE[type];
   return name && OUTLINES[name];

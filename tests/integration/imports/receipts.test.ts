@@ -1,4 +1,3 @@
-// Receipts as text, PDF, saved email and photo, through the real route.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -25,11 +24,13 @@ const TILL = [
 ];
 
 let dresser: Shopping;
+
 beforeEach(async () => {
   dresser = await startShopping();
 });
 
 const paste = (text: string) => dresser.post('/api/receipts', { text });
+
 const upload = (name: string, type: string, data: Buffer) =>
   dresser.upload('/api/receipts', [{ name, type, data }]);
 
@@ -40,6 +41,7 @@ describe('a pasted receipt', () => {
     expect(reply.status).toBe(200);
     const drafts = await dresser.drafts();
     const facts = drafts.map(({ item }) => [item.name, item.size, item.price]).sort();
+
     expect(facts).toEqual([
       ['Merino crew neck jumper', 'M', 39.9],
       ['Slim fit jeans', '32/32', 34.9],
@@ -53,6 +55,7 @@ describe('a pasted receipt', () => {
     const drafts = await dresser.drafts();
 
     expect(drafts).toHaveLength(2);
+
     for (const draft of drafts) {
       expect(draft).toMatchObject({
         state: 'ready',
@@ -60,6 +63,7 @@ describe('a pasted receipt', () => {
         item: { store: 'Uniqlo', currency: 'GBP' },
       });
     }
+
     expect(new Date(drafts[0].orderedAt!).getMonth()).toBe(NOVEMBER);
     expect(drafts[0].item.src?.price).toMatch(/receipt|guess/);
   });
@@ -121,7 +125,6 @@ describe('an uploaded file', () => {
 });
 
 describe('a photo of a receipt', () => {
-  /** The till receipt, printed. */
   const aPrintedReceipt = () => {
     const lines = TILL.map(
       (line, i) => `<text x="50" y="${90 + i * 60}" xml:space="preserve">${line}</text>`,
@@ -134,6 +137,7 @@ describe('a photo of a receipt', () => {
     await upload('r.jpg', 'image/jpeg', await aPrintedReceipt());
 
     const [draft] = await dresser.drafts();
+
     expect(draft).toMatchObject({
       state: 'failed',
       error: expect.stringContaining('Paste the text'),
@@ -152,7 +156,9 @@ describe('a photo of a receipt', () => {
       picture: null,
       ...details,
     });
+
     dresser.useAI();
+
     dresser.ai.answers.receipt = {
       kind: 'order',
       shop: 'Uniqlo',
@@ -163,6 +169,7 @@ describe('a photo of a receipt', () => {
         aLine({ name: 'Carrier bag', price: 0.3, wearable: false }),
       ],
     };
+
     const photo = await sharp({
       create: { width: 500, height: 800, channels: 3, background: '#eee' },
     })
@@ -173,10 +180,12 @@ describe('a photo of a receipt', () => {
 
     const drafts = await dresser.drafts();
     expect(drafts).toHaveLength(1);
+
     expect(drafts[0]).toMatchObject({
       orderId: '778812345',
       item: { name: 'Merino crew neck jumper', store: 'Uniqlo', src: { price: 'receipt' } },
     });
+
     expect(drafts[0].item.photos?.more).toHaveLength(1);
     expect(dresser.ai.calls.find(({ what }) => what === 'receipt')?.images).toBe(1);
   });

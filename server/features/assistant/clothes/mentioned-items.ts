@@ -1,5 +1,3 @@
-// What the tools about clothes share: how a model names garments, and what it hears about what was done with them.
-
 import { z } from 'zod';
 import { NOT_KEPT } from '../../../../domain/clothes/kinds.ts';
 import { listOf } from '../../../../domain/text.ts';
@@ -21,19 +19,20 @@ export const SaidPieces = z
   )
   .min(1)
   .max(12);
+
 export type SaidPieces = z.output<typeof SaidPieces>;
+
 export const toPieces = (said: SaidPieces): Piece[] =>
   said.map(({ words, ids }) => ({ words, ids: ids ?? undefined }));
 
 const whichOne = (candidates: number) => (candidates > 1 ? 'Which one?' : 'This one?');
-/** For socks and underwear, whatever was to be done with them. */
 export const UNKEPT = { not_done: `${NOT_KEPT} Say only that.` };
 
-/** What a model hears about a deed. It never learns that something was done before it was. */
 export function describeOutcome(turn: Turn, outcome: Outcome) {
   if ('unkept' in outcome) {
     return UNKEPT;
   }
+
   if ('did' in outcome) {
     return {
       done: outcome.did,
@@ -41,8 +40,10 @@ export function describeOutcome(turn: Turn, outcome: Outcome) {
       can_be_undone: true,
     };
   }
+
   if ('asked' in outcome) {
     const { asked } = outcome;
+
     if (turn.spoken) {
       return {
         not_done_yet:
@@ -50,10 +51,12 @@ export function describeOutcome(turn: Turn, outcome: Outcome) {
         garments: asked.map(({ id, name, colour, brand }) => ({ id, name, colour, brand })),
       };
     }
+
     return {
       not_done_yet: `The app shows what could be meant as pictures and does it when the person taps one. Answer only: ${whichOne(asked.length)}`,
     };
   }
+
   const words = outcome.missing.map(missing => `"${missing.slice(0, 60)}"`);
   return { not_done: `Nothing in the wardrobe fits ${listOf(words)}.` };
 }

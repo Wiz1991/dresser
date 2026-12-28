@@ -4,6 +4,7 @@ import { describeProfile } from '../../../domain/stylist/profile.ts';
 import type { Look } from '../../../domain/types.ts';
 
 const base = createSampleWardrobe();
+
 const getProfile = (look: Look, body = {}) =>
   describeProfile({
     items: [],
@@ -21,6 +22,7 @@ describe('the person in words', () => {
     expect(words).toMatch(/Colouring: medium skin, black hair, dark brown eyes/);
     expect(words).not.toMatch(/\d/);
   });
+
   it('puts what they said themselves before what suits them', () => {
     const words = getProfile({
       build: 'slim',
@@ -31,6 +33,7 @@ describe('the person in words', () => {
     expect(words.indexOf('Never wears: polo')).toBe(0);
     expect(words.indexOf('Nothing tight')).toBeLessThan(words.indexOf('Suits them'));
   });
+
   it('takes the advice of the stylist instead of the general rules', () => {
     const words = describeProfile({
       items: [],
@@ -42,6 +45,7 @@ describe('the person in words', () => {
     expect(words).toContain('Works less on them: Long tees.');
     expect(words).not.toContain('Skinny jeans');
   });
+
   it('is empty when nothing is known', () => {
     const words = describeProfile({
       items: [],

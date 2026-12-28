@@ -1,10 +1,8 @@
-// The tool a model makes and changes trips with.
-
 import { z } from 'zod';
+import { AppError } from '../../../../domain/app-error.ts';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { toStyle } from '../../../../domain/clothes/occasions.ts';
-import { AppError } from '../../../../domain/fail.ts';
-import { daysBetween, formatClock, toDayKey } from '../../../../domain/time.ts';
+import { formatClock, getDaysBetween, toDayKey } from '../../../../domain/time.ts';
 import type { Occasion, Trip } from '../../../../domain/types.ts';
 import {
   createTool,
@@ -37,6 +35,7 @@ const Days = z
     }),
   )
   .max(60);
+
 const Request = z.object({
   id: optional(optionalText(60)).describe('Only for a trip that exists'),
   place: optional(optionalText(80)).describe('Name of a town, or an id from find_place'),
@@ -57,6 +56,7 @@ const Request = z.object({
   ),
   rain: optional(z.boolean()).describe('Only when the person says so'),
 });
+
 type Request = z.output<typeof Request>;
 
 export const saveTripTool = (turn: Turn) =>
@@ -70,11 +70,12 @@ export const saveTripTool = (turn: Turn) =>
       const hasNewPlace = request.place && request.place !== before?.place;
       const place = hasNewPlace ? await lookUpPlace(turn, request.place!, request.country) : null;
       turn.step(`Packing for ${place?.name ?? before?.place ?? 'the trip'}`);
-      const { from, days } = datesFor(request, before, now, !!place);
+      const { from, days } = getDatesFor(request, before, now, !!place);
       const planned = planDays(turn, request, before, days);
-      const leftAtHome = whatStaysHome(turn, request);
+      const leftAtHome = getItemsLeftHome(turn, request);
       const { hand_luggage: handLuggage, wash_days: washDays, temperature, rain } = request;
       const getsHandLuggage = !!handLuggage && !!before && before.how?.bag !== 'hand';
+
       const saved = await saveTrip(turn.r, {
         id: before?.id,
         ...(place && { place: place.name, lat: place.lat, lon: place.lon }),
@@ -94,81 +95,95 @@ export const saveTripTool = (turn: Turn) =>
         ...(rain != null && { rain }),
         fresh: getsHandLuggage && !before.packed.length,
       });
+
       turn.card({ kind: 'trip', id: saved.trip.id });
       const notDone = [...planned.notDone, ...(leftAtHome?.notDone ?? [])];
       return { ...describeTrip(saved), ...(notDone.length && { not_done: notDone }) };
     },
   );
 
-function datesFor(request: Request, before: Trip | null, now: number, hasPlace: boolean) {
+function getDatesFor(request: Request, before: Trip | null, now: number, hasPlace: boolean) {
   const from = getStart(request, before, now);
   const to = request.to ? getUsableItems(parseTime(request.to), now, 'to') : undefined;
-  if (from !== undefined && to !== undefined && daysBetween(from, to) < 0) {
+  if (from !== undefined && to !== undefined && getDaysBetween(from, to) < 0) {
     throw new AppError(400, 'invalid', 'The trip ends before it starts.');
   }
   if (!before && (from === undefined || to === undefined || !hasPlace)) {
     throw new AppError(400, 'invalid', 'A new trip needs place, from and to.');
   }
-  const days = from !== undefined && to !== undefined ? daysBetween(from, to) + 1 : before!.days;
+
+  const days = from !== undefined && to !== undefined ? getDaysBetween(from, to) + 1 : before!.days;
   return { from, days };
 }
-/** The hour stays when only the date changes, and the other way round. */
+
 function getStart(request: Request, before: Trip | null, now: number): number | undefined {
   if (request.from) {
     const leave = request.leave ?? (before ? formatClock(before.from) : '08:00');
     return getUsableItems(parseTime(request.from, leave), now, 'from');
   }
+
   if (before && request.leave) {
     return getUsableItems(parseTime(toDayKey(before.from), request.leave), now, 'leave');
   }
+
   return before?.from;
 }
 
 const SWEAT = { none: 0, some: 1, 'a lot': 2 } as const;
-/** Puts what is said about single days on top of what is known about them. */
+
 function planDays(turn: Turn, request: Request, before: Trip | null, days: number) {
   const acts: Occasion[] = [...(before?.acts ?? [])];
   const what = { ...before?.how?.what };
   const sweat = { ...before?.how?.sweat };
   const picks: NonNullable<TripChange['picks']> = {};
   const notDone: string[] = [];
+
   for (const said of request.days ?? []) {
     const index = said.day - 1;
+
     if (index >= days) {
       notDone.push(`There is no day ${said.day}`);
       continue;
     }
+
     while (acts.length < index) {
       acts.push(toStyle(null));
     }
+
     if (said.style && acts[index] !== said.style) {
-      picks[index] = null; // the outfit was chosen for another style
+      picks[index] = null;
     }
+
     acts[index] = said.style ?? acts[index] ?? toStyle(null);
+
     if (said.what) {
       what[index] = said.what.slice(0, 40);
     }
     if (said.sweat) {
       sweat[index] = SWEAT[said.sweat];
     }
+
     if (said.pieces?.length) {
       const known = said.pieces.filter(id => turn.r.store.get('item', id));
       const unknown = said.pieces.filter(id => !known.includes(id));
       notDone.push(...unknown.map(id => `${id.slice(0, 60)} is not in the wardrobe`));
+
       if (known.length) {
         picks[index] = known;
       }
     }
   }
+
   return { acts, what, sweat, picks, notDone };
 }
 
-/** Null when nothing was said about it. */
-function whatStaysHome(turn: Turn, { leave_at_home: said }: Request) {
+function getItemsLeftHome(turn: Turn, { leave_at_home: said }: Request) {
   if (!said) {
     return null;
   }
+
   const isKnown = (word: string) => Object.hasOwn(TYPES, word) || !!turn.r.store.get('item', word);
+
   return {
     known: said.filter(isKnown),
     notDone: said

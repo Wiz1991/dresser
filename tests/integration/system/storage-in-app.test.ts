@@ -1,4 +1,3 @@
-// The whole app with its files in a bucket: what comes out, for whom, and what a browser never learns.
 import { describe, expect, it } from 'vitest';
 import { OWNER } from '../../../server/current-user.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
@@ -14,18 +13,22 @@ async function start() {
   withEnv(bucket.env);
   const dresser = await startDresser({ modules: ['system'] });
   stopAfterTest(() => dresser.close());
+
   const uploadPicture = async (colour?: string) =>
     dresser.upload('/api/media', [
       { name: 'a.jpg', type: 'image/jpeg', data: await aPicture(colour) },
     ]);
+
   const getAs = (cookie: string, url: string) => dresser.call('GET', url, undefined, { cookie });
   return { dresser, bucket, uploadPicture, getAs };
 }
+
 async function startWithPicture() {
   const started = await start();
   const picture = (await started.uploadPicture()).body.data;
   return { ...started, picture };
 }
+
 async function signInEve({ dresser }: Pick<Awaited<ReturnType<typeof start>>, 'dresser'>) {
   withEnv({ ALLOWED_EMAILS: EVE });
   return signIn(dresser.server, EVE);
@@ -48,11 +51,13 @@ describe('a picture sent to the app', () => {
     const answer = await dresser.get(`/media/${picture.id}?w=300`);
 
     expect(answer.status).toBe(200);
+
     expect(answer.headers).toMatchObject({
       'content-type': 'image/webp',
       'cache-control': 'private, max-age=31536000, immutable',
       vary: expect.stringContaining('cookie'),
     });
+
     expect(JSON.stringify(answer.headers)).not.toContain(new URL(bucket.url).host);
   });
 

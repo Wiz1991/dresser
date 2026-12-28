@@ -1,4 +1,3 @@
-// The person's own colours, the advice that is made from them, and who gets to see what.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
 import { getOutfitContext } from '../../../domain/planning/weather.ts';
@@ -17,17 +16,21 @@ let dresser: TestDresser;
 beforeAll(async () => {
   ai = await startFakeAI();
 });
+
 afterAll(() => ai.close());
+
 beforeEach(async () => {
   ai.calls.length = 0;
   withEnv({ ANTHROPIC_BASE_URL: ai.url, ANTHROPIC_API_KEY: undefined });
   dresser = await startDresser({ modules: ['style'], sample: true });
 });
+
 afterEach(() => dresser.close());
 
 const useModel = () => withEnv({ ANTHROPIC_API_KEY: 'fake' });
 const getLook = async () => (await dresser.state()).settings.look;
 const setLook = (look: object) => dresser.patch('/api/settings', { look });
+
 async function addPhotoOfFace() {
   const { media, store } = dresser.server;
   const { id } = await media.save(await aHead(), 'body');
@@ -56,6 +59,7 @@ describe('The colours in a photo of the person', () => {
   it('are measured where the model points, and nothing is saved', async () => {
     useModel();
     const spot = ([x, y]: readonly number[]) => ({ x, y });
+
     ai.answers['style:spots'] = {
       skin: spot(SPOTS.skin),
       hair: spot(SPOTS.hair),
@@ -95,6 +99,7 @@ describe('Advice', () => {
     why: 'Warm and strong enough for your dark eyes.',
     ...details,
   });
+
   const SUMMARY = 'Warm, deep colours suit you.';
   const adviceNow = async () => (await dresser.state()).advice;
 
@@ -114,7 +119,9 @@ describe('Advice', () => {
           rules: [{ id: 'a', say: 'never', type: 'polo', at: 1 }],
         },
       });
+
       await addPhotoOfFace();
+
       ai.answers.style = {
         sum: SUMMARY,
         suits: null,
@@ -128,6 +135,7 @@ describe('Advice', () => {
         ],
       };
     });
+
     const askForAdvice = async () => {
       const answer = await dresser.post('/api/style/advice', {});
       await dresser.jobsDone();
@@ -220,6 +228,7 @@ describe('A tablet on the wall', () => {
       },
     }),
   );
+
   const loadOnTablet = async () => {
     const { code } = (await dresser.post('/api/tablets/code')).body;
     const stranger = clientWith('', () => dresser.server);
@@ -241,6 +250,7 @@ describe('A tablet on the wall', () => {
   it.each(['casual', 'smartcasual'] as const)('picks the same %s outfits', async occasion => {
     const mine = await dresser.state();
     const { body: theirs } = await loadOnTablet();
+
     const outfitsFrom = (state: State) =>
       buildOutfits(
         state.items,

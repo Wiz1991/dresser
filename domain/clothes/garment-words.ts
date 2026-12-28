@@ -1,5 +1,3 @@
-// The words people use for kinds of clothes, for colours and for how a piece looks.
-
 import type { GarmentType, Item, Slot, Tone } from '../types.ts';
 import { getSlot } from './kinds.ts';
 
@@ -7,11 +5,12 @@ const inSlots =
   (...places: Slot[]) =>
   (type: GarmentType) =>
     places.includes(getSlot({ type }));
+
 export type Kinds = GarmentType[] | ((type: GarmentType) => boolean);
+
 export const isOneOf = (kinds: Kinds, type: GarmentType) =>
   typeof kinds === 'function' ? kinds(type) : kinds.includes(type);
 
-/** How people call things: what it says, and what they often mean by it as well. Longer names first. */
 export const KIND_WORDS: [words: RegExp, says: Kinds, oftenMeans?: GarmentType[]][] = [
   [/t[- ]?shirts?|tee[- ]?shirts?|tees?|tank tops?/, ['tee']],
   [/sweat ?shirts?/, ['knit', 'hoodie']],
@@ -58,7 +57,7 @@ export const KIND_WORDS: [words: RegExp, says: Kinds, oftenMeans?: GarmentType[]
   [/tops?/, inSlots('top', 'mid')],
   [/bottoms/, inSlots('bottom')],
 ];
-/** Colour families for each word: the ones it says, and the ones that may be called so too. */
+
 export const TONE_WORDS: Record<string, [says: Tone[], maybe: Tone[]]> = {
   white: [['white'], ['cream']],
   cream: [['cream'], ['white', 'beige']],
@@ -85,20 +84,21 @@ export const TONE_WORDS: Record<string, [says: Tone[], maybe: Tone[]]> = {
   pink: [['pink'], ['red']],
   purple: [['purple'], ['pink']],
 };
-/** Said without saying which one. Words about age or love still count where somebody wrote them down. */
+
 const FILLERS = new Set(
   'the my that this those these a an of i im ive am is are was be it its one ones with on in at to for from and or also always usually often wear wearing wore worn have had got get just really some pair which who where when has text written something thing kind like home home house now again still only say says said saying remember called named know reads'.split(
     ' ',
   ),
 );
+
 const WEAK = new Set(
   'old new favourite favorite nice good big small comfy cosy cozy warm thick thin washed out faded'.split(
     ' ',
   ),
 );
+
 export const isWeak = (word: string) => WEAK.has(word);
 
-/** The words that say something, in small letters, without accents and fillers. */
 export const getPlainWords = (text: string) =>
   text
     .toLowerCase()
@@ -110,16 +110,17 @@ export const getPlainWords = (text: string) =>
     .trim()
     .split(/\s+/)
     .filter(word => word && !FILLERS.has(word));
-/** The same as one text with a space around every word. */
+
 export const padWords = (text: string) => ` ${getPlainWords(text).join(' ')} `;
 
 export const mentionsKind = (text: string) => {
   const said = padWords(text);
   return KIND_WORDS.some(([words]) => new RegExp(` (?:${words.source}) `).test(said));
 };
+
 const UNKEPT =
   / (?:socks?|tights|stockings|underwear|undies|underpants|undershirts?|boxers?(?: (?:shorts|briefs))?|briefs|panties|knickers|thongs?|bras?|bralettes?)(?= )/g;
-/** Only socks or underwear, which are not kept here. "Sock boots" are boots. */
+
 export const mentionsOnlyUnderwear = (text: string) => {
   const said = padWords(text);
   const rest = said.replace(UNKEPT, ' ');
@@ -138,6 +139,6 @@ const LOOK_WORDS: [RegExp, (item: Item) => boolean][] = [
   [/^leather$/, item => item.texture === 'leather'],
   [/^fleece$/, item => item.texture === 'fleece'],
 ];
-/** "Striped", "denim": the word is about a pattern or a cloth, and the piece has it. */
+
 export const matchesPatternOrCloth = (word: string, item: Item) =>
   LOOK_WORDS.some(([words, isSo]) => words.test(word) && isSo(item));

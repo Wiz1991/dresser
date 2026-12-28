@@ -18,11 +18,11 @@ import { CardLink, LabelledNote, NoOutfit } from './CardParts.tsx';
 
 const DAYS_SHOWN = 7;
 
-/** "8° to 14° · Hand luggage · Washing on Thu". */
 function describeTrip(trip: Trip) {
   const washDays = getTripWashDays(trip).map(
     day => formatFullDate(trip.from + day * DAY).split(' ')[0],
   );
+
   return [
     describeTripWeather(trip),
     trip.how?.bag === 'hand' && 'Hand luggage',
@@ -33,12 +33,13 @@ function describeTrip(trip: Trip) {
 }
 
 export function TripCard({ id }: { id: string }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const trip = state.trips.find(other => other.id === id);
   const packing = useMemo(() => trip && planTripOutfits(state, trip), [state, trip]);
   if (!trip || !packing) {
     return null;
   }
+
   return (
     <section aria-label={trip.place} className="rounded-lg border">
       <CardLink
@@ -52,12 +53,12 @@ export function TripCard({ id }: { id: string }) {
   );
 }
 
-/** The first days. The rest comes with a tap, unless it is only one more. */
 function TripDays({ trip, days }: { trip: Trip; days: TripDay[] }) {
   const [isAllShown, setIsAllShown] = useState(false);
   const isLong = days.length > DAYS_SHOWN + 1;
   const shown = isAllShown || !isLong ? days : days.slice(0, DAYS_SHOWN);
   const moreCount = days.length - shown.length;
+
   return (
     <>
       <ul className="divide-y border-t">
@@ -87,7 +88,6 @@ function TripDays({ trip, days }: { trip: Trip; days: TripDay[] }) {
   );
 }
 
-/** What is worn more than once, what is not fresh, and what has to be washed before. */
 function PackingNotes({ packing }: { packing: ReturnType<typeof planTripOutfits> }) {
   const { list, worn, stale, wash, by: deadline } = packing;
   const wornAgain = list.filter(
@@ -97,7 +97,9 @@ function PackingNotes({ packing }: { packing: ReturnType<typeof planTripOutfits>
   if (!wornAgain.length && !notFresh.length && !wash.length) {
     return null;
   }
+
   const describeWorn = (item: Item) => `${getShortName(item)} ${count(worn[item.id], 'day')}`;
+
   return (
     <div className="grid gap-1 border-t px-4 py-3 text-[13px]">
       {wornAgain.length > 0 && (

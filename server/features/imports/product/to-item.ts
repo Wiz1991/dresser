@@ -1,4 +1,3 @@
-// What a product says about an item, with where each fact came from.
 import type { Item } from '../../../../domain/types.ts';
 import { parseGarmentWords } from '../../wardrobe/garment-words.ts';
 import type { Product } from './product-types.ts';
@@ -6,7 +5,6 @@ import type { Product } from './product-types.ts';
 type Fact = 'name' | 'brand' | 'colour' | 'comp' | 'care' | 'price' | 'code';
 const BELIEVED_OVER_SHOPS = ['you', 'label', 'order', 'receipt'];
 
-/** Facts the person or a label already gave stay. */
 export function toItem(
   product: Product,
   known: Partial<Item> = {},
@@ -14,18 +12,22 @@ export function toItem(
   const src: NonNullable<Partial<Item>['src']> = { ...known.src };
   const item: Partial<Item> = { ...parseGarmentWords(product.name, product.colour), ...known };
   const unsure = new Set<string>();
+
   const put = <Key extends Fact>(key: Key, value: Item[Key] | undefined, isDoubtful = false) => {
     const isNothing = value === undefined || (Array.isArray(value) && !value.length);
     const isKnownBetter = BELIEVED_OVER_SHOPS.includes(src[key] ?? '') && item[key];
     if (isNothing || isKnownBetter) {
       return;
     }
+
     item[key] = value;
     src[key] = isDoubtful ? 'guess' : 'shop';
+
     if (isDoubtful) {
       unsure.add(key);
     }
   };
+
   const isFromSearch = product.how === 'search';
   put('name', product.name);
   put('brand', product.brand);
@@ -34,6 +36,7 @@ export function toItem(
   put('care', product.care, isFromSearch);
   put('price', product.price, isFromSearch);
   put('code', product.code);
+
   if (item.type && !src.type) {
     src.type = 'shop';
   }
@@ -46,21 +49,26 @@ export function toItem(
   if (product.shop && !item.store) {
     item.store = product.shop;
   }
+
   if (product.sizes.length === 1 && !item.size) {
     item.size = product.sizes[0].size;
     src.size = 'shop';
   }
-  return { item: { ...item, src }, unsure: [...new Set([...unsure, ...missingIn(item, product)])] };
+
+  return {
+    item: { ...item, src },
+    unsure: [...new Set([...unsure, ...getMissingIn(item, product)])],
+  };
 }
 
-/** What only the person can tell now. */
-function missingIn(item: Partial<Item>, product: Product) {
+function getMissingIn(item: Partial<Item>, product: Product) {
   const missing = {
     type: !item.type,
     colour: !item.colour,
     brand: product.how !== 'page' && !product.brand,
     size: !item.size,
   };
+
   return Object.entries(missing)
     .filter(([, isMissing]) => isMissing)
     .map(([fact]) => fact);

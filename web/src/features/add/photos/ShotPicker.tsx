@@ -17,7 +17,6 @@ interface ShotPickerProps {
   onSelect: (slot: ShotSlot) => void;
 }
 
-/** The four kinds, and every further photo of one, small, under the one that is being taken. */
 export const ShotPicker = ({ garment, selected, onSelect }: ShotPickerProps) => (
   <div
     className="-m-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
@@ -42,7 +41,6 @@ export const ShotPicker = ({ garment, selected, onSelect }: ShotPickerProps) => 
 interface ShotButtonProps {
   slot: ShotSlot;
   photo?: QueuedPhoto;
-  /** The garment has no label. */
   isMissing: boolean;
   isSelected: boolean;
   onClick: () => void;
@@ -55,11 +53,13 @@ function describeState(photo: QueuedPhoto | undefined, isMissing: boolean) {
   if (needsDecision(photo)) {
     return `, ${describePhoto(photo)}`;
   }
+
   return photo.state === 'checking' ? ', checking' : ', done';
 }
 
 function ShotButton({ slot, photo, isMissing, isSelected, onClick }: ShotButtonProps) {
   const name = nameShot(slot);
+
   return (
     <button
       type="button"

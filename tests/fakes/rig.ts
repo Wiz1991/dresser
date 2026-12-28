@@ -1,4 +1,3 @@
-// One signed-in app with the import routes and every outside service faked. Used by the import and mail tests.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,29 +5,35 @@ import type { Draft, State } from '../../domain/types.ts';
 import { signIn } from '../fixtures/session.ts';
 import { startFakeAI } from './ai.ts';
 import { startFakeShop } from './shop.ts';
+
 export async function rig() {
   const dir = mkdtempSync(join(tmpdir(), 'dresser-'));
   const was = { ...process.env };
   const claude = await startFakeAI();
   const shop = await startFakeShop();
+
   Object.assign(process.env, {
     DRESSER_ALLOW_PRIVATE_FETCH: 'only',
     ANTHROPIC_BASE_URL: claude.url,
     MODELS_DIR: join(dir, 'none'),
   });
+
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_AUTH_TOKEN;
   const { buildApp } = await import('../../server/app.ts');
   const { wardrobeRoutes } = await import('../../server/features/wardrobe/wardrobe.routes.ts');
   const { importRoutes } = await import('../../server/features/imports/imports.routes.ts');
   const { captureRoutes } = await import('../../server/features/capture/capture.routes.ts');
+
   const context = await buildApp({
     db: ':memory:',
     dir,
     quiet: true,
     modules: [wardrobeRoutes, importRoutes, captureRoutes],
   });
+
   let cookie = '';
+
   const call = async (
     method: any,
     url: string,
@@ -41,14 +46,17 @@ export async function rig() {
       headers: { 'x-dresser': '1', ...(cookie && { cookie }), ...headers },
       ...(body !== undefined && { payload: body as any }),
     });
+
     return {
       status: x.statusCode,
       body: x.headers['content-type']?.toString().includes('json') ? x.json() : x.body,
       headers: x.headers,
     };
   };
+
   cookie = await signIn(context);
   context.jobs.start();
+
   return {
     r: context,
     dir,
@@ -68,6 +76,7 @@ export async function rig() {
       fields: Record<string, string> = {},
     ) => {
       const b = 'xx' + Date.now();
+
       const parts = [
         ...Object.entries(fields).map(([key, value]) =>
           Buffer.from(
@@ -83,6 +92,7 @@ export async function rig() {
         ]),
         Buffer.from(`--${b}--\r\n`),
       ];
+
       return call('POST', '/api/receipts', Buffer.concat(parts), {
         'content-type': `multipart/form-data; boundary=${b}`,
       });
@@ -92,6 +102,7 @@ export async function rig() {
       await claude.close();
       await shop.close();
       rmSync(dir, { recursive: true, force: true });
+
       for (const key of [
         'DRESSER_ALLOW_PRIVATE_FETCH',
         'ANTHROPIC_BASE_URL',
@@ -108,10 +119,12 @@ export async function rig() {
     },
   };
 }
+
 export type Rig = Awaited<ReturnType<typeof rig>>;
-/** A one-page PDF with a real text layer. */
+
 export function pdf(lines: string[]): Buffer {
   const body = `BT /F1 12 Tf 50 780 Td 16 TL ${lines.map(line => `(${line.replace(/[\\()]/g, '\\$&')}) Tj T*`).join(' ')} ET`;
+
   const objs = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',
@@ -119,12 +132,15 @@ export function pdf(lines: string[]): Buffer {
     `<</Length ${body.length}>>stream\n${body}\nendstream`,
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
   ];
+
   let text = '%PDF-1.4\n';
+
   const at = objs.map((obj, i) => {
     const p = text.length;
     text += `${i + 1} 0 obj${obj}endobj\n`;
     return p;
   });
+
   const x = text.length;
   text += `xref\n0 6\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(text, 'latin1');

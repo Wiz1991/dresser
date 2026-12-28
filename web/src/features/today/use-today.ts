@@ -18,15 +18,12 @@ import { useOutfitActions } from './use-outfit-actions.ts';
 import { listToPutAway } from './use-sorting.ts';
 import { swapPiece, useSuggestion } from './use-suggestion.ts';
 
-/** What was opened, instead of the wash and the plan in the second column, or over the page on a phone. */
 type Opened =
   | { kind: 'swap'; item: Item }
-  /** One of the clothes for at home. Without `item` one is added. */
   | { kind: 'home-piece'; item?: Item }
   | { kind: 'back-home'; outingId: string }
   | { kind: 'home-clothes' };
 
-/** What is opened and can be shown, with all it needs. */
 export type OpenPanel =
   | {
       kind: 'swap';
@@ -39,19 +36,20 @@ export type OpenPanel =
   | { kind: 'home-piece'; item?: Item }
   | { kind: 'back-home'; outing: Outing };
 
-/** The clothes that are shown: what somebody went out in, those for at home, or an outfit to put on. */
 export type View = 'worn' | 'home' | 'suggestion';
 
-/** What was worn outside today. `left`: outfits that were changed for another one there and still have to be put away. */
 function useOutings() {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   const day = useMemo(
     () => state.day.filter(outing => getWardrobeDay(outing.at) === getWardrobeDay(state.now)),
     [state],
   );
+
   const left = day.filter(
     outing => outing.end && !outing.home && listToPutAway(outing, state.day).length,
   );
+
   return {
     day,
     outside: day.findLast(outing => !outing.end && !outing.home),
@@ -63,12 +61,12 @@ const chooseView = (outside: Outing | undefined, tab: string, currentTab: string
   if (outside && tab === currentTab) {
     return 'worn';
   }
+
   return tab === 'home' ? 'home' : 'suggestion';
 };
 
-/** Everything that Today shows, and what can be done there. */
 export function useToday() {
-  const { state: state, getItem } = useApp();
+  const { state, getItem } = useApp();
   const suggestion = useSuggestion(state);
   const [opened, setOpened] = useState<Opened | null>(null);
   const close = () => setOpened(null);
@@ -85,14 +83,15 @@ export function useToday() {
 
   const describeSwap = (item: Item): OpenPanel | null => {
     const place = getSlot(item);
+
     if (view === 'worn') {
       const context = { ...suggestion.context, occ: outside!.occ, at: undefined };
-      // two accessories share a place: the one that was tapped is the one to change
       const current = worn.find(({ id }) => id === item.id) ?? createOutfit(worn)[place];
       const outfit = { ...createOutfit(worn), [place]: current };
       const onPick = (id: string | null) => actions.changeWorn(outside!, current, id);
       return { kind: 'swap', place, outfit, context, onPick };
     }
+
     return (
       outfit && {
         kind: 'swap',
@@ -104,26 +103,26 @@ export function useToday() {
       }
     );
   };
+
   const findPanel = (): OpenPanel | null => {
     if (opened?.kind === 'back-home') {
       const outing = day.find(({ id }) => id === opened.outingId);
       return outing ? { kind: 'back-home', outing } : null;
     }
+
     if (opened?.kind === 'swap') {
       return describeSwap(opened.item);
     }
+
     return opened?.kind === 'home-piece' && view === 'home' ? opened : null;
   };
 
   return {
     suggestion,
     view,
-    /** What somebody is wearing outside. */
     outside,
     left,
-    /** The outfit that is suggested, when one is shown. */
     outfit,
-    /** The plan whose outfit is shown. */
     shownPlanId: view === 'suggestion' ? suggestion.planned?.plan.id : undefined,
     worn,
     atHome: findHomeOutfit(state),
@@ -144,6 +143,7 @@ export function useToday() {
           ? opened.item.id === item.id
           : getSlot(opened.item) === getSlot(item);
       }
+
       return opened?.kind === 'home-piece' && opened.item?.id === item.id;
     },
     openSwap: (item: Item) => setOpened({ kind: 'swap', item }),
@@ -162,4 +162,5 @@ export function useToday() {
     },
   };
 }
+
 export type Today = ReturnType<typeof useToday>;

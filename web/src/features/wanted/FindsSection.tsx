@@ -1,5 +1,3 @@
-// Finds in Wanted: a search through the shops for clothes that go with what is owned. It costs money, so it runs only when somebody presses the button.
-
 import { type KeyboardEvent, useState } from 'react';
 import type { FindsInfo } from '../../../../domain/types.ts';
 import { type Settings } from '../../../../domain/types.ts';
@@ -18,12 +16,9 @@ import { formatDayAndTime, hasAbility } from '../../lib/words.ts';
 import { FindCard } from './FindCard.tsx';
 import { sortNewestFirst } from './sort-deals.ts';
 
-// How the search for clothes looks: what it may cost, and which shops come first. Country, department and sizes are under You.
-
 const LONGEST_NAME = 80;
 const MOST_SHOPS = 40;
 
-/** "https://www.arket.com/men" becomes "arket.com". */
 const cleanShopName = (text: string) =>
   text
     .trim()
@@ -31,11 +26,10 @@ const cleanShopName = (text: string) =>
     .replace(/\/.*$/, '')
     .slice(0, LONGEST_NAME);
 
-/** The list of shops, and the name that is being typed for it. */
 function useShopList(saved: string[]) {
   const [shops, setShops] = useState(saved);
   const [typed, setTyped] = useState('');
-  /** Gives back the list with what was typed, so that Save does not lose a name nobody pressed Add for. */
+
   const add = () => {
     const shop = cleanShopName(typed);
     setTyped('');
@@ -43,10 +37,12 @@ function useShopList(saved: string[]) {
     if (!shop || isListed) {
       return shops;
     }
+
     const longer = [...shops, shop].slice(0, MOST_SHOPS);
     setShops(longer);
     return longer;
   };
+
   const remove = (shop: string) => setShops(shops.filter(other => other !== shop));
   return { shops, typed, setTyped, add, remove };
 }
@@ -60,12 +56,13 @@ function SearchPreferences({ settings, close }: SearchPreferencesProps) {
   const { submitChange } = useApp();
   const [budget, setBudget] = useState(settings.budget);
   const list = useShopList(settings.shops);
+
   const save = async () => {
     const shops = list.add();
-    // null clears the budget on the server
     const changes = { budget: budget || null, shops };
     return submitChange('PATCH', '/api/settings', changes, 'Saved');
   };
+
   return (
     <Sheet title="Budget and shops" close={close} onDo={save}>
       <div className="w-1/2">
@@ -79,13 +76,13 @@ function SearchPreferences({ settings, close }: SearchPreferencesProps) {
 }
 
 function ShopList({ list }: { list: ReturnType<typeof useShopList> }) {
-  /** Enter adds the shop and does not send the form. */
   const addOnEnter = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
       event.preventDefault();
       list.add();
     }
   };
+
   return (
     <div className="grid gap-2">
       <div className="flex items-end gap-2">
@@ -132,7 +129,7 @@ const ShopChip = ({ shop, onRemove }: { shop: string; onRemove: () => void }) =>
 );
 
 export function FindsSection() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const info = useFindsInfo();
   const search = useShopSearch();
   const [hasPreferences, setHasPreferences] = useState(false);
@@ -141,6 +138,7 @@ export function FindsSection() {
   if (!canSearch && !finds.length) {
     return null;
   }
+
   return (
     <section aria-label="Finds">
       <div className="mb-3 flex min-h-11 items-center gap-3">
@@ -174,22 +172,24 @@ export function FindsSection() {
   );
 }
 
-/** The search runs on the server and goes on when this page is left. */
 function useShopSearch() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [isAsked, setIsAsked] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const isSearching = isAsked || state.notices.some(notice => notice.key === 'deals:running');
+
   const start = async () => {
     setIsAsked(true);
     await submitChange('POST', '/api/deals/run');
     setIsAsked(false);
   };
+
   const stop = async () => {
     setIsStopping(true);
     await submitChange('POST', '/api/deals/stop');
     setIsStopping(false);
   };
+
   return { isSearching, isStopping, start, stop };
 }
 
@@ -206,7 +206,6 @@ interface SearchButtonsProps {
   hasSearched: boolean;
 }
 
-/** Starts the search, or stops the one that runs. Two buttons, so that a second tap on the first does not stop it. */
 const SearchButtons = ({ search, canSearch, hasSearched }: SearchButtonsProps) => (
   <>
     {canSearch && !search.isSearching && (
@@ -232,5 +231,6 @@ function describeEmpty(info: FindsInfo | null) {
   if (!last) {
     return 'In your size, to go with what you own';
   }
+
   return info?.last?.found ? last : `${last}, nothing new`;
 }

@@ -1,5 +1,3 @@
-// The laundry and the machines in the words the assistant works with.
-
 import { getLocation } from '../../../domain/laundry/availability.ts';
 import {
   formatMinutes,
@@ -15,7 +13,7 @@ import type { MachineKind } from '../laundry/machine.ts';
 import { formatShortDate } from './turn.ts';
 
 const nameWithId = (item: Item) => ({ id: item.id, name: item.name.slice(0, 60) });
-const moment = (time: number) => `${formatShortDate(time)} ${formatClock(time)}`;
+const getMoment = (time: number) => `${formatShortDate(time)} ${formatClock(time)}`;
 
 const describeLoad = (load: Wash) => ({
   name: load.name,
@@ -31,27 +29,27 @@ const describeLoad = (load: Wash) => ({
   afterwards: getDryingSteps(load),
 });
 
-/** What is in the machine or drying, one line for each load. */
 export function describeRunningLoads(state: State) {
   const isBusy = (item: Item) =>
     ['washing', 'drying'].includes(getLocation(item, state.now, state.settings).k);
   const loads = Map.groupBy(state.items.filter(isBusy), item => item.load ?? item.id);
+
   return [...loads.values()].map(items => {
     const place = getLocation(items[0], state.now, state.settings);
+
     return {
       now: place.k,
-      until: place.until ? moment(place.until) : undefined,
+      until: place.until ? getMoment(place.until) : undefined,
       garments: items.map(nameWithId),
     };
   });
 }
 
-/** What has to be washed for something coming up, earliest first. */
 export const describeWashDeadlines = (state: State) =>
   getWashTasks(state).map(task => ({
     for: task.title.slice(0, 80),
-    on: moment(task.at),
-    wash_by: moment(task.by),
+    on: getMoment(task.at),
+    wash_by: getMoment(task.by),
     garments: task.items.map(nameWithId),
   }));
 
@@ -91,7 +89,6 @@ const describeOne = (machine: Machine) => ({
   manual: machine.manual?.file ? 'on file, ask it with machine_manual' : 'not on file',
 });
 
-/** One line for what was not read yet, everything about the machine otherwise. */
 export function describeMachine(state: State, which: MachineKind = 'machine') {
   const machine = state[which];
   if (!machine) {
@@ -100,6 +97,7 @@ export function describeMachine(state: State, which: MachineKind = 'machine') {
   if (machine.state === 'working') {
     return { name: `${machine.brand} ${machine.model}`, now: 'its manual is being read' };
   }
+
   if (machine.models?.length) {
     return {
       name: `${machine.brand} ${machine.model}`,
@@ -107,5 +105,6 @@ export function describeMachine(state: State, which: MachineKind = 'machine') {
       models: machine.models,
     };
   }
+
   return describeOne(machine);
 }

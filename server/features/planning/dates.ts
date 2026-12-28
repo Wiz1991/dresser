@@ -1,6 +1,3 @@
-// Days and hours, on this server's clock and on the clock of another place.
-
-/** The calendar and the clock of a place: the date as YYYY-MM-DD, the hour from 0 to 23. */
 export function getLocalTime(timeZone: string) {
   const date = new Intl.DateTimeFormat('en-CA', {
     timeZone,
@@ -8,12 +5,13 @@ export function getLocalTime(timeZone: string) {
     month: '2-digit',
     day: '2-digit',
   });
+
   const hour = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' });
+
   return {
     dateOf: (time: number) => date.format(time),
     hourOf: (time: number) => +hour.format(time),
   };
 }
 
-/** The hours that count for how a day outside feels. */
 export const isDaytime = (hour: number) => hour >= 9 && hour <= 21;

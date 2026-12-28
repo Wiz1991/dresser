@@ -29,11 +29,9 @@ interface FailedNoteProps {
   isBusy: boolean;
 }
 
-/** Is there anything left to read once more? */
 const canReadAgain = ({ photos, url, code }: Partial<Item>) =>
   !!(photos?.front || photos?.back || photos?.label || url || code);
 
-/** Why it did not work, and the two ways on: once more, or the text of a page the shop does not let the server read. */
 function FailedNote({ draft, item, onAgain, isBusy }: FailedNoteProps) {
   const { submitChange } = useApp();
   const [text, setText] = useState('');
@@ -41,6 +39,7 @@ function FailedNote({ draft, item, onAgain, isBusy }: FailedNoteProps) {
   const page = item.url && /^https?:\/\//i.test(item.url) ? item.url : null;
   const readText = () =>
     submitChange('POST', '/api/lookup', { text: text.trim(), draft: draft.id });
+
   return (
     <div className="grid gap-3 rounded-md border p-3 text-sm">
       <p className="flex gap-2" role="alert">
@@ -81,17 +80,16 @@ function FailedNote({ draft, item, onAgain, isBusy }: FailedNoteProps) {
   );
 }
 
-/** "From the shop page" becomes "Shop page". */
 function shortenSource(text: string) {
   const source = text.replace(/^(From the |From |A )/, '');
   return source[0].toUpperCase() + source.slice(1);
 }
 
-/** Where the facts in the form came from, for who wants to know. */
 function KnownSources({ facts }: { facts: KnownFacts[] }) {
   if (!facts.length) {
     return null;
   }
+
   return (
     <Folded title="Sources" className="pb-6">
       <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-y-2 text-sm [&_dt]:text-muted-foreground">
@@ -112,7 +110,6 @@ interface TwinNoteProps {
   onMerge: () => void;
 }
 
-/** It may be in the wardrobe already. Merging adds what is new to the piece that is there. */
 const TwinNote = ({ twin, isBusy, onMerge }: TwinNoteProps) => (
   <div className="flex items-center gap-3 rounded-md border p-3">
     <a
@@ -152,12 +149,15 @@ export function ReviewForm({ draft, drafts, goOnAfter, heading: Heading }: Revie
   const form = useReviewForm({ draft, drafts, goOnAfter });
   const { item, name, isBusy } = form;
   const isReading = draft.state === 'working';
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+
     if (!isBusy && !isReading) {
       form.save();
     }
   };
+
   return (
     <form
       ref={form.formRef}
@@ -188,11 +188,11 @@ export function ReviewForm({ draft, drafts, goOnAfter, heading: Heading }: Revie
   );
 }
 
-/** Whose it is: the shop that sells it, and its page. */
 function ShopLink({ item: { url, store, brand } }: { item: Partial<Item> }) {
   if (!url || !/^https?:\/\//i.test(url)) {
     return null;
   }
+
   return (
     <a
       href={url}
@@ -206,7 +206,6 @@ function ShopLink({ item: { url, store, brand } }: { item: Partial<Item> }) {
   );
 }
 
-/** Notes that are not said here, because something else on this screen says it: the button that scans the label, and the piece that looks the same. */
 const LABEL_NOTE = /^(Retake the label|The label could not be read)/;
 const TWIN_NOTE = /^You may already have this/;
 
@@ -218,6 +217,7 @@ type ReviewFieldsProps = Pick<ReviewFormProps, 'draft' | 'drafts'> & { form: For
 function ReviewFields({ draft, drafts, form }: ReviewFieldsProps) {
   const { item, doubts, twin, isBusy } = form;
   const canScanLabel = !isMaterialKnown(item) || !!item.photos?.label || !!draft.step;
+
   return (
     <>
       {draft.state === 'failed' && (
@@ -236,7 +236,6 @@ function ReviewFields({ draft, drafts, form }: ReviewFieldsProps) {
       ))}
       <div>
         <GarmentForm
-          // a guess about the material is not shown as if somebody had read it
           value={isMaterialKnown(item) ? item : { ...item, comp: [] }}
           onChange={form.change}
           unsure={doubts}
@@ -256,7 +255,6 @@ interface ReviewFooterProps {
   onDelete: () => void;
 }
 
-/** Stays at the bottom of the screen, above the bar of the app on a phone. */
 const ReviewFooter = ({ isReading, isBusy, onDelete }: ReviewFooterProps) => (
   <footer
     id="dock"

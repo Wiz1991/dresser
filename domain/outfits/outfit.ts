@@ -1,10 +1,10 @@
-// An outfit: one piece for each place on the body.
 import { getSlot, SLOTS } from '../clothes/kinds.ts';
 import { capitalise, getShortName } from '../clothes/names.ts';
 import { DAY } from '../time.ts';
 import type { Item, Outing, Slot, State, Wearing } from '../types.ts';
 
 export type Outfit = Partial<Record<Slot, Item>>;
+
 export interface Scored {
   score: number;
   o: Outfit;
@@ -13,30 +13,29 @@ export interface Scored {
 
 export const getPieces = (outfit: Outfit) =>
   SLOTS.map(place => outfit[place]).filter((item): item is Item => !!item);
+
 export const getOutfitIds = (outfit: Outfit) => getPieces(outfit).map(item => item.id);
-/** The piece on the upper body that one sees when the coat is off. */
 export const getUpperPiece = (outfit: Outfit) => outfit.mid ?? outfit.full ?? outfit.top;
-/** What one sees of an outfit first. Two with the same look count as the same outfit. */
 export const getLookKey = (outfit: Outfit) => [getUpperPiece(outfit)?.id, outfit.bottom?.id].join();
+
 export const createOutfit = (items: Item[]): Outfit =>
   Object.fromEntries(items.map(item => [getSlot(item), item]));
-/** The same from ids. What is no longer there is left out. */
+
 export const createOutfitFromIds = (ids: string[], items: Item[]): Outfit =>
   createOutfit(
     ids.map(id => items.find(item => item.id === id)).filter((item): item is Item => !!item),
   );
 
-/** Whether a piece comes off when another goes on: one of the same place, or a dress for a top and trousers and the other way round. A scarf and a beanie go together, two scarves do not. */
 export function mustComeOff(worn: Item, added: Item): boolean {
   const [from, to] = [getSlot(worn), getSlot(added)];
   if (from === to) {
     return from !== 'extra' || worn.type === added.type;
   }
+
   const isHalf = (place: Slot) => place === 'top' || place === 'bottom';
   return (from === 'full' && isHalf(to)) || (to === 'full' && isHalf(from));
 }
 
-/** The pieces that are on, with `next` in the place of `current`. Without `next` it only comes off, without `current` one is added. */
 export function exchangePiece(
   worn: Item[],
   current: Item | undefined,
@@ -52,6 +51,7 @@ export function exchangePiece(
 
 export const toWearing = (day: Outing[]): Wearing | null => {
   const outing = day.findLast(one => !one.end && !one.home);
+
   return outing
     ? {
         ids: outing.ids,
@@ -62,7 +62,6 @@ export const toWearing = (day: Outing[]): Wearing | null => {
     : null;
 };
 
-/** Passed over on two days of the last 30: not offered until 30 days after the last time. */
 export const getRestingOutfits = (state: Pick<State, 'skips' | 'now'>) => {
   const passedOver = new Set(
     Object.entries(state.skips ?? {})
@@ -72,6 +71,7 @@ export const getRestingOutfits = (state: Pick<State, 'skips' | 'now'>) => {
       })
       .map(([seen]) => seen),
   );
+
   return (outfit: Outfit) => passedOver.has(getLookKey(outfit));
 };
 
@@ -80,6 +80,7 @@ export const getOutfitName = (outfit: Outfit) => {
   if (!main) {
     return 'Outfit';
   }
+
   const second = outfit.bottom ?? outfit.outer;
   return capitalise(getShortName(main)) + (second ? ` with ${getShortName(second)}` : '');
 };

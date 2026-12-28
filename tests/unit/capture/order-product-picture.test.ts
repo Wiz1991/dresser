@@ -1,4 +1,3 @@
-// A real picture comes before one that is made by AI.
 import { describe, expect, it } from 'vitest';
 import { needsDrawing } from '../../../server/features/capture/order-product-picture.ts';
 import { isSameColour } from '../../../server/features/capture/shade.ts';
@@ -12,6 +11,7 @@ describe('making a picture of a new garment', () => {
   ])('is not needed with %s', (_, photos) => {
     expect(needsDrawing(photos)).toBe(false);
   });
+
   it.each([
     ['there is only a cut-out from the photo', { front: 'f', cut: 'c' }],
     ['the photo itself was thrown away', { cut: 'c' }],

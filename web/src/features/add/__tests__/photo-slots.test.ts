@@ -1,4 +1,3 @@
-// The places of the photos of one garment, several of a kind.
 import { describe, expect, it } from 'vitest';
 import {
   findFreeSlot,
@@ -22,6 +21,7 @@ describe('photos of one kind', () => {
 
     expect(listSlots(garment)).toEqual(['front', 'label', 'label-2', 'back']);
   });
+
   it('move up when one before them is removed', () => {
     const shots = removeQueuedShot(garmentWith('front', 'label', 'label-2', 'label-3'), 'label');
 
@@ -29,13 +29,16 @@ describe('photos of one kind', () => {
     expect(shots['label-2']?.id).toBe('label-3');
     expect(Object.keys(shots)).toHaveLength(3);
   });
+
   it('go to the next free place until there are enough', () => {
     expect(findFreeSlot(undefined, 'label')).toBe('label');
     expect(findFreeSlot(garmentWith('label'), 'label')).toBe('label-2');
+
     const all = Array.from(
       { length: MOST_OF_A_KIND },
       (_, i): ShotSlot => (i ? `label-${i + 1}` : 'label'),
     );
+
     expect(findFreeSlot(garmentWith(...all), 'label')).toBeUndefined();
   });
 });

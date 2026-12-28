@@ -14,6 +14,7 @@ describe('the swatch of a garment', () => {
       hex: '#212136',
       fits: true,
     });
+
     expect(chooseShade('Blue', { hex: '#6f8fc0', name: 'blue' }).fits).toBe(true);
   });
 
@@ -22,6 +23,7 @@ describe('the swatch of a garment', () => {
       hex: '#5a3522',
       fits: true,
     });
+
     expect(chooseShade('Fjord mist', { hex: '#8899aa', name: 'grey' }).fits).toBe(true);
   });
 });

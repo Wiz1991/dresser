@@ -1,6 +1,3 @@
-// What this device keeps. Storage can be switched off or full, in a private window for example: then things last as long as the page.
-
-/** Null when nothing is stored or storage is switched off. */
 export function readStored(key: string, storage: () => Storage = () => localStorage) {
   try {
     return storage().getItem(key);
@@ -9,7 +6,6 @@ export function readStored(key: string, storage: () => Storage = () => localStor
   }
 }
 
-/** Without a text it is removed. */
 export function writeStored(
   key: string,
   text: string | null,
@@ -21,9 +17,7 @@ export function writeStored(
     } else {
       storage().removeItem(key);
     }
-  } catch {
-    // it lasts as long as the page
-  }
+  } catch {}
 }
 
 export const createTabStorage = () => sessionStorage;

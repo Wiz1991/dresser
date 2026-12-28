@@ -1,4 +1,3 @@
-// The colour of the clothes in a try-on, measured against the picture of each garment.
 import { describe, expect, test } from 'vitest';
 import type { Item } from '../../../domain/types.ts';
 import {

@@ -1,5 +1,3 @@
-// Checking what was found before it goes into the wardrobe, one after the other. Fields in doubt carry a small "Check".
-
 import { useState } from 'react';
 import type { Draft } from '../../../../../domain/types.ts';
 import { type ShopMatch } from '../../../../../domain/types.ts';
@@ -22,16 +20,17 @@ interface ProductChoiceProps {
   onNone: () => void;
 }
 
-/** More than one product fits: pick it from the pictures. The same draft goes on with the chosen page. */
 function ProductChoice({ draftId, matches, heading: Heading, onNone }: ProductChoiceProps) {
   const { submitChange } = useApp();
   const [pickedUrl, setPickedUrl] = useState('');
   const isBusy = !!pickedUrl;
+
   const pick = async ({ url }: ShopMatch) => {
     setPickedUrl(url);
     await submitChange('POST', '/api/lookup', { text: url, draft: draftId });
     setPickedUrl('');
   };
+
   return (
     <section>
       <div className="mb-5 flex items-center justify-between gap-4">
@@ -63,8 +62,8 @@ interface MatchButtonProps {
 }
 
 function MatchButton({ match, isDisabled, isLoading, onClick }: MatchButtonProps) {
-  // a media id, not the address of a picture at the shop
   const pictureId = match.image && /^[\w-]+$/.test(match.image) ? match.image : null;
+
   return (
     <button
       type="button"
@@ -104,12 +103,12 @@ interface DraftReviewProps {
   draft: Draft;
   drafts: Drafts;
   goOnAfter: GoOnAfter;
-  /** Beside the list, where the page has its title already. */
   isInPanel?: boolean;
 }
 
 export function DraftReview({ draft, drafts, goOnAfter, isInPanel }: DraftReviewProps) {
   const heading = isInPanel ? 'h2' : 'h1';
+
   if (draft.state !== 'ready' || !draft.candidates?.length) {
     return (
       <ReviewForm
@@ -121,11 +120,12 @@ export function DraftReview({ draft, drafts, goOnAfter, isInPanel }: DraftReview
       />
     );
   }
-  /** Photos are worth keeping without a product. A code or a link is nothing without one. */
+
   const refuseAll = () =>
     draft.from === 'photos'
       ? drafts.act('PATCH', `/api/drafts/${draft.id}`, { candidates: null })
       : goOnAfter(() => drafts.remove(draft));
+
   return (
     <ProductChoice
       draftId={draft.id}

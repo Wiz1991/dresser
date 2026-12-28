@@ -1,4 +1,3 @@
-// Files of an earlier version, or from before there was a bucket, go to where they belong while the app is in use.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,32 +6,34 @@ import { aFolder, aPicture, filesIn, startBucket, startStorage } from '../../fix
 
 const PICTURE_IDS = Array.from({ length: 6 }, (_, number) => `mold${number}abcdef`);
 const pictureKey = (id: string) => `u/owner/media/${id}.jpg`;
-/** Where the files of version 1 belong today. */
+
 const MOVED = [
   'backups/dresser-2026-12-01.db',
   'u/owner/files/inbox/fabc.pdf',
   'u/owner/files/manual.pdf',
   ...PICTURE_IDS.map(pictureKey),
 ];
-/** What was put there by hand, or belongs to the server itself. */
+
 const STAYS = ['backups/mine.txt', 'dresser.db', 'media/notes.txt', 'secret.key'];
-/** Nine files that move and the small sizes of six pictures, which are made again instead. */
 const NOT_MOVED_YET = STAYS.length + MOVED.length + PICTURE_IDS.length;
 
-/** A data folder as version 1 left it. */
 async function anOldFolder() {
   const dir = aFolder();
+
   const write = (path: string, content: Buffer | string) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), content);
   };
+
   const pictures: { id: string; content: Buffer }[] = [];
+
   for (const [number, id] of PICTURE_IDS.entries()) {
     const content = await aPicture(`#${number}${number}4455`);
     pictures.push({ id, content });
     write(`media/${id.slice(1, 3)}/${id}.jpg`, content);
     write(`media/sized/${id}-320.webp`, 'small');
   }
+
   write('media/inbox/fabc.pdf', '%PDF-1');
   write('machine/manual.pdf', '%PDF-2');
   write('backups/dresser-2026-12-01.db', 'copy');
@@ -42,17 +43,20 @@ async function anOldFolder() {
   write('secret.key', 'key');
   return { dir, pictures };
 }
+
 type OldFolder = Awaited<ReturnType<typeof anOldFolder>>;
 
-/** Starts Dresser on an old folder, with its pictures in the database. */
 async function startOn(old: OldFolder, env?: Record<string, string>) {
   const storage = await startStorage({ env, dir: old.dir });
+
   for (const [created, { id, content }] of old.pictures.entries()) {
     const row = { id, kind: 'front', mime: 'image/jpeg', w: 900, h: 1100, created };
     storage.media.addRow({ ...row, bytes: content.length });
   }
+
   return storage;
 }
+
 async function startWithBucket() {
   const bucket = await startBucket();
   const old = await anOldFolder();
@@ -66,6 +70,7 @@ async function expectEveryPicture(media: Media, { pictures }: OldFolder) {
     }),
   );
 }
+
 const smallBytes = async (media: Media, id: string) =>
   (await media.getPicture(id, 320).load()).bytes;
 
@@ -85,9 +90,11 @@ describe('files of an earlier version, with a bucket', () => {
     const { files, media, log, old } = await startWithBucket();
 
     const moving = files.moveRemaining(log);
+
     for (let round = 0; round < 5; round++) {
       await expectEveryPicture(media, old);
     }
+
     await moving;
 
     await expectEveryPicture(media, old);
@@ -146,7 +153,6 @@ describe('files of an earlier version, without a bucket', () => {
     const before = await startOn(old);
     await before.files.moveRemaining();
     await before.media.getPicture(PICTURE_IDS[3], 160).load();
-    // a small size is kept after it was shown
     const hasSmallSize = () => filesIn(old.dir).some(path => path.startsWith('u/owner/sized/'));
     await expect.poll(hasSmallSize).toBe(true);
     writeFileSync(join(old.dir, 'dresser-before-users.db'), 'old');

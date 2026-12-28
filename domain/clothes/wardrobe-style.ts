@@ -1,4 +1,3 @@
-// What a whole wardrobe looks like: its colours, its cloth and how dressy it is.
 import { DAY } from '../time.ts';
 import type { Item } from '../types.ts';
 import { isChunky, isPatterned } from './cloth.ts';
@@ -8,13 +7,14 @@ import { getDressiness, getSlot } from './kinds.ts';
 const FEWEST = 3;
 const UNWORN_AFTER = 180 * DAY;
 
-function dressinessWord(dressiness: number) {
+function getDressinessWord(dressiness: number) {
   if (dressiness < 2.4) {
     return 'mostly casual';
   }
+
   return dressiness < 3.3 ? 'smart-casual' : 'dressy';
 }
-/** What is worn more counts more. Null while there is too little to say anything. */
+
 export function getWardrobeStyle(items: Item[]) {
   const own = items.filter(
     item => !item.home && !item.sport && !['extra', 'base'].includes(getSlot(item)),
@@ -22,18 +22,22 @@ export function getWardrobeStyle(items: Item[]) {
   if (own.length < FEWEST) {
     return null;
   }
+
   const getWeight = (item: Item) => 1 + (item.total || 0);
   const getSum = (some: Item[], getValue: (item: Item) => number) =>
     some.reduce((sum, item) => sum + getValue(item), 0);
   const whole = getSum(own, getWeight);
   const f = getSum(own, item => getDressiness(item) * getWeight(item)) / whole;
+
   const loud =
     getSum(
       own.filter(item => !isNeutral(item.hex)),
       getWeight,
     ) / whole;
+
   const tex = own.filter(isChunky).length / own.length;
   const pat = own.filter(isPatterned).length / own.length;
+
   return {
     f,
     loud,
@@ -43,7 +47,7 @@ export function getWardrobeStyle(items: Item[]) {
       loud < 0.25 ? 'Quiet colours' : 'Colourful',
       tex > 0.45 ? 'textured cloth' : 'smooth cloth',
       pat < 0.15 ? 'almost no pattern' : 'some pattern',
-      dressinessWord(f),
+      getDressinessWord(f),
     ],
     colours: own
       .map(item => ({ hex: item.hex, w: getWeight(item) / whole, name: item.colour }))

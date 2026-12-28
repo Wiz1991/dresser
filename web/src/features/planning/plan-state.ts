@@ -1,5 +1,3 @@
-// How one planned outfit stands: what has to be washed for it, what cannot be worn, and what would suit better.
-
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
@@ -7,19 +5,15 @@ import type { Item, Slot, State } from '../../../../domain/types.ts';
 
 export interface PlanState {
   items: Item[];
-  /** pieces that have to be washed first, and by when */
   washBy: Map<string, number>;
-  /** the first of them */
   first?: Item;
-  /** pieces that will not be ready */
   gone: Set<string>;
-  /** nothing fits this plan at all, and what is missing for it */
   missing?: Slot;
   nothingClean: boolean;
-  /** a better outfit, if somebody washes for it */
   better?: { need: Item[]; ids: string[]; by: number };
   canShuffle: boolean;
 }
+
 export function getPlanState(planned: Planned, state: State): PlanState {
   const { plan, answer, pick, away, clash, same } = planned;
   const isChosen = !!plan.ids?.length;
@@ -33,6 +27,7 @@ export function getPlanState(planned: Planned, state: State): PlanState {
     isChosen ? items.filter(item => can(item).k === 'no').map(item => item.id) : [],
   );
   const isFine = !mustWash && !gone.size && !clash && !same;
+
   return {
     items,
     washBy,

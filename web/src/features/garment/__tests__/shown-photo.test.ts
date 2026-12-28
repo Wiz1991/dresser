@@ -1,4 +1,3 @@
-// Which picture stands for a garment.
 import { describe, expect, it } from 'vitest';
 import type { ItemPhotos } from '../../../../../domain/types.ts';
 import { findShownPhoto } from '../../../lib/garment.ts';

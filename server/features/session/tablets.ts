@@ -1,8 +1,7 @@
-// The tablets on the walls. One can hang there for several people and shows the wall of one of them at a time.
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { and, asc, eq, gte } from 'drizzle-orm';
-import { AppError } from '../../../domain/fail.ts';
+import { AppError } from '../../../domain/app-error.ts';
 import { runAsUser } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import { users, walls, wallUsers } from '../../database/schema/index.ts';
@@ -11,7 +10,6 @@ import { sha256 } from './hash.ts';
 
 export const WALL_COOKIE = 'dresser_wall';
 const YEAR = 365 * 864e5;
-/** How old "last seen" may get before it is written again. */
 const SEEN_EVERY = 10 * 60_000;
 
 interface Wall {
@@ -23,18 +21,20 @@ interface Wall {
 export class Tablets {
   db: Db;
   store: Store;
+
   constructor(db: Db, store: Store) {
     this.db = db;
     this.store = store;
   }
 
-  /** The tablet that sent this request, and whose wall it shows. */
   getTablet(request: IncomingMessage): Wall | null {
     const token = /(?:^|;)\s*dresser_wall=([\w-]+)/.exec(request.headers.cookie ?? '')?.[1];
     if (!token) {
       return null;
     }
+
     const now = Date.now();
+
     const wall = this.db
       .select({
         hash: walls.hash,
@@ -52,11 +52,13 @@ export class Tablets {
     if (now - wall.seen > SEEN_EVERY) {
       this.#markSeen(wall.hash, now);
     }
+
     return wall;
   }
 
   #markSeen(hash: string, now: number) {
     this.db.update(walls).set({ seen: now }).where(eq(walls.hash, hash)).run();
+
     for (const person of this.getPeople(hash)) {
       runAsUser(person.userId, () => {
         const tablet = this.store.get('tablet', person.tablet);
@@ -67,7 +69,6 @@ export class Tablets {
     }
   }
 
-  /** Everybody this tablet is paired with, in the order they came to Dresser. */
   getPeople(hash: string) {
     return this.db
       .select({ userId: wallUsers.userId, tablet: wallUsers.tablet, name: users.name })
@@ -78,26 +79,27 @@ export class Tablets {
       .all();
   }
 
-  /** Lets in a tablet that was not paired with anybody. Gives the token for its cookie. */
   addTablet(userId: string, tablet: string) {
     const token = randomBytes(32).toString('base64url');
     const hash = sha256(token);
     const now = Date.now();
+
     this.db
       .insert(walls)
       .values({ hash, userId, created: now, seen: now, expires: now + YEAR })
       .run();
+
     this.db.insert(wallUsers).values({ hash, userId, tablet }).run();
     return { token, maxAge: YEAR / 1000 };
   }
 
-  /** Adds a person to a tablet that is already paired, and shows their wall. */
   addPerson(hash: string, userId: string, tablet: string) {
     this.db
       .insert(wallUsers)
       .values({ hash, userId, tablet })
       .onConflictDoUpdate({ target: [wallUsers.hash, wallUsers.userId], set: { tablet } })
       .run();
+
     this.show(hash, userId);
   }
 
@@ -105,21 +107,24 @@ export class Tablets {
     if (!this.getPeople(hash).some(person => person.userId === userId)) {
       throw new AppError(404, 'not_found', 'That person is not on this tablet.');
     }
+
     this.db.update(walls).set({ userId }).where(eq(walls.hash, hash)).run();
   }
 
-  /** Off this tablet for one person. It goes on with the others, and the last one ends it. */
   removePerson(hash: string, userId: string) {
     this.db
       .delete(wallUsers)
       .where(and(eq(wallUsers.hash, hash), eq(wallUsers.userId, userId)))
       .run();
+
     const next = this.getPeople(hash)[0];
+
     const shown = this.db
       .select({ userId: walls.userId })
       .from(walls)
       .where(eq(walls.hash, hash))
       .get();
+
     if (!next) {
       this.signOut(hash);
     } else if (shown?.userId === userId) {
@@ -127,7 +132,6 @@ export class Tablets {
     }
   }
 
-  /** The hashes of the tablets of this person, or of the one with this id. */
   getHashes(userId: string, tablet?: string): string[] {
     return this.db
       .select({ hash: wallUsers.hash })
@@ -141,9 +145,9 @@ export class Tablets {
     this.db.delete(walls).where(eq(walls.hash, hash)).run();
   }
 
-  /** These tablets show other names now, so everybody on them loads again. */
   reloadTablets(hashes: string[]) {
     const userIds = hashes.flatMap(hash => this.getPeople(hash).map(person => person.userId));
+
     for (const userId of new Set(userIds)) {
       runAsUser(userId, () => this.store.notifyScreens());
     }

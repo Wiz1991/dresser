@@ -1,19 +1,13 @@
 import type { Item, ItemPhotos } from '../../../../domain/types.ts';
 
-/** One of the pictures of a garment. */
 export interface GarmentView {
-  /** `flat`, `front`, `back`, `texture`, `label`, `shop`, or `more0` and on. */
   kind: string;
-  /** Of the picture on the server. */
   id: string;
   name: string;
-  /** It has a background, so it can fill its box. */
   hasBackground: boolean;
-  /** Set when the wardrobe can show it as the main picture. */
   shownAs?: ItemPhotos['shown'];
 }
 
-/** Every picture there is, the main ones first. */
 export function listViews({ photos }: Pick<Item, 'photos'>): GarmentView[] {
   const views: (Omit<GarmentView, 'id'> & { id?: string })[] = [
     {
@@ -41,5 +35,6 @@ export function listViews({ photos }: Pick<Item, 'photos'>): GarmentView[] {
       hasBackground: true,
     })),
   ];
+
   return views.filter((view): view is GarmentView => !!view.id);
 }

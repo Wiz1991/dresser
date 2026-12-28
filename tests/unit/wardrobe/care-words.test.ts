@@ -1,4 +1,3 @@
-// "Do not machine wash" must never end up in the machine, whatever a shop page says.
 import { describe, expect, it } from 'vitest';
 import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
 

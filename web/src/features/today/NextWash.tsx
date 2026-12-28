@@ -20,17 +20,19 @@ import { LoadSettings } from '../planning/LoadSettings.tsx';
 import { getStartIcon, getStartWord } from '../planning/load-words.ts';
 import { NextLinkName, NextRow } from './NextRow.tsx';
 
-/** What is in the machine, because nothing else can go in before it is empty. Then the load that something needs soonest, then what dries. Everything else is on Laundry. */
 export function NextWash({ coming }: { coming: Planned[] }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const deadlines = useMemo(() => findDeadlines(state, coming), [state, coming]);
+
   const urgent = useMemo(
     () => sortIntoLoads(state, deadlines).find(load => load.due),
     [state, deadlines],
   );
+
   const runs = useMemo(() => listRuns(state), [state]);
   const inMachine = runs.find(blocksMachine);
   const needsMachine = !!urgent && urgent.w.k !== 'clean' && urgent.w.k !== 'wipe';
+
   const row = useWashRow({
     urgent: inMachine && needsMachine ? undefined : urgent,
     run: inMachine ?? runs[0],
@@ -38,7 +40,7 @@ export function NextWash({ coming }: { coming: Planned[] }) {
   if (!row) {
     return null;
   }
-  // one row for both: when a load is started its button becomes the one of the running wash, and keeps the focus
+
   return (
     <li className="py-4">
       <NextRow
@@ -68,17 +70,17 @@ interface WashRow {
   lines: ReactNode;
   items: Item[];
   icon: IconName;
-  /** The word on the button. */
   action: string;
   onAction: () => void;
 }
 
-/** What the row says about the load to start, or about the wash that runs. */
 function useWashRow({ urgent, run }: { urgent?: Load; run?: Run }): WashRow | null {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const { emptyMachine, putAway } = useLaundryActions();
+
   if (urgent) {
     const { w: load, due } = urgent;
+
     return {
       id: load.id,
       name: load.name,
@@ -94,11 +96,14 @@ function useWashRow({ urgent, run }: { urgent?: Load; run?: Run }): WashRow | nu
       onAction: () => startLoad(submitChange, load),
     };
   }
+
   if (!run) {
     return null;
   }
+
   const canEmpty = blocksMachine(run);
   const finishWord = isAtCleaner(run) ? 'Picked up' : 'Put away';
+
   return {
     id: run.id,
     name: run.name,

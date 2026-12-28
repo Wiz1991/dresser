@@ -1,4 +1,3 @@
-// Which model a job goes to, and how it is asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { askAI } from '../../../server/ai/ask.ts';
@@ -16,6 +15,7 @@ async function start(name: Service) {
   service = await startAgentService(name);
   dresser = await startDresser();
 }
+
 afterEach(async () => {
   await dresser.close();
   await service.close();
@@ -23,12 +23,14 @@ afterEach(async () => {
 
 async function modelFor(job?: Job) {
   service.script('some-job', answers({ name: 'Shirt', size: null }));
+
   await askAI(dresser.server, {
     what: 'some-job',
     job,
     text: 'Hello',
     schema: z.object({ name: z.string(), size: z.string().nullable() }),
   });
+
   return service.sentTo('some-job').at(-1)!;
 }
 
@@ -90,6 +92,7 @@ it('asks Claude 5.5 for every field, as newer ones', async () => {
 
 describe('a run of several steps on Claude', () => {
   const CACHED = { type: 'ephemeral' };
+
   async function conversation() {
     const pieces = streamAnswer(dresser.server, {
       what: 'chat',
@@ -99,9 +102,10 @@ describe('a run of several steps on Claude', () => {
       mostSteps: 12,
       signal: new AbortController().signal,
     });
+
     for await (const _piece of pieces) {
-      // only what was sent matters
     }
+
     return service.fake.calls.find(call => call.what === 'chat')!.body;
   }
 

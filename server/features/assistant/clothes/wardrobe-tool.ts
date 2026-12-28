@@ -1,4 +1,3 @@
-// The tool a model plans outfits with: every garment with what matters for wearing it.
 import { z } from 'zod';
 import { getWarmth, isWool } from '../../../../domain/clothes/cloth.ts';
 import { getDressiness, getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
@@ -30,6 +29,7 @@ const Question = z.object({
   rain: optional(z.boolean()),
   trip: optional(optionalText(60)).describe('Id of the trip it is for'),
 });
+
 type Question = z.output<typeof Question>;
 type AvailabilityOf = ReturnType<typeof getAvailabilityAt>;
 
@@ -48,19 +48,23 @@ export const createWardrobeTool = (turn: Turn) =>
       const getAvailability = getAvailabilityAt(now, time, trip?.id);
       const outdoor = now.items.filter(item => !item.home && getSlot(item) !== 'base');
       const place = (item: Item) => SLOTS.indexOf(getSlot(item));
+
       return {
         pieces: [...outdoor]
           .sort((one, other) => place(one) - place(other))
           .slice(0, 200)
           .map(item => ({
             ...describeForWearing(item),
-            state: trip?.state === 'away' ? stateAway(item) : stateThen(item, now, getAvailability),
+            state:
+              trip?.state === 'away'
+                ? getStateAway(item)
+                : getStateThen(item, now, getAvailability),
           })),
         ...(question.style && {
           suits_this_style: outdoor
             .filter(item => suits(item, question.style!))
             .map(item => item.id),
-          good_outfits: goodOutfits(now, question, question.style, time, getAvailability),
+          good_outfits: getGoodOutfits(now, question, question.style, time, getAvailability),
         }),
         scale: 'warmth: 1 is a T-shirt, 6 a winter coat. dressy: 1 is for the sofa, 5 is black tie',
       };
@@ -83,23 +87,26 @@ const describeForWearing = (item: Item) => ({
   ...(item.sport && { for_sport: true }),
 });
 
-/** On a trip only what is in the suitcase counts. */
-const stateAway = (item: Item) => (item.status === 'packed' ? 'in the suitcase' : 'at home');
-function stateThen(item: Item, now: State, getAvailability: AvailabilityOf): string {
+const getStateAway = (item: Item) => (item.status === 'packed' ? 'in the suitcase' : 'at home');
+
+function getStateThen(item: Item, now: State, getAvailability: AvailabilityOf): string {
   const available = getAvailability(item);
   const place = getLocation(item, now.now, now.settings).k;
+
   if (available.k === 'yes') {
     return place === 'ready' ? 'ready' : 'clean by then';
   }
   if (available.k === 'wash') {
     return `needs a wash by ${formatShortDate(available.by!)}`;
   }
+
   return place === 'away' ? 'not at home' : 'not clean by then';
 }
 
 const suits = (item: Item, occasion: Occasion) =>
   suitsStyle(item, occasion) && Math.abs(getDressiness(item) - OCCASION_INFO[occasion].f) <= 1.3;
-function goodOutfits(
+
+function getGoodOutfits(
   now: State,
   { temperature, rain }: Question,
   occasion: Occasion,
@@ -107,10 +114,12 @@ function goodOutfits(
   getAvailability: AvailabilityOf,
 ): string[][] {
   const weather = temperature == null ? undefined : { temp: temperature, rain: !!rain };
+
   const { ready, wash } = suggestOutfit(now.items, getOutfitContext(now, occasion, time, weather), {
     n: 5,
     avail: getAvailability,
   });
+
   const outfits = ready.length ? ready : [wash?.outfit ?? []].flat();
   return outfits.map(outfit => outfit.ids);
 }

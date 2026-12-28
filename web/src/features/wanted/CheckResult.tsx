@@ -25,7 +25,9 @@ export function CheckResult(props: CheckResultProps) {
   if (!advice) {
     return <UnknownFit {...props} />;
   }
+
   const best = sizes[advice.at];
+
   return (
     <>
       <Verdict
@@ -48,9 +50,9 @@ export function CheckResult(props: CheckResultProps) {
   );
 }
 
-/** Nothing to judge by: why, and what can be done about it. */
 function UnknownFit({ check, verdict, name }: CheckResultProps) {
   const isBodyMissing = verdict.selected.judged.why === 'body';
+
   return (
     <>
       <Verdict verdict="unknown" text="Fit unknown" />
@@ -86,14 +88,15 @@ const OtherWays = ({ change }: Pick<ShopCheckState, 'change'>) => (
   </div>
 );
 
-/** A question for the shop about the measurements, ready to send. */
 function ShopMessage({ check, name }: Pick<CheckResultProps, 'check' | 'name'>) {
   const { showToast } = useApp();
   const question = writeQuestion(check.draft.type, parseSizes(check.draft.sizes), name);
+
   const copy = async () => {
     const isCopied = await copyText(question);
     showToast(isCopied ? 'Copied' : 'Select and copy the text');
   };
+
   return (
     <div className="border-t">
       <Folded title="Message to the shop">

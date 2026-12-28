@@ -1,5 +1,3 @@
-// One wash that waits, as one does it at the machine: what to set, then each piece with how to prepare and dry it.
-
 import { type ReactNode, useState } from 'react';
 import { getDryingText, isWorn } from '../../../../domain/laundry/availability.ts';
 import { getLoad } from '../../../../domain/laundry/loads.ts';
@@ -25,7 +23,6 @@ import { describeCare, describeDrying } from './wash-text.ts';
 
 interface WarningProps {
   children: ReactNode;
-  /** The pieces it is about. */
   names?: string;
   button?: ReactNode;
 }
@@ -42,17 +39,21 @@ const Warning = ({ children, names, button }: WarningProps) => (
 );
 
 function CheckManual({ wash }: { wash: Wash }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   if (!wash.check) {
     return null;
   }
+
   const page = wash.set?.programme.page;
   const manual = state.role === 'owner' ? getManualLink(state.machine, page) : undefined;
+
   const link = manual && (
     <Button variant="outline" href={manual} target="_blank" rel="noreferrer">
       {page ? `Page ${page}` : 'Manual'}
     </Button>
   );
+
   return <Warning button={link}>Check in the manual</Warning>;
 }
 
@@ -64,7 +65,6 @@ function WashWarnings({
   onLeaveOut,
 }: {
   wash: Wash;
-  /** How many go in. Leaving out all of them makes no sense. */
   pieceCount: number;
   onLeaveOut: (items: Item[]) => void;
 }) {
@@ -74,6 +74,7 @@ function WashWarnings({
         Leave out
       </Button>
     );
+
   return (
     <>
       {wash.none && <Warning>{wash.none}</Warning>}
@@ -92,11 +93,11 @@ function WashWarnings({
   );
 }
 
-/** Worn pieces that could go in with this load as it is. */
 function listWornThatFit(load: Wash, worn: Item[], { machine, settings, now }: State) {
   if (!load.cls) {
     return [];
   }
+
   return worn.filter(
     item =>
       isWorn(item, now, settings) &&
@@ -105,7 +106,6 @@ function listWornThatFit(load: Wash, worn: Item[], { machine, settings, now }: S
   );
 }
 
-/** When all of it would be dry, if it went in at that time. */
 function describeDryTime(wash: Wash, items: Item[], startedAt: number, state: State) {
   const washing = items.map(
     (item): Item => ({
@@ -115,14 +115,15 @@ function describeDryTime(wash: Wash, items: Item[], startedAt: number, state: St
       washMin: wash.set?.programme.minutes,
     }),
   );
+
   return getDryingText(washing, state.now, state.settings).replace(/^(All dry|Dry|Back) /, '');
 }
 
-/** The load without what the person leaves out. */
 function useLoad(load: Wash) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const items = load.items.filter(item => !leftOut.includes(item.id));
+
   return {
     items,
     wash: leftOut.length ? changeWash(load, items, state.machine, state.settings) : load,
@@ -134,25 +135,24 @@ function useLoad(load: Wash) {
 
 interface LoadDetailsProps {
   load: Wash;
-  /** Only where nothing above it says so already. */
   due?: Due;
-  /** The whole pile of worn clothes. */
   worn: Item[];
-  /** When the machine that runs now is done. */
   machineFreeAt?: number;
   onDone: () => void;
 }
 
 export function LoadDetails({ load, due, worn, machineFreeAt, onDone }: LoadDetailsProps) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const { items, wash, isLeftOut, leaveOut, putBack } = useLoad(load);
   const startTime = useStartTime();
   const isWiped = load.k === 'wipe';
+
   const start = async () => {
     if (await startLoad(submitChange, wash, startTime.countMinutesAgo())) {
       onDone();
     }
   };
+
   return (
     <div className="grid gap-4">
       {due && (
@@ -214,6 +214,7 @@ function StartButton({
   const isWaiting = isForMachine && machineFreeAt !== undefined;
   const word = getStartWord(load.k);
   const start = () => run(onStart);
+
   return (
     <div className="grid gap-2">
       {isWaiting && (
@@ -247,6 +248,7 @@ function LoadPiece({
   onPutBack: () => void;
 }) {
   const { takeOut } = useLaundryActions();
+
   if (isLeftOut) {
     return (
       <PieceLine item={item} note="Stays in the laundry" isFaded>
@@ -262,6 +264,7 @@ function LoadPiece({
       </PieceLine>
     );
   }
+
   return (
     <PieceLine item={item} note={describeCare(item, wash)} method={describeDrying(item, wash)}>
       <PieceButton icon="close" label={`Leave out ${item.name}`} onClick={onLeaveOut} />
@@ -271,6 +274,7 @@ function LoadPiece({
 
 function StainRow({ items }: { items: Item[] }) {
   const [isOpen, setIsOpen] = useState(false);
+
   return (
     <>
       {items.length > 0 && (
@@ -288,13 +292,14 @@ function StainRow({ items }: { items: Item[] }) {
   );
 }
 
-/** Always there, also without pieces, so that it stays open when the last one goes in and comes back. */
 function WornThatFit({ items }: { items: Item[] }) {
   const { putInLaundry } = useLaundryActions();
   const [isOpen, setIsOpen] = useState(false);
+
   if (!items.length) {
     return null;
   }
+
   return (
     <div className="border-t">
       <button

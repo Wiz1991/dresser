@@ -3,11 +3,9 @@ import { cn } from '../../../lib/cn.ts';
 
 interface OptionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isOn: boolean;
-  /** At least as wide as it is high, for a text as short as "M". */
   isSquare?: boolean;
 }
 
-/** A box that is filled when it is chosen, as the sizes on a product page. */
 export const OptionButton = ({ isOn, isSquare, ...rest }: OptionButtonProps) => (
   <button
     type="button"

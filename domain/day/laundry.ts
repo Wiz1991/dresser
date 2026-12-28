@@ -1,5 +1,4 @@
-// The wash basket, and loads in the machine.
-import { AppError } from '../fail.ts';
+import { AppError } from '../app-error.ts';
 import { getLocation } from '../laundry/availability.ts';
 import { getLoad, type LoadKey } from '../laundry/loads.ts';
 import { type Stain, setStainTag } from '../laundry/stains.ts';
@@ -8,7 +7,6 @@ import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
 
 const MINUTE = 60_000;
-/** How many emptied loads are remembered. */
 const MOST_EMPTIED = 20;
 const NOT_IN_A_WASH = { washAt: undefined, load: undefined };
 
@@ -16,7 +14,6 @@ interface WashStart {
   load?: LoadKey;
   ids?: string[];
   minutesAgo?: number;
-  /** how long the programme runs */
   minutes?: number;
 }
 
@@ -24,21 +21,22 @@ const emptyLoad = () => new AppError(409, 'empty', 'There is nothing in that loa
 
 export function setBasket(store: DayStore, day: Day, { ids, on }: { ids: string[]; on: boolean }) {
   const home = day.today().findLast(outing => outing.home && !outing.end);
+
   for (const itemId of ids) {
     if (on && home?.ids.includes(itemId) && !home.did[itemId]) {
-      // it is worn at home, so a clean one goes on
       day.piece(itemId, 'basket', home.id);
       continue;
     }
+
     const item = store.getOrFail('item', itemId);
     if (on ? day.isWashedSince(item) : day.isWornSince(item)) {
       continue;
     }
+
     day.save({ ...day.settle(item), status: on ? 'basket' : 'ready', ...NOT_IN_A_WASH });
   }
 }
 
-/** `stain`: null when it is gone. `basket`: it goes in the laundry with it. */
 export function setStain(
   store: DayStore,
   day: Day,
@@ -46,6 +44,7 @@ export function setStain(
 ) {
   const item = day.settle(store.getOrFail('item', id));
   day.save({ ...item, tags: setStainTag(item.tags, stain) });
+
   if (basket) {
     setBasket(store, day, { ids: [id], on: true });
   }
@@ -59,18 +58,20 @@ export function startWash(store: DayStore, day: Day, wash: WashStart) {
   if (!washed.length) {
     throw emptyLoad();
   }
+
   const run = {
     washAt: store.now() - minutesAgo * MINUTE,
     washMin: minutes,
     load: store.newId('l'),
   };
+
   for (const item of washed) {
     day.save({ ...item, status: 'washing', ...run });
   }
+
   return { n: washed.length };
 }
 
-/** Taken out of the machine. The clock says when a wash is over, but not whether somebody was there. Taken out early, it dries from now on. `load` is the id of the run. */
 export function emptyMachine(store: DayStore, day: Day, { load }: { load: string }) {
   const taken = store
     .getAll('item')
@@ -78,12 +79,15 @@ export function emptyMachine(store: DayStore, day: Day, { load }: { load: string
   if (!taken.length) {
     throw emptyLoad();
   }
+
   const now = store.now();
+
   for (const item of taken) {
     if (getLocation(item, now, store.getSettings()).k === 'washing') {
       day.save({ ...item, washMin: Math.floor((now - item.washAt!) / MINUTE) });
     }
   }
+
   const emptiedBefore = (store.getValue<string[]>('emptied') ?? []).filter(run => run !== load);
   store.setValue('emptied', [...emptiedBefore, load].slice(-MOST_EMPTIED));
 }
@@ -91,6 +95,7 @@ export function emptyMachine(store: DayStore, day: Day, { load }: { load: string
 export function markClean(store: DayStore, day: Day, { ids }: { ids: string[] }) {
   for (const itemId of ids) {
     const item = store.getOrFail('item', itemId);
+
     if (!day.isWornSince(item)) {
       day.save({
         ...item,

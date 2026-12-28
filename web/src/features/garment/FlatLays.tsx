@@ -1,5 +1,3 @@
-// A product picture made from the person's own photo. A faithful one is shown at once. One that is not sure waits until they have compared the two.
-
 import { type ReactNode, useEffect, useState } from 'react';
 import { hasShopPicture } from '../../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../../domain/types.ts';
@@ -20,21 +18,19 @@ type Candidate = FlatLay['candidates'][number];
 const isFaithful = (candidate: Candidate) => candidate.checks.every(check => check.ok);
 
 interface PictureChoicesProps {
-  /** The real picture. */
   photo: GarmentView;
   candidates: Candidate[];
   hasTitle: boolean;
   isBusy: boolean;
-  /** Nothing keeps the real picture. */
   onChoose: (media: string | null) => void;
 }
 
-/** The real picture beside the made ones. */
 function PictureChoices(props: PictureChoicesProps) {
   const { photo, candidates, hasTitle, isBusy, onChoose } = props;
   const best = candidates.find(isFaithful);
   const nameCandidate = (index: number) =>
     candidates.length > 1 ? `Product picture ${index + 1}` : 'Product picture';
+
   return (
     <section aria-label="Choose the picture">
       {hasTitle && <h2 className="mb-3 text-base font-medium">Main picture</h2>}
@@ -97,7 +93,6 @@ const PictureChoice = ({ mediaId, name, tag, checks = [], children }: PictureCho
   </figure>
 );
 
-/** Only what differs from the real thing is worth reading. */
 const CheckLine = ({ check }: { check: Candidate['checks'][number] }) => (
   <li className="grid grid-cols-[18px_minmax(0,1fr)] text-[13px]">
     <StateIcon state={check.ok ? 'ok' : 'warn'} />
@@ -110,11 +105,11 @@ const CheckLine = ({ check }: { check: Candidate['checks'][number] }) => (
 
 type FlatLayStep = 'start' | 'working' | 'failed' | 'choose';
 
-/** One that was chosen already is no question any more. */
 function findStep(flatLay: FlatLay | undefined, item: Item): FlatLayStep {
   if (flatLay?.state === 'working' || flatLay?.state === 'failed') {
     return flatLay.state;
   }
+
   const media = flatLay?.candidates.map(candidate => candidate.media) ?? [];
   const isChosen = !!item.photos.flat && media.includes(item.photos.flat);
   return media.length && !isChosen ? 'choose' : 'start';
@@ -124,9 +119,8 @@ function scrollToPicture() {
   scrollTo({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' });
 }
 
-/** The newest flat lay of a garment, and what can be done with it. */
 function useFlatLay(item: Item) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [isBusy, run] = useBusy();
   const photo = listViews(item).find(({ kind }) => kind === 'front' || kind === 'back');
   const flatLay = state.flatlays
@@ -139,13 +133,13 @@ function useFlatLay(item: Item) {
       scrollToPicture();
     }
   };
-  /** Without a picture the photo stays the main one. */
+
   const choose = async (media: string | null) => {
     const text = media ? 'Main picture changed' : `${photo?.name} kept`;
     await run(() => submitChange('POST', `/api/flatlays/${flatLay?.id}/choose`, { media }, text));
   };
+
   return {
-    /** The real picture. Without one there is nothing to make a flat lay from. */
     photo,
     flatLay,
     step: findStep(flatLay, item),
@@ -157,14 +151,16 @@ function useFlatLay(item: Item) {
   };
 }
 
-/** Minutes and seconds since then, counting. */
 function ElapsedTime({ from }: { from: number }) {
   const [now, setNow] = useState(Date.now());
+
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
   const seconds = Math.max(0, Math.round((now - from) / 1000));
+
   return (
     <>
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
@@ -174,7 +170,6 @@ function ElapsedTime({ from }: { from: number }) {
 
 interface FlatLaysProps {
   item: Item;
-  /** On a phone what is waiting stands right under the picture (top) and the rest at the end, so the buttons stay in sight. */
   phonePlace?: 'top' | 'end';
 }
 
@@ -185,11 +180,14 @@ export function FlatLays({ item, phonePlace }: FlatLaysProps) {
   if (!photo || (phonePlace && (phonePlace === 'top') !== isWaiting)) {
     return null;
   }
+
   const start = () => make({ thenShow: !!phonePlace });
+
   const chooseAndClose = async (media: string | null) => {
     await choose(media);
     setIsChoosing(false);
   };
+
   if (!flatLay || step === 'start') {
     return canMake ? (
       <Button variant="outline" size="sm" disabled={isBusy} onClick={start}>
@@ -197,9 +195,11 @@ export function FlatLays({ item, phonePlace }: FlatLaysProps) {
       </Button>
     ) : null;
   }
+
   if (step === 'working') {
     return <WorkingLine flatLay={flatLay} />;
   }
+
   if (step === 'failed') {
     return (
       <FailedLine
@@ -211,6 +211,7 @@ export function FlatLays({ item, phonePlace }: FlatLaysProps) {
       />
     );
   }
+
   const choices = (
     <PictureChoices
       photo={photo}
@@ -220,9 +221,11 @@ export function FlatLays({ item, phonePlace }: FlatLaysProps) {
       onChoose={chooseAndClose}
     />
   );
+
   if (!phonePlace) {
     return choices;
   }
+
   return (
     <>
       <div data-line="" className="flex min-h-11 items-center justify-between gap-3 text-sm">

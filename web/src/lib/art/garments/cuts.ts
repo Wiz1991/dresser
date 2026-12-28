@@ -1,13 +1,9 @@
-// The body and sleeves that most tops share, worked out from a few points of their left half.
 import type { Fold, Panel } from '../layer.ts';
 import { closeHalf, format, mirrorPath, WIDTH } from '../paths.ts';
 
 export interface Cut {
-  /** half the width of the neck */
   neckHalf: number;
-  /** height of the shoulder at the neck */
   neckY: number;
-  /** the front neckline */
   frontY: number;
   shoulderX: number;
   shoulderY: number;
@@ -15,9 +11,9 @@ export interface Cut {
   armpitY: number;
   hemX: number;
   hemY: number;
-  /** the hem hangs a little lower in the middle */
   hemMiddleY: number;
 }
+
 export const TEE: Cut = {
   neckHalf: 40,
   neckY: 62,
@@ -30,6 +26,7 @@ export const TEE: Cut = {
   hemY: 420,
   hemMiddleY: 427,
 };
+
 export const LONG_SLEEVED: Cut = {
   neckHalf: 40,
   neckY: 56,
@@ -43,7 +40,6 @@ export const LONG_SLEEVED: Cut = {
   hemMiddleY: 426,
 };
 
-/** The body of a top. `neckline` and `hem` replace the round neck and the plain hem. */
 export function shapeTorso(cut: Cut, neckline = shapeRoundNeck(cut), hem = shapeHem(cut)): string {
   const { neckHalf, neckY, shoulderX, shoulderY, armpitX, armpitY, hemX, hemY } = cut;
   const sideLength = hemY - armpitY;
@@ -59,18 +55,15 @@ const shapeRoundNeck = ({ neckHalf, neckY, frontY }: Cut) =>
 const shapeHem = ({ hemX, hemMiddleY }: Cut) =>
   `Q${(hemX + 200) / 2} ${hemMiddleY} 200 ${hemMiddleY}`;
 
-/** The two corners of a cuff. */
 interface CuffCorners {
   outer: [x: number, y: number];
   inner: [x: number, y: number];
-  /** how far the sleeve puffs out */
   fullness?: number;
 }
 
 const closeIntoArmhole = ({ armpitX, armpitY, shoulderX, shoulderY }: Cut) =>
   `C${armpitX + 13} ${armpitY - 44} ${shoulderX + 6} ${shoulderY + 34} ${shoulderX + 1} ${shoulderY - 0.5}Z`;
 
-/** Long sleeve hanging beside the body. */
 export function shapeSleeve(cut: Cut, corners: Partial<CuffCorners> = {}): string {
   const { shoulderX, shoulderY, armpitX, armpitY } = cut;
   const { outer = [26, 398], inner = [68, 408], fullness = 0 } = corners;
@@ -94,14 +87,12 @@ export function shapeShortSleeve(cut: Cut, corners: Partial<CuffCorners> = {}): 
   return `M${shoulderX + 1} ${shoulderY - 0.5}${upper}${cuff}${inside}${closeIntoArmhole(cut)}`;
 }
 
-/** Body, left sleeve and right sleeve, in this order. */
 export const makeSleevedPanels = (body: string, sleeve: string, lean = 11): Panel[] => [
   { path: body, middle: 200 },
   { path: sleeve, turn: lean, middle: 58 },
   { path: mirrorPath(sleeve), turn: -lean, middle: WIDTH - 58 },
 ];
 
-/** Collar leaves lie over whatever is sewn to the front, so the first of them brings it along. */
 export const layLeavesOver = ([first, ...others]: Panel[], under: string): Panel[] => [
   { ...first, under },
   ...others,
@@ -116,6 +107,7 @@ export const BODY_FOLDS: Fold[] = [
   [303, 212, 292, 246, 288, 316, 4],
   [150, 356, 145, 392, 152, 424, 4],
 ];
+
 export const ARM_FOLDS: Fold[] = [
   [88, 112, 60, 190, 54, 300, 13],
   [312, 112, 336, 200, 344, 310, 13],
@@ -126,4 +118,5 @@ export const ARM_FOLDS: Fold[] = [
   [92, 200, 80, 224, 70, 262, 4],
   [308, 198, 320, 220, 328, 252, 4],
 ];
+
 export const LONG_SLEEVED_FOLDS = [...BODY_FOLDS, ...ARM_FOLDS];

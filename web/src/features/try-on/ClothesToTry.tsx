@@ -12,7 +12,6 @@ interface ClothesProps {
   onAdd: () => void;
 }
 
-/** Large pictures on a laptop, a list on a phone. A tap changes the piece. */
 export const ClothesToTry = ({ isWide, ...clothes }: ClothesProps & { isWide: boolean }) =>
   isWide ? <ClothesGrid {...clothes} /> : <ClothesList {...clothes} />;
 
@@ -21,7 +20,6 @@ interface PictureProps {
   width: number;
 }
 
-/** Faded when it cannot be tried on. */
 const ClothesPicture = ({ item, width }: PictureProps) => (
   <GarmentPicture
     item={item}
@@ -32,7 +30,8 @@ const ClothesPicture = ({ item, width }: PictureProps) => (
 );
 
 function FitLine({ item }: { item: Item }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   return (
     <span className="block text-[13px] text-muted-foreground">
       {hasPhoto(item) ? describeFit(item, state).text : 'No photo, left out'}

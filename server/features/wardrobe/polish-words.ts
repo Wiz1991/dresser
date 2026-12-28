@@ -1,15 +1,10 @@
-// Polish words for garments and colours. In Polish the garment comes before most of what describes it, and nearly every word has several endings, so these have rules of their own.
-
 import type { GarmentType } from '../../../domain/types.ts';
 import { findBestMatch } from './best-match.ts';
 
-/** 'unkept': socks and underwear. 'thing': no clothing at all, such as a mug. */
 type PolishKind = GarmentType | 'unkept' | 'thing';
 
-/** Up to three words between a garment and the word that makes it a more exact one: "Kurtka z kapturem przeciwdeszczowa". */
 const MORE = '(?: [\\w-]+){0,3}';
 
-/** Without Polish letters, because addresses and some shops leave them out. */
 const KINDS: [PolishKind, string[]][] = [
   ['overshirt', [`kurtka${MORE} koszulowa`, 'koszula wierzchnia', 'kurtka overshirt']],
   [
@@ -60,15 +55,7 @@ const KINDS: [PolishKind, string[]][] = [
   ['coat', ['plaszcz', 'parka', 'trencz', 'prochowiec', 'kozuch']],
   ['jacket', ['kurt(?:ka|ki)', 'ramoneska', 'puchowka', 'bomberka']],
   ['hoodie', ['bluz[ay]']],
-  [
-    'roll',
-    [
-      `sweter${MORE} z (?:\\w+ )?(?:pol)?golfem`,
-      'polgolf',
-      // English names say "golf" too: "Golf polo"
-      '^golf(?=$| (?:z|ze|w) )',
-    ],
-  ],
+  ['roll', [`sweter${MORE} z (?:\\w+ )?(?:pol)?golfem`, 'polgolf', '^golf(?=$| (?:z|ze|w) )']],
   ['knit', ['swet(?:er|ry)', 'pulower']],
   ['polo', [`koszulka${MORE} polo`, 'polowka']],
   [
@@ -248,20 +235,17 @@ const GARMENTS = KINDS.map(
   ([kind, words]) => [kind, new RegExp(`\\b(?:${words.join('|')})\\b`, 'g')] as const,
 );
 
-/** "Kąpielówki" becomes "kapielowki". */
 const withoutPolishLetters = (text: string) =>
   text.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '');
 
-/** The garment, or other thing, that a Polish name mentions first. Of two that start together, the longer one. */
 export const findPolishKind = (name: string): PolishKind | null =>
   findBestMatch(GARMENTS, withoutPolishLetters(name).trim(), 'first');
 
-/** A colour word with the endings of an adjective: "czarn" also finds "czarny", "czarna", "czarne" and "czarno-". */
 const adjectives = (...stems: string[]) =>
   `(?:${stems.join('|')})(?:y|i|a|e|ą|ie|ia|ią|ej|iej|ego|iego|ym|im|ych|ich|o)(?!\\p{L})`;
+
 const nouns = (...words: string[]) => `(?:${words.join('|')})(?!\\p{L})`;
 
-/** The same shades as those of the other languages, see `colour-words.ts`. */
 export const POLISH_COLOURS: [string, RegExp][] = (
   [
     [

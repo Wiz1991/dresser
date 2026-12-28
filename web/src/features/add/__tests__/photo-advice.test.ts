@@ -1,4 +1,3 @@
-// The checks a picture goes through before it is sent, and what the review asks about.
 import { describe, expect, it } from 'vitest';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { anItem } from '../../../../../tests/fixtures/wardrobe.ts';
@@ -10,19 +9,13 @@ import { isMaterialKnown, listKnownFacts } from '../drafts/known-facts.ts';
 import { isComplete } from '../drafts/save-rules.ts';
 
 interface PhotoOptions {
-  /** red, green and blue of the garment */
   cloth?: number[];
-  /** how light the sheet is that it lies on */
   sheet?: number;
-  /** where the garment lies: left, top, right, bottom */
   box?: number[];
-  /** 1 is good light, 0 is black */
   light?: number;
-  /** how many pixels to each side are mixed into one */
   blur?: number;
 }
 
-/** A garment with ribs on a plain sheet, 600 by 800. */
 function photo({
   cloth = [42, 52, 84],
   sheet = 205,
@@ -35,41 +28,47 @@ function photo({
   const data = new Uint8ClampedArray(width * height * 4);
   const [left, top, right, bottom] = box;
   const nextNoise = noiseFrom(7);
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const isGarment = x >= left && x < right && y >= top && y < bottom;
       const noise = nextNoise() * 5;
       const pixel = (y * width + x) * 4;
+
       for (let channel = 0; channel < 3; channel++) {
         const colour = isGarment ? cloth[channel] + ribAt(x) : sheet - channel * 3;
         data[pixel + channel] = (colour + noise) * light;
       }
+
       data[pixel + 3] = 255;
     }
   }
+
   if (blur) {
     blurInPlace(data, width, blur);
   }
+
   return { data, width, height };
 }
 
 const ribAt = (x: number) => (x % 8 < 4 ? 14 : -10);
 
-/** Numbers from -0.5 to 0.5 that look random and are the same for the same seed. */
 function noiseFrom(seed: number) {
   let current = seed;
+
   return () => {
     current = (current * 16807) % 2147483647;
     return current / 2147483647 - 0.5;
   };
 }
 
-/** Mixes each pixel with its neighbours in the row and then in the column, twice. */
 function blurInPlace(data: Uint8ClampedArray, width: number, radius: number) {
   const toNextPixel = 4;
   const toNextRow = width * 4;
+
   for (const step of [toNextPixel, toNextRow, toNextPixel, toNextRow]) {
     const before = data.slice();
+
     for (let index = 0; index < data.length; index++) {
       const isAlpha = index % 4 === 3;
       if (!isAlpha) {
@@ -82,18 +81,22 @@ function blurInPlace(data: Uint8ClampedArray, width: number, radius: number) {
 function averageAround(data: Uint8ClampedArray, index: number, step: number, radius: number) {
   let sum = 0;
   let count = 0;
+
   for (let distance = -radius; distance <= radius; distance++) {
     const neighbour = index + distance * step;
+
     if (neighbour >= 0 && neighbour < data.length) {
       sum += data[neighbour];
       count++;
     }
   }
+
   return sum / count;
 }
 
 const checkFront = (options?: PhotoOptions) =>
   checkPhoto(photo(options), 'front', { w: 3000, h: 4000 });
+
 const failedChecks = (options?: PhotoOptions) =>
   checkFront(options)
     .results.filter(result => result.state !== 'ok')
@@ -146,6 +149,7 @@ describe('what the review asks about', () => {
     unsure: ['colour'],
     item: { colour: 'Navy', src: { colour: 'guess' } },
   });
+
   const answered: Partial<Item> = {
     type: 'tee',
     name: 'Navy T-shirt',
@@ -209,6 +213,7 @@ describe('a garment that may already be in the wardrobe', () => {
     hex: '#e8e6e1',
     comp: [],
   });
+
   const newWhiteTee: Partial<Item> = {
     type: 'tee',
     name: 'Tee',

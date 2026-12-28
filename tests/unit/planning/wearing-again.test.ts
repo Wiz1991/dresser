@@ -1,4 +1,3 @@
-// Wearing things again on a trip: what lasts, what sweat does, washing on the way, and outfits a model or a person chose.
 import { describe, expect, it } from 'vitest';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { getPieces } from '../../../domain/outfits/outfit.ts';
@@ -11,7 +10,6 @@ import type { GarmentType, Item, Slot, Trip } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { aCareLabel, anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 
-/** Clothes here are called by their id, and are all of one grey, so that only the kind of garment decides. */
 const aPiece = (id: string, type: GarmentType, details: Partial<Item> = {}): Item =>
   anItem({
     id,
@@ -25,12 +23,13 @@ const aPiece = (id: string, type: GarmentType, details: Partial<Item> = {}): Ite
 
 const someTees = (count: number) =>
   Array.from({ length: count }, (_, index) => aPiece(`tee${index + 1}`, 'tee'));
+
 const merinoTee = aPiece('merino', 'tee', { comp: [{ fibre: 'Merino wool', pct: 100 }] });
 const jeans = aPiece('jeans', 'jeans');
 const jeansWashedEveryTime = aPiece('jeans', 'jeans', { after: 'laundry' });
 const chinos = aPiece('chinos', 'chinos');
 const trainers = aPiece('trainers', 'sneaker');
-/** Two pairs of trousers, two pairs of shoes, a jumper and a coat. */
+
 const everythingButTops = [
   jeans,
   chinos,
@@ -56,10 +55,12 @@ const mendFrom = (items: Item[], trip: Trip) => repairTripOutfits(aState({ items
 
 const pieceWorn = (packing: Packing, day: number, part: Slot) =>
   getPieces(packing.days[day].outfit!.o).find(piece => getSlot(piece) === part)?.id;
+
 const timesWorn = (packing: Packing, id: string) => packing.worn[id] ?? 0;
+
 const inList = (packing: Packing, part: Slot) =>
   packing.list.filter(piece => getSlot(piece) === part);
-/** The days on which a piece is worn although it should be washed first. */
+
 const staleDays = (packing: Packing, id: string) =>
   packing.stale.filter(stale => stale.item.id === id).map(stale => stale.d);
 
@@ -103,6 +104,7 @@ describe('what lasts how long', () => {
       aPiece('track pants', 'sweats', { sport: true }),
       aPiece('running shoes', 'sneaker', { sport: true }),
     ];
+
     const trip = fourDaysInLisbon({
       days: 3,
       acts: ['sporty', 'sporty', 'sporty'],
@@ -140,6 +142,7 @@ describe('whether somebody sweats', () => {
 
 describe('after some sweat', () => {
   const clothes = [merinoTee, ...someTees(1), jeans, trainers];
+
   const merinoOnBothDays = {
     0: ['merino', 'jeans', 'trainers'],
     1: ['merino', 'jeans', 'trainers'],
@@ -167,6 +170,7 @@ describe('after some sweat', () => {
     expect(fixes).toEqual([
       { d: 1, why: 'worn', item: itemCalled('merino'), to: itemCalled('tee1') },
     ]);
+
     expect(swaps[1]).toContain('jeans');
   });
 });
@@ -174,6 +178,7 @@ describe('after some sweat', () => {
 describe('after a lot of sweat', () => {
   it('trousers and jumpers are used up as well, shoes and coats never', () => {
     const outfitWith = (tee: string) => [tee, 'jeans', 'jumper', 'coat', 'trainers'];
+
     const trip = fourDaysInLisbon({
       days: 2,
       temp: 6,
@@ -209,6 +214,7 @@ describe('washing on the way', () => {
   it('makes a T-shirt clean by the morning, while jeans are still wet', () => {
     const cords = aPiece('cords', 'trousers', { f: 2.8, after: 'laundry' });
     const outfitWith = (tee: string, trousers: string) => [tee, trousers, 'trainers'];
+
     const trip = fourDaysInLisbon({
       how: { wash: [1] },
       swaps: {
@@ -236,6 +242,7 @@ describe('washing on the way', () => {
     );
 
     expect(packing.days[2].outfit!.ids).toContain('jeans');
+
     expect(packing.stale).toEqual([
       { d: 1, item: itemCalled('jeans') },
       { d: 2, item: itemCalled('jeans') },
@@ -309,6 +316,7 @@ describe('outfits somebody chose', () => {
     const { fixes, swaps } = mendFrom(clothes, fourDaysInLisbon({ swaps: { ...chosen } }));
 
     expect(fixes).toEqual([]);
+
     chosen.forEach((outfit, day) => {
       expect(swaps[day].toSorted()).toEqual(outfit.toSorted());
     });
@@ -320,6 +328,7 @@ describe('outfits somebody chose', () => {
       swaps: { 0: outfitWith('tee1'), 1: outfitWith('tee1'), 2: ['lent', 'jeans', 'boots'] },
       how: { not: ['boot'] },
     });
+
     const { fixes, k: packing } = mendFrom(clothes, trip);
 
     it('get something else for these', () => {
@@ -328,6 +337,7 @@ describe('outfits somebody chose', () => {
         [2, 'lent', 'away'],
         [2, 'boots', 'left'],
       ]);
+
       expect(fixes.every(fix => fix.to)).toBe(true);
     });
 
@@ -349,6 +359,7 @@ describe('outfits somebody chose', () => {
     const { fixes, k: packing } = mendFrom(clothes, onlyATee);
 
     expect(fixes.map(fix => fix.why)).toEqual(['bare', 'bare', 'bare']);
+
     expect(packing.days[0].outfit!.o).toMatchObject({
       top: { id: 'tee1' },
       bottom: {},
@@ -392,6 +403,7 @@ describe('hand luggage', () => {
     aPiece('cords', 'trousers', { f: 2.8 }),
     aPiece('loafers', 'loafer', { f: 2.8 }),
   ];
+
   const handLuggage = packFrom(clothes, fourDaysInLisbon({ days: 6, how: { bag: 'hand' } }));
 
   it('takes no more bulky things than a suitcase', () => {
@@ -399,6 +411,7 @@ describe('hand luggage', () => {
 
     const countBulky = (packing: Packing) =>
       packing.list.filter(item => getSlot(item) !== 'top').length;
+
     expect(countBulky(handLuggage)).toBeLessThanOrEqual(countBulky(suitcase));
   });
 
@@ -410,6 +423,7 @@ describe('hand luggage', () => {
 describe('the forecast day by day', () => {
   const clothes = [...someTees(4), ...everythingButTops];
   const trip = fourDaysInLisbon({ days: 2, lat: 38.7, lon: -9.1, temp: 23 });
+
   const sky = {
     key: getSkyKey(trip),
     at: NOW,

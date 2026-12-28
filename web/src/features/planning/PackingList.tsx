@@ -1,5 +1,3 @@
-// The packing list: what has to be washed first, the garments, and the basics. Once the person has left, what was packed.
-
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
@@ -20,13 +18,12 @@ interface PackedGarmentProps {
   item: Item;
   note: Note;
   isPacked: boolean;
-  /** Left out when there is nothing to tick any more. */
   onTick?: (isTicked: boolean) => void;
 }
 
-/** One piece of the list, ticked once it is in the suitcase. */
 function PackedGarment({ item, note, isPacked, onTick }: PackedGarmentProps) {
   const isDealtWith = !!onTick && isPacked;
+
   return (
     <li>
       <label
@@ -64,17 +61,17 @@ const BULKY_TYPES = ['coat', 'jacket', 'boot', 'hoodie'];
 const KNIT_TYPES = ['knit', 'cardigan'];
 const THICK_TEXTURES = ['cable', 'waffle', 'fleece'];
 
-/** Worn on the way instead of packed: it takes a third of a cabin bag by itself. */
 const isBulky = ({ type, texture }: Item) =>
   BULKY_TYPES.includes(type) || (KNIT_TYPES.includes(type) && THICK_TEXTURES.includes(texture));
 
-/** Beside a garment on the packing list: what is in the way of packing it, else why it is there. */
 function getPackingNote(item: Item, view: TripView): Note {
   const { suitcase, state, now, isPlanned, isPacked, getAvailability } = view;
+
   if (isPlanned && !isPacked(item)) {
     const availability = getAvailability(item);
     const { k: answer, by: deadline } = availability;
     const text = describeAvailability(availability, item);
+
     if (text) {
       return {
         text,
@@ -82,10 +79,12 @@ function getPackingNote(item: Item, view: TripView): Note {
       };
     }
   }
+
   const firstOutfit = suitcase.packing.days[0]?.outfit;
   if (isBulky(item) && firstOutfit?.ids.includes(item.id)) {
     return { text: 'Wear to travel' };
   }
+
   return { text: suitcase.addedIds.has(item.id) ? 'Added' : getWornNote(item, state) };
 }
 
@@ -93,10 +92,10 @@ const ROW = 'flex min-h-14 items-center justify-between gap-3 py-2 text-sm';
 
 interface WashFirstProps {
   load: Suitcase['loads'][number];
-  /** Only the first one says what to do. */
   isFirst: boolean;
   now: number;
 }
+
 const WashFirst = ({ load: { wash, by: deadline }, isFirst, now }: WashFirstProps) => (
   <li className={ROW}>
     <span className="min-w-0">
@@ -131,6 +130,7 @@ interface BasicsListProps {
   tickedIds: Set<string>;
   onTick: (ids: string[], isTicked: boolean) => void;
 }
+
 const BasicsList = ({ basics, tickedIds, onTick }: BasicsListProps) => (
   <>
     <h3 className="mt-5 mb-1 text-sm font-medium">Basics</h3>
@@ -165,6 +165,7 @@ const NothingToPack = ({ hasClothes }: { hasClothes: boolean }) => (
 function PackingListHeader({ view, onPackAll }: { view: TripView; onPackAll: () => void }) {
   const { tickedCount, totalCount, items } = view.suitcase;
   const canPackAll = view.isPlanned && tickedCount < totalCount && items.length > 0;
+
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
       <h2 className="font-medium">
@@ -193,16 +194,18 @@ interface PackingListProps {
   onSwap: (day: number, kind: Slot) => void;
   onAdd: () => void;
 }
+
 export function PackingList({ view, actions, className, onSwap, onAdd }: PackingListProps) {
   const { suitcase, state, now, isPlanned, isPacked, tickItems } = view;
   const { items, basics, tickedIds, notReady, loads, packing } = suitcase;
-  /** On the first day that wears it. */
+
   const swapItem = (item: Item) => {
     const day = packing.days.find(({ outfit }) => outfit?.ids.includes(item.id));
     if (day) {
       onSwap(day.d, getSlot(item));
     }
   };
+
   return (
     <section aria-label={isPlanned ? 'Packing list' : 'Packed'} className={className}>
       <PackingListHeader view={view} onPackAll={actions.packAll} />

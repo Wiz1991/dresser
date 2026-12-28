@@ -1,4 +1,3 @@
-// What may go into the dryer, on which programme, and how long it takes.
 import { describe, expect, it } from 'vitest';
 import { getLocation } from '../../../domain/laundry/availability.ts';
 import { getDryerProgrammes, getMaxDryerHeat, planDrying } from '../../../domain/laundry/dryer.ts';
@@ -11,14 +10,14 @@ import { DRIES, MACHINE } from '../../fakes/machine.ts';
 import { getMade, inBasket, several, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';
 
-/** A cotton tee whose label says this about the dryer. Without `tumble` the sign is missing. */
 const labelled = (label: Partial<Care>, details: Partial<Item> = {}) =>
   inBasket({ care: aCareLabel({ mild: false, tumble: undefined, ...label }), ...details });
+
 const HOT: Partial<Care> = { tumble: true, heat: 2 };
 
-/** Each turn of the dryer with its number of pieces, then what hangs and what lies flat. */
 const getTurns = (items: Item[], settings: Parameters<typeof planDrying>[1] = WITH_DRYER) => {
   const { tumble, hang, flat } = planDrying(items, settings);
+
   return [
     ...tumble.map(turn => `${turn.programme?.name ?? turn.heat} ${turn.items.length}`),
     `hang ${hang.length}`,
@@ -96,6 +95,7 @@ describe('wool', () => {
       comp: getMade('merino wool'),
       care: aCareLabel({ wash: 'wool', temp: 30, tumble }),
     });
+
   const woolFinish: Programme = {
     ...DRIES[2],
     id: 'wool',
@@ -103,6 +103,7 @@ describe('wool', () => {
     fabrics: ['wool'],
     action: 'verymild',
   };
+
   const withWoolFinish = { dryer: true, dries: [...DRIES, woolFinish] };
 
   it('lies flat, also when nobody knows what the dryer can do', () => {
@@ -116,6 +117,7 @@ describe('wool', () => {
       'hang 0',
       'flat 0',
     ]);
+
     expect(getTurns([jumperWith(false)], withWoolFinish)).toEqual(['hang 0', 'flat 1']);
   });
 });
@@ -138,6 +140,7 @@ describe('the turns of the dryer', () => {
       'hang 0',
       'flat 0',
     ]);
+
     expect(getTurns([hot], { dryer: true })).toEqual(['2 1', 'hang 0', 'flat 0']);
   });
 

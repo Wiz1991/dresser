@@ -5,17 +5,18 @@ import { useApp } from '../../lib/store.tsx';
 
 const LONGEST_NOTE = 400;
 
-/** What somebody likes to wear, in their own words. Saved when they leave the field. */
 export function LikeToWear() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const saved = state.settings.look.note ?? '';
   const [words, setWords] = useState(saved);
+
   const save = () => {
     const note = words.trim();
     if (note !== saved) {
       submitChange('PATCH', '/api/settings', { look: { note: note || null } }, 'Saved');
     }
   };
+
   return (
     <Field label="What you like to wear">
       <Textarea

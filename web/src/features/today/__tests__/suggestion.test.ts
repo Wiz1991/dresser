@@ -24,29 +24,30 @@ type SessionChoices = Partial<ReturnType<typeof startSession>>;
 
 const TUESDAY_MORNING = onDay(TUESDAY, 8);
 
-/** The state of somebody with the sample wardrobe, its plans and its trip to Lisbon. */
 function sampleState(details: Partial<State> = {}, now = TUESDAY_MORNING): State {
   const { settings, ...clothesAndPlans } = createSampleWardrobe(now);
   return aState({ now, ...clothesAndPlans, settings: someSettings(settings), ...details });
 }
+
 const sampleItems = createSampleWardrobe(TUESDAY_MORNING).items;
 const [lisbon] = createSampleWardrobe(TUESDAY_MORNING).trips;
 
 const onlyItems = (...ids: string[]) => sampleItems.filter(item => ids.includes(item.id));
 const itemsWithout = (...ids: string[]) => sampleItems.filter(item => !ids.includes(item.id));
+
 const itemsWithStatus = (status: Item['status'], ids: string[]) =>
   sampleItems.map((item): Item => (ids.includes(item.id) ? { ...item, status } : item));
+
 const getIds = (items: Item[]) => items.map(item => item.id);
 
-/** What the person has tapped in this session, on top of a fresh one. */
 const getSession = (state: State, choices: SessionChoices = {}) => ({
   ...startSession(getWardrobeDay(state.now)),
   ...choices,
 });
+
 const suggestFor = (state: State, choices: SessionChoices = {}) =>
   getSuggestion(state, getUpcomingOutfits(state), getSession(state, choices));
 
-/** The outfit on the screen, as a session remembers it. */
 const pinned = (outfit: Outfit, temp: number): SessionChoices['pin'] => ({
   o: Object.fromEntries(Object.entries(outfit).map(([part, item]) => [part, item.id])),
   temp,
@@ -79,6 +80,7 @@ describe('the suggestion for today', () => {
     });
 
     expect(ready.length).toBeGreaterThan(1);
+
     for (const { o: outfit } of ready) {
       expect(outfit.bottom?.id).toBe(SAMPLE.indigoJeans);
       expect(outfit.outer).toBeUndefined();
@@ -134,6 +136,7 @@ describe('pieces kept back for a plan in the next days', () => {
 describe('going out again', () => {
   const beforeGoingOut = sampleState();
   const { outfit: worn, context } = suggestFor(beforeGoingOut);
+
   const outside: State = {
     ...beforeGoingOut,
     wearing: { ids: getIds(getPieces(worn!)), since: beforeGoingOut.now, occ: 'casual' },
@@ -178,6 +181,7 @@ describe('the suggestion on a trip', () => {
       SAMPLE.indigoJeans,
       SAMPLE.chelseaBoots,
     ];
+
     const state = sampleState({
       items: itemsWithStatus('packed', packed),
       trips: [{ ...lisbon, from: onDay(TUESDAY, 6), state: 'away', packed }],
@@ -198,7 +202,9 @@ describe('the suggestion on a trip', () => {
       SAMPLE.indigoJeans,
       SAMPLE.chelseaBoots,
     ];
+
     const forToday = [SAMPLE.blackTee, SAMPLE.indigoJeans, SAMPLE.chelseaBoots];
+
     const leftOn = (day: number) =>
       sampleState({
         items: itemsWithStatus('packed', packed),
@@ -213,12 +219,14 @@ describe('the suggestion on a trip', () => {
           },
         ],
       });
+
     const openTab = (state: State) => {
       const suggestion = {
         ...suggestFor(state),
         coming: getUpcomingOutfits(state),
         session: getSession(state),
       };
+
       return findChosenTab(state, suggestion, listStyleTabs(state, suggestion)).key;
     };
 
@@ -281,6 +289,7 @@ describe('the reason why there is no outfit', () => {
 
   it('offers a wash and says until when, when all trousers are in the basket', () => {
     const allTrousers = [SAMPLE.indigoJeans, SAMPLE.blackJeans, SAMPLE.chinos, SAMPLE.woolTrousers];
+
     const state = sampleState({
       items: itemsWithStatus('basket', allTrousers),
       plans: [],
@@ -379,7 +388,6 @@ describe('at home', () => {
 });
 
 describe('the row of tabs', () => {
-  /** The suggestion as the screen gets it, with the plans and the session. */
   const onScreen = (state: State, choices: SessionChoices = {}) => ({
     ...suggestFor(state, choices),
     coming: getUpcomingOutfits(state),
@@ -397,6 +405,7 @@ describe('the row of tabs', () => {
       },
       onDay(TUESDAY, 12),
     );
+
     const tabs = listStyleTabs(state, onScreen(state));
 
     it('has home, what is planned today and still to come, and the styles', () => {
@@ -409,6 +418,7 @@ describe('the row of tabs', () => {
         'smart',
         'sporty',
       ]);
+
       expect(tabs[1]).toMatchObject({ label: 'Dinner at Kiln', note: '19:00' });
     });
 
@@ -434,6 +444,7 @@ describe('the row of tabs', () => {
         { plans: [aPlan({ id: 'dinner', at: onDay(TUESDAY, 18) })], day: [outing] },
         onDay(TUESDAY, 19),
       );
+
     const outing: Outing = {
       id: 'outing',
       at: onDay(TUESDAY, 18),

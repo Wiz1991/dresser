@@ -14,7 +14,6 @@ interface DepartmentControlProps {
   onChange: (department: Department) => void;
 }
 
-/** Which clothes a shop has to show. */
 export const DepartmentControl = (props: DepartmentControlProps) => (
   <SegmentedControl label="Department" options={DEPARTMENTS} {...props} />
 );

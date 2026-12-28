@@ -1,5 +1,3 @@
-// The loop of a day: wear something, come home, wash what is due. And who may see it.
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { isWorn } from '../../../domain/laundry/availability.ts';
@@ -18,9 +16,11 @@ const DAY = 864e5;
 const SIGNED_OUT = { cookie: '' };
 
 let dresser: TestDresser;
+
 beforeEach(async () => {
   dresser = await startDresser();
 });
+
 afterEach(() => dresser.close());
 
 const addSampleClothes = () => dresser.post('/api/sample');
@@ -48,6 +48,7 @@ describe('who may come in', () => {
     const tablet = await pairTablet(dresser, 'Bedroom');
 
     const state = await dresser.call('GET', '/api/state', undefined, { cookie: tablet.cookie });
+
     const change = await dresser.call(
       'PATCH',
       '/api/settings',
@@ -71,13 +72,16 @@ describe('who may come in', () => {
 describe('wearing something and coming home', () => {
   let before: State;
   let ids: string[];
+
   beforeEach(async () => {
     await addSampleClothes();
     before = await dresser.state();
+
     const context = getOutfitContext({ ...before, forecast: null }, 'smartcasual', undefined, {
       temp: 6,
       rain: true,
     });
+
     const { ready } = suggestOutfit(before.items, context);
     expect(ready.length).toBeGreaterThan(2);
     ids = ready[0].ids;
@@ -96,6 +100,7 @@ describe('wearing something and coming home', () => {
     const state = await dresser.state();
     expect(state.wearing).toBeNull();
     expect(state.homeAt).toBeTruthy();
+
     for (const id of ids) {
       const was = before.items.find(item => item.id === id)!;
       const item = await dresser.item(id);
@@ -170,6 +175,7 @@ describe('wash days', () => {
 
 describe('looking ahead', () => {
   let state: State;
+
   beforeEach(async () => {
     await addSampleClothes();
     state = await dresser.state();
@@ -193,6 +199,7 @@ describe('looking ahead', () => {
     const packing = planTripOutfits(state, { ...state.trips[0], temp: 15 });
 
     expect(packing.days.every(day => day.outfit)).toBe(true);
+
     for (const item of packing.list) {
       const mostWears = getStatusAfterWearing(item) === 'laundry' ? 1 : 9;
       expect(packing.worn[item.id]).toBeLessThanOrEqual(mostWears);
@@ -211,6 +218,7 @@ describe('looking ahead', () => {
         last: item.last! - copy * 1e8,
       })),
     ).flat();
+
     const context = getOutfitContext(state, 'smartcasual', undefined, { temp: 6 });
 
     const start = performance.now();
@@ -222,6 +230,7 @@ describe('looking ahead', () => {
 
 describe('where a piece goes after wearing', () => {
   let items: Item[];
+
   beforeEach(async () => {
     await addSampleClothes();
     ({ items } = await dresser.state());
@@ -232,16 +241,17 @@ describe('where a piece goes after wearing', () => {
   const makeClean = (id: string) =>
     dresser.patch(`/api/items/${id}`, { wears: 0, status: 'ready' });
 
-  /** Wears one piece, comes home and lets the night pass. Gives the piece as it was after coming home. */
   const wearForADay = async (id: string, to?: 'again' | 'worn' | 'wash') => {
     await dresser.post('/api/wear', { ids: [id] });
     await dresser.post('/api/return', to ? { to: { [id]: to } } : {});
     const item = await dresser.item(id);
     const { store } = dresser.server;
+
     store.change(() => {
       store.save('item', { ...item, last: item.last! - DAY });
       store.setValue('day', null);
     });
+
     return item;
   };
 

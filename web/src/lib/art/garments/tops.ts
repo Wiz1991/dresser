@@ -1,4 +1,3 @@
-// Tops worn against the skin or as a middle layer.
 import type { Fold, Kit, Layer, Panel } from '../layer.ts';
 import { drawTwice, mirrorPath } from '../paths.ts';
 import { drawButtons, drawFill, drawLine, drawPatch, drawRibbing, ROUND_ENDS } from '../strokes.ts';
@@ -32,12 +31,12 @@ const SHORT_SLEEVED_FOLDS: Fold[] = [
   [306, 176, 322, 182, 336, 198, 4],
 ];
 
-/** A little lighter than dark cloth, darker than any other, so buttons can be seen. */
 const findContrast = (kit: Kit, lighter: number, darker: number) =>
   kit.tone(kit.lightness < 0.2 ? lighter : -darker);
 
 export function drawTee(kit: Kit): Layer {
   const cut = TEE;
+
   return {
     ...drawCrewNeck(kit, cut, 10, 0.02, 2.8),
     panels: makeSleevedPanels(shapeTorso(cut), shapeShortSleeve(cut), 28),
@@ -52,6 +51,7 @@ export function drawPolo(kit: Kit): Layer {
   const cuffs = 'M22 177Q50 199 84 208';
   const placket = drawPatch(kit, 'M191 92L209 92L209 170L191 170Z');
   const leaves = collar.leaves.map((leaf): Panel => ({ ...leaf, turn: false }));
+
   return {
     behind: collar.behind,
     panels: [
@@ -79,6 +79,7 @@ export function drawJumper(kit: Kit): Layer {
   const cut = { ...LONG_SLEEVED, hemX: 102, armpitX: 94 };
   const neck = drawCrewNeck(kit, cut, 14);
   const ends = drawRibbedEnds(kit, cut, 25);
+
   return {
     ...neck,
     ...ends,
@@ -95,10 +96,12 @@ const TUBE_FOLDS: Fold[] = [
   [226, 30, 232, 52, 222, 78, 6],
   [164, 62, 200, 86, 236, 62, 4],
 ];
+
 export function drawRollNeck(kit: Kit): Layer[] {
   const cut = { ...LONG_SLEEVED, hemX: 101, neckHalf: 38, frontY: 84 };
   const tube =
     'M160 66C157 48 158 34 163 25Q200 17 237 25C242 34 243 48 240 66Q222 88 200 88Q178 88 160 66Z';
+
   return [
     {
       ...drawRibbedEnds(kit, cut, 24),
@@ -122,6 +125,7 @@ export function drawCardigan(kit: Kit): Layer {
   const cut = { ...LONG_SLEEVED, hemX: 100 };
   const ends = drawRibbedEnds(kit, cut, 24);
   const leftBand = 'M160 58C163 110 184 164 194 206L194 425.5';
+
   const ring = drawNeckband(kit, {
     front: `M160 61C163 110 184 164 200 210C216 164 237 110 240 61`,
     left: 160,
@@ -130,7 +134,9 @@ export function drawCardigan(kit: Kit): Layer {
     tone: -0.03,
     pitch: 4,
   });
+
   const pocket = 'M112 322Q140 327 166 326L166 394L112 390Z';
+
   return {
     ...ends,
     behind: ring.behind,
@@ -154,26 +160,30 @@ export function drawCardigan(kit: Kit): Layer {
   };
 }
 
-/** Mother-of-pearl on light cloth, dark buttons on black. */
 function findShirtButtonColour(kit: Kit): string {
   if (kit.lightness > 0.45) {
     return '#f6f3ec';
   }
+
   return kit.lightness < 0.15 ? kit.tone(0.2) : '#e4dfd4';
 }
 
 export function drawShirt(kit: Kit): Layer {
   const cut = { ...LONG_SLEEVED, neckHalf: 37, frontY: 88, neckY: 53, hemY: 398, hemMiddleY: 438 };
   const collar = drawCollar(kit);
+
   const placketAndPocket = drawPatch(
     kit,
     'M191.5 84L208.5 84L208.5 438L191.5 438ZM240 176L282 176L282 217L261 226L240 217Z',
   );
+
   const curvedHem = 'C100 404 112 414 134 426Q160 438 200 438';
+
   const panels = [
     ...makeSleevedPanels(shapeTorso(cut, undefined, curvedHem), shapeSleeve(cut)),
     ...layLeavesOver(collar.leaves, placketAndPocket),
   ];
+
   return {
     behind: collar.behind,
     panels,
@@ -205,12 +215,14 @@ export function drawOvershirt(kit: Kit): Layer {
     hemMiddleY: 427,
     shoulderX: 108,
   };
+
   const collar = drawCollar(kit, { tipY: 120, tipX: 146 });
   const pocket = 'M122 176L170 176L170 228L146 237L122 228Z';
   const flap = 'M120 168L172 168L172 186L146 197L120 186Z';
   const placketAndPockets =
     drawPatch(kit, `M190 84L210 84L210 427L190 427Z${drawTwice(pocket)}`) +
     drawPatch(kit, drawTwice(flap), 0.06, 0.65);
+
   const panels = [
     ...makeSleevedPanels(
       shapeTorso(cut),
@@ -218,6 +230,7 @@ export function drawOvershirt(kit: Kit): Layer {
     ),
     ...layLeavesOver(collar.leaves, placketAndPockets),
   ];
+
   return {
     behind: collar.behind,
     panels,
@@ -248,10 +261,12 @@ const POUCH_FOLDS: Fold[] = [
   [152, 312, 160, 340, 156, 378, 5],
   [250, 312, 242, 340, 248, 376, 5],
 ];
+
 const HOOD_FOLDS: Fold[] = [
   [154, 40, 146, 66, 168, 100, 6],
   [248, 40, 254, 68, 232, 102, 6],
 ];
+
 export function drawHoodie(kit: Kit): Layer[] {
   const cut = { ...LONG_SLEEVED, neckHalf: 46, neckY: 64, frontY: 118, shoulderY: 85 };
   const ends = drawRibbedEnds(kit, cut, 26);
@@ -259,6 +274,7 @@ export function drawHoodie(kit: Kit): Layer[] {
   const pouch = 'M150 304Q200 299 250 304L280 372Q279 388 264 392L136 392Q121 388 120 372Z';
   const drawEyelet = (x: number) =>
     `<circle cx='${x}' cy='111' r='3.4' fill='#8d8a84' stroke='#00000066'/>`;
+
   return [
     {
       ...ends,

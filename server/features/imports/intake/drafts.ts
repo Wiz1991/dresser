@@ -1,13 +1,9 @@
-// Making and changing drafts: garments on their way into the wardrobe.
-
-import { AppError } from '../../../../domain/fail.ts';
+import { AppError } from '../../../../domain/app-error.ts';
 import type { Draft, Item } from '../../../../domain/types.ts';
 import type { AppContext } from '../../../context.ts';
 import { createId } from '../../../database/store/id.ts';
 
-/** What to change in a draft that is done. */
 export const READY = { state: 'ready' as const, step: undefined, error: undefined };
-/** What only the person can tell about a garment that was found by searching. */
 export const UNSURE_WHEN_SEARCHED = ['name', 'type', 'colour', 'size'];
 
 export const createDraft = (
@@ -22,11 +18,11 @@ export const createDraft = (
     id: createId('d'),
     created: Date.now(),
   };
+
   context.store.change(() => context.store.save('draft', draft));
   return draft;
 };
 
-/** Changes a draft, or does nothing when the person has already thrown it away. */
 export function updateDraft(
   context: AppContext,
   draftId: string,
@@ -36,6 +32,7 @@ export function updateDraft(
   if (!draft) {
     return null;
   }
+
   const changed = { ...draft, ...(typeof change === 'function' ? change(draft) : change) };
   context.store.change(() => context.store.save('draft', changed));
   return changed;
@@ -45,14 +42,11 @@ export function markDraftFailed(context: AppContext, draftId: string, error: str
   updateDraft(context, draftId, { state: 'failed', step: undefined, error });
 }
 
-/** What an error of identify() means: null when the picture shows something that Dresser does not keep, no change when it could not be looked at. */
-export const orNullWhenNotKept = (error: unknown): Partial<Draft> | null =>
+export const ignoreUntracked = (error: unknown): Partial<Draft> | null =>
   error instanceof AppError && error.code === 'not_kept' ? null : {};
 
-/** Facts that may have been guessed from a web address. */
 export const GUESSED_FACTS = ['name', 'type', 'colour'] as const;
 
-/** Marks which of these facts are only guesses. */
 export const getGuessedFields = (item: Partial<Item>) =>
   Object.fromEntries(
     GUESSED_FACTS.filter(fact => item[fact]).map(fact => [fact, 'guess' as const]),

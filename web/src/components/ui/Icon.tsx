@@ -67,7 +67,6 @@ import {
   X,
 } from 'lucide-react';
 
-// Every icon of the app by what it stands for. Add a lucide icon here when one is missing.
 const ICONS = {
   today: House,
   wardrobe: Shirt,
@@ -144,13 +143,12 @@ export type IconName = keyof typeof ICONS;
 interface IconProps {
   name: IconName;
   size?: number;
-  /** A colour of its own. The default is the colour of the text. */
   stroke?: string;
 }
 
-/** Hidden from screen readers: the word is in the label of what it stands in. */
 export function Icon({ name, size = 20, stroke = 'currentColor' }: IconProps) {
   const Drawn = ICONS[name];
+
   return (
     <Drawn size={size} strokeWidth={1.5} color={stroke} aria-hidden="true" className="shrink-0" />
   );

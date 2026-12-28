@@ -1,4 +1,3 @@
-// What stays on when one piece is changed, added or taken off.
 import { expect, test } from 'vitest';
 import { exchangePiece } from '../../../domain/outfits/outfit.ts';
 import type { GarmentType } from '../../../domain/types.ts';
@@ -16,6 +15,7 @@ const getIds = (...given: Parameters<typeof exchangePiece>) =>
 
 test('changing one piece keeps both accessories', () => {
   const shirt = piece('shirt', 'shirt');
+
   expect(getIds([tee, jeans, scarf, beanie], tee, shirt)).toEqual([
     'shirt',
     'jeans',
@@ -26,23 +26,27 @@ test('changing one piece keeps both accessories', () => {
 
 test('of two accessories only the one that was tapped is changed or taken off', () => {
   const cap = piece('cap', 'cap');
+
   expect(getIds([tee, jeans, scarf, beanie], scarf, cap)).toEqual([
     'tee',
     'jeans',
     'cap',
     'beanie',
   ]);
+
   expect(getIds([tee, jeans, scarf, beanie], beanie, undefined)).toEqual(['tee', 'jeans', 'scarf']);
 });
 
 test('one more accessory joins the others, a second scarf takes the place of the first', () => {
   const other = piece('other', 'scarf');
+
   expect(getIds([tee, jeans, scarf], undefined, beanie)).toEqual([
     'tee',
     'jeans',
     'scarf',
     'beanie',
   ]);
+
   expect(getIds([tee, jeans, scarf], undefined, other)).toEqual(['tee', 'jeans', 'other']);
 });
 

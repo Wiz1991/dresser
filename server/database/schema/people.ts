@@ -1,4 +1,3 @@
-// Who may come in. With users.ts, all but the walls are the tables of Better Auth.
 import { index, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { stamp, time } from './columns.ts';
 import { ownerColumn } from './owner-columns.ts';
@@ -18,7 +17,6 @@ export const sessions = sqliteTable(
   table => [index('sessions_user').on(table.userId)],
 );
 
-/** Signing in with Google, and with the same row the permission to read order emails. The tokens are encrypted. */
 export const accounts = sqliteTable(
   'accounts',
   {
@@ -52,7 +50,6 @@ export const verifications = sqliteTable(
   table => [index('verifications_identifier').on(table.identifier)],
 );
 
-/** A tablet on a wall. It has no account: a code from somebody's settings lets it in, and it can hang there for several people. `userId`: whose wall it shows now. */
 export const walls = sqliteTable('walls', {
   hash: text('hash').primaryKey(),
   userId: ownerColumn(),
@@ -73,7 +70,6 @@ export const wallUsers = sqliteTable(
   table => [primaryKey({ columns: [table.hash, table.userId] })],
 );
 
-/** The key in the address that the Shortcut on somebody's iPhone sends to. One for each person; it only adds. */
 export const shareKeys = sqliteTable('share_keys', {
   userId: ownerColumn().primaryKey(),
   hash: text('hash').notNull().unique(),

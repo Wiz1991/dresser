@@ -17,20 +17,21 @@ import { TalkBar } from './TalkBar.tsx';
 import { beginAnswer, endAnswer, followAnswer } from './talk.ts';
 import { type Subject, useSubject } from './use-subject.ts';
 
-/** A phone that wakes up needs a moment until it is online again. */
 const WAKE_UP_TIME = 600;
 
-/** Brings an answer that was finished while the phone was asleep. */
 function useFreshConversation() {
   useEffect(() => {
     void loadConversation();
     let timer = 0;
+
     const reload = () => {
       if (!document.hidden) {
         timer = window.setTimeout(loadConversation, WAKE_UP_TIME);
       }
     };
+
     document.addEventListener('visibilitychange', reload);
+
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', reload);
@@ -41,9 +42,9 @@ function useFreshConversation() {
 const hasWords = (message: Message) =>
   message.parts.some(part => part.type === 'text' && part.text);
 
-/** A card stands once, under the last answer about it: the index of that message, by the id of the card. */
 function findCardPlaces(messages: Message[]) {
   const places = new Map<string, number>();
+
   for (const [index, message] of messages.entries()) {
     for (const part of message.parts) {
       if (part.type === 'data-card') {
@@ -51,24 +52,26 @@ function findCardPlaces(messages: Message[]) {
       }
     }
   }
+
   return places;
 }
 
 function useConversation() {
   const { isLoaded } = useAssistant();
+
   const { messages, status, error } = useChat<Message>({
     chat: getChat(),
-    // what was said before comes first
     resume: isLoaded,
     throttle: 50,
   });
+
   useFreshConversation();
   const isBusy = status === 'submitted' || status === 'streaming';
   const last = messages.at(-1);
   const isAnswering = last?.role === 'assistant' && hasWords(last);
-  /** Stopped before a word was said. */
   const isUnanswered =
     !!last && (last.role === 'user' || !last.parts.some(part => part.type !== 'text' || part.text));
+
   return {
     messages,
     error,
@@ -82,29 +85,29 @@ function useConversation() {
 
 interface MessageBubbleProps {
   message: Message;
-  /** Whether the card with this id stands under this message. */
   hasCard: (id: string) => boolean;
-  /** The last one, once the answer is complete. */
   isLast: boolean;
 }
 
-/** A message and the cards under it. */
 function MessageBubble({ message, hasCard, isLast }: MessageBubbleProps) {
   const isOwn = message.role === 'user';
   const subject = useSubject(isOwn ? message.metadata?.about : undefined);
   const text = message.parts
     .flatMap(part => (part.type === 'text' && part.text.trim() ? [removeMarkdown(part.text)] : []))
     .join('\n');
+
   const cards = message.parts.flatMap(part => {
     const isShown =
       part.type === 'data-done' ||
       part.type === 'data-ask' ||
       (part.type === 'data-card' && hasCard(part.data.id));
+
     return isShown ? [part] : [];
   });
   if (!text && !cards.length) {
     return null;
   }
+
   return (
     <Bubble isOwn={isOwn}>
       {subject && <span className="block text-[13px] text-muted-foreground">{subject.name}</span>}
@@ -118,9 +121,9 @@ function MessageBubble({ message, hasCard, isLast }: MessageBubbleProps) {
 
 const OWN_BUBBLE =
   'ml-auto max-w-[85%] rounded-lg bg-muted px-4 py-2.5 text-[15px] break-words whitespace-pre-wrap';
+
 const ANSWER = 'grid max-w-full gap-3 text-[15px] break-words';
 
-/** `data-mine` marks the questions, so that the conversation can scroll to them. */
 const Bubble = ({ isOwn, children }: { isOwn: boolean; children: ReactNode }) => (
   <div data-mine={isOwn || undefined} className={isOwn ? OWN_BUBBLE : ANSWER}>
     <span className="sr-only">{isOwn ? 'You' : 'Komoda'}: </span>
@@ -128,7 +131,6 @@ const Bubble = ({ isOwn, children }: { isOwn: boolean; children: ReactNode }) =>
   </div>
 );
 
-/** What the next message is about, over the field to write in. */
 const AboutLabel = ({ subject: { name, item } }: { subject: Subject }) => (
   <p className="mb-2 flex w-fit max-w-full items-center rounded-md border text-sm">
     {item && <GarmentThumb item={item} className="ml-1 h-9 w-7 p-px" />}
@@ -150,7 +152,6 @@ interface ExampleListProps {
   onChoose: (example: Example) => void;
 }
 
-/** Shown before anything was said. A tap writes it in the field. */
 const ExampleList = ({ examples, onChoose }: ExampleListProps) => (
   <ul className="grid justify-items-start gap-2" aria-label="Examples">
     {examples.map(example => (
@@ -168,7 +169,6 @@ const ExampleList = ({ examples, onChoose }: ExampleListProps) => (
   </ul>
 );
 
-/** With `error` it went wrong; without, it was stopped before a word was said. */
 const NoAnswer = ({ error }: { error?: Error }) => (
   <div
     className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
@@ -184,14 +184,16 @@ const NoAnswer = ({ error }: { error?: Error }) => (
   </div>
 );
 
-/** The field takes the focus when the sidebar opens, unless somebody speaks: then the keyboard stays away. */
 function useMessageField(field: RefObject<HTMLTextAreaElement | null>) {
   const { voice, isTalking } = useAssistant();
+
   useEffect(() => {
     setMessageField(field.current);
+
     if (voice === 'off' && !isTalking) {
       field.current?.focus({ preventScroll: true });
     }
+
     return () => setMessageField(null);
   }, []);
 }
@@ -201,20 +203,20 @@ const getWords = (message?: Message) =>
     ? message.parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('\n')
     : '';
 
-/** While somebody talks with it, every answer is read out as it arrives. */
 function useSpokenAnswer(messages: Message[], isBusy: boolean, error?: Error) {
   const { isTalking } = useAssistant();
   const isFollowed = useRef(false);
+
   useEffect(() => {
     if (isTalking && isBusy) {
       if (!isFollowed.current) {
         isFollowed.current = true;
         beginAnswer();
       }
+
       followAnswer(getWords(messages.at(-1)));
     } else if (isFollowed.current) {
       isFollowed.current = false;
-      // the last words can be ahead of what is drawn
       void endAnswer(getWords(getChat().messages.at(-1)), error?.message);
     }
   }, [isTalking, isBusy, messages, error]);
@@ -222,18 +224,17 @@ function useSpokenAnswer(messages: Message[], isBusy: boolean, error?: Error) {
 
 interface AssistantPanelProps {
   close: () => void;
-  /** Opened on Plan or on a trip. */
   isPlanning: boolean;
 }
 
 export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
+
   return canDo(state, 'read') ? (
     <TalkPanel close={close} isPlanning={isPlanning} />
   ) : (
     <>
       <PanelHeader canClear={false} close={close} />
-      {/* takes the focus, so that Escape closes it */}
       <p ref={note => note?.focus()} tabIndex={-1} className="p-4 text-sm outline-none">
         Not set up on this server. The assistant needs an AI key.
       </p>
@@ -242,7 +243,7 @@ export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
 }
 
 function TalkPanel({ close, isPlanning }: AssistantPanelProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { step, voiceProblem, about, isTalking } = useAssistant();
   const conversation = useConversation();
   const { messages, isBusy, error } = conversation;
@@ -254,12 +255,14 @@ function TalkPanel({ close, isPlanning }: AssistantPanelProps) {
 
   const chooseExample = (example: Example) => {
     updateAssistant({ about: example.about, text: example.text });
+
     if (isTalking) {
       void sendMessage();
     } else {
       field.current?.focus();
     }
   };
+
   return (
     <>
       <PanelHeader canClear={messages.length > 0} close={close} />

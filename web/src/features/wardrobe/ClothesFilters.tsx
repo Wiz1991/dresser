@@ -10,6 +10,7 @@ interface ColourSwatchProps {
   isOn: boolean;
   onClick: () => void;
 }
+
 const ColourSwatch = ({ name, hex, isOn, onClick }: ColourSwatchProps) => (
   <button
     type="button"
@@ -35,7 +36,6 @@ const ChipGroup = ({ label, children }: { label: string; children: ReactNode }) 
 interface ClothesFiltersProps {
   view: ClothesView;
   change: (changes: Partial<ClothesView>) => void;
-  /** Only colours that are in the wardrobe can be chosen. */
   colours: Set<Family>;
 }
 

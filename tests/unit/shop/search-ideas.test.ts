@@ -3,7 +3,7 @@ import { isSimilar } from '../../../domain/outfits/gaps.ts';
 import { createSampleWardrobe } from '../../../domain/sample.ts';
 import type { SavedLook } from '../../../domain/types.ts';
 import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
-import { sizeFor, whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
+import { getSizeFor, whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const settings = DEFAULT_SETTINGS;
@@ -11,10 +11,11 @@ const wardrobe = () => createSampleWardrobe(NOW).items;
 
 describe('the size to ask for', () => {
   it('is the one this person owns most of', () => {
-    expect(sizeFor(wardrobe(), {}, { type: 'boot' })).toBe('43');
+    expect(getSizeFor(wardrobe(), {}, { type: 'boot' })).toBe('43');
   });
+
   it('is the one they set, when they set one', () => {
-    expect(sizeFor(wardrobe(), { shoes: '44' }, { type: 'boot' })).toBe('44');
+    expect(getSizeFor(wardrobe(), { shoes: '44' }, { type: 'boot' })).toBe('44');
   });
 });
 
@@ -24,6 +25,7 @@ describe('what to look for', () => {
 
     expect(whatToLookFor(items, settings)).toHaveLength(4);
   });
+
   it('starts with what the person marked, in the size they have', () => {
     const items = wardrobe().map(item =>
       item.id === 's1' ? { ...item, tags: ['replace'] } : item,
@@ -34,6 +36,7 @@ describe('what to look for', () => {
     expect(first).toMatchObject({ size: 'M', replaces: 's1' });
     expect(first.why).toMatch(/^To replace your/);
   });
+
   it('does not call another copy a replacement', () => {
     const items = wardrobe().map(item =>
       item.id === 's1' ? { ...item, tags: ['buy again'] } : item,
@@ -43,6 +46,7 @@ describe('what to look for', () => {
 
     expect(again.why).toMatch(/^Another one like your/);
   });
+
   it('looks for one piece of a saved look, by its kind and colour alone', () => {
     const jeans = {
       type: 'jeans',
@@ -51,6 +55,7 @@ describe('what to look for', () => {
       pattern: 'plain',
       cut: 'wide',
     } as const;
+
     const looks: SavedLook[] = [{ id: '12', style: 'casual', about: '', pieces: [jeans] }];
 
     const wants = whatToLookFor(wardrobe(), settings, { only: 'look-12-jeans', looks });
@@ -58,8 +63,10 @@ describe('what to look for', () => {
     expect(wants).toMatchObject([
       { item: { type: 'jeans', name: 'Wide jeans', colour: 'Ecru' }, size: expect.any(String) },
     ]);
+
     expect(whatToLookFor(wardrobe(), settings, { only: 'look-12-coat', looks })).toEqual([]);
   });
+
   it('says which own pieces an idea goes with', () => {
     const items = wardrobe();
 
@@ -69,6 +76,7 @@ describe('what to look for', () => {
     expect(first.with.length).toBeGreaterThan(1);
     expect(first.with.every(id => items.some(item => item.id === id))).toBe(true);
   });
+
   it('looks for the piece worn most in another colour that is worn a lot', () => {
     const favourite = anItem({
       type: 'overshirt',
@@ -78,6 +86,7 @@ describe('what to look for', () => {
       texture: 'fleece',
       total: 40,
     });
+
     const jeans = anItem({
       type: 'jeans',
       name: 'Jeans',
@@ -92,6 +101,7 @@ describe('what to look for', () => {
     expect(more?.item).toMatchObject({ type: 'overshirt', colour: 'Navy', texture: 'fleece' });
     expect(isSimilar(more!.item, favourite)).toBe(false);
   });
+
   it('looks for one idea only when asked to', () => {
     const items = wardrobe();
     const idea = whatToLookFor(items, settings).find(want => want.gap)!;
@@ -99,10 +109,13 @@ describe('what to look for', () => {
     expect(whatToLookFor(items, settings, { only: idea.gap }).map(want => want.gap)).toEqual([
       idea.gap,
     ]);
+
     expect(whatToLookFor(items, settings, { only: 'nothing' })).toEqual([]);
   });
+
   it('gives the reason of the stylist first for something the stylist advised', () => {
     const items = wardrobe();
+
     const advised = {
       ...items.find(item => item.id === 's7')!,
       id: 'advice-1',
@@ -113,6 +126,7 @@ describe('what to look for', () => {
       photos: {},
       tags: [],
     };
+
     const advice = { at: NOW, ideas: [advised], why: { 'advice-1': 'Burgundy lifts your eyes' } };
 
     const [want] = whatToLookFor(items, settings, { only: 'advice-1', advice });

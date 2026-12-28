@@ -1,5 +1,3 @@
-// First run. Five short steps, each can be skipped. #welcome opens it again.
-
 import { useEffect, useRef } from 'react';
 import { type State } from '../../../../domain/types.ts';
 import { Drawing } from '../../components/Drawing.tsx';
@@ -19,9 +17,6 @@ import { FIT_FORM_ID, FitStep } from './FitStep.tsx';
 import { type Start, useWelcome, type Welcome } from './use-welcome.ts';
 import { STEP_COUNT } from './welcome-progress.ts';
 
-// What stands around every step: how far it is, the way out, and the buttons below.
-
-/** Only who has been through it once can close it. */
 const WelcomeTop = ({ step, canClose }: { step: number; canClose: boolean }) => (
   <>
     <div className="mb-8 flex min-h-11 items-center justify-between gap-4">
@@ -48,11 +43,11 @@ const NextLabel = () => (
   </>
 );
 
-/** `isDone`: the step has what it asks for, so there is nothing to skip. */
 function StepButtons({ welcome, isDone }: { welcome: Welcome; isDone: boolean }) {
   const { step, isBusy, change, goNext } = welcome;
   const isFit = step === 2;
   const isStyle = step === 3;
+
   return (
     <div className="mt-8 flex items-center justify-between">
       {step > 1 ? (
@@ -126,7 +121,6 @@ interface ClothesStepProps {
   onStart: (start: Start) => void;
 }
 
-/** The ways to the first clothes. */
 const ClothesStep = ({ isBusy, onStart }: ClothesStepProps) => (
   <>
     <Drawing name="empty" className="mx-auto mb-3" />
@@ -152,13 +146,13 @@ const ClothesStep = ({ isBusy, onStart }: ClothesStepProps) => (
   </>
 );
 
-/** How many of the photos that count most are there. */
 const countPhotos = ({ bodyPhotos }: State) =>
   MAIN.filter(kind => bodyPhotos.some(photo => photo.kind === kind)).length;
 
 function PhotosStep() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const hasPhotos = countPhotos(state) > 0;
+
   return (
     <>
       <BodyPhotos kinds={MAIN} className="grid-cols-3" />
@@ -171,12 +165,12 @@ function PhotosStep() {
   );
 }
 
-/** Browsers only tell where somebody is over https. */
 const canLocate = () => isSecureContext && 'geolocation' in navigator;
 
 function LocationStep({ welcome }: { welcome: Welcome }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { place } = state.settings;
+
   return (
     <>
       {place && (
@@ -201,7 +195,6 @@ function LocationStep({ welcome }: { welcome: Welcome }) {
   );
 }
 
-/** The title of each step, and what it is good for. */
 const STEPS: Record<number, { title: string; reason?: string }> = {
   1: {
     title: 'Photos of you',
@@ -213,28 +206,31 @@ const STEPS: Record<number, { title: string; reason?: string }> = {
   5: { title: 'Add clothes' },
 };
 
-/** A new step starts at the top, and a screen reader hears its title. Not on the way in. */
 function useStepFocus(step: number) {
   const heading = useRef<HTMLHeadingElement>(null);
   const isFirst = useRef(true);
+
   useEffect(() => {
     if (isFirst.current) {
       isFirst.current = false;
       return;
     }
+
     heading.current?.focus({ preventScroll: true });
     scrollTo(0, 0);
   }, [step]);
+
   return heading;
 }
 
 export function WelcomeScreen() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const welcome = useWelcome();
   const { step } = welcome;
   const heading = useStepFocus(step);
   const { title, reason } = STEPS[step];
   const isDone = (step === 1 && countPhotos(state) > 0) || (step === 4 && !!state.settings.place);
+
   return (
     <div className="relative mx-auto w-full max-w-md overflow-x-clip px-4 pt-5 pb-16 lg:pt-[12vh]">
       <WelcomeTop step={step} canClose={state.settings.onboarded} />

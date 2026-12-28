@@ -1,5 +1,3 @@
-// What somebody plans to do, and what to wear for it.
-
 import { z } from 'zod';
 import { applyPatch, removeEmptyFields } from '../../../domain/day/patch.ts';
 import type { AppContext } from '../../context.ts';
@@ -19,29 +17,34 @@ const planPatch = z
     hidden: z.boolean(),
   })
   .partial();
+
 const newPlan = planPatch.required({ title: true, occ: true, at: true });
 
 export function addPlanRoutes({ app, store }: AppContext) {
   app.post('/api/plans', async request => {
     const fields = newPlan.parse(request.body);
+
     return store.change(
       () =>
         store.save('plan', { id: store.newId('p'), source: 'you', ...removeEmptyFields(fields) }),
       'Added to the plan',
     );
   });
+
   app.patch<ById>('/api/plans/:id', ALSO_TABLETS, async request => {
     const patch = planPatch.parse(request.body);
+
     return store.change(() => {
       const plan = store.getOrFail('plan', request.params.id);
       return store.save('plan', applyPatch(plan, patch));
     }, 'Changed');
   });
+
   app.delete<ById>('/api/plans/:id', async request =>
     store.change(() => {
       const plan = store.getOrFail('plan', request.params.id);
+
       if (plan.source === 'calendar') {
-        // deleted, it would come back with the next look at the calendar
         store.save('plan', { ...plan, hidden: true });
       } else {
         store.delete('plan', plan.id);

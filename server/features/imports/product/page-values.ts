@@ -1,14 +1,13 @@
-// Reading single values out of the data that shops put into their pages. A field may hold a text, a number, a list or an object with a name.
 import { load } from 'cheerio';
 import { parseAmount } from '../../wardrobe/price-words.ts';
 
-/** An object in the data of a page. A shop may have written anything there. */
 export type PageNode = Record<string, any>;
 
 export const listOf = <T>(value: T | T[] | null | undefined): T[] => {
   if (value === null || value === undefined) {
     return [];
   }
+
   return Array.isArray(value) ? value : [value];
 };
 
@@ -19,19 +18,21 @@ export const toText = (value: unknown): string | undefined => {
   if (Array.isArray(value)) {
     return toText(value[0]);
   }
+
   if (value && typeof value === 'object') {
     const node = value as PageNode;
     return toText(node.name ?? node['@value'] ?? node.value);
   }
+
   if (typeof value !== 'string') {
     return;
   }
+
   const hasMarkup = /[<&]/.test(value);
   const text = (hasMarkup ? load(value).text() : value).replace(/\s+/g, ' ').trim();
   return text || undefined;
 };
 
-/** An amount of money that can be true for a product. */
 export const toPrice = (value: unknown) => {
   const price = typeof value === 'string' ? parseAmount(value) : value;
   return typeof price === 'number' && price > 0 && price < 1e6 ? price : undefined;
@@ -40,7 +41,6 @@ export const toPrice = (value: unknown) => {
 export const isA = (node: PageNode, type: RegExp) =>
   listOf(node['@type']).some(name => type.test(String(name).replace(/^.*[/#]/, '')));
 
-/** The addresses of pictures, which are given as texts or as objects. Relative ones count from `base`. */
 export const getPictureUrls = (value: any, base: string): string[] =>
   listOf(value)
     .map(picture =>
@@ -55,7 +55,6 @@ export const getPictureUrls = (value: any, base: string): string[] =>
       }
     });
 
-/** Whether an offer, or any of several, can be bought. Undefined when none says. */
 export const getStock = (offers: any): boolean | undefined => {
   const words = listOf(offers)
     .map(offer => String(offer?.availability ?? ''))
@@ -63,10 +62,10 @@ export const getStock = (offers: any): boolean | undefined => {
   if (/in_?stock|limited|pre_?order|backorder|onlineonly|low.?stock/i.test(words)) {
     return true;
   }
+
   return /out_?of_?stock|sold_?out|discontinued/i.test(words) ? false : undefined;
 };
 
-/** The name of the first field like this that holds something. */
 export const findField = (node: PageNode, name: RegExp) =>
   Object.keys(node).find(
     key => name.test(key) && node[key] !== null && node[key] !== '' && node[key] !== undefined,

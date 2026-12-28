@@ -1,4 +1,3 @@
-// Trousers and shorts: a layer for the legs, and one for the waistband that lies on it.
 import type { Fold, Kit, Layer } from '../layer.ts';
 import { drawTwice, format, movePath } from '../paths.ts';
 import {
@@ -29,9 +28,9 @@ import {
 const BRASS = '#b98a52';
 const findButtonColour = (kit: Kit) => kit.tone(kit.lightness < 0.25 ? 0.25 : -0.45);
 
-/** Creases across the lap, which jeans keep. */
 const makeWhiskers = ({ hipHalf, crotch }: LegCut): Fold[] => {
   const hipX = 200 - hipHalf;
+
   return [
     [hipX + 8, crotch - 44, hipX + 34, crotch - 30, hipX + 74, crotch - 26, 3],
     [392 - hipX, crotch - 40, 364 - hipX, crotch - 28, 328 - hipX, crotch - 28, 3],
@@ -39,7 +38,6 @@ const makeWhiskers = ({ hipHalf, crotch }: LegCut): Fold[] => {
   ];
 };
 
-/** Copper at the four corners of the pockets, each a dark dot with a lighter one on it. */
 function drawRivets([outerLeft, innerLeft, innerRight, outerRight]: number[], top: number) {
   const drawDots = (highY: number, lowY: number, colour: string, size: number) => {
     const places = [
@@ -48,9 +46,11 @@ function drawRivets([outerLeft, innerLeft, innerRight, outerRight]: number[], to
       [innerRight, lowY],
       [outerRight, highY],
     ];
+
     const path = places.map(([x, y]) => `M${format(x)} ${y}h.1`).join('');
     return `<path d='${path}' stroke='${colour}' stroke-width='${size}' stroke-linecap='round'/>`;
   };
+
   return (
     drawDots(top + 28, top + 50, '#7d5a30', 4.4) + drawDots(top + 27.6, top + 49.6, '#c79a60', 3)
   );
@@ -71,6 +71,7 @@ export function drawJeans(kit: Kit): Layer[] {
   const worn = drawTwice(
     `M${hipX + 44} ${crotch - 20}C${middle + 2} 220 ${middle - 2} 270 ${middle} 340`,
   );
+
   return [
     {
       behind: band.behind + drawLabel(200, top - 4, 22, 9),
@@ -109,6 +110,7 @@ export function drawChinos(kit: Kit): Layer[] {
   const band = shapeWaistband(kit, cut, 18);
   const left = 200 - cut.waistHalf;
   const pocket = `M${left + 28} ${cut.top + 24}L${210 - cut.hipHalf} ${cut.top + 84}`;
+
   return [
     {
       behind: band.behind + drawLabel(200, cut.top - 4, 22, 9),
@@ -136,6 +138,7 @@ export function drawTrousers(kit: Kit): Layer[] {
   const creaseX = (left + 200) / 2;
   const crease = `M${creaseX + 2} ${cut.top + 30}C${middle + 10} ${cut.crotch} ${middle + 3} 290 ${middle} ${cut.hem + 3}`;
   const pocket = `M${left + 24} ${cut.top + 26}L${210 - cut.hipHalf} ${cut.top + 92}`;
+
   return [
     {
       behind: band.behind + drawLabel(200, cut.top - 4, 24, 9),
@@ -170,6 +173,7 @@ export function drawSweatpants(kit: Kit): Layer[] {
   const left = 200 - cut.waistHalf;
   const cuff = `M${cut.outer - 7} ${cut.hem - 12}Q${findHemMiddle(cut)} ${cut.hem - 3} ${cut.inner + 7} ${cut.hem - 11}`;
   const pocket = `M${left + 18} ${cut.top + 32}C${left + 14} ${cut.top + 56} ${216 - cut.hipHalf} ${cut.top + 84} ${204 - cut.hipHalf} ${cut.top + 96}`;
+
   return [
     {
       behind: waist.behind,
@@ -191,6 +195,7 @@ const LEGGINGS_FOLDS: Fold[] = [
   [152, 418, 164, 430, 177, 424, 3],
   [248, 424, 238, 430, 224, 416, 3],
 ];
+
 export function drawLeggings(kit: Kit): Layer[] {
   const cut = {
     waistHalf: 62,
@@ -201,7 +206,9 @@ export function drawLeggings(kit: Kit): Layer[] {
     inner: 181,
     hem: 448,
   };
+
   const band = shapeWaistband(kit, cut, 40, 6);
+
   return [
     {
       behind: band.behind,
@@ -228,11 +235,12 @@ const SHORTS_FOLDS: Fold[] = [
   [92, 250, 112, 272, 118, 306, 4],
   [310, 256, 294, 274, 288, 300, 4],
 ];
+
 const WOVEN = ['twill', 'denim', 'linen', 'cord', 'oxford', 'check', 'stripe', 'melange'];
 
-/** Sporty cloth gets an elastic waist and a cord, woven cloth a waistband and a fly. */
 export function drawShorts(kit: Kit): Layer[] {
   const isWoven = WOVEN.includes(kit.weave);
+
   const cut = {
     waistHalf: 86,
     top: 98,
@@ -242,9 +250,11 @@ export function drawShorts(kit: Kit): Layer[] {
     inner: 190,
     hem: 340,
   };
+
   const left = 200 - cut.waistHalf;
   const band = shapeWaistband(kit, cut, 20);
   const pocket = `M${left + 24} ${cut.top + 30}L${209 - cut.hipHalf} ${cut.top + 96}`;
+
   return [
     {
       behind: band.behind + (isWoven ? drawLabel(200, cut.top - 4, 22, 9) : ''),
@@ -265,6 +275,7 @@ export function drawShorts(kit: Kit): Layer[] {
 function makeShortsWaistband(kit: Kit, cut: LegCut, outline: string): Layer {
   const buttonColour = kit.weave === 'denim' ? BRASS : findButtonColour(kit);
   const loops = [212 - cut.waistHalf, 164, 236, 188 + cut.waistHalf];
+
   return {
     flush: true,
     panels: [{ path: outline, tone: 0.03 }],

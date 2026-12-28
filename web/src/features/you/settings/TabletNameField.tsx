@@ -7,7 +7,6 @@ interface TabletNameFieldProps {
   placeholder: string;
 }
 
-/** The place where it hangs is its name. */
 export const TabletNameField = ({ value, onChange, placeholder }: TabletNameFieldProps) => (
   <Field label="Name">
     <Input

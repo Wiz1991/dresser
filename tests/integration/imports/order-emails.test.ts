@@ -1,4 +1,3 @@
-// What the rules read from invented order emails, without any model.
 import { describe, expect, it } from 'vitest';
 import { parseMail, toMessage } from '../../../server/features/imports/intake/mail-message.ts';
 import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
@@ -11,13 +10,12 @@ import { eml, LETTERS, type Letter } from '../../fakes/imap.ts';
 
 const messageFrom = async (letter: Letter) => toMessage(await parseMail(eml(letter)));
 
-/** Reads one of the letters in tests/fakes/imap.ts. */
 const readLetter = async (name: string) => {
   const letter = LETTERS[name];
   const html = letter.html?.replaceAll('{shop}', 'https://static.shop.example');
   return readOrder(await messageFrom({ ...letter, html }));
 };
-/** The named fields of each line, also when they are missing. */
+
 const only = <Key extends keyof Line>(lines: Line[], ...keys: Key[]) =>
   lines.map(line => Object.fromEntries(keys.map(key => [key, line[key]])));
 
@@ -28,6 +26,7 @@ describe('order emails of real shops', () => {
     expect(order).toMatchObject({ kind: 'order', shop: 'Zara', id: '53912345678', thin: false });
     expect(order.lines).toHaveLength(2);
     const [shirt, jeans] = order.lines;
+
     expect(shirt).toMatchObject({
       name: 'Oxford shirt',
       colour: 'Sky blue',
@@ -36,6 +35,7 @@ describe('order emails of real shops', () => {
       currency: 'GBP',
       code: '7545/300/403',
     });
+
     expect(shirt.image).toContain('/img/blue.jpg');
     expect(jeans).toMatchObject({ name: 'Slim fit jeans', size: '32', price: 35.99 });
   });
@@ -44,6 +44,7 @@ describe('order emails of real shops', () => {
     const order = await readLetter('uniqlo');
 
     expect(order.id).toBe('UQ-2291-883104');
+
     expect(only(order.lines, 'name', 'colour', 'size', 'qty', 'price')).toEqual([
       { name: 'Merino Crew Neck Jumper', colour: 'Navy', size: 'M', qty: 1, price: 39.9 },
       { name: 'AIRism Cotton Oversized T-Shirt', colour: 'White', size: 'L', qty: 2, price: 19.9 },
@@ -54,6 +55,7 @@ describe('order emails of real shops', () => {
     const order = await readLetter('hm');
 
     expect(order).toMatchObject({ kind: 'order', id: '41873302956', shop: 'H&M' });
+
     expect(only(order.lines, 'name', 'size', 'price', 'currency')).toEqual([
       { name: 'Leinenhemd Regular Fit', size: 'L', price: 29.99, currency: 'EUR' },
       { name: 'Slim Jeans', size: '32/32', price: 24.99, currency: 'EUR' },
@@ -138,6 +140,7 @@ describe('a message that tries to give orders', () => {
   it('gives only what really stands in it, also when a model obeyed it', async () => {
     const message = await messageFrom(LETTERS.trick);
     const text = message.html!.replace(/<[^>]+>/g, ' ');
+
     const obedient: Said = {
       kind: 'order',
       shop: 'ASOS',
@@ -211,6 +214,7 @@ describe('how shops lay out their emails', () => {
     });
 
     expect(order).toMatchObject({ shop: 'Hollin Knit', id: '1042' });
+
     expect(only(order.lines, 'name', 'colour', 'size', 'qty', 'price')).toEqual([
       { name: 'Field Jumper', colour: 'Moss', size: 'L', qty: 1, price: 95 },
       { name: 'Heavy Tee', colour: 'Ecru', size: 'M', qty: 2, price: 28 },
@@ -308,6 +312,7 @@ describe('till receipts', () => {
     const lines = parseReceiptLines(text, 'PLN');
 
     expect(findOrderNumber(text)).toBe('40218833');
+
     expect(only(lines, 'name', 'colour', 'size', 'qty', 'price')).toEqual([
       { name: 'Regular-fit merino jumper', colour: 'Navy', size: 'M', qty: 1, price: 350 },
       { name: 'Spodnie jeansowe', colour: 'Czarny', size: '32/32', qty: 2, price: 390 },

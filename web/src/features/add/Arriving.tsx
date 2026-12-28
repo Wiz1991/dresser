@@ -17,13 +17,13 @@ const PICTURE_BOX = 'h-14 w-11 shrink-0 overflow-hidden bg-tile';
 const isBeingChecked = (garment: QueuedGarment) =>
   listSlots(garment).some(slot => garment.shots[slot]?.state === 'checking');
 
-/** "Checking 2, uploading 1, reading 3". With one thing to say about all that is read, that. */
 function describeProgress({ going, reading, justSent }: Progress) {
   const checkingCount = going.filter(isBeingChecked).length;
   const uploadingCount = going.length - checkingCount;
   const readingCount = reading.length + justSent.length;
   const steps = [...new Set(reading.flatMap(draft => draft.step || []))];
   const readingText = steps.length === 1 ? steps[0].toLowerCase() : `reading ${readingCount}`;
+
   return [
     checkingCount && `checking ${checkingCount}`,
     uploadingCount && `uploading ${uploadingCount}`,
@@ -33,14 +33,15 @@ function describeProgress({ going, reading, justSent }: Progress) {
     .join(', ');
 }
 
-/** One line for everything that is moving, with the pictures small beside it. */
 function InProgress({ progress }: { progress: Progress }) {
   const { going, reading, justSent } = progress;
   const count = going.length + reading.length + justSent.length;
   if (!count) {
     return null;
   }
+
   const problem = going.find(garment => garment.error)?.error;
+
   return (
     <section aria-label="In progress">
       <SectionHeading title="In progress" note={count} />
@@ -68,6 +69,7 @@ function InProgress({ progress }: { progress: Progress }) {
 
 function SentPicture({ garment }: { garment: QueuedGarment }) {
   const picture = getFirstPicture(garment);
+
   return (
     picture && (
       <span className={PICTURE_BOX}>
@@ -90,15 +92,13 @@ const ReadingPicture = ({ draft }: { draft: Draft }) => (
 
 interface ArrivingProps {
   drafts: Drafts;
-  /** The draft that is open beside the list. */
   selectedId?: string;
 }
 
-/** What is being read, and what waits to be checked. */
 export function Arriving({ drafts, selectedId }: ArrivingProps) {
   const listed = drafts.state.drafts;
   const progress = useProgress(listed);
-  /** Nothing left to do here: on to what was just saved. */
+
   const showSaved = (saved: Item[]) => {
     const isAllDone =
       saved.length === listed.length &&
@@ -109,6 +109,7 @@ export function Arriving({ drafts, selectedId }: ArrivingProps) {
       navigate(saved.length > 1 ? 'wardrobe' : `item-${encodeURIComponent(saved[0].id)}`);
     }
   };
+
   return (
     <>
       <InProgress progress={progress} />

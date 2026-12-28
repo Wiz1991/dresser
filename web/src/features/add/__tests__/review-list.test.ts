@@ -1,4 +1,3 @@
-// What the list "To review" says about each piece, and which ones "Save all" takes along.
 import { describe, expect, it } from 'vitest';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { anItem } from '../../../../../tests/fixtures/wardrobe.ts';
@@ -15,6 +14,7 @@ const aDraft = (parts: Partial<Draft> = {}): Draft => ({
   created: 1,
   ...parts,
 });
+
 const isReady = (draft: Draft, own: Item[] = []) => isReadyToSave(draft, draft.item, own);
 const reasonFor = (draft: Draft, own: Item[] = []) => findReasonNotToSave(draft, draft.item, own);
 

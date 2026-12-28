@@ -15,12 +15,12 @@ import { explainNothing } from './no-outfit-message.ts';
 import { type Suggestion } from './suggestion.ts';
 import type { Today, View } from './use-today.ts';
 
-/** Why there is no outfit, and the way to where that can be changed. */
 function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { title, drawing, toWash, link } = explainNothing(state, suggestion, at =>
     formatDryTime(at, state.now),
   );
+
   if (toWash?.length) {
     return (
       <StageMessage text={title} drawing={drawing}>
@@ -31,6 +31,7 @@ function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
       </StageMessage>
     );
   }
+
   return (
     <StageMessage text={title} drawing={drawing}>
       {link && (
@@ -44,14 +45,13 @@ function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
 
 type ClothesProps = { today: Today };
 
-/** The row of styles, and below it the clothes that belong to the one that is picked. */
 export function TodayClothes({ today }: ClothesProps) {
   const { list, selected, current, select } = today.tabs;
   const Clothes = CLOTHES[today.view];
+
   return (
     <section aria-label="What to wear" className="min-w-0">
       <StyleTabs tabs={list} chosenKey={selected} currentKey={current} onChoose={select} />
-      {/* the clothes of the other style fade away over the new ones */}
       <Reveal className="mt-3 lg:mt-4">
         <div key={selected}>
           <Clothes today={today} />
@@ -62,12 +62,14 @@ export function TodayClothes({ today }: ClothesProps) {
 }
 
 function WornClothes({ today }: ClothesProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { did } = today.outside!;
+
   return (
     <OutfitGrid>
       {today.worn.map((item, index) => {
         const isDealtWith = !!did[item.id];
+
         return (
           <OutfitTile
             key={item.id}
@@ -86,8 +88,9 @@ function WornClothes({ today }: ClothesProps) {
 }
 
 function HomeClothes({ today }: ClothesProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { items, on } = today.atHome;
+
   if (!items.length) {
     return (
       <StageMessage text="What do you wear at home?" drawing="hangers">
@@ -98,7 +101,9 @@ function HomeClothes({ today }: ClothesProps) {
       </StageMessage>
     );
   }
+
   const isOff = (item: Item) => !today.outside && (!on?.ids.includes(item.id) || !!on.did[item.id]);
+
   return (
     <OutfitGrid>
       {items.map((item, index) => (
@@ -119,16 +124,18 @@ function HomeClothes({ today }: ClothesProps) {
 }
 
 function SuggestedClothes({ today }: ClothesProps) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { outfit, suggestion } = today;
   if (!outfit) {
     return <NothingToWear suggestion={suggestion} />;
   }
+
   const { needs, context } = suggestion;
   const items = getPieces(outfit);
   const tips = [getOutfitReason(outfit, context), getStylingTips(outfit, context)[0]].filter(
     tip => !!tip,
   );
+
   return (
     <div role="region" aria-label={getOutfitName(outfit)}>
       <OutfitGrid>

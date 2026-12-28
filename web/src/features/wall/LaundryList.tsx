@@ -21,10 +21,10 @@ import { MUTED } from './wall-classes.ts';
 
 const ROW_BUTTON =
   'max-sm:px-3 sm:h-20 sm:px-6 sm:text-base sm:pointer-fine:h-20 [&_svg]:size-5! w-36 shrink-0 text-base sm:w-44 sm:text-2xl!';
+
 const LINE = 'block text-base sm:text-[22px] sm:leading-[30px]';
 const LARGE_TEXT = 'text-2xl font-medium sm:text-3xl';
 
-/** Every load and every run, in the place of the outfit. The name opens all the steps. */
 export function LaundryList({ wall }: { wall: Wall }) {
   const { state, suggestion } = wall;
   const { runs, due, loads } = useWallLaundry(state, suggestion);
@@ -32,6 +32,7 @@ export function LaundryList({ wall }: { wall: Wall }) {
   const load = loads.find(({ w: wash }) => wash.id === openId)?.w;
   const run = runs.find(({ id }) => id === openId);
   const close = () => setOpenId(null);
+
   return (
     <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t [scrollbar-width:thin]">
       {runs.map(entry => (
@@ -56,7 +57,6 @@ export function LaundryList({ wall }: { wall: Wall }) {
 
 interface LaundryRowProps {
   name: ReactNode;
-  /** For a screen reader. Without it the text of the row is read. */
   label?: string;
   items: Item[];
   onOpen: () => void;
@@ -90,11 +90,13 @@ function describeStep(run: Run, state: State) {
   if (run.k !== 'washing') {
     return 'Drying';
   }
+
   return run.w.k === 'clean' ? 'At the cleaner' : `Ready ${describeReadyTime(run, state)}`;
 }
 
 function RunRow({ run, state, onOpen }: { run: Run; state: State; onOpen: () => void }) {
   const { emptyMachine, putAway } = useLaundryActions();
+
   const action = run.full ? (
     <Button
       className={ROW_BUTTON}
@@ -115,6 +117,7 @@ function RunRow({ run, state, onOpen }: { run: Run; state: State; onOpen: () => 
       Clean
     </Button>
   );
+
   return (
     <LaundryRow name={run.name} items={run.items} onOpen={onOpen} action={action}>
       <span className={clsx('block', LARGE_TEXT)}>{describeStep(run, state)}</span>
@@ -126,6 +129,7 @@ function RunRow({ run, state, onOpen }: { run: Run; state: State; onOpen: () => 
 function LoadRow({ load: { w: wash, due }, onOpen }: { load: Load; onOpen: () => void }) {
   const { submitChange } = useApp();
   const word = getStartWord(wash.k);
+
   return (
     <LaundryRow
       name={

@@ -8,7 +8,6 @@ import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { findIntegration, type SettingsPatch } from './setting-types.ts';
 import { useSaveSettings } from './use-save-settings.ts';
 
-/** A town in another country changes the country and the money with it. */
 function buildTownPatch({ name, lat, lon, code }: Place, country: string): SettingsPatch {
   const place = { name, lat, lon };
   const currency = code && getCurrency(code);
@@ -16,20 +15,23 @@ function buildTownPatch({ name, lat, lon, code }: Place, country: string): Setti
 }
 
 export function TownSheet({ close }: { close: () => void }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const save = useSaveSettings();
   const { place, country } = state.settings;
   const weather = findIntegration(state.integrations, 'weather');
+
   const choose = async (town: Place) => {
     if (await save(buildTownPatch(town, country))) {
       close();
     }
   };
+
   const remove = async () => {
     if (await save({ place: null }, 'Removed')) {
       close();
     }
   };
+
   return (
     <Sheet title="Your town" close={close}>
       {place && (

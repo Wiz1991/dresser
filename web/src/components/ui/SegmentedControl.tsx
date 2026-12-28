@@ -5,16 +5,13 @@ import { cn } from '../../lib/cn.ts';
 import { Button } from './button.tsx';
 
 interface SegmentedControlProps<Value extends string> {
-  /** Empty when nothing is chosen yet. */
   value: Value | '';
   onChange: (value: Value) => void;
   options: [value: Value, text: string][];
   label: string;
-  /** For the wall tablet. */
   isBig?: boolean;
 }
 
-/** One of two or three. More than that is a Select. */
 export const SegmentedControl = <Value extends string>({
   value,
   onChange,
@@ -47,11 +44,9 @@ interface ChipProps {
   isOn?: boolean;
   onClick: () => void;
   children: ReactNode;
-  /** When the word on it does not say enough. */
   label?: string;
 }
 
-/** One of several filters or tags that can be on at the same time. */
 export const Chip = ({ isOn = false, onClick, children, label }: ChipProps) => (
   <Button
     variant={isOn ? 'default' : 'outline'}

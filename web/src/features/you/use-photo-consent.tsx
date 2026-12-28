@@ -5,7 +5,6 @@ import { type PhotoServices, usePhotoServices } from './use-photo-services.ts';
 
 interface PhotoConsentSheetProps {
   pictureUrl?: string;
-  /** `null` until it is known. Nobody can agree before that. */
   services: PhotoServices | null;
   onConfirm: () => void;
   close: () => void;
@@ -47,14 +46,12 @@ const nameReader = ({ read, tryon }: PhotoServices) =>
   read === tryon ? 'the same one' : `the AI service this server uses, ${read}`;
 
 interface Question {
-  /** What the person was about to do. */
   goOn: () => unknown;
   pictureUrl?: string;
 }
 
-/** Once, the owner has to say that the photos show them and that they are an adult. Asked at the moment it matters; the photo is kept meanwhile, and after a yes everything goes on by itself. */
 export function usePhotoConsent() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [question, setQuestion] = useState<Question | null>(null);
   const services = usePhotoServices(!!question);
 
@@ -62,14 +59,17 @@ export function usePhotoConsent() {
     if (question?.pictureUrl) {
       URL.revokeObjectURL(question.pictureUrl);
     }
+
     setQuestion(null);
   };
+
   const confirm = async () => {
     if (await submitChange('PATCH', '/api/settings', { adultConfirmed: true })) {
       close();
       question?.goOn();
     }
   };
+
   const askFirst = (goOn: () => unknown, file?: Blob) => {
     if (state.settings.adultConfirmed) {
       goOn();
@@ -77,6 +77,7 @@ export function usePhotoConsent() {
       setQuestion({ goOn, pictureUrl: file && URL.createObjectURL(file) });
     }
   };
+
   return {
     askFirst,
     sheet: question && (

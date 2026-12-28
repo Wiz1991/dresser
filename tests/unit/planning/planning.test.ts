@@ -1,4 +1,3 @@
-// Two weeks of plans, suitcases and "dinner on friday at 8".
 import { describe, expect, it } from 'vitest';
 import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
 import { avoidNight, getTurnaroundHours } from '../../../domain/laundry/wash-time.ts';
@@ -26,7 +25,6 @@ import { aPlan, aTrip } from '../../fixtures/wardrobe.ts';
 const TUESDAY_MORNING = onDay(TUESDAY, 10);
 const NEXT_WEEK = 7;
 
-/** The sample wardrobe, all of it clean and not worn for a while. */
 const cleanClothes = createSampleWardrobe(TUESDAY_MORNING).items.map(
   (item): Item => ({
     ...item,
@@ -37,17 +35,16 @@ const cleanClothes = createSampleWardrobe(TUESDAY_MORNING).items.map(
     last: TUESDAY_MORNING - 20 * DAY,
   }),
 );
+
 const sampleItem = (id: string) => cleanClothes.find(item => item.id === id)!;
 const blueShirt = sampleItem(SAMPLE.blueShirt);
 
-/** One outfit for smart casual, and nothing to change into. */
 const SHIRT_TROUSERS_LOAFERS: string[] = [SAMPLE.blueShirt, SAMPLE.woolTrousers, SAMPLE.loafers];
 const onlyOneOutfit = cleanClothes.filter(item => SHIRT_TROUSERS_LOAFERS.includes(item.id));
 
 const aWeek = (details: Partial<State> = {}) =>
   aState({ now: TUESDAY_MORNING, items: cleanClothes, ...details });
 
-/** A smart casual plan that is called by its id. */
 const planAt = (at: number, id: string, details: Partial<Plan> = {}) =>
   aPlan({ id, title: id, occ: 'smartcasual', at, ...details });
 
@@ -115,11 +112,13 @@ describe('outfits for the plans of two weeks', () => {
     const manyClothes = Array.from({ length: 16 }, (_, copy) =>
       cleanClothes.map(item => ({ ...item, id: `${item.id}-${copy}` })),
     ).flat();
+
     const plans = Array.from({ length: 10 }, (_, index) =>
       planAt(onDay(index + 1, 9), `plan ${index}`, {
         occ: index % 4 === 2 ? 'casual' : 'smartcasual',
       }),
     );
+
     const state = aWeek({ items: manyClothes, plans });
 
     const start = performance.now();
@@ -197,6 +196,7 @@ describe('what a plan wears is in the laundry after it', () => {
     const wornOnce = [...planned.flatMap(({ pick }) => pick!.ids), ...getIds(packing.list)].filter(
       id => getStatusAfterWearing(sampleItem(id)) === 'laundry',
     );
+
     expect(wornOnce.length).toBeGreaterThan(3);
     expect(new Set(wornOnce).size).toBe(wornOnce.length);
     expect(planned.some(({ clash, answer }) => clash || answer.wash)).toBe(false);
@@ -220,6 +220,7 @@ describe('what a plan wears is in the laundry after it', () => {
 
   describe('when the same outfit was chosen by hand for three plans', () => {
     const chosen = { ids: SHIRT_TROUSERS_LOAFERS };
+
     const state = aWeek({
       plans: [
         planAt(onDay(WEDNESDAY, 9), 'wednesday', chosen),
@@ -227,10 +228,12 @@ describe('what a plan wears is in the laundry after it', () => {
         planAt(onDay(SATURDAY, 9), 'saturday', chosen),
       ],
     });
+
     const [, onThursday, onSaturday] = getUpcomingOutfits(state);
 
     it('keeps it, and marks the plan that leaves no time to wash', () => {
       expect(onThursday.pick!.ids.toSorted()).toEqual(SHIRT_TROUSERS_LOAFERS.toSorted());
+
       expect(onThursday.clash).toMatchObject({
         item: { id: SAMPLE.blueShirt },
         with: { title: 'wednesday' },
@@ -281,6 +284,7 @@ describe('what is on now', () => {
     ids: SHIRT_TROUSERS_LOAFERS,
     did: {},
   };
+
   const wearingTheShirt = (details: Partial<State> = {}) =>
     aWeek({
       day: [outing],
@@ -288,6 +292,7 @@ describe('what is on now', () => {
       plans: [planAt(onDay(WEDNESDAY, 9), 'wednesday')],
       ...details,
     });
+
   const shirtTomorrow = (state: State) =>
     getAvailabilityAt(state, onDay(WEDNESDAY, 9))(blueShirt).k;
 
@@ -317,6 +322,7 @@ describe('what is on now', () => {
 
 describe('a wash for a plan', () => {
   const WARM_AND_DRY = { temp: 21, rain: false };
+
   const plans = [
     planAt(onDay(WEDNESDAY, 9), 'wednesday', WARM_AND_DRY),
     planAt(onDay(SATURDAY, 9), 'saturday', WARM_AND_DRY),

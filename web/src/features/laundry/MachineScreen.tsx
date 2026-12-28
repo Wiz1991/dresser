@@ -1,5 +1,3 @@
-// The washing machine, the dryer and the wash days: everything about washing that is set once. Programmes that could not be read for certain ask to be checked.
-
 import { useEffect, useState } from 'react';
 import type { Programme } from '../../../../domain/types.ts';
 import { type Machine } from '../../../../domain/types.ts';
@@ -37,12 +35,10 @@ import { canDry, canSave, canWash, createProgramme, finishProgramme } from './pr
 interface ProgrammeEditorProps {
   of: Which;
   machine: Machine;
-  /** Without one: a new programme. */
   programme: Programme | null;
   close: () => void;
 }
 
-/** One programme, as it is on the machine. */
 function ProgrammeEditor({ of, machine, programme, close }: ProgrammeEditorProps) {
   const [draft, setDraft] = useState(() => programme ?? createProgramme(of));
   const { save, remove } = useSaveProgramme({ of, machine, programme });
@@ -51,6 +47,7 @@ function ProgrammeEditor({ of, machine, programme, close }: ProgrammeEditorProps
   const page = programme?.page;
   const manual = page ? getManualLink(machine, page, of) : undefined;
   const isWash = canWash(draft);
+
   return (
     <Sheet
       title={programme?.name ?? 'Programme'}
@@ -94,33 +91,36 @@ function ProgrammeEditor({ of, machine, programme, close }: ProgrammeEditorProps
   );
 }
 
-/** The programmes of a machine are saved as a whole. */
 function useSaveProgramme({ of, machine, programme }: Omit<ProgrammeEditorProps, 'close'>) {
   const { submitChange } = useApp();
   const send = (programmes: Programme[], word: string) =>
     submitChange('PATCH', getMachineUrl(of), { programmes }, word);
+
   const save = (draft: Programme) => {
     const finished = finishProgramme(draft);
     const programmes = programme
       ? machine.programmes.map(other => (other.id === programme.id ? finished : other))
       : [...machine.programmes, finished];
+
     return send(programmes, 'Saved');
   };
+
   const remove = () =>
     send(
       machine.programmes.filter(other => other.id !== programme?.id),
       'Deleted',
     );
+
   return { save, remove };
 }
 
-/** Whether clothes may be tumble dried, and in what: the washing machine itself, or a dryer beside it. */
 function DryerSection({ onOpen }: Pick<MachineSectionProps, 'onOpen'>) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const isBuiltIn = !!state.machine?.programmes.some(programme => programme.use === 'dry');
   const isUsed = state.settings.dryer;
   const showsModel = !!state.dryer || isAdding;
+
   return (
     <>
       <div className="flex min-h-11 items-center gap-3">
@@ -150,20 +150,19 @@ function DryerSection({ onOpen }: Pick<MachineSectionProps, 'onOpen'>) {
   );
 }
 
-/** Monday first. The numbers are those of `Date.getDay`. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
-/** 4 January 2026 was a Sunday, day 0. */
 const nameDay = (day: number, weekday: 'short' | 'long') =>
   new Date(2026, 0, 4 + day).toLocaleDateString('en-GB', { weekday });
 
 function WashDays() {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [days, setDays] = useList(state.settings.washDays, washDays =>
     submitChange('PATCH', '/api/settings', { washDays }, 'Saved'),
   );
   const toggle = (day: number) =>
     setDays(list => (list.includes(day) ? list.filter(other => other !== day) : [...list, day]));
+
   return (
     <section className="grid gap-3" aria-label="Wash days">
       <h2 className="flex justify-between font-medium">
@@ -186,13 +185,11 @@ function WashDays() {
   );
 }
 
-/** What is open over the page. Without a programme the editor makes a new one. */
 type OpenSheet =
   | { of: Which; view: 'which' }
   | { of: Which; view: 'manual' }
   | { of: Which; view: 'edit'; programme: Programme | null };
 
-/** An alert about the dryer leads to it, also on a phone, where it is further down. */
 function useScrollToDryer(of?: Which) {
   useEffect(() => {
     if (of === 'dryer') {
@@ -203,13 +200,15 @@ function useScrollToDryer(of?: Which) {
 }
 
 export function MachineScreen({ of }: { of?: Which }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const isWide = useWide();
   const [open, setOpen] = useState<OpenSheet | null>(null);
   useScrollToDryer(of);
+
   const withProgrammes = (['machine', 'dryer'] as const).filter(
     which => state[which]?.state === 'ready' && (which === 'machine' || state.settings.dryer),
   );
+
   return (
     <Page>
       <MachineHeader />
@@ -257,10 +256,11 @@ function MachineSheet({
   open: OpenSheet;
   setOpen: (open: OpenSheet | null) => void;
 }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const { of } = open;
   const machine = state[of];
   const close = () => setOpen(null);
+
   if (open.view === 'which') {
     return (
       <Sheet key="which" title={MACHINE_NAMES[of]} close={close}>
@@ -268,9 +268,11 @@ function MachineSheet({
       </Sheet>
     );
   }
+
   if (!machine) {
     return null;
   }
+
   if (open.view === 'manual') {
     return (
       <Sheet key="manual" title="Manual" close={close}>
@@ -283,6 +285,7 @@ function MachineSheet({
       </Sheet>
     );
   }
+
   return (
     <ProgrammeEditor
       key={open.programme?.id ?? 'new'}

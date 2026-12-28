@@ -31,6 +31,7 @@ function LookPiece({ item, note, isFaded, hasNoteBelow, onSwap }: LookPieceProps
       </span>
     </>
   );
+
   if (!onSwap) {
     return (
       <a href={getGarmentLink(item)} className={ROW}>
@@ -38,6 +39,7 @@ function LookPiece({ item, note, isFaded, hasNoteBelow, onSwap }: LookPieceProps
       </a>
     );
   }
+
   return (
     <button type="button" aria-label={`Swap ${item.name}`} className={ROW} onClick={onSwap}>
       {content}
@@ -49,13 +51,10 @@ interface LookPiecesProps {
   items: Item[];
   describe: (item: Item) => ReactNode;
   isFaded?: (item: Item) => boolean;
-  /** For notes that are longer than a word or two. */
   hasNotesBelow?: boolean;
-  /** Changes a piece; without it a tap opens its page. */
   onSwap?: (item: Item) => void;
 }
 
-/** The pieces of an outfit, from the coat down. */
 export const LookPieces = ({
   items,
   describe,

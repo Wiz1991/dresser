@@ -1,5 +1,3 @@
-// Prices in a text, with their currency.
-
 const CURRENCIES: [RegExp, string][] = [
   [/£|\bgbp\b/i, 'GBP'],
   [/€|\beur\b|euro/i, 'EUR'],
@@ -17,7 +15,6 @@ const CURRENCIES: [RegExp, string][] = [
   [/\bczk\b|kč/i, 'CZK'],
 ];
 
-/** The number in "1.299,00 €" or "£1,299": the last point or comma with one or two digits behind it is the decimal one. */
 export const parseAmount = (text: string) => {
   const digits = text.replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, '');
   const decimals = /[.,](\d{1,2})$/.exec(digits);
@@ -30,7 +27,6 @@ export const parseAmount = (text: string) => {
 const MONEY =
   /(?:(?:£|€|(?:US|CA|AU|C|A)?\$|¥|₺|\b(?:GBP|EUR|USD|CAD|AUD|CHF|SEK|DKK|NOK|PLN|JPY)\b)\s?\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|(?<![\d/][.,]?)(?:\d{1,3}(?:(?:[.\s]\d{3})+|(?:,\d{3})+)(?!\d)|\d{1,6})(?:[.,]\d{1,2})?\s?(?:(?:£|€|\$|¥|₺)(?!\s?\d)|zł|kr\b|Kč|\b(?:GBP|EUR|USD|CAD|AUD|CHF|SEK|DKK|NOK|PLN|JPY)\b))/gi;
 
-/** Every price in a text, in the order written. */
 export const findPrices = (text: string) =>
   [...text.replace(/\u00a0/g, ' ').matchAll(MONEY)]
     .map(match => ({

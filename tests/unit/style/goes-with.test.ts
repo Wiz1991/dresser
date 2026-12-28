@@ -9,6 +9,7 @@ import type { Item, State, WearLog } from '../../../domain/types.ts';
 
 const NOW = new Date(2026, 11, 22, 11).getTime();
 const SETTINGS = { sizes: {}, body: {}, look: {}, dept: 'men', likes: {}, warm: 0 };
+
 const COLOURS = {
   burgundy: '#6d2430',
   olive: '#5b6247',
@@ -19,9 +20,9 @@ const COLOURS = {
   white: '#f7f8fa',
 };
 
-/** The sample wardrobe on one fixed day. */
 const aWardrobe = (log: WearLog[] = [], change: (items: Item[]) => Item[] = items => items) => {
   const { items } = createSampleWardrobe(NOW);
+
   return {
     now: NOW,
     items: change(items),
@@ -32,7 +33,9 @@ const aWardrobe = (log: WearLog[] = [], change: (items: Item[]) => Item[] = item
     settings: SETTINGS,
   } as unknown as State;
 };
+
 const find = (state: State, id: string) => state.items.find(item => item.id === id)!;
+
 const aWornDay = (daysAgo: number, ids: string[], more: Partial<WearLog> = {}): WearLog => ({
   id: `log-${daysAgo}`,
   at: NOW - daysAgo * DAY,
@@ -40,6 +43,7 @@ const aWornDay = (daysAgo: number, ids: string[], more: Partial<WearLog> = {}): 
   occ: 'casual',
   ...more,
 });
+
 const JUMPER = 's9';
 const RED_BEANIE = 's21';
 const BLUE_SCARF = 's22';
@@ -73,12 +77,14 @@ describe('colours that are worn together', () => {
 
   it('prefers olive trousers to orange ones under a burgundy jumper', () => {
     const state = aWardrobe();
+
     const trousersIn = (hex: string) => ({
       top: find(state, 's1'),
       mid: find(state, JUMPER),
       bottom: { ...find(state, 's16'), hex, art: undefined },
       shoes: find(state, 's18'),
     });
+
     const context = { occ: 'casual' as const, temp: 16, rain: false, now: NOW };
 
     expect(scoreOutfit(trousersIn(COLOURS.olive), context)).toBeGreaterThan(
@@ -132,6 +138,7 @@ describe('what a piece goes with', () => {
 
   it('chooses other clothes for a red beanie than for a blue scarf', () => {
     const state = aWardrobe();
+
     const looksWith = (id: string) =>
       getMatches(state, find(state, id)).map(match =>
         match.ids.filter(other => other !== id).join(),

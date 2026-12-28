@@ -1,7 +1,6 @@
-// Answering in words what could also be tapped: "the black one", "undo that". For somebody who speaks and does not look at the screen, and for whoever would rather type it.
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import { findItems } from '../../../domain/clothes/find-items.ts';
-import { AppError } from '../../../domain/fail.ts';
 import type { ChatAsk, ChatMessage } from '../../../domain/types.ts';
 import { needsCertainty } from './actions/choose-garment.ts';
 import { answerChoice, undoAnswer } from './conversation/card-answers.ts';
@@ -16,14 +15,14 @@ import {
 
 const getParts = (messages: ChatMessage[]) => messages.flatMap(message => message.parts);
 
-/** The question that was asked last and still waits for its answer. */
 export function findOpenAsk(messages: ChatMessage[]): ChatAsk | undefined {
   const part = getParts(messages.slice(-8)).findLast(
     one => one.type === 'data-ask' && one.data.state === 'open',
   );
+
   return part?.type === 'data-ask' ? part.data : undefined;
 }
-/** The first garment of a question that is not chosen yet. */
+
 export const getOpenGroup = (ask: ChatAsk) => ask.groups.findIndex(group => !group.chosen);
 
 const ORDINALS = [
@@ -34,15 +33,17 @@ const ORDINALS = [
   /\b(fifth|5th)\b/i,
   /\b(sixth|6th)\b/i,
 ];
+
 const YES = /^(yes|yeah|yep|yup|sure|right|correct|exactly|ok|okay|that one|this one|do it)\b/i;
 
-/** Whether these words of the person mean this one of the garments they were given to choose from, without trusting a model. */
 function isSaid(turn: Turn, ids: string[], chosen: string): boolean {
   const words = turn.message.trim();
   if (ids.length === 1 && YES.test(words)) {
     return true;
   }
+
   const { items } = getCurrentState(turn);
+
   const { sure, hits } = findItems(
     words,
     items.filter(item => ids.includes(item.id)),
@@ -50,13 +51,15 @@ function isSaid(turn: Turn, ids: string[], chosen: string): boolean {
   if (sure) {
     return hits[0].item.id === chosen;
   }
+
   const place = /\blast\b/i.test(words)
     ? ids.length - 1
     : ORDINALS.findIndex(ordinal => ordinal.test(words));
+
   return place >= 0 && ids[place] === chosen;
 }
 
-const whichOneTool = (turn: Turn) =>
+const createWhichOneTool = (turn: Turn) =>
   createTool(
     turn,
     'Answers "Which one?" when the person says in words which of the garments they meant, instead of tapping its picture. The garments that wait are in the context. Then what was asked for is done.',
@@ -72,11 +75,13 @@ const whichOneTool = (turn: Turn) =>
       if (!ask || !action) {
         throw new AppError(409, 'done', 'No question is open.');
       }
+
       const group = getOpenGroup(ask);
       const { ids } = ask.groups[group];
       if (garment && needsCertainty(action) && !isSaid(turn, ids, garment)) {
         return { not_done: 'It is not certain which one they mean. Ask once more, by name.' };
       }
+
       if (garment && action.do === 'delete') {
         if (turn.deleted) {
           throw new AppError(
@@ -85,21 +90,27 @@ const whichOneTool = (turn: Turn) =>
             'Something was deleted already. Ask again for the next one.',
           );
         }
+
         turn.deleted++;
       }
+
       const { message, outcome } = answerChoice(turn.r, conversation, {
         ask: ask.id,
         group,
         item: garment ?? undefined,
       });
+
       turn.changed(message);
+
       if (outcome) {
         turn.put(outcome);
       }
       if (!garment) {
         return { nothing_was_changed: true };
       }
+
       const next = ask.groups[getOpenGroup(ask)];
+
       return next && ask.state === 'open'
         ? { still_to_ask: `Which one is meant with "${next.words}"?`, garments: next.ids }
         : { done: ask.text, can_be_undone: true };
@@ -124,6 +135,7 @@ const undoTool = (turn: Turn) =>
       if (!id) {
         throw new AppError(404, 'not_found', 'There is nothing to undo.');
       }
+
       turn.changed(undoAnswer(turn.r, turn.conversation, id));
       return { undone: true };
     },
@@ -141,7 +153,7 @@ const endTool = (turn: Turn) =>
   );
 
 export const createAnswerTools: Kit = turn => ({
-  answer_which_one: whichOneTool(turn),
+  answer_which_one: createWhichOneTool(turn),
   undo: undoTool(turn),
   stop_listening: endTool(turn),
 });

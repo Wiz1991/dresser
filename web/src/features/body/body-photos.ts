@@ -11,7 +11,6 @@ export const PHOTO_NAMES: Record<Kind, string> = {
   face: 'Face',
 };
 
-/** The newest photo of each kind is the one that counts. */
 export const findLatestPhoto = (
   photos: BodyPhoto[],
   kind: BodyPhoto['kind'],

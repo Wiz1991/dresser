@@ -1,7 +1,6 @@
-// What a garment measures in one size, from a pasted size chart or from the page of the product.
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
-import { AppError } from '../../../domain/fail.ts';
 import type { GarmentFit, GarmentType, ShopPage } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { PerUser } from '../../current-user.ts';
@@ -22,6 +21,7 @@ const ChartBody = z.object({
   type: z.enum(Object.keys(TYPES) as [GarmentType, ...GarmentType[]]).optional(),
   size: z.string().trim().max(40).optional(),
 });
+
 interface ChartAnswer {
   fit: GarmentFit;
   note?: string;
@@ -33,7 +33,7 @@ interface ChartAnswer {
 
 export function sizeChartRoutes(context: AppContext) {
   const { app, store } = context;
-  const openPage = pageKeeper(context);
+  const openPage = getPageKeeper(context);
 
   app.post('/api/fit/sizechart', LIMITED, async request => {
     const { text, url, type, size } = ChartBody.parse(request.body);
@@ -48,18 +48,22 @@ export function sizeChartRoutes(context: AppContext) {
     if (!type && hasText) {
       throw new AppError(400, 'invalid', 'Which type?');
     }
+
     if (hasText) {
       const { fit, note } = await readSizeChart(context, text!, type!, size!);
       return done({ fit, note });
     }
+
     const address = parseWebUrl(url!).href;
     const page = await openPage(address);
+
     if (!type) {
-      return done(await whatItIs(context, address, page)); // first of all: what is it?
+      return done(await describeKind(context, address, page));
     }
     if (page.state !== 'ok') {
       return done({ fit: {}, note: noteAbout(page) });
     }
+
     const { fit, note } = await readSizeChart(
       context,
       page.html ?? page.text,
@@ -67,28 +71,33 @@ export function sizeChartRoutes(context: AppContext) {
       size!,
       !!page.html,
     );
+
     return done({ fit, note });
   });
 }
 
-/** One product is asked about once for what it is and once for every size, so its page is kept for a minute. */
-function pageKeeper(context: AppContext) {
+function getPageKeeper(context: AppContext) {
   const stored = new PerUser<{ url: string; page: Found } | null>(() => null);
+
   return async (url: string) => {
     const before = stored.value;
     if (before?.url === url) {
       return before.page;
     }
+
     const page = await readProduct(context, url, { web: false });
+
     if (page.state === 'ok') {
       const current = { url, page };
       stored.value = current;
+
       setTimeout(() => {
         if (stored.value === current) {
           stored.value = null;
         }
       }, KEEP_PAGE_FOR).unref();
     }
+
     return page;
   };
 }
@@ -97,43 +106,47 @@ function noteAbout(page: Found) {
   if (page.state === 'ok') {
     return;
   }
+
   return page.state === 'blocked'
     ? 'This shop does not let the server read its pages. Open the size chart yourself, copy it and paste it here.'
     : page.message;
 }
 
-async function whatItIs(context: AppContext, url: string, page: Found): Promise<ChartAnswer> {
+async function describeKind(context: AppContext, url: string, page: Found): Promise<ChartAnswer> {
   if (page.state !== 'ok') {
-    return { fit: {}, note: noteAbout(page), type: typeInAddress(url) };
+    return { fit: {}, note: noteAbout(page), type: getTypeInAddress(url) };
   }
+
   const { product } = page;
+
   return {
     fit: {},
-    type: findType(product.name) ?? typeInAddress(url),
+    type: findType(product.name) ?? getTypeInAddress(url),
     name: product.name,
     sizes: [...new Set(product.sizes.map(({ size }) => size))],
     about: await getShopPage(context, product),
   };
 }
 
-/** What the words in a web address say when the page itself says nothing: /men/trousers/pleated-wool-trousers-p0754.html */
-function typeInAddress(url: string): GarmentType | undefined {
+function getTypeInAddress(url: string): GarmentType | undefined {
   let path = new URL(url).pathname;
+
   try {
     path = decodeURIComponent(path);
-  } catch {
-    /* as it is */
-  }
+  } catch {}
+
   const types = path
     .split('/')
     .reverse()
     .map(part => findType(part.replace(/\.\w+$/, '').replace(/[-_+.]+/g, ' ')));
+
   return types.find(Boolean) ?? undefined;
 }
 
 async function getShopPage(context: AppContext, product: Product): Promise<ShopPage> {
   const { name, brand, colour, comp, shop, price, currency, images } = product;
   const image = await downloadShopPicture(context, images, { max: 1000 }).catch(() => null);
+
   return {
     shop,
     price,

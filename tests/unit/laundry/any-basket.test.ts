@@ -1,4 +1,3 @@
-// Whatever is in the basket, no label is ever broken: every rule is checked for every piece of 400 random baskets.
 import { describe, expect, it } from 'vitest';
 import { getHsl } from '../../../domain/clothes/colour.ts';
 import { getCareRules } from '../../../domain/laundry/care.ts';
@@ -30,6 +29,7 @@ const TYPES: GarmentType[] = [
   'trousers',
   'leggings',
 ];
+
 const FIBRES = [
   'cotton',
   'polyester',
@@ -41,17 +41,18 @@ const FIBRES = [
   'goose down',
   'cashmere',
 ];
-/** Weights are rounded. */
+
 const ROUNDING = 0.011;
 
-/** The same numbers on every run, so that a failure can be repeated. */
 function randomFrom(seed: number) {
   let last = seed;
+
   return () => {
     last = (last * 16807) % 2147483647;
     return last / 2147483647;
   };
 }
+
 const random = randomFrom(7);
 const getOne = <T>(choices: readonly T[]) => choices[Math.floor(random() * choices.length)];
 
@@ -63,6 +64,7 @@ const aRandomLabel = () =>
     tumble: getOne([undefined, false, true, true]),
     heat: getOne([undefined, 1, 2] as const),
   });
+
 const aRandomPiece = () =>
   inBasket({
     type: getOne(TYPES),
@@ -80,13 +82,17 @@ interface Laundry {
   dryer: boolean;
   sorted: Wash[];
 }
+
 function aRandomLaundry(): Laundry {
   const items = several(1 + Math.floor(random() * 24), aRandomPiece);
+
   const machine =
     random() < 0.3
       ? machineWithout(getOne(['Wool', 'Delicates', 'Easy Care', 'Outdoor']))
       : MACHINE;
+
   const settings = random() < 0.5 ? WITH_DRYER : { dryer: random() < 0.5 };
+
   return {
     items,
     machine,
@@ -94,11 +100,14 @@ function aRandomLaundry(): Laundry {
     sorted: sortIntoWashes(items, machine, settings),
   };
 }
+
 const LAUNDRIES = Array.from({ length: 400 }, aRandomLaundry);
 const WASHES = LAUNDRIES.flatMap(laundry => laundry.sorted.map(wash => ({ ...laundry, wash })));
+
 const IN_THE_MACHINE = WASHES.flatMap(({ wash, machine }) =>
   wash.set ? [{ wash, machine, setting: wash.set }] : [],
 );
+
 const DRYER_TURNS = WASHES.flatMap(({ wash, dryer }) =>
   wash.tumble.map(turn => ({ ...turn, dryer })),
 );
@@ -138,6 +147,7 @@ describe('the setting of the machine', () => {
   it('is one that the machine has', () => {
     for (const { machine, setting } of IN_THE_MACHINE) {
       expect(setting.programme.temps).toContain(setting.temp);
+
       if (setting.spin !== undefined) {
         expect(setting.spin).toBeLessThanOrEqual(setting.programme.spin!);
         expect(machine.spins).toContain(setting.spin);
@@ -159,12 +169,15 @@ describe('the setting of the machine', () => {
         if (!label) {
           continue;
         }
+
         expect(['machine', 'wool']).toContain(label.wash);
         expect(setting.temp).toBeLessThanOrEqual(label.temp!);
+
         if (label.mild) {
           expect(setting.programme.action).not.toBe('normal');
           expect(setting.spin).toBeLessThanOrEqual(800);
         }
+
         if (label.wash === 'wool') {
           expect(setting.programme.fabrics).toContain('wool');
         }
@@ -186,6 +199,7 @@ describe('the setting of the machine', () => {
       if (cloths.includes('wool')) {
         expect(setting.programme.fabrics).toContain('wool');
       }
+
       if (cloths.includes('silk')) {
         expect(setting.programme.fabrics).toContain('silk');
         expect(setting.programme.action).toBe('verymild');
@@ -225,6 +239,7 @@ describe('drying', () => {
   it('uses the dryer only when there is one, and never too full', () => {
     for (const { dryer, programme, items } of DRYER_TURNS) {
       expect(dryer).toBe(true);
+
       if (programme && items.length > 1) {
         expect(weighItem(items)).toBeLessThanOrEqual(programme.kg! + ROUNDING);
       }
@@ -245,6 +260,7 @@ describe('drying', () => {
         expect(getCareRules(item).tumble).toBe(true);
         expect(['machine', 'wool']).toContain(getCareRules(item).wash);
         expect(['wool', 'silk']).not.toContain(getCloth(item));
+
         if (item.care && item.care.heat !== 2) {
           expect(heat).toBe(1);
         }

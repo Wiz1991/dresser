@@ -4,11 +4,11 @@ import { evenOutLight, findLight } from '../../../server/features/capture/lighti
 const SIZE = 200;
 type Shade = (x: number) => number;
 
-/** A square garment on a table. A shade says how bright a place is, from left (0) to right (1). */
 function aPhoto({ garment, table }: { garment: Shade; table: Shade }) {
   const rgb = new Uint8Array(SIZE * SIZE * 3);
   const inside = new Uint8Array(SIZE * SIZE);
   const outside = new Uint8Array(SIZE * SIZE);
+
   for (let i = 0; i < SIZE * SIZE; i++) {
     const x = i % SIZE;
     const y = Math.floor(i / SIZE);
@@ -16,16 +16,18 @@ function aPhoto({ garment, table }: { garment: Shade; table: Shade }) {
     inside[i] = Number(isGarment);
     outside[i] = Number(x < 45 || x > 155 || y < 45 || y > 155);
     const [colour, shade] = isGarment ? [[60, 90, 140], garment] : [[170, 160, 150], table];
+
     colour.forEach((value, channel) => {
       rgb[i * 3 + channel] = Math.round(value * shade(x / SIZE));
     });
   }
+
   return { rgb, inside, outside };
 }
+
 const lampOnTheRight: Shade = x => 0.8 + 0.4 * x;
 const even: Shade = () => 1;
 
-/** How much brighter the garment is on its right than on its left. */
 const getSlope = (rgb: Uint8Array) =>
   rgb[(100 * SIZE + 145) * 3 + 2] / rgb[(100 * SIZE + 55) * 3 + 2];
 

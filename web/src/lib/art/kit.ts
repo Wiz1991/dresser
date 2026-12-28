@@ -5,7 +5,6 @@ import type { Kit } from './layer.ts';
 import { hashText, makeRandom } from './random.ts';
 import { WEAVES } from './weaves.ts';
 
-/** Words a shop or a model may use for a type we do not have. The first match counts. */
 const WORDS: [RegExp, GarmentType][] = [
   [/swim|bikini/, 'swimwear'],
   [/pyjama|pajama|sleep|night/, 'sleepwear'],
@@ -43,16 +42,15 @@ const WORDS: [RegExp, GarmentType][] = [
   [/bag|pack|tote/, 'bag'],
 ];
 
-/** The type of garment to draw for whatever was stored; a tee when nothing fits. */
 function findType(stored: unknown): GarmentType {
   const name = String(stored ?? '').toLowerCase();
   if (Object.hasOwn(TYPES, name)) {
     return name as GarmentType;
   }
+
   return WORDS.find(([pattern]) => pattern.test(name))?.[1] ?? 'tee';
 }
 
-/** How much the light shows on a cloth; 1 where nothing is said. */
 const SHEEN: Record<string, number> = {
   satin: 1.6,
   leather: 1.4,
@@ -63,7 +61,9 @@ const SHEEN: Record<string, number> = {
   waffle: 0.85,
   denim: 1.1,
 };
+
 const TWO_COLOURED = new Set(['stripe', 'check', 'print', 'colourblock']);
+
 const LEATHERY = new Set<GarmentType>([
   'sneaker',
   'boot',
@@ -74,7 +74,6 @@ const LEATHERY = new Set<GarmentType>([
   'bag',
 ]);
 
-/** Works out everything a drawing needs from what was stored, whatever that is. */
 export function makeKit(art: Partial<Art>): Kit {
   const type = findType(art?.type);
   const seed = hashText(JSON.stringify([art]));
@@ -82,10 +81,10 @@ export function makeKit(art: Partial<Art>): Kit {
   const light = lightness(colour);
   const weave = findWeave(art?.tex, type);
   const secondColour = cleanColour(art?.color2, shadeColour(colour, light > 0.5 ? -0.62 : 0.72));
-  // light meant for white cloth would bleach its navy stripes
   const dimming = TWO_COLOURED.has(weave)
     ? 1 - 0.75 * Math.max(0, light - lightness(secondColour))
     : 1;
+
   return {
     art: { ...art, type, color: colour },
     id: `r${(seed % 60466176).toString(36)}`,
@@ -104,12 +103,12 @@ export function makeKit(art: Partial<Art>): Kit {
   };
 }
 
-/** Pure black and pure white have no room for light and shade, so both are pulled in a little. */
 function makeRoomForLight(colour: string): string {
   const light = lightness(colour);
   if (light < 0.09) {
     return shadeColour(colour, 0.1 - light * 0.5);
   }
+
   return light > 0.97 ? shadeColour(colour, -0.03) : colour;
 }
 
@@ -118,5 +117,6 @@ function findWeave(stored: unknown, type: GarmentType): string {
   if (Object.hasOwn(WEAVES, asked)) {
     return asked;
   }
+
   return LEATHERY.has(type) ? 'leather' : 'jersey';
 }

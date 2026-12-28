@@ -1,4 +1,3 @@
-// What the assistant is told with every message, and what it can look up when it needs more.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item, Machine, Plan, Trip } from '../../../domain/types.ts';
 import { runAsUser } from '../../../server/current-user.ts';
@@ -16,13 +15,16 @@ let dresser: TestDresser;
 beforeAll(async () => {
   ai = await startFakeAI();
 });
+
 afterAll(() => ai.close());
+
 beforeEach(async () => {
   withEnv({ ...ai.env, ANTHROPIC_API_KEY: 'fake' });
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   ai.calls.length = 0;
   dresser = await startDresser({ modules: ['chat', 'machine'] });
 });
+
 afterEach(async () => {
   await dresser.close();
   vi.useRealTimers();
@@ -34,33 +36,38 @@ interface Things {
   trips?: Trip[];
   machine?: Machine;
 }
+
 const keep = ({ items = [], plans = [], trips = [], machine }: Things) =>
   runAsUser('owner', () => {
     const { store } = dresser.server;
+
     store.change(() => {
       for (const item of items) {
         store.save('item', item);
       }
+
       for (const plan of plans) {
         store.save('plan', plan);
       }
+
       for (const trip of trips) {
         store.save('trip', trip);
       }
+
       if (machine) {
         store.setValue('machine', machine);
       }
     });
   });
 
-/** The model uses one tool, then answers. Gives back what the tool said. */
 async function lookUp(name: string, input: object = {}) {
   ai.answers.chat = (call: Call): Say | string =>
     call.results.length ? 'Here it is.' : { use: [{ name, input }] };
+
   await say(dresser, 'tell me');
   return ai.calls.at(-1)!.results[0].output;
 }
-/** What the model is told beside a message. */
+
 async function getContext(more: { about?: string; page?: string } = {}) {
   ai.answers.chat = 'Fine.';
   await say(dresser, 'hello', more);
@@ -116,6 +123,7 @@ describe('What it can look up', () => {
       price: 59,
       currency: 'EUR',
     });
+
     keep({ items: [wool] });
 
     const { garments } = await lookUp('garment_details', { ids: ['knit'] });
@@ -130,9 +138,11 @@ describe('What it can look up', () => {
 
   it('knows what suits the person, and what a stylist said about a garment', async () => {
     keep({ items: [anItem({ id: 'knit' })] });
+
     runAsUser('owner', () => {
       const { store } = dresser.server;
       store.setSettings({ look: { note: 'Nothing tight' } });
+
       store.setValue('advice', {
         at: NOW,
         ideas: [],
@@ -147,6 +157,7 @@ describe('What it can look up', () => {
 
     expect(person.style_profile).toContain('Nothing tight');
     expect(person.style_profile).toContain('Suits them: Boxy knits.');
+
     expect(garments[0].a_stylist_said).toEqual({
       suits_them: true,
       why: 'The straight cut balances the shoulders',

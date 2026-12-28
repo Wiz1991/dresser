@@ -1,4 +1,3 @@
-// Pictures and other files, on the disk and in a bucket. Moving them is in storage-moving.test.ts, a bucket out of reach in storage-away.test.ts, backups in storage-backup.test.ts.
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,38 +23,42 @@ import {
 
 const KEEP_FOR_A_YEAR = 'private, max-age=31536000, immutable';
 
-/** Asks for pictures the way a browser does: get('<id>?w=300', { range: … }). */
 function pictureServer(media: Media) {
   const app = Fastify();
   stopAfterTest(() => app.close());
+
   app.get<{ Params: { id: string }; Querystring: { w?: string } }>(
     '/media/:id',
     (request, reply) => {
       const width = request.query.w ? +request.query.w : undefined;
+
       return sendFile(request, reply, media.getPicture(request.params.id, width), {
         'cache-control': KEEP_FOR_A_YEAR,
       });
     },
   );
+
   return (address: string, headers = {}, method: 'GET' | 'HEAD' = 'GET') =>
     app.inject({ method, url: '/media/' + address, headers });
 }
 
 const getKeys = async ({ files }: TestStorage, prefix: string) =>
   (await files.list(prefix)).map(file => file.key).sort();
+
 const storedSizes = (bucket: FakeS3) =>
   bucket.calls.filter(call => call.op === 'PUT' && call.key.includes('sized')).length;
 
 describe.each(['disk', 'bucket'])('files in the %s', kind => {
   async function start() {
-    // short pages, so that every list here takes more than one
     const bucket = kind === 'bucket' ? await startBucket({ page: 3 }) : undefined;
     const storage = await startStorage({ env: bucket?.env });
     return { ...storage, storage, bucket };
   }
+
   async function startWithPicture() {
     const started = await start();
     const picture = await started.media.save(await aPicture(), 'front');
+
     return {
       ...started,
       picture,
@@ -70,6 +73,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
       const { storage, dir, key, bucket } = await startWithPicture();
 
       expect(await getKeys(storage, getUserFolder(OWNER))).toEqual([key]);
+
       if (bucket) {
         expect(filesIn(dir)).toEqual([]);
       }
@@ -81,6 +85,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
       const answer = await get(picture.id);
 
       expect(answer.statusCode).toBe(200);
+
       expect(answer.headers).toMatchObject({
         'content-type': 'image/jpeg',
         'content-length': String(picture.bytes),
@@ -88,6 +93,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
         'accept-ranges': 'bytes',
         'cache-control': KEEP_FOR_A_YEAR,
       });
+
       expect(answer.rawPayload.length).toBe(picture.bytes);
       expect(answer.rawPayload.equals(await media.read(picture.id))).toBe(true);
     });
@@ -100,13 +106,15 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
       );
 
       const [first] = answers;
+
       for (const answer of answers) {
         expect(answer.statusCode).toBe(200);
         expect(answer.rawPayload.equals(first.rawPayload)).toBe(true);
       }
+
       expect((await sharp(first.rawPayload).metadata()).width).toBe(320);
-      // it is stored after the answer has gone out
       await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
+
       if (bucket) {
         expect(storedSizes(bucket)).toBe(1);
       }
@@ -267,11 +275,11 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 describe('a bucket', () => {
   const MD5_OF_X = '9dd4e461268c8034f5c8564e155c67a6';
 
-  /** Two servers with a folder each in one bucket. The first has 2300 files, the second one. */
   async function startWithTwoServers() {
     const bucket = await startBucket();
     const first = readBucketSettings({ ...bucket.env, S3_PREFIX: '/dresser/one/' })!;
     const second = readBucketSettings({ ...bucket.env, S3_PREFIX: 'dresser/two' })!;
+
     for (let number = 0; number < 2300; number++) {
       bucket.objects.set(`dresser/one/u/x/media/m${number}`, {
         body: Buffer.from('x'),
@@ -280,6 +288,7 @@ describe('a bucket', () => {
         at: new Date(),
       });
     }
+
     await second.put('u/x/media/m1', Buffer.from('two'));
     return { bucket, first };
   }

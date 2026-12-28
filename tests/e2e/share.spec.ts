@@ -1,4 +1,3 @@
-// Sharing from other apps of the phone: Android opens Komoda itself, an iPhone sends through a Shortcut with an address of its own.
 import type { Page } from '@playwright/test';
 import { button, exactButton } from './support/controls.ts';
 import { garment } from './support/pictures.ts';
@@ -7,35 +6,39 @@ import { expect, test } from './support/test.ts';
 import { WORDS } from './support/words.ts';
 
 const SHARING = WORDS.sharing;
-// nothing answers there: what counts is where it lands
 const LINK = 'http://127.0.0.1:9/shirt-1023456002.html';
 
-/** What Android does with a choice in its share menu, by the share_target of the manifest. */
 async function shareFromAndroid(page: Page, shared: { text?: string; photos?: Buffer[] }) {
   await openScreen(page, 'today');
   await waitForServiceWorker(page);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const photos = (shared.photos ?? []).map(photo => photo.toString('base64'));
+
   await page.evaluate(
     async ({ text, photos }) => {
       const { share_target: target } = await (await fetch('/manifest.webmanifest')).json();
       const form = document.createElement('form');
+
       Object.assign(form, {
         action: target.action,
         method: target.method,
         enctype: target.enctype,
       });
+
       const add = (name: string, type: string) => {
         const field = Object.assign(document.createElement('input'), { name, type });
         form.append(field);
         return field;
       };
+
       add(target.params.text, 'text').value = text ?? '';
       const files = new DataTransfer();
+
       for (const photo of photos) {
         const bytes = Uint8Array.from(atob(photo), letter => letter.charCodeAt(0));
         files.items.add(new File([bytes], 'photo.jpg', { type: 'image/jpeg' }));
       }
+
       const field = add(target.params.files[0].name, 'file');
       field.multiple = true;
       field.files = files.files;
@@ -93,6 +96,7 @@ test('an iPhone gets an address for its Shortcut, which adds until it is turned 
       },
     });
   });
+
   const share = (address: string) =>
     page.request.post(address, { data: { text: LINK, to: 'want' }, headers: { cookie: '' } });
 

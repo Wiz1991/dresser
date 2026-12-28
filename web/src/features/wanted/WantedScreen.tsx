@@ -1,5 +1,3 @@
-// #wardrobe-wanted. Things that are not owned yet: does this one from a shop fit and go with the rest, prices being watched, and what is to be replaced.
-
 import { useMemo, useState } from 'react';
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import { type Deal, type Item, type State, type Watch } from '../../../../domain/types.ts';
@@ -25,17 +23,16 @@ import { ShopCheck } from './ShopCheck.tsx';
 import { getFoundAt } from './sort-deals.ts';
 import { PRODUCT_GRID, ShopPrice, WantedCard } from './WantedCard.tsx';
 
-/** Tags that say a piece should be bought again. */
 const REPLACE_TAG = /^(replace|replace soon|buy again|buy another|wanted|look for)$/i;
 const findReplaceTag = (item: Item) => item.tags.find(tag => REPLACE_TAG.test(tag));
 const listOtherTags = (item: Item) => item.tags.filter(tag => !REPLACE_TAG.test(tag));
 
-/** Something owned that is worn out, or so good that it should be bought again. Marked here or on its page. */
 function ReplacementCard({ item }: { item: Item }) {
   const { submitChange } = useApp();
   const reason = /^replace/i.test(findReplaceTag(item) ?? '') ? 'Replace' : 'Buy again';
   const remove = () =>
     submitChange('PATCH', `/api/items/${item.id}`, { tags: listOtherTags(item) }, 'Removed');
+
   return (
     <WantedCard
       title={item.name}
@@ -50,8 +47,9 @@ function ReplacementCard({ item }: { item: Item }) {
 }
 
 function AddReplacementSheet({ close }: { close: () => void }) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [tag, setTag] = useState<'replace' | 'buy again'>('replace');
+
   const mostWorn = useMemo(
     () =>
       state.items
@@ -59,6 +57,7 @@ function AddReplacementSheet({ close }: { close: () => void }) {
         .sort((a, b) => b.total - a.total),
     [state.items],
   );
+
   const mark = async (item: Item) => {
     if (
       await submitChange('PATCH', `/api/items/${item.id}`, { tags: [...item.tags, tag] }, 'Added')
@@ -66,6 +65,7 @@ function AddReplacementSheet({ close }: { close: () => void }) {
       close();
     }
   };
+
   return (
     <PickGarmentSheet title="Add replacement" items={mostWorn} close={close} onPick={mark}>
       <div>
@@ -83,10 +83,10 @@ function AddReplacementSheet({ close }: { close: () => void }) {
   );
 }
 
-/** A find that was kept. */
 function SavedFind({ deal }: { deal: Deal }) {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const triedOn = state.tryons.find(tryon => tryon.id === deal.tryon && tryon.state === 'ready');
+
   return (
     <WantedCard
       title={deal.title}
@@ -113,17 +113,19 @@ function SavedFind({ deal }: { deal: Deal }) {
 }
 
 function FindMenu({ deal }: { deal: Deal }) {
-  const { state: state, submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const address = `/api/deals/${deal.id}`;
   const canTryOn = hasAbility(state, 'tryon') && deal.image && state.bodyPhotos.length > 0;
   const setState = (next: Deal['state'], said: string) =>
     submitChange('PATCH', address, { state: next }, said);
+
   const addBought = async () => {
     if (await submitChange('POST', '/api/lookup', { text: deal.url })) {
       await setState('bought', 'Bought');
       navigate('add');
     }
   };
+
   const watchPrice = () =>
     submitChange(
       'POST',
@@ -131,6 +133,7 @@ function FindMenu({ deal }: { deal: Deal }) {
       { url: deal.url, ...(deal.size && { size: deal.size }) },
       'Added',
     );
+
   return (
     <>
       <DropdownMenuItem onClick={addBought}>Bought it</DropdownMenuItem>
@@ -149,16 +152,16 @@ function FindMenu({ deal }: { deal: Deal }) {
   );
 }
 
-/** Everything that is wanted in one list: what needs a look first, then the newest, then what is to be replaced. */
 function listWanted(state: State) {
   const isWatched = (deal: Deal) => state.watches.some(watch => watch.id === deal.watchId);
+
   const fromShops = [
     ...state.watches.map(watch => ({ watch, at: watch.created ?? 0, isFirst: isBroken(watch) })),
-    // one with a price alert stands here as that, not a second time
     ...state.deals
       .filter(deal => deal.state === 'saved' && !isWatched(deal))
       .map(deal => ({ deal, at: getFoundAt(deal), isFirst: false })),
   ].sort((a, b) => Number(b.isFirst) - Number(a.isFirst) || b.at - a.at);
+
   return { fromShops, toReplace: state.items.filter(findReplaceTag) };
 }
 
@@ -168,11 +171,12 @@ export function countWanted(state: State) {
 }
 
 function WantedList() {
-  const { state: state } = useApp();
+  const { state } = useApp();
   const [opened, setOpened] = useState<Watch | null>(null);
   const { fromShops, toReplace } = listWanted(state);
   const isEmpty = !fromShops.length && !toReplace.length;
   const close = () => setOpened(null);
+
   return (
     <section aria-label="List">
       {isEmpty ? (
@@ -205,10 +209,10 @@ function WantedList() {
   );
 }
 
-/** Add on this tab: something from a shop, or something owned that should be bought again. Bought clothes go where Add always leads. */
 export function AddToWanted({ isWide }: { isWide: boolean }) {
   const [adding, setAdding] = useState<'alert' | 'replacement' | null>(null);
   const close = () => setAdding(null);
+
   return (
     <>
       <DropdownMenu
@@ -244,15 +248,16 @@ export function AddToWanted({ isWide }: { isWide: boolean }) {
   );
 }
 
-/** On a laptop the list with the check beside it, elsewhere the check on top. */
 export function WantedScreen() {
   const isWide = useWide();
+
   const lists = (
     <div className="grid gap-10">
       <FindsSection />
       <WantedList />
     </div>
   );
+
   if (!isWide) {
     return (
       <div className="grid gap-10">
@@ -261,6 +266,7 @@ export function WantedScreen() {
       </div>
     );
   }
+
   return (
     <>
       <div className="mt-4">{lists}</div>

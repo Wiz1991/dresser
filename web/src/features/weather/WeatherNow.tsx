@@ -18,11 +18,10 @@ import { describeSky } from './sky-kinds.ts';
 
 const HOURS_SHOWN = 36;
 const DAYS_SHOWN = 10;
-/** A smaller chance of rain is not worth a number. */
 const CHANCE_SHOWN = 20;
 
 type Day = Forecast['days'][number];
-/** The coldest and the warmest of the whole week. */
+
 interface Scale {
   low: number;
   high: number;
@@ -36,14 +35,15 @@ interface WeatherSheetProps {
   close: () => void;
 }
 
-/** Hours to scroll through, then the days with their range against the whole week. */
 function WeatherSheet({ forecast, now, close }: WeatherSheetProps) {
   const today = toDayKey(now);
   const days = forecast.days.filter(day => day.date >= today).slice(0, DAYS_SHOWN);
+
   const scale = {
     low: Math.min(...days.map(day => day.min)),
     high: Math.max(...days.map(day => day.max)),
   };
+
   return (
     <Sheet title={forecast.place} close={close} isWide>
       <CurrentFacts current={forecast.now} today={days[0]} />
@@ -65,6 +65,7 @@ function CurrentFacts({ current, today }: { current: Forecast['now']; today?: Da
     ['Sunrise', today?.sunrise ? formatTimeOfDay(today.sunrise) : undefined],
     ['Sunset', today?.sunset ? formatTimeOfDay(today.sunset) : undefined],
   ];
+
   return (
     <dl className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-5">
       {facts
@@ -80,8 +81,8 @@ function CurrentFacts({ current, today }: { current: Forecast['now']; today?: Da
 }
 
 function HourList({ hours, now }: { hours: Hour[]; now: number }) {
-  // when it may rain somewhere in this row, every column keeps the room for it and the rows line up
   const hasChances = hours.some(mayRain);
+
   return (
     <ul
       className="-mx-5 flex gap-1 overflow-x-auto border-y px-5 py-3 [scrollbar-width:thin]"
@@ -105,7 +106,6 @@ function HourList({ hours, now }: { hours: Hour[]; now: number }) {
   );
 }
 
-/** "Thu". */
 const formatWeekday = (date: string) =>
   new Date(`${date}T12:00`).toLocaleDateString('en-GB', { weekday: 'long' }).slice(0, 3);
 
@@ -137,6 +137,7 @@ function DayRow({ day, isToday, scale }: { day: Day; isToday: boolean; scale: Sc
 
 function RangeBar({ day, scale: { low, high } }: { day: Day; scale: Scale }) {
   const width = Math.max(1, high - low);
+
   return (
     <span className="relative h-1 min-w-10 flex-1 rounded-full bg-muted" aria-hidden="true">
       <span
@@ -153,14 +154,13 @@ function RangeBar({ day, scale: { low, high } }: { day: Day; scale: Scale }) {
 interface WeatherNowProps {
   forecast: Forecast;
   now: number;
-  /** Shorter, for the bar at the top of a phone. */
   isInBar?: boolean;
 }
 
-/** In one line: now, what is coming, and the range of the day. Opens the hours and the week. */
 export function WeatherNow({ forecast, now, isInBar }: WeatherNowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { sky, temperature, word, range } = summariseWeather(forecast, now);
+
   return (
     <>
       <button
@@ -190,9 +190,9 @@ export function WeatherNow({ forecast, now, isInBar }: WeatherNowProps) {
   );
 }
 
-/** Where no town is known yet. It is chosen on the spot. */
 export function ChooseTown() {
   const [isOpen, setIsOpen] = useState(false);
+
   return (
     <>
       <button

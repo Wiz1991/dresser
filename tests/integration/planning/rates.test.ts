@@ -1,4 +1,3 @@
-// Prices in the chosen currency, with the rates of the bank.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { convertPrice } from '../../../domain/prices.ts';
 import { clearRates, readRates } from '../../../server/features/planning/rates.ts';
@@ -35,24 +34,27 @@ describe('the rates of the bank', () => {
 describe('prices in the wardrobe', () => {
   let dresser: TestDresser;
   let bank: { url: string; close: () => Promise<void>; requests: number; isDown: boolean };
-  /** Longer than Dresser waits after a change before it looks whether rates are needed. */
   const AFTER_A_CHANGE = 900;
 
   beforeEach(async () => {
     clearRates();
+
     const server = await startHttpServer((_request, response) => {
       bank.requests++;
       response.writeHead(bank.isDown ? 503 : 200);
       response.end(RATES_XML);
     });
+
     bank = { ...server, requests: 0, isDown: false };
     withEnv({ RATES_URL: bank.url });
     dresser = await startDresser({ modules: ['planner'] });
   });
+
   afterEach(async () => {
     await dresser.close();
     await bank.close();
   });
+
   const addTee = async (name: string, price: number, currency?: string) =>
     (await dresser.post('/api/items', { type: 'tee', name, price, currency })).body.data;
   const ratesArrive = () => until(async () => (await dresser.state()).rates);
@@ -71,6 +73,7 @@ describe('prices in the wardrobe', () => {
 
     const { rates, items } = await dresser.state();
     expect(rates!.of.GBP).toBe(0.83609);
+
     expect(items.find(item => item.name === 'There')).toMatchObject({
       price: 39.9,
       currency: 'EUR',

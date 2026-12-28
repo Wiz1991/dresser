@@ -1,9 +1,7 @@
-// The kinds of clothes there are and what is usual for each.
 import type { After, Item, Slot } from '../types.ts';
 
 type TypeInfo = { slot: Slot; label: string; after: After; clo: number; dry: number; f: number };
-// Wears before a wash, warmth (clo), hours to dry on an indoor rack, dressiness 1-5.
-// Wear limits sit between cleaning-industry advice and what UK adults report doing (WRAP 2022). Drying times are cautious estimates.
+
 export const TYPES = {
   tee: { slot: 'top', label: 'T-shirt', after: 'laundry', clo: 0.09, dry: 12, f: 2 },
   shirt: { slot: 'top', label: 'Shirt', after: 'laundry', clo: 0.22, dry: 20, f: 3.6 },
@@ -41,13 +39,15 @@ export const TYPES = {
   sleepwear: { slot: 'base', label: 'Pyjamas', after: 'worn', clo: 0.4, dry: 20, f: 1 },
   swimwear: { slot: 'base', label: 'Swimwear', after: 'laundry', clo: 0.02, dry: 8, f: 1.4 },
 } satisfies Record<string, TypeInfo>;
-/** Two kinds there once were. People wash and count their own socks and underwear, so they are not kept here: what is in the database from before stays there and is never read. Only a packing list says how many to take. */
+
 export const UNTRACKED_TYPES = ['socks', 'underwear'];
 export const NOT_KEPT = 'Socks and underwear are not kept here.';
+
 export const isTracked = (item?: { type?: string | null }) =>
   !UNTRACKED_TYPES.includes(item?.type ?? '');
-/** Slots drawn in an outfit, outermost first. */
+
 export const SLOTS: Slot[] = ['outer', 'mid', 'top', 'full', 'bottom', 'shoes', 'extra'];
+
 export const SLOT_NAMES: Record<Slot, string> = {
   outer: 'Coats and jackets',
   mid: 'Jumpers and layers',
@@ -62,5 +62,4 @@ export const SLOT_NAMES: Record<Slot, string> = {
 export const getTypeInfo = (item: Pick<Item, 'type'>) => TYPES[item.type] ?? TYPES.tee;
 export const getSlot = (item: Pick<Item, 'type'>) => getTypeInfo(item).slot;
 export const isShoe = (item: Item) => getSlot(item) === 'shoes';
-/** From 1, for sport, to 5, for a black tie. */
 export const getDressiness = (item: Item) => item.f ?? getTypeInfo(item).f;

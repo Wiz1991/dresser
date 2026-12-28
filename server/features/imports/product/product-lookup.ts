@@ -1,4 +1,3 @@
-// Asking Channel3, a product search service, about a page that the shop does not let this server read. It gets the address of the product and nothing else. Only with a key on the server.
 import { z } from 'zod';
 import type { AppContext } from '../../../context.ts';
 import { findColour, getColourHex } from '../../wardrobe/colour-words.ts';
@@ -9,20 +8,18 @@ import { getCodeFromUrl } from './product-address.ts';
 import type { Product, Size } from './product-types.ts';
 import { getShopByUrl } from './shops.ts';
 
-/** When this calendar month began, or one `add` months away. */
-const month = (add = 0) => {
+const getMonth = (add = 0) => {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth() + add, 1).getTime();
 };
 
-/** It may have to open the page of the shop first. */
 const TIMEOUT = 45_000;
-/** What Channel3 gives away in a month (December 2026). */
 const FREE_LOOKUPS = 1000;
 const COUNT = 'lookups';
 const PLAIN_VIEWS = ['hero', 'flat_lay'];
 
 const Stock = z.enum(['InStock', 'OutOfStock']).nullish().catch(null);
+
 const Found = z.object({
   title: z.string().min(1).max(400),
   brands: z.array(z.object({ name: z.string() })).catch([]),
@@ -58,54 +55,55 @@ const Found = z.object({
     .nullish()
     .catch(null),
 });
+
 type Found = z.infer<typeof Found>;
 
-const keyOnServer = () => process.env.CHANNEL3_API_KEY?.trim() || undefined;
+const getKeyOnServer = () => process.env.CHANNEL3_API_KEY?.trim() || undefined;
 
-/* ---------- the monthly limit ---------- */
 interface Lookups {
-  /** When the month began that is being counted. */
   month: number;
   count: number;
 }
-const mostLookups = () => {
+
+const getMostLookups = () => {
   const requested = Number(process.env.CHANNEL3_MONTHLY_LOOKUPS || FREE_LOOKUPS);
   return Number.isFinite(requested) && requested >= 0 ? requested : FREE_LOOKUPS;
 };
-/** Counts one more, for everybody on this server together. False when this month has had its share. */
+
 function mayLookUp({ people, store, log }: AppContext): boolean {
-  const now = month();
+  const now = getMonth();
   const everybodys = people
     .getStoredValues<Lookups>(COUNT)
     .filter(lookups => lookups.month === now);
-  if (everybodys.reduce((sum, { count }) => sum + count, 0) >= mostLookups()) {
-    log.warn({ limit: mostLookups() }, 'CHANNEL3_MONTHLY_LOOKUPS is used up');
+
+  if (everybodys.reduce((sum, { count }) => sum + count, 0) >= getMostLookups()) {
+    log.warn({ limit: getMostLookups() }, 'CHANNEL3_MONTHLY_LOOKUPS is used up');
     return false;
   }
+
   const mine = store.getValue<Lookups>(COUNT);
   const count = mine?.month === now ? mine.count : 0;
   store.setValue(COUNT, { month: now, count: count + 1 } satisfies Lookups);
   return true;
 }
 
-/** Refusals that somebody who runs the server can do something about. */
 const FOR_THE_OWNER: Record<number, string> = {
   401: 'Channel3 does not accept CHANNEL3_API_KEY',
   402: 'Channel3 wants to be paid: the free lookups of this month are used up',
 };
 
-/* ---------- the question ---------- */
-/** Null without a key, over the limit, or when nothing is known about this address. */
 export async function lookUpProduct(context: AppContext, url: string): Promise<Product | null> {
-  const key = keyOnServer();
+  const key = getKeyOnServer();
   if (!key || !mayLookUp(context)) {
     return null;
   }
+
   try {
     const service = (process.env.CHANNEL3_BASE_URL || 'https://api.trychannel3.com').replace(
       /\/+$/,
       '',
     );
+
     const response = await fetch(`${service}/v1/lookup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key },
@@ -113,65 +111,68 @@ export async function lookUpProduct(context: AppContext, url: string): Promise<P
       signal: AbortSignal.timeout(TIMEOUT),
       redirect: 'error',
     });
+
     if (!response.ok) {
       await response.body?.cancel();
       const forTheOwner = FOR_THE_OWNER[response.status];
+
       context.log[forTheOwner ? 'warn' : 'info'](
         { status: response.status, shop: new URL(url).hostname },
         forTheOwner ?? 'Channel3 has no such product',
       );
+
       return null;
     }
+
     const answer = z.object({ product: Found }).safeParse(await response.json());
-    return answer.success ? productFrom(answer.data.product, url) : null;
+    return answer.success ? getProductFrom(answer.data.product, url) : null;
   } catch (error) {
     context.log.info({ err: String(error).slice(0, 120) }, 'Channel3 did not answer');
     return null;
   }
 }
 
-/* ---------- the answer ---------- */
-const optionNamed = (words: RegExp) => (option: { name: string }) => words.test(option.name);
-const isSize = optionNamed(/size|rozmiar|größe|grösse|taille|talla|taglia|maat/i);
-const isColour = optionNamed(/colou?r|kolor|farbe|couleur|colore|kleur/i);
+const getOptionNamed = (words: RegExp) => (option: { name: string }) => words.test(option.name);
+const isSize = getOptionNamed(/size|rozmiar|größe|grösse|taille|talla|taglia|maat/i);
+const isColour = getOptionNamed(/colou?r|kolor|farbe|couleur|colore|kleur/i);
 
-const inStock = (stock: z.infer<typeof Stock>) => (stock ? stock === 'InStock' : undefined);
+const getInStock = (stock: z.infer<typeof Stock>) => (stock ? stock === 'InStock' : undefined);
 
 const getSizes = ({ variants }: Found): Size[] =>
   (variants?.options.find(isSize)?.values ?? [])
     .filter(({ exists }) => exists !== false)
-    .map(({ label, available }) => ({ size: cleanSize(label), inStock: inStock(available) }));
+    .map(({ label, available }) => ({ size: cleanSize(label), inStock: getInStock(available) }));
 
-/** The one that is chosen, or the last part of "Bluza Regular Fit - Czarny" when that is a colour. */
 function getColour({ title, variants }: Found): string | undefined {
   const chosen = variants?.selected.find(isColour)?.label;
   if (chosen) {
     return cleanColourName(chosen);
   }
+
   const lastPart = title.split(/\s[-–—]\s/).at(-1)!;
   const isColourName = lastPart !== title && (getColourHex(lastPart) || findColour(lastPart));
   return isColourName ? cleanColourName(lastPart) : undefined;
 }
 
-/** The offer of this very shop. Others may sell it for another price. */
 const getOffer = ({ offers }: Found, host: string) =>
   offers.find(({ domain }) => host === domain || host.endsWith(`.${domain}`));
 
-function productFrom(found: Found, url: string): Product | null {
+function getProductFrom(found: Found, url: string): Product | null {
   const host = new URL(url).hostname;
   const shop = getShopByUrl(host);
   const offer = getOffer(found, host);
   if (!offer) {
     return null;
   }
+
   const { price } = offer;
   const named = found.brands[0]?.name;
-  // a shop with many brands is no brand
   const brand = named && (shop.own || named !== shop.name) ? named : undefined;
   const colour = getColour(found);
   const isPlain = ({ shot_type }: Found['images'][number]) => PLAIN_VIEWS.includes(shot_type ?? '');
   const images = [...found.images.filter(isPlain), ...found.images.filter(x => !isPlain(x))];
   const was = price?.compare_at_price;
+
   return {
     name: cleanProductName(found.title.replace(/^[\s–—-]+/, ''), brand, shop.name, colour),
     brand: brand ?? (shop.own ? shop.name : undefined),
@@ -179,7 +180,7 @@ function productFrom(found: Found, url: string): Product | null {
     ...(price && { price: price.price, currency: price.currency.toUpperCase() }),
     ...(price && was && was > price.price && { was }),
     sizes: getSizes(found),
-    inStock: inStock(offer.availability),
+    inStock: getInStock(offer.availability),
     comp: findFibres((found.materials ?? []).join(', ')),
     images: images.map(image => image.url),
     code: getCodeFromUrl(url),

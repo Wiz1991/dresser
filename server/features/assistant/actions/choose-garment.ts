@@ -1,24 +1,20 @@
-// Which garment somebody means by a few words.
 import { findItems } from '../../../../domain/clothes/find-items.ts';
 import type { State } from '../../../../domain/types.ts';
 import type { AssistantAction } from './action.ts';
 
-/** A garment as somebody said it, with the ids a model takes it for, best first. */
 export interface Piece {
   words: string;
   ids?: string[];
 }
-/** One garment for sure, or several that could be meant. */
+
 export type Choice = { id: string } | { ids: string[] };
 
-/** "it", "this one": whatever is being talked about. */
 const POINTS = /^(?:it|this|that|them|these|those|(?:this|that) (?:one|thing|piece)|these ones)$/i;
 const MOST_CANDIDATES = 6;
-/** Undo is one tap, but nobody checks what they believe is done. These are only done when it is certain which piece is meant. */
+
 export const needsCertainty = (action: AssistantAction) =>
   action.do === 'delete' || (action.do === 'set' && !!action.home);
 
-/** Null when nothing in the wardrobe fits. `about`: what the conversation is about. */
 export function chooseGarment(
   state: State,
   piece: Piece,
@@ -31,6 +27,7 @@ export function chooseGarment(
   if (topic && POINTS.test(words)) {
     return { id: topic };
   }
+
   const isForHome = action.do === 'wear' && action.home;
   const found = findItems(words, state.items, isForHome ? { home: state.settings.homeSet } : {});
   const hits = found.hits.map(hit => hit.item.id);
@@ -38,18 +35,18 @@ export function chooseGarment(
   const isTopicMeant = !!topic && hits.includes(topic);
   const mayGuess = !needsCertainty(action);
 
-  // it was just talked about, and the words fit
   if (isTopicMeant && mayGuess && suggested.every(id => id === topic)) {
     return { id: topic };
   }
   if (found.sure && (!suggested.length || suggested[0] === hits[0])) {
     return { id: hits[0] };
   }
-  // a model may understand words the finder cannot explain ("the Nirvana one"), but it does not get to choose between pieces that fit the words equally well, nor to delete on a hunch
+
   const isUnexplained = !found.sure && (!hits.length || found.missed.length > 0);
   if (suggested.length === 1 && mayGuess && isUnexplained) {
     return { id: suggested[0] };
   }
+
   const candidates = [...new Set([...(isTopicMeant ? [topic] : []), ...suggested, ...hits])];
   return candidates.length ? { ids: candidates.slice(0, MOST_CANDIDATES) } : null;
 }

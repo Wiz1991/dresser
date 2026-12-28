@@ -1,7 +1,6 @@
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { flag, stamp } from './columns.ts';
 
-/** One of the tables of Better Auth, see people.ts. */
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

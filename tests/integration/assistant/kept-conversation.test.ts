@@ -1,4 +1,3 @@
-// What becomes of a conversation: it is kept for each person, an answer goes on without the page, and none of it is in the log.
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../../../domain/types.ts';
@@ -22,17 +21,21 @@ let dresser: TestDresser;
 beforeAll(async () => {
   services = await startAssistantServices();
 });
+
 afterAll(() => services.close());
+
 beforeEach(async () => {
   services.prepare();
   withEnv({ ANTHROPIC_API_KEY: 'fake' });
   services.script(plansLisbon);
   dresser = await startDresser({ modules: ['planner', 'chat'] });
   const { store } = dresser.server;
+
   runAsUser('owner', () =>
     store.change(() => TRAVEL_CLOTHES.forEach(garment => store.save('item', garment))),
   );
 });
+
 afterEach(() => dresser.close());
 
 const withoutModel = () => withEnv({ ANTHROPIC_API_KEY: undefined });
@@ -45,6 +48,7 @@ describe('The conversation', () => {
 
     expect(await isBusy()).toBe(false);
     const messages = await getMessages(dresser);
+
     expect(messages).toMatchObject([
       { role: 'user', parts: [{ type: 'text', text: 'Lisbon' }] },
       {
@@ -55,6 +59,7 @@ describe('The conversation', () => {
         ]),
       },
     ]);
+
     expect(JSON.stringify(messages)).not.toContain('merino');
     expect(JSON.stringify(await dresser.state())).not.toContain('to save room');
   });
@@ -76,6 +81,7 @@ describe('The conversation', () => {
         parts: [{ type: 'text', text: 'x'.repeat(900) }],
       }),
     );
+
     dresser.server.store.setValue('chat', { messages: longPast });
 
     await say('Lisbon');
@@ -96,11 +102,13 @@ describe('An answer that is still being made', () => {
     await app.listen({ port: 0, host: '127.0.0.1' });
     address = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/chat`;
   });
+
   const headers = () => ({
     cookie: dresser.cookie,
     'x-dresser': '1',
     'content-type': 'application/json',
   });
+
   const send = (text: string, signal?: AbortSignal) =>
     fetch(address, { method: 'POST', headers: headers(), body: JSON.stringify({ text }), signal });
   const pickUp = () => fetch(`${address}/stream`, { headers: headers() });
@@ -163,6 +171,7 @@ describe('What does not fit', () => {
 it('Nothing that was said is in the log', async () => {
   const logged: string[] = [];
   const { log } = dresser.server;
+
   for (const level of ['info', 'warn', 'error', 'debug'] as const) {
     vi.spyOn(log, level).mockImplementation((...entry: unknown[]) => {
       logged.push(JSON.stringify(entry));

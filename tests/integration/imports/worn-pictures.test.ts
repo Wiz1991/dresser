@@ -1,4 +1,3 @@
-// Shops that show a garment on somebody: the picture of the garment alone is found when there is one, and made when there is none.
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Draft } from '../../../domain/types.ts';
@@ -27,13 +26,14 @@ const LIGHT_GROUND = '#efefed';
 
 const onSomebody = (face: 'a' | 'b' = 'a') => figure({ top: GREEN, face, wall: '#e9e9e7' });
 const byItself = (fill = GREEN) => shirt({ fill, ground: LIGHT_GROUND });
+
 const closeUp = async () =>
   sharp(await byItself())
     .extract({ left: 380, top: 420, width: 240, height: 300 })
     .resize(800, 1000)
     .png()
     .toBuffer();
-/** Several pictures beside or over each other on one light ground. */
+
 const together = (width: number, pictures: { input: Buffer; left: number }[]) =>
   sharp({ create: { width, height: 1200, channels: 3, background: LIGHT_GROUND } })
     .composite(pictures.map(picture => ({ ...picture, top: 0 })))
@@ -74,6 +74,7 @@ describe('finding the pictures of a product on its page', () => {
 
   describe('in the colour that the address of the page names', () => {
     const BLUE = 'https://i.example/450535/goods_12_450535_3x4.jpg';
+
     const PICTURES = [
       'https://i.example/450535/goods_38_450535_3x4.jpg',
       BLUE,
@@ -203,7 +204,6 @@ describe('adding a garment from a shop that shows it on somebody', () => {
   const BACK = '/img/7654321-2.png';
   let dresser: Shopping;
   let pictures: FakePictures;
-  /** What the model says about the next pictures that were made, first one first. After that they are fine. */
   let verdicts: object[];
 
   const LOOKS_THE_SAME = {
@@ -212,12 +212,15 @@ describe('adding a garment from a shop that shows it on somebody', () => {
     parts: [{ part: 'Collar', same: true, note: null }],
     overall: 'same',
   };
+
   const SHOWS_THE_PERSON = { ...LOOKS_THE_SAME, person: true };
+
   const HAS_ANOTHER_COLLAR = {
     ...LOOKS_THE_SAME,
     parts: [{ part: 'Collar', same: false, note: 'V instead of round' }],
     overall: 'different',
   };
+
   const WORN_FRONT_AND_BACK = {
     pictures: [
       {
@@ -242,25 +245,29 @@ describe('adding a garment from a shop that shows it on somebody', () => {
 
   beforeEach(async () => {
     dresser = await startShopping();
+
     pictures = await startFakePictures({
       draw: async () => shirt({ fill: '#64806f', ground: '#f3f3f1' }),
     });
+
     putPicture(FRONT, await onSomebody('a'));
     putPicture(BACK, await onSomebody('b'));
     putPage([FRONT, BACK]);
     verdicts = [];
     dresser.ai.answers.gallery = WORN_FRONT_AND_BACK;
+
     dresser.ai.answers.judge = (call: Call) =>
       call.text.includes('computer-made')
         ? (verdicts.shift() ?? LOOKS_THE_SAME)
         : { parts: ['Round collar'] };
   });
+
   afterEach(() => pictures.close());
 
   const putPicture = (path: string, picture: Buffer) => {
     dresser.shop.pages[path] = [200, 'image/png', picture];
   };
-  /** `images` stand in the data of the product, `body` further down the page. */
+
   const putPage = (images: string[], body = '') => {
     const product = {
       '@context': 'https://schema.org',
@@ -277,20 +284,24 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         availability: 'InStock',
       },
     };
+
     dresser.shop.pages[PAGE] = [
       200,
       'text/html',
       `<html><head><title>Waffle tee</title><script type="application/ld+json">${JSON.stringify(product)}</script></head><body><h1>Waffle tee</h1><p>100% cotton</p>${body}</body></html>`,
     ];
   };
+
   const usePictureService = () => {
     dresser.useAI();
     withEnv(pictures.env);
   };
+
   const addFromShop = async (): Promise<Draft> => {
     const reply = await dresser.post('/api/lookup', { text: dresser.shop.url + PAGE });
     return (await dresser.drafts()).find(draft => draft.id === reply.body.data.id)!;
   };
+
   const readMedia = (id: string) => runAsUser(OWNER, () => dresser.server.media.read(id));
 
   describe('when a picture of it alone is further down the page', () => {
@@ -332,9 +343,11 @@ describe('adding a garment from a shop that shows it on somebody', () => {
       expect(photos).toMatchObject({ worn: 'done', flat: expect.any(String) });
       expect(photos.more).toHaveLength(2);
       expect(photos.cut, 'nobody is cut out as if they were clothes').toBeUndefined();
+
       const leftBehind = runAsUser(OWNER, () =>
         dresser.server.store.getValue(`lift:${photos.shop}`),
       );
+
       expect(leftBehind).toBeNull();
     });
 
@@ -359,6 +372,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         .removeAlpha()
         .raw()
         .toBuffer();
+
       expect(Math.abs(red - 0x5f)).toBeLessThan(7);
       expect(Math.abs(green - 0x7d)).toBeLessThan(7);
       expect(Math.abs(blue - 0x70)).toBeLessThan(7);
@@ -411,6 +425,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         shop: 'Northcote',
         how: 'page',
       };
+
       return runAsUser(OWNER, () =>
         getGarmentPicture(dresser.server, product, { type: 'tee' }, { free: true }),
       );
@@ -425,11 +440,13 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         photos: { worn: 'done', shop: expect.any(String) },
         lift: { views: [expect.any(String)] },
       });
+
       expect(dresser.ai.calls).toHaveLength(0);
     });
 
     it('has the picture made only once the garment is kept', async () => {
       const picture = await pictureForOrder();
+
       const draft: Draft = {
         id: 'd1',
         from: 'mail',
@@ -444,6 +461,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
           photos: { ...picture!.photos, worn: 'later' },
         },
       };
+
       const { store } = dresser.server;
       runAsUser(OWNER, () => store.change(() => store.save('draft', draft)));
       await dresser.jobsDone();
@@ -456,16 +474,17 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         worn: 'done',
         flat: expect.any(String),
       });
+
       expect(pictures.orders).toHaveLength(1);
       expect(pictures.orders[0].images).toHaveLength(2);
     });
   });
 
   describe('when another shop sells it too', () => {
-    /** Its page names the colour and shows the shirt alone. */
     const putOtherShop = async (colour: string, fill = GREEN) => {
       const { shop, ai } = dresser;
       putPicture('/other/1.png', await byItself(fill));
+
       const product = {
         '@context': 'https://schema.org',
         '@type': 'Product',
@@ -476,15 +495,16 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         image: [`${shop.url}/other/1.png`],
         offers: { '@type': 'Offer', price: 25, priceCurrency: 'GBP' },
       };
+
       shop.pages['/other/7654321'] = [
         200,
         'text/html',
         `<html><head><title>Waffle tee</title><script type="application/ld+json">${JSON.stringify(product)}</script></head><body><h1>Waffle tee</h1></body></html>`,
       ];
+
       const match = {
         name: 'Waffle tee',
         brand: 'Northcote',
-        // the same machine under another name, as another shop would be
         url: `${shop.url.replace('127.0.0.1', 'localhost')}/other/7654321`,
         image: null,
         price: 25,
@@ -494,8 +514,10 @@ describe('adding a garment from a shop that shows it on somebody', () => {
         composition: null,
         why: 'Same number',
       };
+
       ai.answers.find = { matches: [match] };
     };
+
     const searches = () => dresser.ai.calls.filter(call => call.what === 'find');
 
     beforeEach(usePictureService);
@@ -527,13 +549,16 @@ describe('adding a garment from a shop that shows it on somebody', () => {
       const save = media.save.bind(media);
       const shop = (await runAsUser(OWNER, async () => save(await onSomebody(), 'shop'))).id;
       let failures = 0;
+
       media.save = (async (...args: Parameters<typeof save>) => {
         if (searches().length && failures < 2) {
           failures++;
           throw new StorageUnavailable('test');
         }
+
         return save(...args);
       }) as typeof media.save;
+
       const draft: Draft = {
         id: 'd1',
         from: 'link',
@@ -548,6 +573,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
           photos: { shop, worn: 'busy' },
         },
       };
+
       runAsUser(OWNER, () => store.change(() => store.save('draft', draft)));
       const lift = () => runAsUser(OWNER, () => runLift(dresser.server, { shop }));
 

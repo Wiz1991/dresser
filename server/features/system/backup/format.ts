@@ -1,4 +1,3 @@
-// What dresser.json in a backup looks like.
 import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { LANGUAGES } from '../../../../domain/languages.ts';
@@ -43,7 +42,6 @@ const machineOnFile = z.looseObject({
   at: time,
 });
 
-/** The followed Pinterest board, see kept-board.ts. */
 const followedBoard = z.object({
   url: z.string().regex(/^https:\/\/www\.pinterest\.com\/[^/?#\s]{1,100}\/[^/?#\s]{1,200}\/$/),
   name: z.string().max(100),
@@ -89,7 +87,6 @@ export const backupFormat = z.object({
       language: z.enum(LANGUAGES),
       dept: z.enum(['men', 'women', 'any']),
       dryer: z.boolean(),
-      // before there could be several; settings() takes it over
       washDay: z.number().int().min(0).max(6).nullable(),
       washDays: z.array(z.number().int().min(0).max(6)).max(7),
       warm: z.number(),
@@ -170,4 +167,5 @@ export const backupFormat = z.object({
     }),
   ),
 });
+
 export type Backup = z.infer<typeof backupFormat>;

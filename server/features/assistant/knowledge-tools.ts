@@ -1,10 +1,8 @@
-// Looks things up for an answer: a garment, the laundry, the machine and its manual, what was worn, the person, what they want. Nothing here changes anything.
-
 import { z } from 'zod';
+import { AppError } from '../../../domain/app-error.ts';
 import { getSlot } from '../../../domain/clothes/kinds.ts';
 import { describeLook } from '../../../domain/clothes/names.ts';
 import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
-import { AppError } from '../../../domain/fail.ts';
 import { getLocation } from '../../../domain/laundry/availability.ts';
 import { getCareRules } from '../../../domain/laundry/care.ts';
 import { CARE_RULES } from '../../../domain/laundry/care-rules.ts';
@@ -25,29 +23,30 @@ import {
   type Turn,
 } from './turn.ts';
 
-// What the app knows about single garments, what was worn, the person and what they want to buy, in the words the assistant works with.
-
 const MOST_DAYS_WORN = 40;
+
 const nameOf = (state: State, id: string) =>
   state.items.find(item => item.id === id)?.name.slice(0, 60);
+
 const getNames = (state: State, ids: string[]) => ids.flatMap(id => nameOf(state, id) ?? []);
-const moment = (time: number) => `${formatShortDate(time)} ${formatClock(time)}`;
+const getMoment = (time: number) => `${formatShortDate(time)} ${formatClock(time)}`;
 
 const describePurchase = (item: Item) => ({
   ...(item.store && { shop: item.store.slice(0, 60) }),
   ...(item.price !== undefined && { paid: `${item.price} ${item.currency ?? ''}`.trim() }),
   ...(item.bought && { bought: toDayKey(item.bought) }),
 });
+
 const describeWear = (item: Item) => ({
   worn_in_all: item.total,
   worn_since_wash: item.wears,
   ...(item.last && { last_worn: toDayKey(item.last) }),
 });
 
-/** Everything on file about one garment. */
 function describeWhole(state: State, item: Item) {
   const place = getLocation(item, state.now, state.settings);
   const judged = state.advice?.pieces?.find(piece => piece.id === item.id);
+
   return {
     ...describeItem(item),
     look: describeLook(item).slice(0, 300),
@@ -64,18 +63,18 @@ function describeWhole(state: State, item: Item) {
     ...(item.origin && { made_in: item.origin.slice(0, 40) }),
     can_be_worn: describeWearDays(item),
     now: describeLocation(state, item),
-    ...(place.ready && { ready: moment(place.ready) }),
+    ...(place.ready && { ready: getMoment(place.ready) }),
     ...describeWear(item),
     ...describePurchase(item),
   };
 }
 
-/** What was worn on each day, newest first. */
 function describeWorn(state: State, days: number, itemId?: string) {
   const since = state.now - days * DAY;
   const lines = state.log
     .filter(entry => entry.at >= since && (!itemId || entry.ids.includes(itemId)))
     .sort((a, b) => b.at - a.at);
+
   return {
     kept_for: '60 days',
     worn: lines.slice(0, MOST_DAYS_WORN).map(entry => ({
@@ -88,14 +87,15 @@ function describeWorn(state: State, days: number, itemId?: string) {
   };
 }
 
-/** Sizes, measurements, and what suits and pleases them. */
 function describePerson(state: State) {
   const { settings } = state;
   const { refs, ...measurements } = settings.body;
+
   const kinds = Object.groupBy(
     state.items.filter(item => !item.home),
     item => getSlot(item),
   );
+
   return {
     sizes: settings.sizes,
     measurements_cm: measurements,
@@ -110,7 +110,6 @@ function describePerson(state: State) {
   };
 }
 
-/** Prices being watched and finds they saved. */
 const describeWanted = (state: State) => ({
   watching: state.watches.slice(0, 30).map(watch => ({
     title: watch.title.slice(0, 100),
@@ -133,13 +132,14 @@ const describeWanted = (state: State) => ({
 const WhichMachine = optional(z.enum(['machine', 'dryer'])).describe(
   'machine: the washing machine, and what is meant when they do not say',
 );
+
 const MISSING = {
   none: 'There is no manual on file. They choose the model on the Laundry page.',
   pictures: 'The manual is a scan without words, so it cannot be searched.',
   nothing: 'No page speaks about that. Try other words, in the language of the manual too.',
 };
 
-const garmentDetails = (turn: Turn) =>
+const getGarmentDetails = (turn: Turn) =>
   createTool(
     turn,
     'Everything on file about garments whose ids you know: material, care, size and fit, price, where it is, when it was worn.',
@@ -150,11 +150,12 @@ const garmentDetails = (turn: Turn) =>
       if (!items.length) {
         throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
       }
+
       return { garments: items.map(item => describeWhole(now, item)) };
     },
   );
 
-const machineManual = (turn: Turn) =>
+const getMachineManual = (turn: Turn) =>
   createTool(
     turn,
     'Look something up in the manual of their own machine: an error code, a symbol, the drawer, cleaning the filter, a programme. Answers with the pages that speak about it. Tell them the page number.',
@@ -172,7 +173,7 @@ const machineManual = (turn: Turn) =>
   );
 
 export const createKnowledgeTools: Kit = turn => ({
-  garment_details: garmentDetails(turn),
+  garment_details: getGarmentDetails(turn),
   laundry: createTool(
     turn,
     'The laundry: the loads that wait and what is in each, what to select on the machine and how to dry it, what is running, and what has to be washed by when.',
@@ -188,7 +189,7 @@ export const createKnowledgeTools: Kit = turn => ({
     z.object({ which: WhichMachine }),
     ({ which }) => describeMachine(getCurrentState(turn), which ?? 'machine'),
   ),
-  machine_manual: machineManual(turn),
+  machine_manual: getMachineManual(turn),
   worn_before: createTool(
     turn,
     'What was worn on which day, up to 60 days back. With an id only the days of that garment.',

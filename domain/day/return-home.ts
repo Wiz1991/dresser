@@ -1,18 +1,14 @@
-// An outfit comes off: every piece goes where the person says, or where it usually goes, and the app learns from the answers.
-
+import { AppError } from '../app-error.ts';
 import { getStatusAfterWearing } from '../clothes/cloth.ts';
-import { AppError } from '../fail.ts';
 import type { Did, Outing, Settings } from '../types.ts';
 import type { Day } from './day.ts';
 import type { DayStore } from './day-store.ts';
 
-/** How far one evening moves what counts as warm enough, and how far it can get. */
 const WARMTH_STEP = 0.08;
 const MOST_WARMTH = 0.6;
 const MOST_LIKES = 4;
 
 interface ComingHome {
-  /** The one that is on now, when it is left out. */
   outing?: string;
   to?: Record<string, Did | 'wash'>;
   feel?: 'cold' | 'right' | 'warm';
@@ -23,36 +19,42 @@ export function comeHome(store: DayStore, day: Day, answers: ComingHome) {
   const { outing: outingId, to = {}, feel, like } = answers;
   const today = day.today();
   const outing = outingId ? today.find(({ id }) => id === outingId) : day.current(today);
+
   if (!outing) {
     if (day.isOvertaken(today)) {
       comeHomeLate(store, day, answers);
       return;
     }
+
     throw new AppError(409, 'not_out', 'Nothing is being worn right now.');
   }
+
   for (const itemId of outing.ids) {
     if (!outing.did[itemId]) {
       putAwayAsTold(store, day, outing, itemId, to[itemId]);
     }
   }
+
   day.finish(outing, { ...(feel && { feel }), ...(like && { like }) });
   day.saveToday(today);
   learnFrom(store, outing.ids, { feel, like });
+
   if (!day.current(today)) {
     day.home();
   }
 }
 
-/** The answers waited for a connection until that day was over. What was said about a piece still holds. */
 function comeHomeLate(store: DayStore, day: Day, { to = {}, feel, like }: ComingHome) {
   const answered = Object.keys(to).filter(itemId => store.get('item', itemId));
+
   for (const itemId of answered) {
-    day.piece(itemId, asDid(to[itemId]));
+    day.piece(itemId, toDid(to[itemId]));
   }
+
   learnFrom(store, answered, { feel, like });
 }
 
-const asDid = (told: Did | 'wash'): Did => (told === 'wash' ? 'basket' : told);
+const toDid = (told: Did | 'wash'): Did => (told === 'wash' ? 'basket' : told);
 
 function putAwayAsTold(
   store: DayStore,
@@ -65,10 +67,10 @@ function putAwayAsTold(
     day.putAwayAsUsual(outing, itemId);
     return;
   }
-  // a coat or a bag goes back into the wardrobe anyway, so "again" says nothing about it
+
   const item = store.get('item', itemId);
   const isAlwaysAgain = told === 'again' && item && getStatusAfterWearing(item) === 'wardrobe';
-  day.putAway(outing, itemId, isAlwaysAgain ? 'worn' : asDid(told), true);
+  day.putAway(outing, itemId, isAlwaysAgain ? 'worn' : toDid(told), true);
 }
 
 function learnFrom(
@@ -78,10 +80,12 @@ function learnFrom(
 ) {
   const { warm, likes } = store.getSettings();
   const learned: Partial<Settings> = {};
+
   if (feel && feel !== 'right') {
     const step = feel === 'cold' ? WARMTH_STEP : -WARMTH_STEP;
     learned.warm = within(MOST_WARMTH, warm + step);
   }
+
   if (like) {
     learned.likes = withLikes(likes, ids, like);
   }
@@ -92,9 +96,11 @@ function learnFrom(
 
 function withLikes(likes: Settings['likes'], ids: string[], like: 1 | -1) {
   const next = { ...likes };
+
   for (const itemId of ids) {
     next[itemId] = within(MOST_LIKES, (next[itemId] ?? 0) + like);
   }
+
   return next;
 }
 
