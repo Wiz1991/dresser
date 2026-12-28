@@ -296,8 +296,8 @@ describe('the microphone stops by itself', () => {
   it('after a pause, not between two words', () => {
     const [x, s] = play([0.5, -70], [2, -30], [0.8, -70], [1, -30], [3, -70]);
     expect(x).toBe('end');
-    expect(s).toBeGreaterThan(5.5);
-    expect(s).toBeLessThan(6.5);
+    expect(s).toBeGreaterThan(5);
+    expect(s).toBeLessThan(5.6);
   });
 
   it('after one word that is said at once', () => {
@@ -315,6 +315,17 @@ describe('the microphone stops by itself', () => {
     const [x, s] = play([1, -42], [2.5, -20], [6, -42]);
     expect(x).toBe('end');
     expect(s).toBeLessThan(6);
+  });
+
+  it('in a noisy room, when the microphone begins with silence', () => {
+    const [x, s] = play([0.3, -100], [1, -48], [2.5, -20], [6, -48]);
+    expect(x).toBe('end');
+    expect(s).toBeLessThan(6);
+  });
+
+  it('soon after the last word', () => {
+    const [, s] = play([0.5, -60], [2, -30], [4, -60]);
+    expect(s).toBeLessThan(3.6);
   });
 
   it('and never runs for ever', () => {

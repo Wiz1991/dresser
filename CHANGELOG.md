@@ -4,6 +4,14 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- The assistant answers sooner when you speak: it takes a shorter pause as the end of your sentence, and thinks for a shorter time than about what you type.
+
+### Fixed
+
+- The microphone could stay on for up to 45 seconds after you had finished speaking, when there was some noise in the room and the phone began the recording with silence.
+
 ## [0.11.3] - 2026-12-28
 
 ### Changed
