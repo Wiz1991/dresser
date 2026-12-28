@@ -1,4 +1,4 @@
-import type { Item, State } from '../../../../domain/types.ts';
+import type { Deal, Item, State, WatchedProduct } from '../../../../domain/types.ts';
 import { getHost } from '../add/get-host.ts';
 
 export interface OpenedProduct {
@@ -33,23 +33,29 @@ export const findWatch = ({ watches }: State, { watchId }: OpenedProduct) =>
 export const findSavedDeal = ({ deals }: State, { dealId }: OpenedProduct) =>
   deals.find(({ id, state }) => id === dealId && state === 'saved');
 
-export function describeOpened(state: State, opened: OpenedProduct): ShopProduct {
-  const { url } = opened;
-  const shop = getHost(url);
+function describeWatch(watch: WatchedProduct): ShopProduct {
+  const { url, title, image, price, prices, currency, size, item } = watch;
+  const before = prices?.[0]?.price;
+  return { url, shop: getHost(url), name: title, image, price, before, currency, size, item };
+}
 
+function describeDeal(deal: Deal): ShopProduct {
+  const { url, shop, title, image, currency, size, item } = deal;
+  const known = deal.verified && { price: deal.price, before: deal.was };
+  return { url, shop, name: title, image, currency, size, item, ...known };
+}
+
+export function describeOpened(state: State, opened: OpenedProduct): ShopProduct {
   const watch = findWatch(state, opened);
   if (watch) {
-    const { title, image, price, prices, currency, size, item } = watch;
-    const before = prices?.[0]?.price;
-    return { url, shop, name: title, image, price, before, currency, size, item };
+    return describeWatch(watch);
   }
 
   const deal = findSavedDeal(state, opened);
   if (deal) {
-    const { title, image, currency, size, item } = deal;
-    const known = deal.verified && { price: deal.price, before: deal.was };
-    return { url, shop: deal.shop, name: title, image, currency, size, item, ...known };
+    return describeDeal(deal);
   }
 
-  return { url, shop, name: shop };
+  const shop = getHost(opened.url);
+  return { url: opened.url, shop, name: shop };
 }
