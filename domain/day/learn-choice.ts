@@ -28,6 +28,7 @@ export function learnChoice(
   for (const { id } of chosen) {
     next[id] = Math.min(MOST, (next[id] ?? 0) + 1);
   }
+
   for (const { id } of refused) {
     next[id] = Math.max(-MOST, (next[id] ?? 0) - 1);
   }
