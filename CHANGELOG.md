@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- An update downloads a few MB instead of several hundred, unless a library or a model in it is new. That starts with the version after this one.
+
 ## [0.11.2] - 2026-12-28
 
 ### Changed
