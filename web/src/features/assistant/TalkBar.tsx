@@ -25,31 +25,27 @@ function usePhase(): Phase {
   return isSpeaking ? 'speaking' : 'working';
 }
 
-const WIDEST_SWING = 24;
-const SWING_TIME = 260;
+const SHUT = 0.8;
+const PULLED = 1.06;
 
-function Hanger({ phase }: { phase: Phase }) {
+function Drawers({ phase }: { phase: Phase }) {
   const box = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (phase !== 'listening' || isCalm()) {
+    const drawers = box.current;
+    if (!drawers || phase !== 'listening' || isCalm()) {
       return;
     }
 
-    const stop = onLevel(level => {
-      const side = Math.sin((performance.now() / SWING_TIME) * Math.PI);
+    const showLevel = (level: number) =>
+      drawers.style.setProperty('--drawer', String(SHUT + level * (PULLED - SHUT)));
 
-      if (box.current) {
-        box.current.style.rotate = `${side * level * WIDEST_SWING}deg`;
-      }
-    });
+    showLevel(0);
+    const stop = onLevel(showLevel);
 
     return () => {
       stop();
-
-      if (box.current) {
-        box.current.style.rotate = '';
-      }
+      drawers.style.removeProperty('--drawer');
     };
   }, [phase]);
 
@@ -57,9 +53,9 @@ function Hanger({ phase }: { phase: Phase }) {
     <span
       ref={box}
       className={cn(
-        'origin-top transition-[rotate] duration-150',
-        phase === 'working' && 'animate-swing-slow',
-        phase === 'speaking' && 'animate-swing',
+        'drawer',
+        phase === 'working' && 'animate-drawer-slow',
+        phase === 'speaking' && 'animate-drawer',
       )}
     >
       <Logo size={36} />
@@ -85,7 +81,7 @@ export function TalkBar() {
           phase === 'listening' && 'border-foreground bg-foreground text-background',
         )}
       >
-        <Hanger phase={phase} />
+        <Drawers phase={phase} />
         <span className="min-w-24 text-left" role="status">
           {state}
         </span>

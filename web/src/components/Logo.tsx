@@ -41,3 +41,10 @@ export const Logo = ({ size = 28, title, className }: LogoProps) => (
     dangerouslySetInnerHTML={{ __html: drawing }}
   />
 );
+
+export const LogoWithName = () => (
+  <span className="flex h-8 min-w-0 flex-wrap gap-x-2.5 overflow-hidden text-lg/8 font-medium">
+    <Logo size={30} className="my-px" />
+    Komoda
+  </span>
+);
