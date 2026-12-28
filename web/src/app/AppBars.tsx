@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority';
-import { Logo } from '../components/Logo.tsx';
+import { LogoWithName } from '../components/Logo.tsx';
 import { TOP_BAR, TopBarSpot } from '../components/TopBar.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Icon } from '../components/ui/Icon.tsx';
@@ -78,11 +78,11 @@ export function AppHeader({ screen }: BarProps) {
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4 lg:h-16 lg:gap-8 lg:px-8">
         <a
           data-logo=""
-          className="hit-x -ml-1 flex py-2 no-underline"
+          className="hit-x -ml-1 flex min-w-7.5 shrink-[999] py-2 no-underline lg:shrink-0"
           href="#today"
           aria-label="Komoda, today"
         >
-          <Logo size={30} />
+          <LogoWithName />
         </a>
         <TopBarSpot />
         <nav className="slides slides-line hidden gap-7 lg:flex" aria-label="Main">

@@ -6,7 +6,7 @@ import { ScreenError } from './app/ScreenError.tsx';
 import { SCREENS } from './app/screens.ts';
 import { TABS } from './app/tabs.ts';
 import { useSession } from './app/use-session.ts';
-import { Logo } from './components/Logo.tsx';
+import { LogoWithName } from './components/Logo.tsx';
 import { ServerDown } from './components/ServerDown.tsx';
 import { Icon } from './components/ui/Icon.tsx';
 import { Spinner } from './components/ui/Spinner.tsx';
@@ -88,7 +88,7 @@ const LoadingPage = () => (
   <div role="status" aria-label="Loading">
     <div className="border-b">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center px-4 lg:h-16 lg:px-8">
-        <Logo size={30} />
+        <LogoWithName />
       </div>
     </div>
     <div className="mx-auto grid max-w-[1440px] gap-10 px-4 pt-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-8 lg:pt-5">
