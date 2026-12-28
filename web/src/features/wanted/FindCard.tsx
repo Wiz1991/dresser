@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import type { Deal, Refusal } from '../../../../domain/types.ts';
+import type { Deal, Refusal, State } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 
 import { Button } from '../../components/ui/button.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
 import { removeFullStop } from '../../lib/drop-full-stop.ts';
 import { usePrice } from '../../lib/price.ts';
 import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
-import { capitalise } from '../../lib/words.ts';
+import { capitalise, hasAbility } from '../../lib/words.ts';
+import { openProductTryOn } from '../try-on/try-ons.ts';
 
 const REASONS: [Refusal, string][] = [
   ['style', 'Style'],
@@ -17,8 +19,14 @@ const REASONS: [Refusal, string][] = [
   ['have', 'Have one'],
 ];
 
+export const canTryFindOn = (state: State, { image, item }: Deal) =>
+  hasAbility(state, 'tryon') && !!image && !!item?.type;
+
+export const openFindTryOn = ({ title, url, size, image, item, with: goesWith }: Deal) =>
+  openProductTryOn({ ...item, name: title, url, size, photos: { shop: image } }, goesWith);
+
 export function FindCard({ deal }: { deal: Deal }) {
-  const { submitChange } = useApp();
+  const { state, submitChange } = useApp();
   const [isAsking, setIsAsking] = useState(false);
   const link = getShopLink(deal.url);
   const address = `/api/deals/${deal.id}`;
@@ -47,6 +55,18 @@ export function FindCard({ deal }: { deal: Deal }) {
       </div>
       {!isAsking && (
         <div className="flex gap-1.5">
+          {canTryFindOn(state, deal) && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="px-3"
+              aria-label={`Try on ${deal.title}`}
+              title="Try on"
+              onClick={() => openFindTryOn(deal)}
+            >
+              <Icon name="person" />
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

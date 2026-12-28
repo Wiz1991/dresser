@@ -26,8 +26,11 @@ import { TryOnActions } from './TryOnActions.tsx';
 import { TryOnFit } from './TryOnFit.tsx';
 import {
   findItems,
+  findTriedItems,
   getPhotoForNextTryOn,
+  getProductToTry,
   hasPhoto,
+  isProduct,
   listClothesOfToday,
   listOwnTryOns,
   nameClothes,
@@ -137,10 +140,8 @@ function useTryOn(startId: string) {
   const [chosenId, setChosenId] = useState(startId);
   const [isSending, run] = useBusy();
 
-  const send = async (ids: string[], photo?: string) => {
-    const answer = await run(() =>
-      submitChange('POST', '/api/tryon', { ids, ...(photo && { photo }) }),
-    );
+  const send = async (order: Pick<TryOn, 'ids' | 'product'> & { photo?: string }) => {
+    const answer = await run(() => submitChange('POST', '/api/tryon', order));
     if (answer) {
       setChosenId((answer.data as TryOn).id);
     }
@@ -160,9 +161,10 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
   const isWide = useWide();
   const { askFirst, sheet: consentSheet } = usePhotoConsent();
   const [ids, setIds] = useState(() => (id ? id.split(',') : listClothesOfToday(state)));
+  const [product] = useState(getProductToTry);
   const [picking, setPicking] = useState<Slot | 'any' | null>(null);
   const { tried, chosenId, setChosenId, isSending, send } = useTryOn(part);
-  const shown = findItems(state, tried ? tried.ids : ids);
+  const shown = tried ? findTriedItems(state, tried) : findItems(state, ids, product);
   const items = sortCoatDown(shown.filter(item => getSlot(item) !== 'base'));
 
   useEffect(() => {
@@ -180,9 +182,13 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
   };
 
   const sendClothes = (photo: string) => {
-    const usable = items.filter(hasPhoto).map(item => item.id);
-    askFirst(() => send(usable, photo));
+    const usable = items.filter(hasPhoto);
+    const own = usable.filter(item => !isProduct(item)).map(item => item.id);
+    askFirst(() => send({ ids: own, photo, ...(usable.some(isProduct) && { product }) }));
   };
+
+  const retry = ({ ids, product, ...last }: TryOn) =>
+    askFirst(() => send({ ids, product, photo: getPhotoForNextTryOn(state, last) }));
 
   const title = <TryOnTitle items={items} onBack={goBack} />;
 
@@ -190,7 +196,7 @@ export function TryOnScreen({ id, part }: TryOnScreenProps) {
     <TryOnActions
       tried={tried}
       items={items}
-      onRetry={() => askFirst(() => send(tried.ids, getPhotoForNextTryOn(state, tried)))}
+      onRetry={() => retry(tried)}
       onDeleted={() => setChosenId('')}
       isSending={isSending}
     />

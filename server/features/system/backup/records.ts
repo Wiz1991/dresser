@@ -119,6 +119,7 @@ export const RECORDS = {
     state: z.enum(['ready', 'failed']),
     media: pictureId.optional(),
     deal: recordId.optional(),
+    product: anything.optional(),
     created: time,
   }),
   deal: z.looseObject({

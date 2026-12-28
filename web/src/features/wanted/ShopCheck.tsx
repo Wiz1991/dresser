@@ -18,6 +18,7 @@ import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 
 import { Button } from '../../components/ui/button.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { getGarmentLink } from '../../lib/garment.ts';
@@ -25,6 +26,8 @@ import { usePrice } from '../../lib/price.ts';
 import { navigate } from '../../lib/route.ts';
 import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
+import { hasAbility } from '../../lib/words.ts';
+import { openProductTryOn } from '../try-on/try-ons.ts';
 import { CheckForm } from './CheckForm.tsx';
 import { CheckResult } from './CheckResult.tsx';
 import { type CheckedPage, deleteDraft } from './check-draft.ts';
@@ -83,13 +86,15 @@ function listGoesWith(state: State, item: Item): Item[] {
 }
 
 interface ProductCardProps {
+  product: Item;
+  canTryOn: boolean;
   page: CheckedPage;
   name: string;
   url: string;
   size?: string;
 }
 
-function ProductCard({ page, name, url, size }: ProductCardProps) {
+function ProductCard({ product, canTryOn, page, name, url, size }: ProductCardProps) {
   const { submitChange } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const { about } = page;
@@ -117,6 +122,16 @@ function ProductCard({ page, name, url, size }: ProductCardProps) {
       <div className="grid min-w-0 flex-1 content-start gap-3">
         {about && <ProductFacts about={about} name={name} url={url} />}
         <div className="flex flex-wrap gap-2">
+          {canTryOn && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => openProductTryOn({ ...product, url, photos: { shop: about?.image } })}
+            >
+              <Icon name="person" />
+              Try on
+            </Button>
+          )}
           {about && (
             <Button variant="outline" size="sm" onClick={watchPrice}>
               Price alert
@@ -215,17 +230,20 @@ export function ShopCheck() {
   const verdict = judgeSizes(draft, state);
   const selected = verdict?.selected;
   const name = page ? draft.name.trim() : '';
+  const type = page?.type ?? page?.about?.item.type ?? draft.type;
+  const isTypeKnown = check.isTypeKnown || !!page?.about?.item.type;
+  const canTryOn = hasAbility(state, 'tryon') && !!page?.about?.image && isTypeKnown;
 
   const product = useMemo(
     () =>
       createProductItem({
-        type: draft.type,
+        type,
         name,
         size: selected?.size ?? '',
         fit: selected?.fit,
         about: page?.about?.item,
       }),
-    [draft.type, name, selected?.size, selected?.fit, page?.about],
+    [type, name, selected?.size, selected?.fit, page?.about],
   );
 
   return (
@@ -243,7 +261,16 @@ export function ShopCheck() {
       </SectionHeading>
       <div className="grid gap-6">
         <CheckForm check={check} />
-        {page && <ProductCard page={page} name={name} url={check.url} size={selected?.size} />}
+        {page && (
+          <ProductCard
+            product={product}
+            canTryOn={canTryOn}
+            page={page}
+            name={name}
+            url={check.url}
+            size={selected?.size}
+          />
+        )}
         <div ref={check.resultRef} className="grid gap-6 empty:hidden" aria-live="polite">
           {verdict && <CheckResult check={check} verdict={verdict} product={product} name={name} />}
         </div>

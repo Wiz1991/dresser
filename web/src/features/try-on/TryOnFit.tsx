@@ -6,26 +6,35 @@ import { useApp } from '../../lib/store.tsx';
 import { capitalise } from '../../lib/words.ts';
 import { describeFit } from '../fit/fit-note.ts';
 import { VerdictIcon } from '../fit/Verdict.tsx';
+import { isProduct } from './try-ons.ts';
 
 function FitOfPiece({ item }: { item: Item }) {
   const { state } = useApp();
   const note = describeFit(item, state);
+  const row = 'flex min-h-[67px] items-center gap-3 py-1.5 no-underline';
+
+  const facts = (
+    <>
+      <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" />
+      <span className="min-w-0">
+        <span className="block truncate text-[15px]">{item.name}</span>
+        <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <VerdictIcon verdict={note.k} />
+          {note.text}
+        </span>
+      </span>
+    </>
+  );
 
   return (
     <li>
-      <a
-        href={`${getGarmentLink(item)}/fit`}
-        className="flex min-h-[67px] items-center gap-3 py-1.5 no-underline"
-      >
-        <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" />
-        <span className="min-w-0">
-          <span className="block truncate text-[15px]">{item.name}</span>
-          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <VerdictIcon verdict={note.k} />
-            {note.text}
-          </span>
-        </span>
-      </a>
+      {isProduct(item) ? (
+        <div className={row}>{facts}</div>
+      ) : (
+        <a href={`${getGarmentLink(item)}/fit`} className={row}>
+          {facts}
+        </a>
+      )}
     </li>
   );
 }

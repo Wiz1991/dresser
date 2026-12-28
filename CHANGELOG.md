@@ -6,6 +6,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Added
 
+- Try on something from a shop without adding it to your wardrobe. **Try on** stands beside a link you checked under Wanted, on every find, and in the menu of a price alert and a saved find. Add your own clothes to it, and the picture stays under You, Photos. It no longer hides when there is no photo of you yet, and asks for one instead.
 - Check in Wanted looks for the size chart outside the product page too: the size guide of the shop, and when the server may search the web, the guide of the brand. The address is remembered, so a brand is searched for once. The result links to the guide it came from.
 - Charts that say which body a size is for are used. Each size is compared with your own measurements. Before, only charts that measure the garment counted, and most size guides do not.
 

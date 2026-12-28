@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Watch } from '../../../../domain/types.ts';
+import type { Watch, WatchedProduct } from '../../../../domain/types.ts';
 import { ShopPicture } from '../../components/RemotePicture.tsx';
 import { NumberInput } from '../../components/TextInput.tsx';
 import { DropdownMenuItem } from '../../components/ui/dropdown-menu.tsx';
@@ -10,7 +10,8 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { usePrice } from '../../lib/price.ts';
 import { completeLink, looksLikeLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
-import { capitalise, formatFullDate } from '../../lib/words.ts';
+import { capitalise, formatFullDate, hasAbility } from '../../lib/words.ts';
+import { findProductTryOn, openProductTryOn } from '../try-on/try-ons.ts';
 import { ShopPrice, WantedCard } from './WantedCard.tsx';
 
 const MOST_PRICES = 5;
@@ -123,15 +124,32 @@ function PastPrices({ watch }: { watch: Watch }) {
 
 export const isBroken = (watch: Watch) => watch.state === 'broken';
 
-export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void }) {
-  const { submitChange } = useApp();
+export function WatchCard({ watch, onEdit }: { watch: WatchedProduct; onEdit: () => void }) {
+  const { state, submitChange } = useApp();
   const address = `/api/watches/${watch.id}`;
+  const canTryOn = hasAbility(state, 'tryon') && watch.image && watch.item?.type;
+  const triedOn = findProductTryOn(state, watch.url);
+
+  const tryOn = () =>
+    openProductTryOn({
+      ...watch.item,
+      name: watch.title,
+      url: watch.url,
+      size: watch.size,
+      photos: { shop: watch.image },
+    });
 
   return (
     <WantedCard
       title={watch.title}
       url={watch.url}
-      picture={<ShopPicture id={watch.image} isTile />}
+      picture={
+        triedOn ? (
+          <ShopPicture id={triedOn.media} alt="On you, made by AI" />
+        ) : (
+          <ShopPicture id={watch.image} isTile />
+        )
+      }
       price={<WatchPrice watch={watch} />}
       menu={
         <>
@@ -142,6 +160,7 @@ export function WatchCard({ watch, onEdit }: { watch: Watch; onEdit: () => void 
               Try again
             </DropdownMenuItem>
           )}
+          {canTryOn && <DropdownMenuItem onClick={tryOn}>Try on</DropdownMenuItem>}
           <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
           <DropdownMenuItem
             isDestructive

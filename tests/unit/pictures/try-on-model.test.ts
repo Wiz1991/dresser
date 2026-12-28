@@ -9,6 +9,9 @@ const MUSE = 'meta/muse-image-2';
 const tee = { id: 'tee', type: 'tee' } as Item;
 const jeans = { id: 'jeans', type: 'jeans' } as Item;
 
+const shirt = { photos: { shop: 'm1' } };
+const found = { id: 'product', type: 'shirt' } as Item;
+
 const dresserWith = (...tryons: TryOn[]) =>
   ({ store: { getAll: () => tryons } }) as unknown as AppContext;
 
@@ -39,7 +42,7 @@ describe('the model for a try-on', () => {
   });
 
   test('is the cheap one for a shop find', () => {
-    const model = pickModel(dresserWith(), [tee], { photo: 'me', deal: 'd1' });
+    const model = pickModel(dresserWith(), [found], { photo: 'me', product: shirt });
 
     expect(model.id).toBe(MUSE);
   });
@@ -47,10 +50,14 @@ describe('the model for a try-on', () => {
   test('is another one after a picture with a wrong colour', () => {
     const own = pickModel(dresserWith(finished({})), [tee], { photo: 'me' });
 
-    const find = pickModel(dresserWith(finished({ deal: 'd1', ids: [], model: MUSE })), [tee], {
-      photo: 'me',
-      deal: 'd1',
-    });
+    const find = pickModel(
+      dresserWith(finished({ product: shirt, ids: [], model: MUSE })),
+      [found],
+      {
+        photo: 'me',
+        product: shirt,
+      },
+    );
 
     expect(own.id).toBe(NANO_BANANA);
     expect(find.id).toBe(SUNBURST);
@@ -79,7 +86,7 @@ describe('the model for a try-on', () => {
     vi.stubEnv('IMAGE_MODEL', 'bytedance-seed/seedream-5-0-flash');
     const context = dresserWith(finished({ model: 'bytedance-seed/seedream-5-0-flash' }));
 
-    const model = pickModel(context, [tee], { photo: 'me', deal: 'd1' });
+    const model = pickModel(context, [found], { photo: 'me', product: shirt });
 
     expect(model.id).toBe('bytedance-seed/seedream-5-0-flash');
   });

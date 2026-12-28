@@ -1,6 +1,7 @@
 import { getAbilities, toPublicFlatLay, toPublicTryOn } from '../../ai/abilities.ts';
 import type { AppContext } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
+import { parseGarmentWords } from './garment-words.ts';
 
 export function addStateRoutes({ app, store, people }: AppContext) {
   app.get('/healthz', { config: { open: true } }, async () => {
@@ -14,6 +15,7 @@ export function addStateRoutes({ app, store, people }: AppContext) {
     return {
       ...state,
       flatlays: state.flatlays.map(toPublicFlatLay),
+      watches: state.watches.map(watch => ({ ...watch, item: parseGarmentWords(watch.title) })),
       tryons: state.tryons.map(toPublicTryOn),
       can: getAbilities(),
       ...people.getProfile(request.wall),

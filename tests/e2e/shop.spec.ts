@@ -5,6 +5,7 @@ import { startFakePrices } from '../fakes/prices.ts';
 import { button, chooseFromMenu, exactButton, mainView, undo } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
 import { fromContainer } from './support/fakes.ts';
+import { asForm, person } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';
 import { openItem, openScreen } from './support/screens.ts';
 import { test as base, expect } from './support/test.ts';
@@ -78,6 +79,39 @@ test('watch a price: it is read from the page, and a drop is reported', async ({
     expect(`${notice.title} ${notice.body}`).toMatch(/jumper.*49|49.*jumper/i);
     expect(notice.link).toBe('#wardrobe-wanted');
     await expect(alerts).toContainText('£49');
+  });
+});
+
+test.describe('with a picture service', () => {
+  test.use({ keys: true, heavy: true });
+
+  test('try on something from a shop without adding it', async ({ page, dresser, shop }) => {
+    test.setTimeout(150_000);
+    await dresser.call('PATCH', '/api/settings', { adultConfirmed: true });
+    const front = await asForm(person(), { kind: 'front', anyway: '1' });
+    await dresser.call('POST', '/api/body/photos', front);
+    const itemCount = (await dresser.state()).items.length;
+    const box = page.getByRole('region', { name: WANTED.check, exact: true });
+    const go = WORDS.tryOn.go;
+
+    await openWanted(page);
+    await box.getByRole('textbox', { name: WANTED.productLink }).fill(`${shop.url}/p/owned`);
+    await exactButton(box, WANTED.check).click();
+    await exactButton(box, go).click({ timeout: 20_000 });
+    await expect(page).toHaveURL(/#tryon-product$/);
+    await expect(mainView(page)).toContainText('Merino crew neck jumper');
+    await exactButton(mainView(page), go).click();
+
+    const tried = await dresser.until(
+      ({ tryons }) => tryons.find(({ state }) => state !== 'working'),
+      120_000,
+    );
+
+    expect(tried.error, 'it worked').toBeFalsy();
+    await expect(page.getByAltText(WORDS.tryOn.onYou)).toBeVisible();
+    const { items, drafts, watches } = await dresser.state();
+    expect(items, 'nothing is added').toHaveLength(itemCount);
+    expect([drafts, watches]).toEqual([[], []]);
   });
 });
 

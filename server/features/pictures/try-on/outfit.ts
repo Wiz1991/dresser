@@ -1,10 +1,9 @@
 import { AppError } from '../../../../domain/app-error.ts';
-import { createItem } from '../../../../domain/clothes/item-from.ts';
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import { getKindName } from '../../../../domain/clothes/names.ts';
-import type { Deal, Item, TryOn } from '../../../../domain/types.ts';
+import { createProductItem } from '../../../../domain/photos/tried-product.ts';
+import type { Item, TryOn } from '../../../../domain/types.ts';
 import type { AppContext } from '../../../context.ts';
-import { parseGarmentWords } from '../../wardrobe/garment-words.ts';
 import { toPlainText } from '../plain-text.ts';
 
 const INTIMATE =
@@ -70,28 +69,11 @@ const ORDER = ['base', 'bottom', 'full', 'top', 'mid', 'outer', 'shoes', 'extra'
 export const getLayers = (items: Item[]) =>
   [...items].sort((a, b) => ORDER.indexOf(getSlot(a)) - ORDER.indexOf(getSlot(b)));
 
-export const findItem = (find: Deal): Item =>
-  createItem(
-    {
-      name: find.title,
-      hex: '#808080',
-      size: find.size ?? '',
-      ...parseGarmentWords(find.title),
-      ...find.item,
-      id: find.id,
-      photos: find.image ? { shop: find.image } : {},
-    },
-    find.checked,
-  );
-
-export function getWornItems(
+export const getWornItems = (
   { store }: AppContext,
-  { ids, deal }: Pick<TryOn, 'ids' | 'deal'>,
-): Item[] {
-  if (!deal) {
-    return getLayers(ids.map(id => store.getOrFail('item', id)));
-  }
-
-  const own = ids.flatMap(id => store.get('item', id) ?? []);
-  return getLayers([...own, findItem(store.getOrFail('deal', deal))]);
-}
+  { ids, product }: Pick<TryOn, 'ids' | 'product'>,
+): Item[] =>
+  getLayers([
+    ...ids.map(id => store.getOrFail('item', id)),
+    ...(product ? [createProductItem(product)] : []),
+  ]);

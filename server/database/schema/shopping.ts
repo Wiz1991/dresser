@@ -47,7 +47,6 @@ export const deals = sqliteTable(
     item: json<NonNullable<Deal['item']>>('item'),
     reasons: json<string[]>('reasons'),
     with: json<string[]>('with'),
-    tryon: text('tryon'),
     discarded: time('discarded'),
     refused: word<NonNullable<Deal['refused']>>('refused'),
     priceConfirmed: flag('price_confirmed'),

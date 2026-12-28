@@ -158,10 +158,26 @@ function replaceRecords(store: Store, records: Backup['docs']) {
       store.delete(kind, record.id);
     }
 
-    for (const record of records[kind]) {
+    for (const record of kind === 'tryon' ? listTryOns(records) : records[kind]) {
       store.save(kind, record as unknown as Kinds[typeof kind]);
     }
   }
+}
+
+function listTryOns({ tryon, deal: finds }: Backup['docs']) {
+  return tryon.flatMap(({ deal, ...tried }) => {
+    if (!deal) {
+      return tried;
+    }
+
+    const find = finds.find(({ id }) => id === deal);
+    if (!find?.image) {
+      return [];
+    }
+
+    const { item, title, url, size, image } = find;
+    return { ...tried, product: { ...item, name: title, url, size, photos: { shop: image } } };
+  });
 }
 
 function replaceSettings(store: Store, settings: Backup['settings']) {
