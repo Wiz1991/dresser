@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- New logo: a chest of drawers with one drawer pulled out, in place of the hanger, with the name beside it in the bar at the top. When you talk to the assistant, the drawer moves with your voice. An iPhone keeps the old icon on the Home Screen until you add Komoda again.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added
@@ -12,7 +16,6 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Changed
 
-- New logo: a chest of drawers with one drawer pulled out, in place of the hanger, with the name beside it in the bar at the top. When you talk to the assistant, the drawer moves with your voice. An iPhone keeps the old icon on the Home Screen until you add Komoda again.
 - Going out starts in the style you wore most lately. What you wore weeks ago counts less. The morning message uses the same style.
 
 ## [0.11.5] - 2026-12-28
