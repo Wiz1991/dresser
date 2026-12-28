@@ -11,14 +11,15 @@ import {
 const QUIETEST_SPEECH = -55;
 const ABOVE_ROOM = 12;
 const LOUDEST_ROOM_AT_START = -45;
-const ROOM_RISE = 0.02;
+const DIGITAL_SILENCE = -90;
+const ROOM_LEVELS = 100;
 const LEAST_SPEECH = 4;
 const LONGEST = 45_000;
-const PAUSE_AT_END = 1600;
+const PAUSE_AT_END = 900;
 const WAIT_FOR_START = 7000;
 
 export class SpeechDetector {
-  #room = LOUDEST_ROOM_AT_START;
+  #levels: number[] = [];
   #loudCount = 0;
   #lastLoudAt = 0;
   #startedAt = -1;
@@ -29,8 +30,7 @@ export class SpeechDetector {
       this.#lastLoudAt = now;
     }
 
-    this.#room = Math.min(level, this.#room + ROOM_RISE);
-    const isLoud = level > Math.max(QUIETEST_SPEECH, this.#room + ABOVE_ROOM);
+    const isLoud = level > Math.max(QUIETEST_SPEECH, this.#getRoomLevel(level) + ABOVE_ROOM);
 
     if (isLoud) {
       this.#loudCount += 1;
@@ -49,6 +49,15 @@ export class SpeechDetector {
     }
 
     return isLoud ? 'speech' : 'wait';
+  }
+
+  #getRoomLevel(level: number) {
+    if (level > DIGITAL_SILENCE) {
+      this.#levels = [...this.#levels, level].slice(-ROOM_LEVELS);
+    }
+
+    const quietest = Math.min(...this.#levels);
+    return this.#levels.length < ROOM_LEVELS ? Math.min(quietest, LOUDEST_ROOM_AT_START) : quietest;
   }
 
   get spoke() {

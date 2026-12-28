@@ -74,6 +74,15 @@ describe('What the model is told', () => {
     expect(lastContext()).not.toContain('said this out loud');
   });
 
+  it('thinks for a shorter time when somebody waits to hear it', async () => {
+    services.script(() => 'Fine.');
+    await speak('What is clean?');
+    expect(services.ai.calls.at(-1)!.body.output_config.effort).toBe('low');
+
+    await converse(dresser, 'What is clean?');
+    expect(services.ai.calls.at(-1)!.body.output_config.effort).toBe('medium');
+  });
+
   it('gets the names to read out instead of pointing at pictures', async () => {
     await askWhichToDelete();
 

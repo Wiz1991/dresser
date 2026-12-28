@@ -12,6 +12,16 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - Going out starts in the style you wore most lately. What you wore weeks ago counts less. The morning message uses the same style.
 
+## [0.11.5] - 2026-12-28
+
+### Changed
+
+- The assistant answers sooner when you speak: it takes a shorter pause as the end of your sentence, and thinks for a shorter time than about what you type.
+
+### Fixed
+
+- The microphone could stay on for up to 45 seconds after you had finished speaking, when there was some noise in the room and the phone began the recording with silence.
+
 ## [0.11.4] - 2026-12-28
 
 ### Changed
@@ -457,6 +467,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.11.5]: https://github.com/Wiz1991/dresser/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/Wiz1991/dresser/compare/v0.11.3...v0.11.4
 [0.11.3]: https://github.com/Wiz1991/dresser/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/Wiz1991/dresser/compare/v0.11.1...v0.11.2

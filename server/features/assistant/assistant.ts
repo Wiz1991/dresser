@@ -246,6 +246,7 @@ export async function* answerWithModel(turn: Turn, messages: ChatMessage[], sign
   const answer = streamAnswer(turn.r, {
     what: 'chat',
     mostSteps: MOST_STEPS,
+    effort: turn.spoken ? 'low' : 'medium',
     messages: getHistory(messages, describeNow(turn, messages)),
     tools: createTools(turn),
     signal,

@@ -41,6 +41,7 @@ Every one of these protects against paying twice.
 - A product picture gets one more try only when the check named a mistake.
 - Pictures made automatically are off until somebody switches them on.
 - While somebody talks hands-free, the microphone stops after a few answers without a tap. With a television on it would hear something for ever.
+- The noise of the room is the quietest level of the last five seconds, and complete silence does not count. A microphone gives that for a moment before it really listens, and any room is loud next to it.
 
 ## Models
 

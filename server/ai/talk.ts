@@ -1,7 +1,7 @@
 import { isStepCount, type ModelMessage, streamText, type ToolSet } from 'ai';
 import { AppError } from '../../domain/app-error.ts';
 import type { AppContext } from '../context.ts';
-import { connectModel, createTestTag } from './connect.ts';
+import { connectModel, createTestTag, type Effort } from './connect.ts';
 import {
   areToolsRefused,
   canTryNextService,
@@ -18,6 +18,7 @@ interface ConversationRequest {
   tools: ToolSet;
   signal: AbortSignal;
   mostSteps: number;
+  effort?: Effort;
 }
 
 type Piece = { id: string; text: string };
@@ -59,7 +60,7 @@ export async function* streamAnswer(
 
 async function* createConversation(
   context: AppContext,
-  { what, system, signal, mostSteps, messages, tools }: ConversationRequest,
+  { what, system, signal, mostSteps, messages, tools, effort }: ConversationRequest,
   model: Chosen,
   progress: { hasBegun: boolean },
 ): AsyncGenerator<Piece> {
@@ -74,6 +75,7 @@ async function* createConversation(
   } = connectModel(model, {
     job: 'think',
     hasManySteps: true,
+    effort,
   });
 
   const over = new AbortController();
