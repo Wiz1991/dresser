@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- The button that closes a sheet takes the tap when the finger slips a little, and so do the buttons at the bottom. Before, a slip of a few pixels counted as pulling the sheet and nothing happened.
+- The title and the close button of a long sheet stay in sight while it scrolls. Before, they scrolled away.
+
 ## [0.10.3] - 2026-12-27
 
 ### Changed
