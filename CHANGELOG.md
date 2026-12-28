@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- Find clothes says how the search ended: nothing found, not enough clothes to go by, or why it failed. Before, the screen showed nothing in these cases and the button seemed dead.
+- The sign that a search is running shows right after the tap and stays until the search ends, also while Komoda tries again.
+
 ## [0.10.6] - 2026-12-28
 
 ### Changed

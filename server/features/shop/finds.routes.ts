@@ -6,7 +6,7 @@ import { requireSearch } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { orderFindTryOn } from '../pictures/try-on.ts';
-import { getLastRun, stopFinding } from './finds/finds.agent.ts';
+import { getLastRun, showSearching, stopFinding } from './finds/finds.agent.ts';
 import { FORGOTTEN, type Forgotten, getLessonsFrom } from './finds/lessons.ts';
 import { correctStyle, getSavedStyle } from './finds/style-from-pictures.ts';
 
@@ -53,6 +53,7 @@ export function findsRoutes(context: AppContext) {
     }
 
     const search = { manual: true, askedAt: Date.now(), ...(only && { only }) };
+    await showSearching(context);
     jobs.add('deals.run', search, { key: 'deals.run' });
     return done();
   });

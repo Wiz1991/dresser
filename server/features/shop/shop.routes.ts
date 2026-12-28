@@ -2,8 +2,7 @@ import { DAY, HOUR } from '../../../domain/time.ts';
 import { type Deal } from '../../../domain/types.ts';
 import type { FeatureModule } from '../../context.ts';
 import { type AppContext } from '../../context.ts';
-import { addNotice, removeNotice } from '../notifications/notifications.ts';
-import { findClothes, RUNNING } from './finds/finds.agent.ts';
+import { findClothes, tellFailure } from './finds/finds.agent.ts';
 import { findsRoutes } from './finds.routes.ts';
 import { checkWatch } from './price-watch.ts';
 import { deletePicture, isGone, type ProductPage, readProductPage } from './product-page.ts';
@@ -113,15 +112,7 @@ function onSearch(context: AppContext) {
       retryOn: ['ai_down'],
       lane: 'deals',
       dead: (_job: SearchJob, reason) => {
-        removeNotice(context, RUNNING);
-
-        addNotice(context, {
-          key: 'deals',
-          kind: 'deal',
-          title: 'The search did not finish',
-          body: reason,
-          link: '#wardrobe-wanted',
-        }).catch(() => {});
+        tellFailure(context, reason).catch(() => {});
       },
     },
   );

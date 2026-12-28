@@ -202,6 +202,53 @@ describe('a search for clothes', () => {
     expect(await search.notices()).toEqual(['The search did not finish']);
   });
 
+  it('says why it failed in words about the search, not about a picture', async () => {
+    search.ai.answers['finds:search'] = { nonsense: true };
+
+    await search.find();
+
+    const [notice] = (await search.dresser.state()).notices;
+    expect(notice).toMatchObject({ key: 'deals', body: expect.stringMatching(/search/) });
+  });
+
+  it('says what is missing when there are no clothes to go by', async () => {
+    const { store } = search.dresser.server;
+    store.change(() => store.getAll('item').forEach(item => store.delete('item', item.id)));
+
+    await search.find();
+
+    expect(await search.notices()).toEqual(['Nothing to look for yet']);
+    expect(search.ai.calls).toEqual([]);
+  });
+
+  it('shows that it runs from the tap on, without the ending of the search before', async () => {
+    search.ai.answers['finds:search'] = { nonsense: true };
+    await search.find();
+
+    await search.dresser.post('/api/deals/run');
+
+    expect(await search.notices()).toEqual(['Looking through the shops']);
+    await search.dresser.jobsDone();
+  });
+
+  it('still shows that it runs while it waits to try again', async () => {
+    const { ai, dresser } = search;
+    ai.answers['finds:search'] = () => ({ offers: [] });
+    ai.odd.push(...Array.from({ length: 3 }, () => ({ status: 500 })));
+
+    await dresser.post('/api/deals/run');
+
+    await vi.waitFor(
+      () => {
+        expect(ai.calls).toHaveLength(3);
+        expect(dresser.server.jobs.getOpenJobs('deals.run')[0].state).toBe('queued');
+      },
+      { timeout: 15_000 },
+    );
+
+    expect(await search.notices()).toEqual(['Looking through the shops']);
+  }, 20_000);
+
   it('is not there without a service that can search', async () => {
     withEnv({ ANTHROPIC_API_KEY: undefined });
 
