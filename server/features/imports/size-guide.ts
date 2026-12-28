@@ -105,6 +105,7 @@ function listDepartmentNames(html: string) {
     .replace(/\\?\\u0022/g, '"')
     .replace(/\\?\\u003A/g, ':')
     .replace(/\\?\\u005B/g, '[');
+
   const categories = new Set(
     [...code.replaceAll('\\u007B', '{').matchAll(CATEGORY)].map(([, name]) => name),
   );
@@ -161,6 +162,7 @@ export function createGuideReader(context: AppContext) {
     const { department } = search;
     const key = `${search.key}:${wanted.type}:${url}`;
     const kept = opened.value?.key === key ? opened.value.pages : null;
+
     if (kept) {
       return (
         (await readFirst(kept, wanted, department)) ??
