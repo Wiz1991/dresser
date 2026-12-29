@@ -6,12 +6,14 @@ import { OWNER, runAsUser } from '../../current-user.ts';
 import { accounts, users, values } from '../../database/schema/index.ts';
 import { hasAccess, REMOVED } from './access.ts';
 import { cleanName, getLocalEmail, looksLike, NOBODY, normaliseName } from './local-names.ts';
+import { PasswordTries } from './password-tries.ts';
 import type { People } from './people.ts';
 
 const PASSWORD = 'credential';
 
 export class LocalPeople {
   people: People;
+  tries = new PasswordTries();
 
   constructor(people: People) {
     this.people = people;
@@ -109,9 +111,11 @@ export class LocalPeople {
     return !!this.#passwordOf(userId);
   }
 
-  async isPassword(userId: string, password: string): Promise<boolean> {
-    const hash = this.#passwordOf(userId);
-    return !!hash && (await verifyPassword({ hash, password }));
+  checkPassword(userId: string, password: string): Promise<boolean> {
+    return this.tries.check(this.getOrFail(userId).email, async () => {
+      const hash = this.#passwordOf(userId);
+      return !!hash && (await verifyPassword({ hash, password }));
+    });
   }
 
   async changePassword(userId: string, password: string) {

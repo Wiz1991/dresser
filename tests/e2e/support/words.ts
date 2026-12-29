@@ -245,6 +245,9 @@ export const WORDS = {
     useAsTablet: 'Use this device as the tablet',
     removeSample: 'Remove sample wardrobe',
     signOut: 'Sign out',
+    deleteAccount: 'Delete account',
+    deleteData: /^Delete the data of/,
+    confirmDelete: 'Type "delete"',
   },
   sharing: {
     setUp: 'Set up share menu',

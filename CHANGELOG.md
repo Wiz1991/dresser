@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- You, Account has **Delete account** for everybody but the owner of the server. It deletes the clothes, pictures, outfits, trips, chats and connections of that person, and takes back what Google allowed.
+- The owner sees **Removed people** in the same place and can delete what somebody left behind. Until now removing somebody only shut them out.
+
 ### Changed
 
 - Adding many photos goes faster: the next photo is prepared while the one before is cut out, reading a label no longer holds up the photos behind it, and the processor has less to do for each photo. The pictures stay the same.

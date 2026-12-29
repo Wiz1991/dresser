@@ -6,43 +6,9 @@ import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { isDiskFull } from '../../storage/disk-full.ts';
 import { createOneTimeToken } from './auth.ts';
 import { cleanName, getLocalEmail, getSignInName } from './local-names.ts';
+import { needOwner } from './need-owner.ts';
 import { getHeaders, getOrigin, getSessionCookies } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
-
-const MOST_WRONG = 20;
-const WINDOW = 15 * 60_000;
-
-interface Attempts {
-  count: number;
-  until: number;
-}
-
-class PasswordTries {
-  #byAccount = new Map<string, Attempts>();
-
-  begin(account: string): boolean {
-    const now = Date.now();
-
-    for (const [other, { until }] of this.#byAccount) {
-      if (until < now) {
-        this.#byAccount.delete(other);
-      }
-    }
-
-    const tries = this.#byAccount.get(account) ?? { count: 0, until: now + WINDOW };
-    if (tries.count >= MOST_WRONG) {
-      return false;
-    }
-
-    tries.count++;
-    this.#byAccount.set(account, tries);
-    return true;
-  }
-
-  succeed(account: string) {
-    this.#byAccount.delete(account);
-  }
-}
 
 const nameField = z
   .string()
@@ -77,20 +43,6 @@ export function addLocalRoutes(context: AppContext) {
 function addPasswordRoutes(context: AppContext) {
   const { app, log } = context;
   const { local } = context.people;
-  const tries = new PasswordTries();
-
-  const check = async (account: string, isRight: () => Promise<boolean>) => {
-    if (!tries.begin(account)) {
-      throw new AppError(429, 'slow_down', 'Too many wrong passwords. Wait 15 minutes.');
-    }
-
-    const right = await isRight();
-    if (right) {
-      tries.succeed(account);
-    }
-
-    return right;
-  };
 
   app.post('/api/setup', OPEN, async (request, reply) => {
     const { name, password } = newPerson.parse(request.body);
@@ -104,7 +56,9 @@ function addPasswordRoutes(context: AppContext) {
       .object({ name: z.string().max(200), password: z.string().max(200) })
       .parse(request.body);
     const email = local.findEmail(name);
-    const isIn = await check(email, () => signIn(context, request, reply, email, password));
+    const isIn = await local.tries.check(email, () =>
+      signIn(context, request, reply, email, password),
+    );
 
     if (!isIn) {
       log.warn({ ip: request.ip }, 'sign-in: wrong name or password');
@@ -119,7 +73,7 @@ function addPasswordRoutes(context: AppContext) {
       .object({ current: z.string().max(200), password: passwordField })
       .parse(request.body);
     const user = local.getOrFail(getCurrentUserId());
-    if (!(await check(user.email, () => local.isPassword(user.id, current)))) {
+    if (!(await local.checkPassword(user.id, current))) {
       throw new AppError(403, 'wrong_password', 'The current password is not right.');
     }
 
@@ -190,12 +144,6 @@ function addProfileRoutes({ app, auth, people }: AppContext) {
       return { ok: true };
     },
   );
-}
-
-function needOwner() {
-  if (getSignInWay() === 'password' && getCurrentUserId() !== OWNER) {
-    throw new AppError(403, 'not_owner', 'Only the owner of this server can do that.');
-  }
 }
 
 function addPeopleRoutes({ app, people }: AppContext) {

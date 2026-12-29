@@ -11,31 +11,12 @@ import { clearStoredData } from '../../../lib/pwa.tsx';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { formatCount } from '../../../lib/words.ts';
+import { DeleteAccountRow, RemovedPeople } from './DeleteAccount.tsx';
+import { PasswordField } from './PasswordField.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
 import { useFetched } from './use-fetched.ts';
-
-interface PasswordFieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  isNew?: boolean;
-}
-
-const PasswordField = ({ label, value, onChange, isNew }: PasswordFieldProps) => (
-  <Field label={label} hint={isNew && 'At least 8 characters'}>
-    <Input
-      className="h-11"
-      type="password"
-      value={value}
-      onChange={event => onChange(event.target.value)}
-      autoComplete={isNew ? 'new-password' : 'current-password'}
-      minLength={isNew ? 8 : undefined}
-      required
-    />
-  </Field>
-);
 
 function PasswordRow() {
   const [isOpen, setIsOpen] = useState(false);
@@ -103,15 +84,20 @@ interface Person {
 type Way = 'password' | 'none';
 type OpenSheet = { kind: 'add' } | { kind: 'password' | 'remove'; person: Person };
 
-function PeopleSettings({ way }: { way: Way }) {
+interface PeopleSettingsProps {
+  way: Way;
+  round: number;
+  onChange: () => void;
+}
+
+function PeopleSettings({ way, round, onChange }: PeopleSettingsProps) {
   const { state } = useApp();
-  const [round, setRound] = useState(0);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const people = useFetched<Person[]>('/api/people', round);
 
   const close = () => {
     setSheet(null);
-    setRound(count => count + 1);
+    onChange();
   };
 
   return (
@@ -225,8 +211,8 @@ function RemovePersonSheet({ person, close }: { person: Person; close: () => voi
       isDestructive
     >
       <p className="text-sm">
-        They can no longer open Komoda. Their wardrobe stays on the server, and is there again when
-        you add {person.signInName} once more.
+        They can no longer open Komoda. Their wardrobe stays until you delete it under Removed
+        people, and is there again when you add {person.signInName} once more.
       </p>
     </Sheet>
   );
@@ -236,6 +222,7 @@ export function AccountSettings({ version }: { version?: string }) {
   const { state, showToast } = useApp();
 
   const [unsentCount, setUnsentCount] = useState(0);
+  const [round, setRound] = useState(0);
 
   const askOrSignOut = async () => {
     await sendOutbox(() => {});
@@ -265,6 +252,7 @@ export function AccountSettings({ version }: { version?: string }) {
 
   const { way, name, email, admin } = state.me ?? {};
   const isOpen = way === 'none';
+  const managesPeople = isOpen || admin;
   const leaveWord = isOpen ? 'Switch person' : 'Sign out';
   const title = email || (isOpen ? state.settings.name : '') || name || 'Signed in';
 
@@ -279,8 +267,12 @@ export function AccountSettings({ version }: { version?: string }) {
         </SettingRow>
         {way === 'password' && <PasswordRow />}
         <InstallRow />
+        {!admin && <DeleteAccountRow />}
       </SettingRows>
-      {way && (isOpen || admin) && <PeopleSettings way={way} />}
+      {way && managesPeople && (
+        <PeopleSettings way={way} round={round} onChange={() => setRound(count => count + 1)} />
+      )}
+      {managesPeople && <RemovedPeople round={round} />}
       {unsentCount > 0 && (
         <Sheet
           title={`${formatCount(unsentCount, 'change')} not sent`}
