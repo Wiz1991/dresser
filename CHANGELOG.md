@@ -4,6 +4,16 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Adding many photos goes faster: the next photo is prepared while the one before is cut out, reading a label no longer holds up the photos behind it, and the processor has less to do for each photo. The pictures stay the same.
+- With an AI service, a garment without a label photo can be checked and saved as soon as it is recognised. Its exact colour follows from the photo when its turn comes.
+
+### Fixed
+
+- When several people add photos at once, everybody gets a turn. Before, the third person could wait until the first two were done.
+- Many photos at once no longer make the server give up on a cut-out because it waited too long.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

@@ -83,12 +83,8 @@ async function answer({ id, photo }: Ask): Promise<Reply> {
 
 sharp.cache(false);
 sharp.concurrency(2);
-let queue = Promise.resolve();
 process.on('disconnect', () => process.exit(0));
 
-process.on('message', (ask: Ask) => {
-  queue = queue.then(async () => {
-    const reply = await answer(ask);
-    process.send!(reply);
-  });
+process.on('message', async (ask: Ask) => {
+  process.send!(await answer(ask));
 });

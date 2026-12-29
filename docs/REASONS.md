@@ -60,7 +60,11 @@ Every one of these protects against paying twice.
 
 - `capture/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
 - The cut-out and the reading voice each run in a process of their own. They need several hundred MB, which are given back when nobody uses them.
-- The model of the cut-out runs without a memory arena, which would keep the peak for ever.
+- The model of the cut-out keeps its memory (about 1.3 GB) from one photo to the next. Asking the system for it again each time took a fifth of the work. The process closes after five idle minutes, which gives it back.
+- Its threads sleep while they wait (`allow_spinning`). Waiting awake took a quarter more of the processor and was not faster.
+- `cutout/model-worker.ts`: `session.run()` holds up the thread it is called on. In a thread of its own, one photo goes through the model while the next is prepared and the last is drawn. Only one photo at a time is with the model, or the peak of memory would double.
+- `capture/draft-cutout.ts`: a draft without a label is identified while its cut-out still waits, and the measured shade is added afterwards, to the draft or to the garment it became. The answer is the same in any order. With a label the cut-out comes first, because the measured colour decides whether a shop shows the right product.
+- `cutout.ts` lets two photos into that process and keeps the others outside, so that the 90 seconds a photo may take do not run while it waits.
 - The colour balance trusts white paper. A pale background counts only when its tint is slight, because sheets and floors have colours of their own.
 - `capture/codes.ts` reads the engine of the barcode library from the disk. By default it would come from a CDN.
 - `imports/product/shop-pictures.ts` checks the top of a picture for skin, because a face would be there.
