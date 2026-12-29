@@ -33,6 +33,7 @@ declare module 'fastify' {
     open?: boolean;
     tablet?: boolean;
     byKey?: boolean;
+    beforeAgreeing?: boolean;
   }
 }
 

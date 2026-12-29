@@ -19,7 +19,7 @@ export const ADDRESS = 'http://dresser.test:8080';
 const SESSION_COOKIE = 'dresser.session_token';
 
 type Google = ReturnType<typeof startGoogle>;
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export class Browser {
   cookies = new Map<string, string>();

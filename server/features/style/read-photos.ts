@@ -3,6 +3,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import type { BodyPhoto, Build, Look } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
 import type { AppContext } from '../../context.ts';
+import { requireBodyConsent } from '../session/body-consent.ts';
 import { readPicture } from '../shop/finds/style-from-pictures.ts';
 import { findSpots, measureColours } from './colours-in-photo.ts';
 
@@ -146,6 +147,8 @@ async function readThese(context: AppContext, selfie?: BodyPhoto, front?: BodyPh
   if (unexpected || (errors.length && !found.colouring && !found.build)) {
     throw unexpected ?? errors[0];
   }
+
+  requireBodyConsent(store);
 
   const saved = store.change(() => {
     const { look } = store.getSettings();

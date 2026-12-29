@@ -2,7 +2,7 @@ import { statfs } from 'node:fs/promises';
 import { and, eq, inArray, like, or } from 'drizzle-orm';
 import pLimit from 'p-limit';
 import type * as yauzl from 'yauzl';
-import type { Settings, WearLog } from '../../../../domain/types.ts';
+import type { Look, Settings, WearLog } from '../../../../domain/types.ts';
 import type { AppContext } from '../../../context.ts';
 import { getCurrentUserId } from '../../../current-user.ts';
 import type { Kinds } from '../../../database/schema/index.ts';
@@ -11,6 +11,7 @@ import { storeBoard } from '../../../database/store/board.ts';
 import type { Store } from '../../../database/store/store.ts';
 import { getUserFolder } from '../../../storage/storage.ts';
 import { restoreMemories } from '../../assistant/memory.ts';
+import { hasColours, requireBodyConsent } from '../../session/body-consent.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
 import { copyBeforeRestore } from './database-copies.ts';
@@ -42,6 +43,7 @@ export async function restoreZip(context: AppContext, path: string): Promise<Res
   try {
     const files = await listFiles(zip);
     const backup = await readData(zip, files.data);
+    refuseWithoutConsent(context, backup);
     context.media.requireRoom(sumBytes(backup.media), 0);
     await checkRoom(context, files.bytes);
     await checkPictures(zip, backup.media, files.pictures);
@@ -57,6 +59,12 @@ export async function restoreZip(context: AppContext, path: string): Promise<Res
     };
   } finally {
     zip.close();
+  }
+}
+
+function refuseWithoutConsent({ store }: AppContext, { docs, settings }: Backup) {
+  if (docs.bodyphoto.length || docs.tryon.length || hasColours(settings.look as Look)) {
+    requireBodyConsent(store);
   }
 }
 

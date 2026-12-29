@@ -6,12 +6,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Added
 
+- For servers that strangers use: `SIGN_UP=open` lets anybody with a Google account make a wardrobe. They first say that they are 18 or older and agree to your terms. The owner sees who signed up in You, Account and can remove them. Without this setting only the people on your list get in, as before. See [Open sign-up](docs/DEPLOY.md#open-sign-up).
+- People who sign up are asked before Komoda keeps photos of them or their skin, hair and eye colour. Taking that back in You, Account deletes them.
+- `UPDATE_COPY_DAYS` deletes the copies of the database from before an update after so many days. Without it the last three stay, as before.
 - `SWITCHED_OFF` takes `shared-machines`, for servers where people don't share a home: nobody is offered the washing machine of somebody else.
 
 ### Changed
 
 - Only the owner can enter a mail or ntfy server on the home network. Others can use public ones. With `SIGN_IN=none` everybody still can.
 - Copies of the database from before a restore: at most two for each person, still for 30 days.
+
+### Fixed
+
+- Putting back an old copy of the database no longer brings back people who deleted their account since. Komoda deletes them again when it starts. This works for accounts deleted from this version on.
 
 ### Security
 

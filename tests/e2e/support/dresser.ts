@@ -201,6 +201,19 @@ export class Dresser {
     return this.url + path;
   }
 
+  async makeSignedUp(email: string) {
+    const script = `
+      const Database = require('better-sqlite3');
+      import('./server/paths.ts').then(({ getDataDir }) => {
+        const database = new Database(getDataDir() + '/dresser.db');
+        const id = database.prepare('select id from users where email = ?').pluck().get('${email}');
+        database.prepare("insert into user_values (user_id, key, value) values (?, 'sign-up', ?)")
+          .run(id, JSON.stringify({ at: Date.now() }));
+      })`;
+
+    await this.runInside(script);
+  }
+
   async signIn(email = OWNER) {
     const answer = await fetch(await this.signInLink(email), { redirect: 'manual' });
     const cookie = answer.headers

@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext } from '../../context.ts';
-import { getCurrentUserId } from '../../current-user.ts';
+import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { hasAccess } from './access.ts';
+import { deleteAgain } from './delete-again.ts';
 import { deletePerson, handleDeletedFiles } from './delete-person.ts';
 import { isLocal } from './local-names.ts';
 import { needOwner } from './need-owner.ts';
 import { getHeaders } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
+
+const HOUR = 36e5;
 
 const Confirmed = z.object({
   confirm: z.literal('delete', 'Type "delete" first.'),
@@ -19,6 +22,12 @@ export function addDeleteRoutes(context: AppContext) {
   const { local } = people;
 
   handleDeletedFiles(context);
+
+  context.jobs.schedule(HOUR, () => {
+    if (getCurrentUserId() === OWNER) {
+      return deleteAgain(context);
+    }
+  });
 
   app.delete(
     '/api/account',

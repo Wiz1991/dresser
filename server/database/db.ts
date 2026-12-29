@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { getDataDir, MIGRATIONS_DIR } from '../paths.ts';
 import * as schema from './schema/index.ts';
+import { getUpdateCopies, nameUpdateCopy } from './update-copies.ts';
 
 export const DATA = getDataDir();
 export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
@@ -17,7 +18,6 @@ const settle = (d: Database.Database) => {
   return d;
 };
 
-const BEFORE_UPDATE = 'before-update-';
 const UPDATES_KEPT = 3;
 
 function copyBeforeUpdate(database: Database.Database, folder: string) {
@@ -42,7 +42,7 @@ function copyBeforeUpdate(database: Database.Database, folder: string) {
     rmSync(join(folder, left));
   }
 
-  const name = `${BEFORE_UPDATE}${new Date().toISOString().replace(/\W/g, '-')}`;
+  const name = nameUpdateCopy(Date.now());
   const unfinished = join(folder, `${name}.part`);
 
   try {
@@ -52,9 +52,7 @@ function copyBeforeUpdate(database: Database.Database, folder: string) {
     rmSync(unfinished, { force: true });
   }
 
-  const copies = readdirSync(folder).filter(file => /^before-update-.+\.db$/.test(file));
-
-  for (const old of copies.sort().reverse().slice(UPDATES_KEPT)) {
+  for (const old of getUpdateCopies(folder).sort().reverse().slice(UPDATES_KEPT)) {
     rmSync(join(folder, old));
   }
 }

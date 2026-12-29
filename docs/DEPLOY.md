@@ -348,7 +348,8 @@ In the bucket, or in the same volume as long as there is none:
 | `u/<user>/media/` | every picture, originals included |
 | `u/<user>/sized/` | smaller versions, made again when they are missing |
 | `u/<user>/files/` | the manuals of the washing machine and the dryer, and receipts that are still being read |
-| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket. |
+| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
+| `deleted/` | a mark with the id of each deleted account, so that an old copy does not bring it back |
 
 One database holds everybody, and every row in it says whose it is.
 
@@ -371,7 +372,7 @@ Use a local disk. SQLite does not work reliably on NFS or SMB shares.
 
 With passwords or without a sign-in, you add and remove people in You, Account, **People**. Whoever is removed is out everywhere, also on tablets. Their wardrobe stays and is there again when you add the same name, until you [delete it](#deleting-what-somebody-has-here).
 
-With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign in. Everybody else is refused, whatever Google says about them. In the app only you see who has data here and is no longer on the list.
+With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign in. Everybody else is refused, whatever Google says about them. In the app only you see who has data here and is no longer on the list. To let anybody in, see [Open sign-up](#open-sign-up).
 
 **Add somebody.** Put the address of their Google account in `ALLOWED_EMAILS` in `.env`, separated by commas, and run `docker compose up -d`. They open Komoda and press **Continue with Google**.
 
@@ -381,7 +382,7 @@ With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign i
 
 Whoever was removed is listed for you in You, Account, **Removed people**. **Delete data** deletes their clothes, pictures, chats and everything else for good. Everybody but the owner can do that for themselves with **Delete account** in the same place. With Google, somebody who deletes their account and is still in `ALLOWED_EMAILS` can sign in again and starts empty.
 
-The copies of the database in `backups/` still have what was deleted, without the pictures: the nightly ones for seven days, those from before a restore for 30 days, and the last three from before an update until newer ones replace them. Your own backups keep it as long as you keep them. Going back to a copy also brings back people who were deleted since, so delete them again.
+The copies of the database in `backups/` still have what was deleted, without the pictures: the nightly ones for seven days, those from before a restore for 30 days, and the last three from before an update until newer ones replace them or `UPDATE_COPY_DAYS` is over. Your own backups keep it as long as you keep them. When you go back to a copy, Komoda deletes people again who were deleted since, as long as the folder `deleted/` is still there. If you replace the whole volume with an older backup, keep that folder and put it back before the start.
 
 Everybody has a wardrobe, photos, plans, notifications, connections and backups of their own. Nobody can see anything of the others in Komoda, and neither can the owner. One thing is offered to the others: a washing machine or dryer that somebody has added, with its programmes and manual, but not whose it is. Whoever runs the server can read its database and files, so add people who are fine with that.
 
@@ -413,9 +414,26 @@ PERSON_STORAGE_MB=500
 - With `AI_PROVIDER=anthropic` nothing goes on to another paid account when the credit at Claude is used up.
 - The count is kept with the account. Somebody who gets a new account starts with a new trial.
 
-**Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. `shared-machines` in it stops offering the washing machine and dryer of one person to the others, which only makes sense in one home. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
+**Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. `shared-machines` in it stops offering the washing machine and dryer of one person to the others, which only makes sense in one home. With open sign-up that is always off. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
 
 Komoda does not start with a setting here that it does not understand.
+
+### Open sign-up
+
+For a server that anybody may join. It is off until you set it, and needs [Google sign-in](#signing-in) and two pages of your own on the web:
+
+```sh
+SIGN_UP=open
+TERMS_URL=https://example.com/terms
+PRIVACY_URL=https://example.com/privacy
+```
+
+- Whoever signs in with a Google account that is not on your list first says that they are 18 or older and agrees to the terms. Until then they get nothing else, and what is unfinished after a day is deleted. When they agreed is kept with the account.
+- They are asked once more before Komoda keeps photos of them or their skin, hair and eye colour. You, Account, **Take back** deletes those again. You and the people in `ALLOWED_EMAILS` are asked neither.
+- You see them in You, Account, **Signed up**, and can remove them there. They stay out until you delete their data; then they could sign up again.
+- `SIGN_UP=closed`, or nothing, stops new people. Those who signed up stay.
+- Set [limits](#limits-for-each-person) too, or strangers use your AI keys and your disk without end.
+- `UPDATE_COPY_DAYS=30` deletes the copies of the database from before an update after 30 days, so that no copy keeps deleted accounts for longer.
 
 ## Backups
 

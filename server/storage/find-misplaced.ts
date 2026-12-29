@@ -43,7 +43,7 @@ export async function findMisplaced(root: string, goesToBucket: boolean): Promis
     return found;
   }
 
-  for (const folder of ['u/', 'removed/']) {
+  for (const folder of ['u/', 'removed/', 'deleted/']) {
     for (const file of await disk.list(folder)) {
       if (basename(file.key) !== 'secret.key') {
         belongsAt(file, file.key);

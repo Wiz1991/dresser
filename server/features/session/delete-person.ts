@@ -4,6 +4,7 @@ import type { AppContext } from '../../context.ts';
 import { OWNER, runAsUser } from '../../current-user.ts';
 import { users, verifications } from '../../database/schema/index.ts';
 import { getUserFolder } from '../../storage/storage.ts';
+import { rememberDeleted } from './deleted-marks.ts';
 import { revokeAllOfGoogle } from './google.ts';
 
 const DELETE_FILES = 'person.files';
@@ -28,6 +29,13 @@ export async function deletePerson(context: AppContext, userId: string) {
   })();
 
   tablets.reloadTablets(sharedTablets);
+}
+
+export function deleteEmptyPerson(context: AppContext, userId: string) {
+  context.store.db.$client.transaction(() => {
+    context.people.signOutEverywhere(userId);
+    deleteRows(context, userId);
+  })();
 }
 
 function deleteRows({ store: { db } }: AppContext, userId: string) {
@@ -58,6 +66,7 @@ export function handleDeletedFiles({ jobs, media, people }: AppContext) {
     DELETE_FILES,
     async ({ userId }: { userId: string }) => {
       if (!people.isRegistered(userId)) {
+        await rememberDeleted(media.files, userId);
         await media.files.removeFolder(getUserFolder(userId));
       }
     },

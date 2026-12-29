@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { useApp } from '../../lib/store.tsx';
+import { useBodyConsent } from './use-body-consent.tsx';
 import { type PhotoServices, usePhotoServices } from './use-photo-services.ts';
 
 interface PhotoConsentSheetProps {
@@ -54,6 +55,7 @@ export function usePhotoConsent() {
   const { state, submitChange } = useApp();
   const [question, setQuestion] = useState<Question | null>(null);
   const services = usePhotoServices(!!question);
+  const consent = useBodyConsent();
 
   const close = () => {
     if (question?.pictureUrl) {
@@ -70,7 +72,7 @@ export function usePhotoConsent() {
     }
   };
 
-  const askFirst = (goOn: () => unknown, file?: Blob) => {
+  const askAdult = (goOn: () => unknown, file?: Blob) => {
     if (state.settings.adultConfirmed) {
       goOn();
     } else {
@@ -78,15 +80,20 @@ export function usePhotoConsent() {
     }
   };
 
+  const askFirst = (goOn: () => unknown, file?: Blob) =>
+    consent.askFirst(() => askAdult(goOn, file));
+
   return {
     askFirst,
-    sheet: question && (
-      <PhotoConsentSheet
-        pictureUrl={question.pictureUrl}
-        services={services}
-        onConfirm={confirm}
-        close={close}
-      />
-    ),
+    sheet:
+      consent.sheet ??
+      (question && (
+        <PhotoConsentSheet
+          pictureUrl={question.pictureUrl}
+          services={services}
+          onConfirm={confirm}
+          close={close}
+        />
+      )),
   };
 }

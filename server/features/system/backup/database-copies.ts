@@ -7,6 +7,8 @@ import { DAY, toDayKey } from '../../../../domain/time.ts';
 import type { AppContext } from '../../../context.ts';
 import { getCurrentUserId, OWNER, runAsUser } from '../../../current-user.ts';
 import { createId } from '../../../database/store/id.ts';
+import { removeOldUpdateCopies } from '../../../database/update-copies.ts';
+import { getUpdateCopyDays } from '../../../server-settings.ts';
 import { isCopy } from '../../../storage/find-misplaced.ts';
 import type { MediaRow } from '../../../storage/media.ts';
 import { getFreeSpace, getTempFolder } from '../../../storage/temp-folder.ts';
@@ -79,6 +81,8 @@ export async function nightly(context: AppContext, now = Date.now()) {
   if (tooOld.length) {
     await context.media.files.remove(tooOld.map(name => FOLDER + name));
   }
+
+  removeOldUpdateCopies(context.dir, getUpdateCopyDays(), now);
 
   for (const { name, at } of existing) {
     if (name.startsWith(BEFORE_RESTORE) && now - at > DAYS_KEPT_AFTER_RESTORE * DAY) {

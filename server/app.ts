@@ -17,6 +17,7 @@ import { getAuthSecret, Secrets } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
 import { MODULES } from './features/index.ts';
 import { makeAuth } from './features/session/auth.ts';
+import { deleteAgain } from './features/session/delete-again.ts';
 import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { getNetwork } from './http/network-address.ts';
@@ -82,6 +83,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<AppContext> 
   }
 
   await serveWebApp(app);
+  await deleteAgain(context).catch(error => app.log.error(error));
 
   app.addHook('onClose', async () => {
     await context.jobs.stop();

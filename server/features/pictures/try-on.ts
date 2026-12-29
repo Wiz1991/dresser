@@ -1,6 +1,7 @@
 import { AppError } from '../../../domain/app-error.ts';
 import { NOT_HERE } from '../../ai/failures.ts';
 import type { AppContext } from '../../context.ts';
+import { requireBodyConsent } from '../session/body-consent.ts';
 
 export const NOT_YET = {
   adult: () =>
@@ -17,4 +18,6 @@ export function requireAdult({ store }: AppContext) {
   if (store.getSettings().adultConfirmed !== true) {
     throw NOT_YET.adult();
   }
+
+  requireBodyConsent(store);
 }

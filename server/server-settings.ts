@@ -1,4 +1,7 @@
+import type { LegalPages } from '../domain/types.ts';
 import { getCurrentUserId, OWNER } from './current-user.ts';
+import { hasGoogle } from './features/session/google.ts';
+import { getSignInWay } from './features/session/sign-in-way.ts';
 
 const SWITCHES = ['gmail', 'google-calendar', 'pinterest', 'shared-machines'] as const;
 type Switch = (typeof SWITCHES)[number];
@@ -23,7 +26,8 @@ const getSwitchedOff = () =>
     .split(/[\s,]+/)
     .filter(Boolean);
 
-export const isSwitchedOff = (name: Switch) => getSwitchedOff().includes(name);
+export const isSwitchedOff = (name: Switch) =>
+  getSwitchedOff().includes(name) || (name === 'shared-machines' && isSignUpOpen());
 
 const PERSON_AI = ['', 'monthly', 'trial', 'none'];
 
@@ -48,7 +52,49 @@ export function getPersonLimit(limit: keyof typeof LIMITS): number | null {
   return isUse && kind === 'trial' ? 0 : null;
 }
 
+export const isSignUpOpen = () => read('SIGN_UP') === 'open' && getSignInWay() === 'google';
+
+export function getLegalPages(): LegalPages | undefined {
+  const terms = read('TERMS_URL');
+  const privacy = read('PRIVACY_URL');
+  return terms && privacy ? { terms, privacy } : undefined;
+}
+
+export function getUpdateCopyDays(): number | null {
+  const days = read('UPDATE_COPY_DAYS');
+  return days ? Number(days) : null;
+}
+
+function checkSignUp() {
+  if (!['', 'open', 'closed'].includes(read('SIGN_UP'))) {
+    throw new Error('SIGN_UP must be open or closed.');
+  }
+
+  for (const name of ['TERMS_URL', 'PRIVACY_URL']) {
+    if (read(name) && !/^https?:\/\/\S+$/.test(read(name))) {
+      throw new Error(`${name} must be a web address that starts with https://.`);
+    }
+  }
+
+  if (read('SIGN_UP') !== 'open') {
+    return;
+  }
+
+  if (getSignInWay() !== 'google' || !hasGoogle()) {
+    throw new Error('SIGN_UP=open needs Google sign-in: see SIGN_IN and GOOGLE_CLIENT_ID.');
+  }
+  if (!getLegalPages()) {
+    throw new Error('SIGN_UP=open needs TERMS_URL and PRIVACY_URL, for people to agree to.');
+  }
+}
+
 export function checkServerSettings() {
+  checkSignUp();
+
+  if (!/^([1-9]\d*)?$/.test(read('UPDATE_COPY_DAYS'))) {
+    throw new Error('UPDATE_COPY_DAYS must be a whole number from 1, or empty to keep the copies.');
+  }
+
   const unknown = getSwitchedOff().filter(name => !(SWITCHES as readonly string[]).includes(name));
 
   if (unknown.length) {
