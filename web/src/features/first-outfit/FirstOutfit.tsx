@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { FileButton, FileInput } from '../../components/FileButton.tsx';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
-import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
@@ -227,7 +226,7 @@ export function FirstOutfit({ className, heading: Heading = 'h2' }: FirstOutfitP
   };
 
   return (
-    <Stage className={className}>
+    <div className={clsx('bare', className)}>
       <section
         aria-label="First outfit"
         className="grid items-center gap-5 py-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:px-10 lg:py-10"
@@ -255,6 +254,6 @@ export function FirstOutfit({ className, heading: Heading = 'h2' }: FirstOutfitP
           {next && <OtherStarts hasSample={!state.items.length && !pieces.length} />}
         </div>
       </section>
-    </Stage>
+    </div>
   );
 }

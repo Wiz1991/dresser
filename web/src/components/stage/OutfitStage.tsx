@@ -14,7 +14,7 @@ export interface StagePiece {
 }
 
 export const Stage = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn('stage -mx-4 px-4 lg:mx-0 lg:px-0', className)}>{children}</div>
+  <div className={cn('stage -mx-4 px-4 lg:mx-0 lg:rounded-lg', className)}>{children}</div>
 );
 
 export function StagePicture({ pieces }: { pieces: StagePiece[] }) {
@@ -73,9 +73,7 @@ export const PieceNames = ({ pieces, onAdd }: PieceNamesProps) => (
     aria-label="Pieces"
     className={cn(
       'grid gap-x-4 gap-y-1 leading-5',
-      pieces.some(({ action }) => action)
-        ? 'sm:grid-cols-2 lg:grid-cols-1'
-        : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-2',
+      pieces.some(({ action }) => action) ? 'sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3',
     )}
   >
     {pieces.map(piece => (

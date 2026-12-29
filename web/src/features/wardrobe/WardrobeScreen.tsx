@@ -5,6 +5,7 @@ import { TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { TopBar } from '../../components/TopBar.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
+import { cn } from '../../lib/cn.ts';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
@@ -83,7 +84,11 @@ export function WardrobeScreen({ id }: { id: string }) {
   return (
     <Page>
       <h1 className="sr-only">Wardrobe</h1>
-      <Tabs.Root value={tab} onValueChange={openTab} className={isWide ? TWO_COLUMNS : 'block'}>
+      <Tabs.Root
+        value={tab}
+        onValueChange={openTab}
+        className={cn('bare', isWide ? TWO_COLUMNS : 'block')}
+      >
         {isWide ? (
           <div className="flex min-h-11 items-center gap-3">
             <WardrobeTabs hasCounts />

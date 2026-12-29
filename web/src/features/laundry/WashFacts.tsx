@@ -92,7 +92,7 @@ export function WashStage({ wash, items, hasSetting = true, children }: WashStag
   const [main, ...others] = hasSetting ? listMachineFacts(wash) : [];
 
   return (
-    <Stage className="grid gap-4 py-4 lg:pt-0">
+    <Stage className="grid gap-4 py-4 lg:px-4">
       <GarmentPile items={items} max={4} width={320} isBare className="mx-auto h-40 w-full" />
       {main && (
         <dl className="flex flex-wrap gap-x-7 gap-y-2.5">

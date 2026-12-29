@@ -211,7 +211,7 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
     : [['', items]];
 
   return (
-    <Stage className={cn('grid gap-6 pt-3 pb-6 lg:pt-4', isPicking && !isWide && 'pb-32')}>
+    <Stage className={cn('grid gap-6 pt-3 pb-6 lg:px-0 lg:pt-4', isPicking && !isWide && 'pb-32')}>
       {sections
         .filter(([, clothes]) => clothes.length > 0)
         .map(([name, clothes]) => (

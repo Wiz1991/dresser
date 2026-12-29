@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { State } from '../../../../domain/types.ts';
 import { Logo } from '../../components/Logo.tsx';
-import { PieceNames, StagePicture } from '../../components/stage/OutfitStage.tsx';
+import { PieceNames, Stage, StagePicture } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
@@ -88,7 +88,9 @@ function OutfitDone({ welcome }: { welcome: Welcome }) {
       aria-label="Your first outfit"
       className="grid items-center gap-6 pt-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10"
     >
-      <StagePicture pieces={pieces} />
+      <Stage className="py-3">
+        <StagePicture pieces={pieces} />
+      </Stage>
       <div className="mx-auto grid w-full max-w-md gap-2">
         <h1 className="text-xl font-medium">Your first outfit</h1>
         <p className="mb-2 text-[15px] text-muted-foreground">

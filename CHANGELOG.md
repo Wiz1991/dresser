@@ -6,7 +6,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Changed
 
-- Clothes lie straight on the page, without a white or grey panel behind them, in Wardrobe, Today, Outfits, Laundry, Plan, Wanted, on a garment's page and on the wall tablet. In the dark theme black clothes have a thin light edge, so you still see them.
+- In Wardrobe clothes lie straight on the page, without a panel behind them. In the dark theme black clothes have a thin light edge there, so you still see them.
 - A new person is led to a first outfit: a photo of a top, of trousers and of shoes, and there it is. The questions about you come after it. Without clothes, Today, Wardrobe and Outfits show the same outfit to fill in. Laundry and Plan say what they are for.
 - Today always shows Laundry and Plan, also when there is nothing to wash and nothing planned. On a laptop the pieces are listed beside the outfit.
 
