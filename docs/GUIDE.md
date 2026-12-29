@@ -17,9 +17,8 @@ The daily part runs without any outside account. Komoda is young, so keep a [bac
 
 ## First steps
 
-1. **The first screens** ask for photos of you, your sizes, what you like to wear, your town and your first clothes. You can skip any of them. The weather needs the town.
+1. **Your first outfit.** Komoda asks for a top, then trousers or a skirt, then shoes: one photo each, and you can leave the shoes out. Without an AI key you say what each piece is. Then you see the outfit and can wear it. After that you can answer questions about photos of you, your sizes, what you like to wear and your town, and skip any of them. The weather needs the town. **Later** goes straight to the app, where the outfit to fill in waits on Today.
 2. **Add clothes.** Press the plus at the top. You can take photos, photograph several pieces at once, scan a barcode or the QR code on a care label, paste a link to a shop, add a receipt or read your order emails. Order emails need [Google](DEPLOY.md#google-sign-in-and-gmail) on the server. On a laptop you can also drop photos, receipts and saved emails on the page. What was found waits under **To review**: **Save** takes a piece as it is, a tap on it opens it to check first, and **Save all** takes everything that is clear. **Several** finds each piece in one photo: lay the clothes side by side, untick what you don't want, and press **Add**. It needs an AI key.
-   Start with what you are wearing: Today shows an outfit to fill in, and a top and trousers are enough for the first one.
 3. **Or look around first.** The sample wardrobe has made-up clothes and an example washer-dryer. Add and remove it under **You**, the person at the top right, in **Data**.
 4. **Install it.** You, Account, **Install app**, and [here](#on-your-phone-and-computer) for each device. Open it from there and switch on alerts: You, Alerts, **This device**. Both need [HTTPS](DEPLOY.md#why-https).
 5. **Add your washing machine.** Laundry, **Machine**. Take a photo of the plate inside the door or type the model. The tumble dryer and your wash days are in the same place.

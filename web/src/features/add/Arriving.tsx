@@ -5,6 +5,7 @@ import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { navigate } from '../../lib/route.ts';
+import { findPlaceAfterSaving } from '../first-outfit/after-saving.ts';
 import { DraftPicture } from './DraftPicture.tsx';
 import { getReviewLink, listWaiting, SOURCE_ICONS } from './drafts/draft-words.ts';
 import type { Drafts } from './drafts/use-drafts.ts';
@@ -100,6 +101,13 @@ export function Arriving({ drafts, selectedId }: ArrivingProps) {
   const progress = useProgress(listed);
 
   const showSaved = (saved: Item[]) => {
+    const place = saved.length > 0 && findPlaceAfterSaving(drafts.state, saved);
+
+    if (place) {
+      navigate(place);
+      return;
+    }
+
     const isAllDone =
       saved.length === listed.length &&
       !progress.held.length &&

@@ -14,7 +14,7 @@ Sources: Uniqlo, Everlane and Arket product pages; Apple HIG (Writing, Buttons);
 7. Numbers are digits. Dates: "Today", "Tomorrow", "Thu 24 Dec". Times: "14:00". Units after a space: "12 °C" is written "12°".
 8. Sentence case. No full stop on labels, statuses and single-line notes. No exclamation marks.
 9. Help text only under a field whose format is not obvious, and only one line. Prefer an example as the placeholder.
-10. Empty: a drawing of the komoda, a title of up to four words and one button. Never a blank page. Without clothes, Today and Wardrobe show `<FirstOutfit>` instead: the outlines of an outfit to fill in, the next piece to add, and every way to add it.
+10. Empty: a drawing of the komoda, a title of up to four words and one button. Never a blank page. Without clothes, Today and Wardrobe show `<FirstOutfit>` instead: the outlines of an outfit to fill in, the next piece to photograph, and a link to the other ways to add.
 11. Errors say what to do: "Add a sharper photo".
 12. Detail that some people want (why this outfit, where a fact came from) goes in a closed `<Folded>` or an info popover, never in the way.
 

@@ -16,9 +16,9 @@ import { MovingList, Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
+import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
+import { isStarting } from '../first-outfit/places.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
-import { FirstOutfit } from '../wardrobe/FirstOutfit.tsx';
-import { canMakeOutfit } from '../wardrobe/first-outfit.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { HomePieceSheet } from '../wardrobe/HomePieceSheet.tsx';
 import { SwapSheet } from '../wardrobe/SwapSheet.tsx';
@@ -245,8 +245,7 @@ export function TodayScreen({ id }: { id: string }) {
     }
   }, [id]);
 
-  const isStarting = !canMakeOutfit(state.items) && !state.day.length;
-  return isStarting ? <FirstDay /> : <TodayPage />;
+  return isStarting(state) ? <FirstDay /> : <TodayPage />;
 }
 
 function TodayPage() {

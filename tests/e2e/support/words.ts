@@ -265,6 +265,9 @@ export const WORDS = {
   firstSteps: {
     skip: 'Skip',
     sampleWardrobe: /sample wardrobe/i,
+    firstPiece: 'Start with a top',
+    later: 'Later',
+    whatIsThis: 'What is this?',
   },
   tablet: {
     clock: /This tablet$/,

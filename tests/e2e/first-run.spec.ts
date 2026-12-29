@@ -4,7 +4,7 @@ import { agreeIfAsked, button, choosePlace, exactButton, mainView } from './supp
 import { openSignedOutDevice } from './support/devices.ts';
 import { findFaults } from './support/faults.ts';
 import { stageTab } from './support/outfits.ts';
-import { asFile } from './support/pictures.ts';
+import { asFile, garment } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
 import { WORDS } from './support/words.ts';
@@ -30,7 +30,7 @@ test.describe('a new server', () => {
     await expect(button(page, SIGN_IN.google)).toHaveCount(0);
   });
 
-  test('opens with a link from the server, once, and then asks five things', async ({
+  test('opens with a link from the server, once, and then asks for the first clothes', async ({
     page,
     dresser,
     browser,
@@ -40,7 +40,15 @@ test.describe('a new server', () => {
     await expect(mainView(page)).toBeVisible();
     const title = page.getByRole('heading', { level: 1 });
 
-    await test.step('the five steps', async () => {
+    await test.step('the first outfit can wait', async () => {
+      await expect(title).toContainText(STEPS.firstPiece);
+      await exactButton(page, STEPS.later).click();
+      await expect(page.getByRole('navigation', { name: WORDS.mainMenu })).toBeVisible();
+      await expect(page).toHaveURL(/#today$/);
+    });
+
+    await test.step('the four questions', async () => {
+      await openScreen(page, 'welcome');
       await expect(title).toContainText('Photos');
       await button(page, STEPS.skip).click();
 
@@ -54,8 +62,8 @@ test.describe('a new server', () => {
       await expect(title).toContainText('Location');
       await choosePlace(page, 'Lisbon', /portugal/i);
 
-      await button(page, STEPS.sampleWardrobe).click();
       await expect(page).toHaveURL(/#today/);
+      await button(page, STEPS.sampleWardrobe).click();
       await expect(stageTab(page, 'home')).toBeVisible();
     });
 
@@ -168,7 +176,7 @@ test.describe('a server without Google', () => {
       await page.getByLabel(PASSWORD).fill('long enough');
       expect(await findFaults(page, 'create account')).toEqual([]);
       await button(page, 'Create account').click();
-      await expect(mainView(page)).toContainText('1 of 5');
+      await expect(mainView(page)).toContainText(STEPS.firstPiece);
 
       await openScreen(page, 'you-account');
       await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
@@ -192,7 +200,7 @@ test.describe('a server without Google', () => {
     test('one person goes straight in, and two choose', async ({ page, problems }) => {
       problems.allow(...NOT_SIGNED_IN);
       await page.goto('/');
-      await expect(mainView(page)).toContainText('1 of 5');
+      await expect(mainView(page)).toContainText(STEPS.firstPiece);
 
       await openScreen(page, 'you-account');
       await exactButton(page, 'Add person').click();
@@ -205,7 +213,7 @@ test.describe('a server without Google', () => {
       await expect(exactButton(page, 'Me')).toBeVisible();
       expect(await findFaults(page, 'who are you')).toEqual([]);
       await exactButton(page, 'Ben').click();
-      await expect(mainView(page)).toContainText('1 of 5');
+      await expect(mainView(page)).toContainText(STEPS.firstPiece);
     });
   });
 });
@@ -231,18 +239,22 @@ test.describe('someone starting from nothing', () => {
     page,
     dresser,
   }) => {
-    await test.step('skip the five steps', async () => {
+    await test.step('skip the first outfit and the four questions', async () => {
       const faults: string[] = [];
       await openScreen(page, 'today');
+      faults.push(...(await findFaults(page, 'first outfit')));
+      await exactButton(page, STEPS.later).click();
+      await expect(page.getByRole('navigation', { name: WORDS.mainMenu })).toBeVisible();
+      await dresser.until(state => state.settings.onboarded);
+      await openScreen(page, 'welcome');
 
-      for (let step = 1; step <= 5; step++) {
-        await expect(mainView(page)).toContainText(`${step} of 5`);
+      for (let step = 1; step <= 4; step++) {
+        await expect(mainView(page)).toContainText(`${step} of 4`);
         faults.push(...(await findFaults(page, `step ${step}`)));
         await button(page, STEPS.skip).click();
       }
 
       expect(faults).toEqual([]);
-      await dresser.until(state => state.settings.onboarded);
     });
 
     const SCREENS = [
@@ -274,6 +286,59 @@ test.describe('someone starting from nothing', () => {
     }
   });
 
+  test('three photos make the first outfit, and the questions come after it', async ({
+    page,
+    dresser,
+  }) => {
+    const title = stepTitle(page);
+    const photos = page.getByRole('region', { name: 'First outfit' }).locator('input[type=file]');
+
+    const addPiece = async (name: string, colour: string, kind: string) => {
+      await photos.last().setInputFiles(await asFile(name, garment(colour)));
+      await page.getByRole('combobox', { name: STEPS.whatIsThis }).click();
+      await page.getByRole('option', { name: kind, exact: true }).click();
+      await expect(page.getByRole('combobox', { name: STEPS.whatIsThis })).toHaveCount(0);
+    };
+
+    await test.step('it asks for one piece after the other', async () => {
+      await openScreen(page, 'today');
+      await expect(title).toContainText(STEPS.firstPiece);
+      await addPiece('top', '#2f4a7a', 'T-shirt');
+      await expect(title).toContainText('trousers or a skirt');
+      await addPiece('trousers', '#7a2f2f', 'Chinos');
+      await expect(title).toContainText('shoes');
+      expect(await findFaults(page, 'two of three pieces')).toEqual([]);
+      await exactButton(page, 'No shoes').click();
+    });
+
+    await test.step('and shows the outfit', async () => {
+      await exactButton(page, 'See your outfit').click();
+      await expect(title).toHaveText('Your first outfit');
+      await expect(exactButton(page, WORDS.wearThis)).toBeVisible();
+
+      expect((await dresser.state()).items.map(item => item.type).sort()).toEqual([
+        'chinos',
+        'tee',
+      ]);
+
+      expect(await findFaults(page, 'the first outfit')).toEqual([]);
+    });
+
+    await test.step('the questions are there, and one can go back', async () => {
+      await exactButton(page, 'Your fit and style').click();
+      await expect(mainView(page)).toContainText('1 of 4');
+      await button(page, BODY.back).click();
+    });
+
+    await test.step('it is worn', async () => {
+      await exactButton(page, WORDS.wearThis).click();
+      await expect(page).toHaveURL(/#today$/);
+      const wearing = await dresser.until(state => state.wearing);
+      expect(wearing.ids).toHaveLength(2);
+      expect((await dresser.state()).settings.onboarded).toBe(true);
+    });
+  });
+
   test('a photo is taken with the camera of the phone, agreed to once and kept, and nothing typed is lost', async ({
     page,
     dresser,
@@ -301,7 +366,8 @@ test.describe('someone starting from nothing', () => {
       exactButton(sheet.filter({ hasText: 'I am an adult' }), WORDS.confirm).click();
 
     await test.step('the front camera of the phone is asked for', async () => {
-      await openScreen(page, 'today');
+      await dresser.call('PATCH', '/api/settings', { onboarded: true });
+      await openScreen(page, 'welcome');
       await expect(page.getByLabel(BODY.takeFront)).toHaveAttribute('capture', 'user');
       await expect(page.getByLabel(BODY.addFront)).not.toHaveAttribute('capture');
     });
@@ -353,8 +419,7 @@ test.describe('someone starting from nothing', () => {
       expect([body.height, look.born, sizes.shoes]).toEqual([168, 1991, '39']);
     });
 
-    await test.step('the last two are skipped', async () => {
-      await button(page, STEPS.skip).click();
+    await test.step('the last one is skipped', async () => {
       await button(page, STEPS.skip).click();
       await expect(page.getByRole('navigation', { name: WORDS.mainMenu })).toBeVisible();
       expect((await dresser.state()).settings.onboarded).toBe(true);
@@ -365,7 +430,7 @@ test.describe('someone starting from nothing', () => {
       await expect.poll(unfinishedSteps, 'the last step is through').toBeNull();
 
       await openScreen(page, 'welcome');
-      await expect(mainView(page)).toContainText('1 of 5');
+      await expect(mainView(page)).toContainText('1 of 4');
       await page.getByRole('link', { name: WORDS.close }).click();
       await expect(page).toHaveURL(/#you-settings$/);
     });

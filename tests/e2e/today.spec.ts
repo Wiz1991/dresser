@@ -703,8 +703,8 @@ test.describe('the first clothes', () => {
     await test.step('Today and Wardrobe say what to begin with', async () => {
       for (const screen of ['wardrobe-outfits', 'wardrobe', 'today']) {
         await openScreen(page, screen);
-        await expect(first.getByRole('heading')).toContainText('wearing now');
-        await expect(first.getByRole('link', { name: 'Shop link' })).toBeVisible();
+        await expect(first.getByRole('heading')).toContainText('Start with a top');
+        await expect(first.getByRole('link', { name: /shop link/ })).toBeVisible();
       }
     });
 
@@ -712,7 +712,7 @@ test.describe('the first clothes', () => {
       await dresser.call('POST', '/api/items', { type: 'tee', name: 'Plain tee', hex: '#111111' });
       await page.reload();
       await expect(first.getByRole('link', { name: 'Plain tee' })).toBeVisible();
-      await expect(first.getByRole('link', { name: 'Add trousers or a skirt' })).toBeVisible();
+      await expect(first.getByRole('heading', { name: 'Now trousers or a skirt' })).toBeVisible();
       expect(await findFaults(page, 'first outfit')).toEqual([]);
     });
 

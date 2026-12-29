@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
+import { findPlaceAfterSaving } from '../../first-outfit/after-saving.ts';
 import { getReviewLink, listWaiting } from '../drafts/draft-words.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
 
@@ -33,7 +34,11 @@ export function useReview(id: string, { state }: Drafts) {
       return;
     }
 
-    if (next || result === true) {
+    const place = result !== true && findPlaceAfterSaving(state, [result]);
+
+    if (place) {
+      location.replace(`#${place}`);
+    } else if (next || result === true) {
       openReview(next);
     } else {
       location.replace(`#item-${encodeURIComponent(result.id)}`);

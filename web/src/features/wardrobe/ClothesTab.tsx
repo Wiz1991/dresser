@@ -13,6 +13,7 @@ import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount } from '../../lib/words.ts';
+import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
 import { ClothesFilters } from './ClothesFilters.tsx';
 import { ClothesToolbar } from './ClothesToolbar.tsx';
 import {
@@ -24,7 +25,6 @@ import {
   listSearchWords,
   sortClothes,
 } from './clothes-view.ts';
-import { FirstOutfit } from './FirstOutfit.tsx';
 import { KIND_NAMES, KIND_ORDER } from './kinds.ts';
 import { findNotReady } from './looks.ts';
 import { PiecePanel } from './PiecePanel.tsx';
