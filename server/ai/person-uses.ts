@@ -1,5 +1,4 @@
 import { AppError } from '../../domain/app-error.ts';
-import { toDayKey } from '../../domain/time.ts';
 import type { Store } from '../database/store/store.ts';
 import { getPersonLimit, isTrial, USES, type Use } from '../server-settings.ts';
 
@@ -23,7 +22,7 @@ interface Counted {
 }
 
 function getCounted(store: Store): Counted {
-  const period = isTrial() ? 'trial' : toDayKey().slice(0, 7);
+  const period = isTrial() ? 'trial' : new Date().toISOString().slice(0, 7);
   const stored = store.getValue<Counted>(STORED);
   return stored?.period === period ? stored : { period, counts: {} };
 }

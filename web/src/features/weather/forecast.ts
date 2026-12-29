@@ -1,4 +1,4 @@
-import { HOUR } from '../../../../domain/time.ts';
+import { getLocalDate, HOUR } from '../../../../domain/time.ts';
 import type { Forecast, Hour } from '../../../../domain/types.ts';
 import { describeSky, isSnow } from './sky-kinds.ts';
 
@@ -7,14 +7,14 @@ const LIKELY_PERCENT = 40;
 
 export const formatDegrees = (temperature: number) => `${Math.round(temperature)}°`;
 
-export const formatHour = (at: number) => new Date(at).getHours().toString().padStart(2, '0');
+export const formatHour = (at: number) => getLocalDate(at).getHours().toString().padStart(2, '0');
 
-export const toDayKey = (at: number) => new Date(at).toLocaleDateString('sv');
+export const toDayKey = (at: number) => getLocalDate(at).toLocaleDateString('sv');
 
 const isWet = (hour: Hour) => hour.rain >= LEAST_RAIN_MM && (hour.chance ?? 100) >= LIKELY_PERCENT;
 
 export function describeRain(forecast: Forecast, now: number): string {
-  const midnight = new Date(now).setHours(24, 0, 0, 0);
+  const midnight = getLocalDate(now).setHours(24, 0, 0, 0);
   const wetHours = forecast.hours.filter(
     hour => hour.at + HOUR > now && hour.at < midnight && isWet(hour),
   );

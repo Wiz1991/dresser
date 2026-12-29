@@ -42,6 +42,7 @@ Every one of these protects against paying twice.
 - A product picture gets one more try only when the check named a mistake.
 - The check of a made picture (`judge`) is not counted as a reading of the person. It belongs to the picture, and without it that would be paid for nothing.
 - A person with no pictures left is told when they order, not when the job runs, and a second try is left out then.
+- The month of the limits is the one in UTC for everybody. With the time zone of the person, changing it on the last day would start the count again.
 - In a trial a use without a number is off. Otherwise a forgotten line would give it away without a limit.
 - Pictures made from a photo are kept also when the room for pictures is full, because they are paid for or needed.
 - Pictures made automatically are off until somebody switches them on.
@@ -130,6 +131,11 @@ Every one of these protects against paying twice.
 - The fit on Try on is worked out from sizes and never read from the picture, because pictures flatter.
 - Unknown is a grey dash, so that it never looks like a pass.
 - What is typed for the body is sent as a whole, because the server replaces it.
+- Hours, weekdays and dates always go through `getLocalDate()` and the others in `domain/time.ts`. `new Date().getHours()` would give the hour of the server.
+- `State.zones` lists the time zones of a person with the moment each began. A past moment is read in the zone of that time, or a flight would move worn outfits to another day.
+- Only a device that is opened or used says where the person is. A laptop left on at home would call them back every minute. Tablets never say it.
+- A calendar event keeps the key it got from the zone of the server, so that a journey does not replace plans the person changed.
+- The process that reads calendars and mails gets the zone of the person as its own, because the calendar library only knows that one.
 - A date is stored as noon, so that it is the same day in every time zone nearby.
 - `web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
 - Another tab that is busy with a photo keeps it, or both would make a draft of it.

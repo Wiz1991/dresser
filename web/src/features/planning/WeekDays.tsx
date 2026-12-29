@@ -1,4 +1,5 @@
 import { getWeatherAt } from '../../../../domain/planning/weather.ts';
+import { getLocalDate } from '../../../../domain/time.ts';
 import type { State } from '../../../../domain/types.ts';
 import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -90,10 +91,10 @@ function RowOutfit({ outfit, state, onOpen }: RowOutfitProps) {
 }
 
 const formatWeekday = (day: number) =>
-  new Date(day).toLocaleDateString('en-GB', { weekday: 'short' });
+  getLocalDate(day).toLocaleDateString('en-GB', { weekday: 'short' });
 
 export const formatWeekDate = (day: number) =>
-  new Date(day)
+  getLocalDate(day)
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 
@@ -103,7 +104,7 @@ const Weekday = ({ day, isNow }: { day: number; isNow: boolean }) => (
 
 const DayNumber = ({ day, isNow }: { day: number; isNow: boolean }) => (
   <span className={cn('tabular-nums', isNow && 'rounded-sm bg-foreground px-1.5 text-background')}>
-    {new Date(day).getDate()}
+    {getLocalDate(day).getDate()}
   </span>
 );
 

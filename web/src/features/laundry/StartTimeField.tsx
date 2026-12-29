@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DAY, HOUR } from '../../../../domain/time.ts';
+import { DAY, getLocalDate, HOUR } from '../../../../domain/time.ts';
 import { Input } from '../../components/ui/input.tsx';
 import { ChoiceSelect } from '../../components/ui/select.tsx';
 import { toTimeValue } from '../planning/plan-words.ts';
@@ -19,7 +19,7 @@ const CHOICES: [value: string, text: string][] = [
 
 function findLastTime(clock: string) {
   const [hours, minutes] = clock.split(':').map(Number);
-  const today = new Date().setHours(hours || 0, minutes || 0, 0, 0);
+  const today = getLocalDate(Date.now()).setHours(hours || 0, minutes || 0, 0, 0);
   return today > Date.now() ? today - DAY : today;
 }
 

@@ -1,3 +1,4 @@
+import { getLocalDate } from '../../../domain/time.ts';
 import type { Notice } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
@@ -34,7 +35,7 @@ const NIGHT_FROM = 22 * 60;
 const NIGHT_UNTIL = 7 * 60 + 30;
 
 export const isNight = (now = Date.now()) => {
-  const date = new Date(now);
+  const date = getLocalDate(now);
   const minute = date.getHours() * 60 + date.getMinutes();
   return minute >= NIGHT_FROM || minute < NIGHT_UNTIL;
 };
@@ -42,7 +43,7 @@ export const isNight = (now = Date.now()) => {
 const PUSHES_A_DAY = 3;
 const HAS_DEADLINE: Notice['kind'][] = ['wash', 'trip', 'plan'];
 const SENT_TODAY = 'push:count';
-const getToday = () => new Date().toDateString();
+const getToday = () => getLocalDate(Date.now()).toDateString();
 
 const setSentToday = ({ store }: AppContext, count: number) =>
   store.setValue(SENT_TODAY, { day: getToday(), n: count });

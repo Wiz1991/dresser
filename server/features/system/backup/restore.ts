@@ -139,6 +139,11 @@ function replaceEverything(context: AppContext, backup: Backup) {
   store.setValue('homeAt', backup.homeAt ?? null);
   store.setValue('emptied', backup.emptied ?? null);
   replaceWhatWasLearned(context, backup);
+
+  if (backup.zones) {
+    store.setZones(backup.zones);
+  }
+
   store.setValue('machine', getReadyMachine(backup.machine));
   store.setValue('dryer', getReadyMachine(backup.dryer));
   store.setValue('forecast', null);

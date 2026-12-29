@@ -7,7 +7,7 @@ import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
 import { isOnTrip, isTripOver } from '../../../domain/planning/trip-rules.ts';
 import { planTripOutfits } from '../../../domain/planning/trips.ts';
 import { getOutfitContext } from '../../../domain/planning/weather.ts';
-import { DAY, formatClock, HOUR, toDayKey } from '../../../domain/time.ts';
+import { DAY, formatClock, getLocalDate, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Item, State, Trip } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { addNotice, isNight, removeNotice, sendWaiting } from '../notifications/notifications.ts';
@@ -102,7 +102,7 @@ const MORNING_UNTIL = 11 * 60;
 
 function getMorningOutfit(state: State): Reminder | null {
   const { now } = state;
-  const today = new Date(now);
+  const today = getLocalDate(now);
   const minute = today.getHours() * 60 + today.getMinutes();
   const isMorning = minute >= MORNING_FROM && minute < MORNING_UNTIL;
   if (!state.settings.morning || state.wearing || !isMorning) {
@@ -133,7 +133,7 @@ function getMorningOutfit(state: State): Reminder | null {
       ? `${Math.round(weather.temp)}° and ${weather.rain ? 'rain' : 'dry'}. ${reason}`
       : reason,
     link: '#today',
-    due: new Date(now).setHours(12, 0, 0, 0),
+    due: getLocalDate(now).setHours(12, 0, 0, 0),
     push: true,
   };
 }
@@ -154,7 +154,7 @@ function learnWashDay({ store }: AppContext, state: State) {
   );
 
   if (lastWash && toDayKey(lastWash) > history.last) {
-    history.days = [...history.days, new Date(lastWash).getDay()].slice(-10);
+    history.days = [...history.days, getLocalDate(lastWash).getDay()].slice(-10);
     history.last = toDayKey(lastWash);
     store.setValue('washdays', history);
   }

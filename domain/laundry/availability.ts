@@ -1,5 +1,5 @@
 import { getStatusAfterWearing } from '../clothes/cloth.ts';
-import { getDayName, getDaysBetween, HOUR } from '../time.ts';
+import { getDayName, getDaysBetween, getLocalDate, HOUR } from '../time.ts';
 import type { Item } from '../types.ts';
 import { needsDryCleaning } from './care.ts';
 import { setStainTag } from './stains.ts';
@@ -50,7 +50,7 @@ function getPartOfDay(hour: number) {
 }
 
 export function formatDryTime(time: number, now = Date.now()) {
-  const part = getPartOfDay(new Date(time).getHours());
+  const part = getPartOfDay(getLocalDate(time).getHours());
 
   if (getDaysBetween(now, time) > 0) {
     return `${getDayName(time, now)} ${part}`;

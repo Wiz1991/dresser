@@ -2,6 +2,7 @@ import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import { getSlot } from '../clothes/kinds.ts';
 import { checkAvailability, getLocation } from '../laundry/availability.ts';
 import { needsDryCleaning } from '../laundry/care.ts';
+import { addDays, getLocalDate } from '../time.ts';
 import type { Item, State } from '../types.ts';
 import { isOnTrip } from './trip-rules.ts';
 
@@ -33,9 +34,7 @@ const FEWEST_IN_LAUNDRY = 2;
 const MORNING = 8;
 
 function getFirstDayWithout(now: number, left: number) {
-  const morning = new Date(now);
-  morning.setDate(morning.getDate() + left + 1);
-  return morning.setHours(MORNING, 0, 0, 0);
+  return getLocalDate(addDays(now, left + 1)).setHours(MORNING, 0, 0, 0);
 }
 
 export function getRunningOut(state: State): RunningOut[] {

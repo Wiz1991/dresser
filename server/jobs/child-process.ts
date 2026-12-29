@@ -1,5 +1,6 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import { AppError } from '../../domain/app-error.ts';
+import { getDeviceZone, getZoneAt } from '../../domain/time.ts';
 
 type Orders = typeof import('../features/imports/orders.ts');
 type OrderModel = typeof import('../features/imports/order-model.ts');
@@ -46,6 +47,7 @@ type Readers = typeof READERS;
 
 interface Question {
   what: keyof Readers;
+  zone?: string;
   args: unknown[];
 }
 
@@ -67,7 +69,8 @@ export function runInChildProcess<K extends keyof Readers>(
   what: K,
   ...args: Parameters<Readers[K]>
 ): Promise<Awaited<ReturnType<Readers[K]>>> {
-  const answer = line.then(() => ask({ what, args }));
+  const zone = getZoneAt(Date.now());
+  const answer = line.then(() => ask({ what, zone, args }));
   line = answer.catch(() => {});
   return answer as Promise<Awaited<ReturnType<Readers[K]>>>;
 }
@@ -134,7 +137,10 @@ function close(old: ChildProcess) {
 }
 
 if (process.argv[2] === MARK) {
-  process.on('message', async ({ what, args }: Question) => {
+  const zoneOfServer = getDeviceZone();
+
+  process.on('message', async ({ what, zone, args }: Question) => {
+    process.env.TZ = zone ?? zoneOfServer;
     const read = READERS[what] as (...args: unknown[]) => Promise<unknown>;
     const plain = args.map(arg => (Buffer.isBuffer(arg) ? new Uint8Array(arg) : arg));
 

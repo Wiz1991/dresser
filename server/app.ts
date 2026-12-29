@@ -8,8 +8,9 @@ import statics from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError, type z } from 'zod';
 import { AppError } from '../domain/app-error.ts';
+import { followZones } from '../domain/time.ts';
 import type { AppContext, FeatureModule } from './context.ts';
-import { runAsUser } from './current-user.ts';
+import { findCurrentUserId, runAsUser } from './current-user.ts';
 import { DATA, openDb } from './database/db.ts';
 import { getAuthSecret, Secrets } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
@@ -102,6 +103,7 @@ function getTrustedProxies(setting = ''): string | false {
 async function makeParts(app: AppContext['app'], options: BuildOptions): Promise<AppContext> {
   const dir = options.dir ?? DATA;
   const store = new Store(openDb(options.db ?? join(dir, 'dresser.db')));
+  followZones(() => (findCurrentUserId() ? store.getZones() : []));
   const media = new Media(store, await openFiles(dir));
   const jobs = new Jobs(store, app.log);
   const secrets = new Secrets(store, dir);
