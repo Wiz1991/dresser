@@ -8,9 +8,11 @@ import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
 import { readSentChange, runWithSentChange } from '../../database/sent-change.ts';
 import { createId } from '../../database/store/id.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
+import { getLegalPages, isSignUpOpen } from '../../server-settings.ts';
 import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail } from './addresses.ts';
+import { addBodyConsentRoutes } from './body-consent.ts';
 import { addDeleteRoutes } from './delete-person.routes.ts';
 import { getRequiredScopes, hasGoogle, isOffered } from './google.ts';
 import { getRefusalReason } from './home-network.ts';
@@ -18,6 +20,8 @@ import { addLocalRoutes } from './local.routes.ts';
 import { CODE_MINUTES } from './pairing-codes.ts';
 import { getHeaders, getOrigin, getSessionCookies, isHttps } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
+import { addSignUpRoutes } from './sign-up.routes.ts';
+import { mustAgree } from './sign-up.ts';
 import { readTabletToken, WALL_COOKIE, WALL_COOKIE_AGE } from './tablets.ts';
 
 export const sessionRoutes: FeatureModule = context => {
@@ -29,6 +33,8 @@ export const sessionRoutes: FeatureModule = context => {
   addSignInRoutes(context);
   addLocalRoutes(context);
   addDeleteRoutes(context);
+  addSignUpRoutes(context);
+  addBodyConsentRoutes(context);
   addGoogleRoutes(context);
   addTabletRoutes(context);
 };
@@ -53,6 +59,7 @@ function checkEveryRequest(context: AppContext) {
     }
 
     refuseWhatIsNotAllowed(request);
+    refuseBeforeAgreeing(context, request);
 
     if (request.wall && route === '/api/state') {
       setTabletCookie(request, reply, readTabletToken(request.raw)!);
@@ -142,6 +149,17 @@ function refuseWhatIsNotAllowed(request: Req) {
   }
 }
 
+function refuseBeforeAgreeing({ people }: AppContext, request: Req) {
+  const { open, byKey, beforeAgreeing } = request.routeOptions.config;
+  if (open || byKey || beforeAgreeing || request.role !== 'owner') {
+    return;
+  }
+
+  if (mustAgree(people.db, request.me!)) {
+    throw new AppError(403, 'must_agree', 'Agree to the terms first.');
+  }
+}
+
 function runRequestsAsTheirUser({ app }: AppContext) {
   for (const hook of ['onRequest', 'preValidation', 'preHandler'] as const) {
     app.addHook(hook as 'onRequest', (request, _reply, done) => {
@@ -175,6 +193,9 @@ function addSignInRoutes({ app, auth, people, log }: AppContext) {
     role: request.role,
     google: hasGoogle(),
     owner: !!getOwnerEmail(),
+    legal: getLegalPages(),
+    ...(isSignUpOpen() && { canSignUp: true }),
+    ...(request.role === 'owner' && mustAgree(people.db, request.me!) && { mustAgree: true }),
     ...getLocalSession(people, request),
     ...(request.me && { who: request.me }),
   }));

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { Session } from '../../app/use-session.ts';
 import { type Profile } from '../../app/use-session.ts';
 import { Drawing } from '../../components/Drawing.tsx';
+import { LegalLinks } from '../../components/LegalLinks.tsx';
 import { Logo } from '../../components/Logo.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
@@ -253,6 +254,7 @@ export function SignInScreen({ session, onSignedIn }: SignInScreenProps) {
           </p>
         )}
         {switchButton}
+        {session.legal && <LegalLinks legal={session.legal} />}
       </div>
     </main>
   );

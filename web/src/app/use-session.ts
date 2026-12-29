@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { LegalPages } from '../../../domain/types.ts';
 import { api } from '../lib/api.ts';
 import { readKeptAnswer } from '../lib/offline/kept-answer.ts';
 import {
@@ -18,6 +19,9 @@ export interface Session {
   hasPassword?: boolean;
   profiles?: Profile[];
   refused?: string;
+  legal?: LegalPages;
+  canSignUp?: boolean;
+  mustAgree?: boolean;
 }
 
 export interface Profile {

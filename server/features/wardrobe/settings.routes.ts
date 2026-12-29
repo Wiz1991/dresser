@@ -8,6 +8,7 @@ import { type Tone } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import type { Store } from '../../database/store/store.ts';
 import { refreshRates } from '../planning/rates.ts';
+import { hasColours, requireBodyConsent } from '../session/body-consent.ts';
 import {
   centimetres,
   currencyCode,
@@ -126,6 +127,10 @@ export function addSettingsRoutes(context: AppContext) {
 
   app.patch('/api/settings', async request => {
     const patch = settingsPatch.parse(request.body);
+    if (hasColours(patch.look)) {
+      requireBodyConsent(store);
+    }
+
     const { currency: oldCurrency, budget: oldBudget } = store.getSettings();
     const { currency } = patch;
     const isNewCurrency = currency !== undefined && currency !== oldCurrency;

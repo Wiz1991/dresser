@@ -6,19 +6,26 @@ import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { getPersonHeader } from '../../../lib/api.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { formatCount } from '../../../lib/words.ts';
+import { useBodyConsent } from '../use-body-consent.tsx';
 import { SheetNote } from './SheetParts.tsx';
 
-function describeFailure({ status, responseText }: XMLHttpRequest) {
-  let answer: { error?: string } = {};
+class NeedsConsent extends Error {}
+
+function readFailure({ status, responseText }: XMLHttpRequest) {
+  let answer: { error?: string; code?: string } = {};
 
   try {
     answer = JSON.parse(responseText);
   } catch {}
 
-  if (answer.error != null) {
-    return answer.error;
+  if (answer.code === 'needs_consent') {
+    return new NeedsConsent(answer.error);
   }
 
+  return new Error(answer.error ?? describeFailure(status));
+}
+
+function describeFailure(status: number) {
   return status === 413
     ? 'File too large for the proxy. Raise its upload limit'
     : 'No answer from the server. Nothing was changed';
@@ -49,7 +56,7 @@ function useRestore() {
         if (request.status === 200) {
           resolve(true);
         } else {
-          reject(new Error(describeFailure(request)));
+          reject(readFailure(request));
         }
       };
 
@@ -73,9 +80,20 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
   const { state, refresh, showToast } = useApp();
   const [file, setFile] = useState<File | null>(null);
   const { progress, send } = useRestore();
+  const { askFirst, sheet: consentSheet } = useBodyConsent();
 
   const restore = async () => {
-    await send(file!);
+    try {
+      await send(file!);
+    } catch (problem) {
+      if (!(problem instanceof NeedsConsent)) {
+        throw problem;
+      }
+
+      askFirst(() => {});
+      return;
+    }
+
     showToast('Restored');
     refresh();
     return true;
@@ -83,6 +101,10 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
 
   const isBusy = progress !== null;
   const isBeingReplaced = isBusy && progress >= 1;
+
+  if (consentSheet) {
+    return consentSheet;
+  }
 
   return (
     <Sheet

@@ -11,6 +11,7 @@ import { ServerDown } from './components/ServerDown.tsx';
 import { Icon } from './components/ui/Icon.tsx';
 import { Spinner } from './components/ui/Spinner.tsx';
 import { AssistantHost } from './features/assistant/AssistantButtons.tsx';
+import { AgreementScreen } from './features/sign-in/AgreementScreen.tsx';
 import { SignInScreen } from './features/sign-in/SignInScreen.tsx';
 import { cn } from './lib/cn.ts';
 import { InstallBar, offerInstall } from './lib/install.tsx';
@@ -249,6 +250,9 @@ export function App() {
   }
   if (!session.role) {
     return <SignInScreen session={session} onSignedIn={check} />;
+  }
+  if (session.mustAgree) {
+    return <AgreementScreen legal={session.legal} onAgreed={check} />;
   }
 
   return (
