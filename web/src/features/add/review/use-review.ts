@@ -36,7 +36,7 @@ export function useReview(id: string, { state }: Drafts) {
 
     const place = result !== true && findPlaceAfterSaving(state, [result]);
 
-    if (place) {
+    if (place && (place === 'welcome' || !next)) {
       location.replace(`#${place}`);
     } else if (next || result === true) {
       openReview(next);

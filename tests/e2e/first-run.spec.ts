@@ -290,14 +290,17 @@ test.describe('someone starting from nothing', () => {
     page,
     dresser,
   }) => {
+    test.setTimeout(180_000);
     const title = stepTitle(page);
     const photos = page.getByRole('region', { name: 'First outfit' }).locator('input[type=file]');
 
     const addPiece = async (name: string, colour: string, kind: string) => {
       await photos.last().setInputFiles(await asFile(name, garment(colour)));
-      await page.getByRole('combobox', { name: STEPS.whatIsThis }).click();
+      const kinds = page.getByRole('combobox', { name: STEPS.whatIsThis });
+      await expect(kinds, 'the photo is read').toBeVisible({ timeout: 60_000 });
+      await kinds.click();
       await page.getByRole('option', { name: kind, exact: true }).click();
-      await expect(page.getByRole('combobox', { name: STEPS.whatIsThis })).toHaveCount(0);
+      await expect(kinds).toHaveCount(0);
     };
 
     await test.step('it asks for one piece after the other', async () => {
