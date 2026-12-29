@@ -1,5 +1,5 @@
 import type { Item, State } from '../../../../domain/types.ts';
-import { findShownPhoto, getMediaUrl, getTileUrl, hasBackground } from '../garment.ts';
+import { findShownPhoto, getAloneUrl, getMediaUrl } from '../garment.ts';
 
 const CACHE = 'dresser-media';
 const WIDTH = 480;
@@ -11,9 +11,11 @@ const START_AFTER = 3000;
 
 const isPhotoId = (id: unknown): id is string => typeof id === 'string' && id.length > 0;
 
+const listProductPictures = ({ photos: { flat, shop } }: Item) => [flat, shop].filter(isPhotoId);
+
 function listOtherPhotos({ photos }: Item) {
-  const { flat, front, back, texture, shop, more = [] } = photos;
-  return [flat, front, back, texture, shop, ...more].filter(isPhotoId);
+  const { front, back, texture, more = [] } = photos;
+  return [front, back, texture, ...more].filter(isPhotoId);
 }
 
 export function listPicturesToKeep({ items, tryons }: Pick<State, 'items' | 'tryons'>): string[] {
@@ -22,11 +24,9 @@ export function listPicturesToKeep({ items, tryons }: Pick<State, 'items' | 'try
   const triedOn = tryons.map(tried => tried.media).filter(isPhotoId);
 
   const urls = [
-    ...shown.map(photo =>
-      hasBackground(photo) ? getTileUrl(photo.id, WIDTH) : getMediaUrl(photo.id, WIDTH),
-    ),
-    ...shown.map(({ id }) => getMediaUrl(id, WIDTH)),
+    ...shown.map(({ id }) => getAloneUrl(id, WIDTH)),
     ...labels.map(id => getMediaUrl(id, LABEL_WIDTH)),
+    ...items.flatMap(listProductPictures).map(id => getAloneUrl(id, WIDTH)),
     ...items.flatMap(listOtherPhotos).map(id => getMediaUrl(id, WIDTH)),
     ...triedOn.slice(0, MOST_TRY_ONS).map(id => getMediaUrl(id, WIDTH)),
   ];

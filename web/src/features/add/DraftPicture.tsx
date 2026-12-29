@@ -29,7 +29,7 @@ export function DraftPicture({ item, width = 480, icon, isSmall }: DraftPictureP
 
   if (!pictureId && !item.type) {
     return (
-      <span className="grid size-full place-items-center text-neutral-400">
+      <span className="grid size-full place-items-center text-muted-foreground">
         <Icon name={icon} size={isSmall ? 20 : 28} />
       </span>
     );

@@ -76,7 +76,7 @@ const PictureChoice = ({ mediaId, name, tag, checks = [], children }: PictureCho
     <div className="relative aspect-[4/5] bg-tile">
       <img className="size-full object-contain p-[5%]" src={getMediaUrl(mediaId, 640)} alt={name} />
       {tag && (
-        <span className="absolute bottom-2 left-2 bg-white px-1.5 py-0.5 text-xs text-neutral-900">
+        <span className="absolute bottom-2 left-2 bg-background px-1.5 py-0.5 text-xs text-foreground">
           {tag}
         </span>
       )}

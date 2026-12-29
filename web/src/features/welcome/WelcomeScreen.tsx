@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { type State } from '../../../../domain/types.ts';
-import { Drawing } from '../../components/Drawing.tsx';
 import { Logo } from '../../components/Logo.tsx';
 import { PlaceSearch } from '../../components/PlaceSearch.tsx';
 import { Button } from '../../components/ui/button.tsx';
-import { Icon, type IconName } from '../../components/ui/Icon.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
 import { Passing } from '../../lib/motion/moving.tsx';
@@ -13,9 +12,10 @@ import { useApp } from '../../lib/store.tsx';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
 import { LookReading } from '../fit-style/LookReading.tsx';
 import { StyleStep } from '../fit-style/StyleStep.tsx';
+import { FirstOutfitStep } from './FirstOutfitStep.tsx';
 import { FIT_FORM_ID, FitStep } from './FitStep.tsx';
-import { type Start, useWelcome, type Welcome } from './use-welcome.ts';
-import { STEP_COUNT } from './welcome-progress.ts';
+import { useWelcome, type Welcome } from './use-welcome.ts';
+import { FIRST_OUTFIT, STEP_COUNT } from './welcome-progress.ts';
 
 const WelcomeTop = ({ step, canClose }: { step: number; canClose: boolean }) => (
   <>
@@ -50,7 +50,7 @@ function StepButtons({ welcome, isDone }: { welcome: Welcome; isDone: boolean })
 
   return (
     <div className="mt-8 flex items-center justify-between">
-      {step > 1 ? (
+      {step > 1 || !welcome.isOnboarded ? (
         <Button
           variant="ghost"
           className="-ml-4 px-4"
@@ -87,64 +87,6 @@ function StepButtons({ welcome, isDone }: { welcome: Welcome; isDone: boolean })
     </div>
   );
 }
-
-interface Way {
-  start: Start;
-  icon: IconName;
-  title: string;
-  note: string;
-}
-
-const WAYS: Way[] = [
-  {
-    start: 'photo',
-    icon: 'plus',
-    title: 'Your own clothes',
-    note: 'Photos, barcode, shop link or receipt',
-  },
-  {
-    start: 'mail',
-    icon: 'mail',
-    title: 'Order emails',
-    note: 'Finds clothes bought online',
-  },
-  {
-    start: 'sample',
-    icon: 'wardrobe',
-    title: 'Sample wardrobe',
-    note: 'A made-up wardrobe, removable',
-  },
-];
-
-interface ClothesStepProps {
-  isBusy: boolean;
-  onStart: (start: Start) => void;
-}
-
-const ClothesStep = ({ isBusy, onStart }: ClothesStepProps) => (
-  <>
-    <Drawing name="empty" className="mx-auto mb-3" />
-    <ul className="divide-y border-y">
-      {WAYS.map(({ start, icon, title, note }) => (
-        <li key={start}>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => onStart(start)}
-            className="flex w-full items-center gap-4 py-3 text-left underline-offset-4 disabled:opacity-50 [&:hover_.t]:underline"
-          >
-            <Icon name={icon} />
-            <span className="flex-1">
-              <span className="t block text-sm">{title}</span>
-              <span className="block text-[13px] text-muted-foreground">{note}</span>
-            </span>
-            <Icon name="next" size={18} stroke="var(--muted-foreground)" />
-          </button>
-        </li>
-      ))}
-    </ul>
-  </>
-);
 
 const countPhotos = ({ bodyPhotos }: State) =>
   MAIN.filter(kind => bodyPhotos.some(photo => photo.kind === kind)).length;
@@ -203,7 +145,6 @@ const STEPS: Record<number, { title: string; reason?: string }> = {
   2: { title: 'Fit', reason: 'To tell what will fit you.' },
   3: { title: 'Style', reason: 'For outfits and what to buy.' },
   4: { title: 'Location', reason: 'For the weather.' },
-  5: { title: 'Add clothes' },
 };
 
 function useStepFocus(step: number) {
@@ -224,8 +165,17 @@ function useStepFocus(step: number) {
 }
 
 export function WelcomeScreen() {
-  const { state } = useApp();
   const welcome = useWelcome();
+
+  return welcome.step === FIRST_OUTFIT ? (
+    <FirstOutfitStep welcome={welcome} />
+  ) : (
+    <Questions welcome={welcome} />
+  );
+}
+
+function Questions({ welcome }: { welcome: Welcome }) {
+  const { state } = useApp();
   const { step } = welcome;
   const heading = useStepFocus(step);
   const { title, reason } = STEPS[step];
@@ -268,9 +218,7 @@ function StepBody({ welcome }: StepBodyProps) {
       );
     case 3:
       return <StyleStep />;
-    case 4:
-      return <LocationStep welcome={welcome} />;
     default:
-      return <ClothesStep isBusy={welcome.isBusy} onStart={welcome.start} />;
+      return <LocationStep welcome={welcome} />;
   }
 }

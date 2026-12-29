@@ -34,7 +34,7 @@ export function MeasurementTable({ type, sizes, fits, onChange }: MeasurementTab
   return (
     <div className="grid items-start gap-6 md:max-lg:grid-cols-[240px_minmax(0,1fr)]">
       <div
-        className="grid place-items-center bg-tile p-3 [&>svg]:h-auto [&>svg]:max-h-72 [&>svg]:w-full"
+        className="grid place-items-center bg-tile p-3 [&>svg]:line-drawing [&>svg]:h-auto [&>svg]:max-h-72 [&>svg]:w-full"
         dangerouslySetInnerHTML={{ __html: drawing }}
       />
       <table className="w-full text-sm">

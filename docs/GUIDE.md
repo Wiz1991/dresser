@@ -17,7 +17,7 @@ The daily part runs without any outside account. Komoda is young, so keep a [bac
 
 ## First steps
 
-1. **The first screens** ask for photos of you, your sizes, what you like to wear, your town and your first clothes. You can skip any of them. The weather needs the town.
+1. **Your first outfit.** Komoda asks for a top, then trousers or a skirt, then shoes: one photo each, and you can leave the shoes out. Without an AI key you say what each piece is. Then you see the outfit and can wear it. After that you can answer questions about photos of you, your sizes, what you like to wear and your town, and skip any of them. The weather needs the town. **Later** goes straight to the app, where the outfit to fill in waits on Today.
 2. **Add clothes.** Press the plus at the top. You can take photos, photograph several pieces at once, scan a barcode or the QR code on a care label, paste a link to a shop, add a receipt or read your order emails. Order emails need [Google](DEPLOY.md#google-sign-in-and-gmail) on the server. On a laptop you can also drop photos, receipts and saved emails on the page. What was found waits under **To review**: **Save** takes a piece as it is, a tap on it opens it to check first, and **Save all** takes everything that is clear. **Several** finds each piece in one photo: lay the clothes side by side, untick what you don't want, and press **Add**. It needs an AI key.
 3. **Or look around first.** The sample wardrobe has made-up clothes and an example washer-dryer. Add and remove it under **You**, the person at the top right, in **Data**.
 4. **Install it.** You, Account, **Install app**, and [here](#on-your-phone-and-computer) for each device. Open it from there and switch on alerts: You, Alerts, **This device**. Both need [HTTPS](DEPLOY.md#why-https).
@@ -60,7 +60,7 @@ You can set this for one piece on its own page, under **After wearing**. If you 
 
 **The weather** is one line on Today: the temperature, when it rains, and the lowest and highest of the day. Tap it for the next hours and the coming days.
 
-**What comes next** is below the clothes, or beside them on a laptop: the wash that is needed first, or the one in the machine until you press **Emptied**, and the next plan with its outfit. A second plan on the same day is named after it. Everything else is under Laundry and Plan.
+**What comes next** is below the clothes, or beside them on a laptop: the wash that is needed first, or the one in the machine until you press **Emptied**, and the next plan with its outfit. A second plan on the same day is named after it. With nothing to wash or nothing planned, it says so. Everything else is under Laundry and Plan.
 
 **Clothes, in Wardrobe.** They lie sorted by kind. The buttons above show only what is clean, what you haven't worn lately, or the clothes with one of your own tags. Tap a piece to see it, on a laptop beside the list. **Wear today** puts it on over what you have on, **Laundry** puts it in the basket. **Goes with** has up to four outfits: first what you really wore it with, then new ones. Tap one to wear it or save it. **Details** has the materials, the care label, the fit if you measured it, what it cost and your notes. You change its styles under **Edit**, **More**.
 

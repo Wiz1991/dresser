@@ -19,7 +19,7 @@ function getBoxSize({ isBig, isRow }: Pick<GarmentStripProps, 'isBig' | 'isRow'>
 }
 
 export function GarmentStrip({ items, isBig, isRow, max = 99, className }: GarmentStripProps) {
-  const box = cn(getBoxSize({ isBig, isRow }), 'block bg-tile p-0.5 has-[.photo]:p-0');
+  const box = cn(getBoxSize({ isBig, isRow }), 'block bg-tile p-0.5');
   const moreCount = items.length - max;
 
   return (

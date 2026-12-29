@@ -171,7 +171,7 @@ const MainPicture = ({ item, picture, onClick }: PictureButtonProps) => (
         isFloatingPicture(item, picture.id) ? 'object-contain p-[7%]' : 'object-cover',
       )}
     />
-    <span className="absolute bottom-1.5 left-1.5 bg-white px-1.5 py-0.5 text-xs text-neutral-900">
+    <span className="absolute bottom-1.5 left-1.5 bg-background px-1.5 py-0.5 text-xs text-foreground">
       {picture.name}
     </span>
   </button>

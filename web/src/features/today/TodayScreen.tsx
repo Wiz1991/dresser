@@ -5,7 +5,6 @@ import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isTripOver } from '../../../../domain/planning/trip-rules.ts';
 import { type Item, type Outing, type Trip } from '../../../../domain/types.ts';
-import { Drawing } from '../../components/Drawing.tsx';
 import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { Page } from '../../components/Page.tsx';
@@ -13,18 +12,19 @@ import type { StagePiece } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SheetInPlace } from '../../components/ui/Sheet.tsx';
-import { cn } from '../../lib/cn.ts';
 import { MovingList, Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
+import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
+import { isStarting } from '../first-outfit/places.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { HomePieceSheet } from '../wardrobe/HomePieceSheet.tsx';
 import { SwapSheet } from '../wardrobe/SwapSheet.tsx';
 import { ChooseTown, WeatherNow } from '../weather/WeatherNow.tsx';
 import { BackHomeSheet } from './BackHomeSheet.tsx';
-import { NEXT_NAME, NextLinkName, NextRow } from './NextRow.tsx';
+import { NEXT_NAME, NextLinkName, NextRow, QuietRow } from './NextRow.tsx';
 import { NextWash } from './NextWash.tsx';
 import { hasOutfitButtons, OutfitButtons } from './OutfitButtons.tsx';
 import { showWhatIsOn } from './suggestion-session.ts';
@@ -65,7 +65,9 @@ function NextPlan({ coming, shownId }: NextPlanProps) {
       when={describeTripTime(trip)}
       items={[]}
     />
-  ) : null;
+  ) : (
+    <QuietRow href="#plan" name="Plan" line="Nothing planned" />
+  );
 }
 
 function LeftTrip() {
@@ -142,11 +144,8 @@ function NextEvent({ href, name, when, items }: NextEventProps) {
   );
 }
 
-const NextList = ({ today, isWide }: { today: Today; isWide?: boolean }) => (
-  <MovingList
-    className={cn('divide-y border-b empty:hidden', !isWide && 'border-t')}
-    aria-label="Next"
-  >
+const NextList = ({ today }: { today: Today }) => (
+  <MovingList className="divide-y border-y" aria-label="Next">
     {today.left.map(outing => (
       <OutfitToPutAway key={outing.id} outing={outing} onOpen={() => today.openBackHome(outing)} />
     ))}
@@ -183,37 +182,15 @@ function OutfitToPutAway({ outing, onOpen }: { outing: Outing; onOpen: () => voi
   );
 }
 
-function NoClothes() {
-  const { state, submitChange } = useApp();
-  const isWide = useWide();
-  const addSample = () => submitChange('POST', '/api/sample', undefined, 'Sample added');
-
-  return (
-    <Page>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="grid justify-items-center gap-4 pt-[6vh]">
-          <Drawing name="empty" className="w-64" />
-          <h1 className="text-base font-medium">No clothes yet</h1>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button href="#add">
-              <Icon name="plus" />
-              Add clothes
-            </Button>
-            <Button variant="outline" onClick={addSample}>
-              <Icon name="wardrobe" size={18} />
-              Sample wardrobe
-            </Button>
-          </div>
-        </div>
-        {isWide && state.forecast && (
-          <div>
-            <WeatherNow forecast={state.forecast} now={state.now} />
-          </div>
-        )}
-      </div>
-    </Page>
-  );
-}
+const FirstDay = () => (
+  <Page>
+    <h1 className="sr-only">Today</h1>
+    <FirstOutfit className="-mt-4 lg:mt-0" />
+    <div className="mt-6 max-w-md empty:hidden">
+      <TodayWeather isWide={useWide()} />
+    </div>
+  </Page>
+);
 
 function TodayPanel({ panel, today }: { panel: OpenPanel; today: Today }) {
   const { suggestion, close } = today;
@@ -268,7 +245,7 @@ export function TodayScreen({ id }: { id: string }) {
     }
   }, [id]);
 
-  return state.items.length ? <TodayPage /> : <NoClothes />;
+  return isStarting(state) ? <FirstDay /> : <TodayPage />;
 }
 
 function TodayPage() {
@@ -295,7 +272,6 @@ const TwoColumns = ({ today, pieces }: ColumnsProps) => (
   <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-10">
     <div className="grid gap-4">
       <TodayStage today={today} pieces={pieces} />
-      <PieceList today={today} pieces={pieces} />
     </div>
     <div className="grid gap-4">
       {today.panel ? (
@@ -304,15 +280,14 @@ const TwoColumns = ({ today, pieces }: ColumnsProps) => (
         </SheetInPlace>
       ) : (
         <>
+          <TodayWeather isWide />
+          <PieceList today={today} pieces={pieces} />
           {hasOutfitButtons(today) && (
             <div className="flex gap-2">
               <OutfitButtons today={today} />
             </div>
           )}
-          <div>
-            <TodayWeather isWide />
-            <NextList today={today} isWide />
-          </div>
+          <NextList today={today} />
         </>
       )}
     </div>

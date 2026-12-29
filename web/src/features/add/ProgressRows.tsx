@@ -13,7 +13,7 @@ import { findProblemShot, getFirstPicture } from './use-progress.ts';
 export const REVIEW_ROW = 'flex items-center gap-3.5 py-2 pr-2';
 
 export const REVIEW_PICTURE =
-  'grid h-17 w-14 shrink-0 place-items-center overflow-hidden bg-tile text-neutral-400';
+  'grid h-17 w-14 shrink-0 place-items-center overflow-hidden bg-tile text-muted-foreground';
 
 export function HeldPhotoRow({ garment }: { garment: QueuedGarment }) {
   const slot = findProblemShot(garment) ?? 'front';

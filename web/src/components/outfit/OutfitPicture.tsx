@@ -27,7 +27,6 @@ function Piece({ placed, width, isFaded, isChosen, onPick }: PieceProps) {
       item={item}
       width={width}
       alt=""
-      isAlone
       isEager
       className={cn(
         'pointer-events-none size-full object-contain transition-opacity duration-300',

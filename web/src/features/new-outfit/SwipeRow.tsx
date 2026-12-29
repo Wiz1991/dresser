@@ -98,7 +98,6 @@ export function SwipeRow({
                     item={item}
                     width={320}
                     alt=""
-                    isAlone
                     isEager
                     className={cn(
                       'size-full min-h-0 object-contain',

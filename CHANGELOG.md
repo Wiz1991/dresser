@@ -4,13 +4,21 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- In Wardrobe each picture has its own white background, and the page around them keeps the colour of the theme.
+- A new person is led to a first outfit: a photo of a top, of trousers and of shoes, and there it is. The questions about you come after it. Without clothes, Today, Wardrobe and Outfits show the same outfit to fill in. Laundry and Plan say what they are for.
+- Today always shows Laundry and Plan, also when there is nothing to wash and nothing planned. On a laptop the pieces are listed beside the outfit.
+
 ### Fixed
 
+- The list of styles on Today could open outside the screen right after getting dressed.
 - A backup made after you ticked the underwear line of a packing list, or pressed **Pack all**, could not be restored. Backups you already have can be restored too.
 - Laundry, Clean, Tag, Delete and the like work for as many clothes as you select. Before, more than 200 or 500 were refused.
 - A change that still waited to be sent could land in the wardrobe of the next person who signed in on that device. It is now only ever sent as the person who made it, and signing out says when something is not sent yet.
 - Somebody who was removed can no longer connect a tablet with a code they made before, and the server stops fetching their calendar and sending them alerts.
 - A receipt with an unusual currency no longer breaks the page of that garment.
+
 
 ## [0.13.0] - 2026-12-29
 

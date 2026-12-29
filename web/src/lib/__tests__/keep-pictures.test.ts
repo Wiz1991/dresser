@@ -14,7 +14,7 @@ test('how each garment looks comes first, then the care labels, then the rest', 
 
   const order = ['tee-front', 'coat-flat', 'tee-label', 'coat-front'];
   const places = urls.map(url => order.findIndex(id => url.includes(id)));
-  expect(places).toEqual([0, 1, 0, 2, 3]);
+  expect(places).toEqual([0, 1, 2, 0, 3]);
   expect(urls.join(), 'the cut-out is never seen').not.toContain('coat-cut');
 });
 

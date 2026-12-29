@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@custom-variant dark { @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *):not(:where(.stage, .stage *)) { @slot; } } &:where([data-theme=dark] *):not(:where(.stage, .stage *)) { @slot; } }
+@custom-variant dark { @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *):not(:where(.stage:not(.bare *), .stage:not(.bare *) *, .bg-tile:not(.bare *) *)) { @slot; } } &:where([data-theme=dark] *):not(:where(.stage:not(.bare *), .stage:not(.bare *) *, .bg-tile:not(.bare *) *)) { @slot; } }
 @property --tile { syntax: '<color>'; inherits: true; initial-value: #f4f4f4; }
 @theme inline {
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -24,13 +24,18 @@
   body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; overflow-x: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); -webkit-font-smoothing: antialiased; }
   button, [role=button], label[for], select, summary { cursor: pointer; } button:disabled { cursor: default; }
   h1, h2, h3, label { font-weight: 500; } h1 { text-wrap: balance; } label :is(input, textarea, select) { font-weight: 400; }
-  .photo { object-fit: cover; }
+  .bare { --tile: var(--background); }
+  .bg-tile:not(.bare *) { color: #111; --muted-foreground: #595959; }
+  .bg-tile:not(.bare *) > * { color-scheme: light; --background: #fff; --foreground: #111; --muted: #dcdcdc; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   [hidden] { display: none !important; }
   html.locked { overflow: hidden; }
   @media (min-width: 1280px) { html.beside #view { padding-right: 28rem; } }
 }
-@utility stage { color-scheme: light; background: var(--tile); color: #111; --background: var(--tile); --foreground: #111; --muted: #dcdcdc; --muted-foreground: #595959; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; }
+@utility stage { &:not(.bare *) { color-scheme: light; background: var(--tile); color: #111; --background: var(--tile); --foreground: #111; --muted: #dcdcdc; --muted-foreground: #595959; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; } }
+@utility line-drawing { @variant dark { filter: invert(1) hue-rotate(180deg); } }
+@utility garment { @variant dark { filter: drop-shadow(0 0 .5px rgb(255 255 255 / .7)); } }
+@utility drawn-garment { @variant dark { filter: drop-shadow(0 0 .4px rgb(255 255 255 / .45)); } }
 @utility hit { position: relative; &::after { content: ''; position: absolute; inset: -11px -15px; } }
 @utility hit-x { position: relative; &::after { content: ''; position: absolute; inset: 0 -15px; } }
 @utility tab-ring { &:focus-visible { outline: none; } &:focus-visible::before { content: ''; position: absolute; inset: 6px -6px; outline: 2px solid var(--ring); } &:first-child:focus-visible::before { left: 0; right: -8px; } }

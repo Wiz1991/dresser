@@ -40,13 +40,8 @@ export function findShownPhoto({ photos = {} }: Partial<Item>): ShownPhoto | nul
 export const getMediaUrl = (id: string, width?: number) =>
   `/media/${encodeURIComponent(id)}${width ? `?w=${width}` : ''}`;
 
-export const getTileUrl = (id: string, width: number) =>
-  `/media/${encodeURIComponent(id)}/tile?w=${width}`;
-
 export const getAloneUrl = (id: string, width: number) =>
   `/media/${encodeURIComponent(id)}/alone?w=${width}`;
-
-export const hasBackground = ({ kind }: ShownPhoto) => kind !== 'flat';
 
 export const getLookPictureUrl = (id: string) => `/looks/${encodeURIComponent(id)}`;
 
