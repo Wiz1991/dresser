@@ -15,6 +15,7 @@ import { SignInScreen } from './features/sign-in/SignInScreen.tsx';
 import { cn } from './lib/cn.ts';
 import { InstallBar, offerInstall } from './lib/install.tsx';
 import { Reveal } from './lib/motion/moving.tsx';
+import { useIsKept } from './lib/offline/outbox.ts';
 import { UpdateBar } from './lib/pwa.tsx';
 import { getNewAddress, useRoute } from './lib/route.ts';
 import { AppProvider, toasts, useApp } from './lib/store.tsx';
@@ -115,7 +116,13 @@ const LoadingPage = () => (
 
 function OfflineLine() {
   const { isOffline, waiting } = useApp();
-  const parts = [isOffline && 'Offline', waiting > 0 && `${waiting} to send`].filter(Boolean);
+  const isKept = useIsKept();
+
+  const parts = [
+    isOffline && 'Offline',
+    waiting > 0 && `${waiting} to send`,
+    waiting > 0 && !isKept && 'Keep Komoda open, the storage of this browser is full or blocked',
+  ].filter(Boolean);
 
   return (
     <Reveal>

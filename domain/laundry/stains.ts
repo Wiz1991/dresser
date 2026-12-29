@@ -34,7 +34,7 @@ export const STAIN_NAMES = Object.keys(STAINS) as [Stain, ...Stain[]];
 
 const PREFIX = 'stain: ';
 
-const isStainTag = (tag: string) =>
+export const isStainTag = (tag: string) =>
   tag.startsWith(PREFIX) && Object.hasOwn(STAINS, tag.slice(PREFIX.length));
 
 export const getStain = (item: Item): Stain | undefined =>

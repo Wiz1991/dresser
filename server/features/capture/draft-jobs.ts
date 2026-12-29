@@ -1,6 +1,7 @@
 import { AppError } from '../../../domain/app-error.ts';
 import { capitalise, getShortName } from '../../../domain/clothes/names.ts';
 import type { Draft, Item } from '../../../domain/types.ts';
+import { SERVICE_PROBLEMS } from '../../ai/failures.ts';
 import { hasAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { Retry } from '../../jobs/jobs.ts';
@@ -46,7 +47,7 @@ const finishDraft = (context: AppContext, id: string, note?: string) =>
       step: undefined,
       error: undefined,
       unsure: [...new Set([...draft.unsure, ...missing])],
-      ...(note && { notes: [...(draft.notes ?? []), note] }),
+      ...(note && { notes: [...new Set([...(draft.notes ?? []), note])] }),
     };
   });
 
@@ -196,8 +197,8 @@ function withLabel(draft: Draft, label: LabelRead) {
   const unreadNote = hasAI() ? RETAKE_LABEL : NO_LABEL_READER;
 
   return addLabel(draft, label, {
-    unread: isEmpty(label) ? unreadNote : undefined,
-    settled: [RETAKE_LABEL, NO_LABEL_READER, NOT_FOUND],
+    unread: label.problem ?? (isEmpty(label) ? unreadNote : undefined),
+    settled: [RETAKE_LABEL, NO_LABEL_READER, NOT_FOUND, ...SERVICE_PROBLEMS],
   });
 }
 

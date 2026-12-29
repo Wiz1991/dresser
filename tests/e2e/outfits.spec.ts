@@ -151,3 +151,20 @@ test('make a new outfit from the rows: lock the trousers, shuffle, and wear it',
     await expect(page).toHaveURL(/#today/);
   });
 });
+
+test.describe('New outfit without clothes', () => {
+  test.use({ begin: 'empty' });
+
+  test('leads to Add, and to Laundry when nothing is clean', async ({ page, dresser }) => {
+    await dresser.call('PATCH', '/api/settings', { onboarded: true });
+    await openScreen(page, 'make');
+    await expect(mainView(page)).toContainText('No clothes yet');
+    await expect(mainView(page).getByRole('link', { name: 'Add clothes' })).toBeVisible();
+
+    const tee = { type: 'tee', name: 'Plain tee', hex: '#111111', status: 'basket' };
+    await dresser.call('POST', '/api/items', tee);
+    await page.reload();
+    await expect(mainView(page)).toContainText('Nothing clean');
+    await expect(mainView(page).getByRole('link', { name: 'Laundry' })).toBeVisible();
+  });
+});

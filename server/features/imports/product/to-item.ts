@@ -29,16 +29,17 @@ export function toItem(
   };
 
   const isFromSearch = product.how === 'search';
-  put('name', product.name);
-  put('brand', product.brand);
-  put('colour', product.colour);
+  const isDoubted = (fact: Fact) => !!product.doubts?.some(doubt => doubt === fact);
+  put('name', product.name, isDoubted('name'));
+  put('brand', product.brand, isDoubted('brand'));
+  put('colour', product.colour, isDoubted('colour'));
   put('comp', product.comp, isFromSearch || product.how === 'lookup');
   put('care', product.care, isFromSearch);
-  put('price', product.price, isFromSearch);
-  put('code', product.code);
+  put('price', product.price, isFromSearch || !product.currency);
+  put('code', product.code, isDoubted('code'));
 
   if (item.type && !src.type) {
-    src.type = 'shop';
+    src.type = isDoubted('name') ? 'guess' : 'shop';
   }
   if (item.price === product.price && product.currency) {
     item.currency = product.currency;

@@ -43,6 +43,7 @@ interface BackupData {
   };
   spend?: unknown;
   skips?: unknown;
+  emptied?: unknown;
   memories?: unknown;
   media: { bytes: number }[];
 }
@@ -125,7 +126,12 @@ const furnish = async (): Promise<MediaRow> => {
   });
 
   secrets.set('mail', JSON.stringify({ user: 'sam', pass: 'gem-secret-value-1' }));
-  store.change(() => store.setValue('skips', { 's6,s16': [1, 2] }));
+
+  store.change(() => {
+    store.setValue('skips', { 's6,s16': [1, 2] });
+    store.setValue('emptied', ['l1', '1798550606024']);
+  });
+
   addMemory(dresser.server, 'Hates ironing');
   store.markHandled('mail:order-1');
   return picture;
@@ -215,6 +221,19 @@ describe('a backup', () => {
       expect(after.items.find(({ id }) => id === tee)?.url).toBe(url);
     });
 
+    it('brings back a shop address that was typed without its slashes', async () => {
+      const url = 'https:shop.example/tee';
+      const added = await dresser.post('/api/items', { type: 'tee', name: 'Tee', url });
+      expect(added.status).toBe(200);
+
+      const later = await exportBackup();
+      await moveToAnotherServer();
+      expect((await restore(later)).status).toBe(200);
+
+      const { items } = await dresser.state();
+      expect(items.find(({ id }) => id === added.body.data.id)?.url).toBe(url);
+    });
+
     it('brings back what the assistant remembers', async () => {
       await restore(backup);
 
@@ -229,6 +248,31 @@ describe('a backup', () => {
       expect(after.outfits.length).toBeGreaterThan(0);
       expect(after.outfits).toEqual(before.outfits);
       expect(after.skips).toEqual({ 's6,s16': [1, 2] });
+    });
+
+    it('remembers which washes were taken out of the machine', async () => {
+      await restore(backup);
+
+      expect((await dresser.state()).emptied).toEqual(['l1', '1798550606024']);
+    });
+
+    it('takes a backup that was unzipped and zipped again inside its folder', async () => {
+      const inside = [...(await unzip(backup))].map(
+        ([name, content]): ZipEntry => [`dresser-2026-12-29/${name}`, content],
+      );
+
+      const zippedAgain = await getZip(
+        ['dresser-2026-12-29/.DS_Store', 'x'],
+        ['dresser-2026-12-29/pictures/', ''],
+        ...inside,
+        ['__MACOSX/dresser-2026-12-29/._dresser.json', 'x'],
+      );
+
+      const answer = await restore(zippedAgain);
+
+      expect(answer.body).toMatchObject({ ok: true, data: { items: before.items.length } });
+      const { bytes } = await download(`/media/${picture.id}`);
+      expect(bytes.equals((await unzip(backup)).get(`pictures/${picture.id}.jpg`)!)).toBe(true);
     });
 
     it('brings back the settings, but keeps the private addresses of this server', async () => {
@@ -322,6 +366,7 @@ describe('a backup of an earlier version', () => {
     const oldBackup = await withData(backup, data => {
       delete data.docs.outfit;
       delete data.skips;
+      delete data.emptied;
       delete data.memories;
       delete data.settings.washDays;
       data.settings.washDay = 6;
@@ -406,6 +451,11 @@ describe('a zip that is not a good backup', () => {
       'holds files of a stranger',
       /did not put there/,
       ({ json }) => getZip(['dresser.json', json], ['run.sh', 'x']),
+    ],
+    [
+      'holds two folders',
+      /did not put there/,
+      ({ json }) => getZip(['one/dresser.json', json], ['two/dresser.json', json]),
     ],
     ['has no data', /not a Komoda backup/, () => getZip(['items.csv', 'x'])],
     [

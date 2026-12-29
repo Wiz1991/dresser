@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
+import { isDiskFull } from '../../storage/disk-full.ts';
 import { createOneTimeToken } from './auth.ts';
-import { getLocalEmail, getSignInName, normaliseName } from './local-names.ts';
+import { cleanName, getLocalEmail, getSignInName } from './local-names.ts';
 import { getHeaders, getOrigin, getSessionCookies } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
 
@@ -45,7 +46,7 @@ class PasswordTries {
 
 const nameField = z
   .string()
-  .transform(normaliseName)
+  .transform(cleanName)
   .pipe(z.string().min(1, 'Type a name.').max(60, 'That name is too long.'));
 
 const passwordField = z
@@ -94,7 +95,7 @@ function addPasswordRoutes(context: AppContext) {
   app.post('/api/setup', OPEN, async (request, reply) => {
     const { name, password } = newPerson.parse(request.body);
     await local.setUp(name, password);
-    await signIn(context, request, reply, name, password);
+    await signIn(context, request, reply, getLocalEmail(name), password);
     return { ok: true };
   });
 
@@ -102,9 +103,8 @@ function addPasswordRoutes(context: AppContext) {
     const { name, password } = z
       .object({ name: z.string().max(200), password: z.string().max(200) })
       .parse(request.body);
-    const isIn = await check(getLocalEmail(name), () =>
-      signIn(context, request, reply, name, password),
-    );
+    const email = local.findEmail(name);
+    const isIn = await check(email, () => signIn(context, request, reply, email, password));
 
     if (!isIn) {
       log.warn({ ip: request.ip }, 'sign-in: wrong name or password');
@@ -124,7 +124,7 @@ function addPasswordRoutes(context: AppContext) {
     }
 
     await local.changePassword(user.id, password);
-    await signIn(context, request, reply, getSignInName(user), password);
+    await signIn(context, request, reply, user.email, password);
     return { ok: true };
   });
 
@@ -145,16 +145,22 @@ async function signIn(
   { auth }: AppContext,
   request: Req,
   reply: FastifyReply,
-  name: string,
+  email: string,
   password: string,
 ): Promise<boolean> {
   const answer = await auth.api
     .signInEmail({
-      body: { email: getLocalEmail(name), password },
+      body: { email, password },
       headers: getHeaders(request),
       returnHeaders: true,
     })
-    .catch(() => null);
+    .catch(error => {
+      if (isDiskFull(error)) {
+        throw error;
+      }
+
+      return null;
+    });
   if (!answer) {
     return false;
   }
@@ -198,9 +204,12 @@ function addPeopleRoutes({ app, people }: AppContext) {
   app.get('/api/people', async () => {
     needOwner();
 
-    const data = local.getAll().map(user => ({
+    const everybody = local.getAll();
+    const names = people.getDistinctNames(everybody.map(user => user.id));
+
+    const data = everybody.map((user, index) => ({
       id: user.id,
-      name: people.getShortName(user.id),
+      name: names[index],
       signInName: getSignInName(user),
       isOwner: user.id === OWNER,
     }));

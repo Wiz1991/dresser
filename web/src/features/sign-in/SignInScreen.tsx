@@ -8,6 +8,7 @@ import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { api } from '../../lib/api.ts';
+import { wasSomebodyElse } from '../../lib/signed-in-person.ts';
 import { CodePad } from '../wall/CodePad.tsx';
 
 interface PasswordFormProps {
@@ -90,7 +91,9 @@ function ProfilePicker({ profiles, setError, onSignedIn }: ProfilePickerProps) {
     }
   };
 
-  const onlyOne = profiles.length === 1 ? profiles[0].id : undefined;
+  const [onlyOne] = useState(() =>
+    profiles.length === 1 && !wasSomebodyElse(profiles[0].id) ? profiles[0].id : undefined,
+  );
 
   useEffect(() => {
     if (onlyOne) {

@@ -4,6 +4,8 @@ import type { Item, State } from '../../../../domain/types.ts';
 const getNoonOf = (year: number, month: number, date: number) =>
   new Date(year, month, date, 12).getTime();
 
+const getNoonOfDay = (at: number) => new Date(getWardrobeDay(at)).setHours(12, 0, 0, 0);
+
 export function getMonthDays(now: number, offset = 0): number[] {
   const today = new Date(getWardrobeDay(now));
   const [year, month] = [today.getFullYear(), today.getMonth() + offset];
@@ -32,13 +34,13 @@ export interface MonthUse {
 export function countWearing(state: State, days: number[]): MonthUse {
   const start = new Date(days[0]).setHours(0, 0, 0, 0);
   const end = new Date(days.at(-1)!).setHours(24, 0, 0, 0);
+  const isInMonth = (noon: number) => noon >= start && noon < end;
   const daysOf = new Map<string, Set<string>>();
 
   for (const { at, ids } of [...state.log, ...state.day]) {
-    const day = getWardrobeDay(at);
-    const noon = new Date(day).setHours(12, 0, 0, 0);
+    const noon = getNoonOfDay(at);
 
-    if (noon < start || noon >= end) {
+    if (!isInMonth(noon)) {
       continue;
     }
 
@@ -48,7 +50,7 @@ export function countWearing(state: State, days: number[]): MonthUse {
   }
 
   const owned = state.items.filter(item => (item.bought ?? item.created) < end);
-  const wasLastWornHere = ({ last }: Item) => !!last && last >= start && last < end;
+  const wasLastWornHere = ({ last }: Item) => !!last && isInMonth(getNoonOfDay(last));
 
   const countDays = (item: Item) => daysOf.get(item.id)?.size ?? (wasLastWornHere(item) ? 1 : 0);
 

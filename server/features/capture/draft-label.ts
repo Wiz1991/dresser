@@ -51,7 +51,7 @@ async function readLabel(context: AppContext, pages: Buffer[]): Promise<LabelRea
       throw error;
     }
 
-    return error.code === 'unreadable' ? NOTHING_READ : { ...NOTHING_READ, notes: [error.message] };
+    return error.code === 'unreadable' ? NOTHING_READ : { ...NOTHING_READ, problem: error.message };
   }
 }
 

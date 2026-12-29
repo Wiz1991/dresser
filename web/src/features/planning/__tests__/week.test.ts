@@ -174,6 +174,14 @@ describe('the time of an outfit that is added', () => {
     expect(getHour(chooseTimeFor(friday, THURSDAY, true))).toBe(19);
   });
 
+  it('is the coming evening after midnight, when the day before is still open', () => {
+    const night = new Date(2026, 11, 25, 2, 30).getTime();
+    const [stillOpen] = getWeekDays(night);
+
+    expect(getDate(stillOpen)).toBe(24);
+    expect(chooseTimeFor(stillOpen, night, false)).toBe(new Date(2026, 11, 25, 19).getTime());
+  });
+
   it('is never over today', () => {
     const evening = new Date(2026, 11, 24, 20, 30).getTime();
 

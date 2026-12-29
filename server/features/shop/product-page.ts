@@ -6,7 +6,7 @@ import { readProduct } from '../imports/product/read-product.ts';
 import { downloadShopPicture } from '../imports/product/shop-pictures.ts';
 import { cleanSize } from '../wardrobe/size-words.ts';
 
-export const formatPrice = (amount: number, currency = 'GBP') => {
+export const formatPrice = (amount: number, currency = '') => {
   try {
     return new Intl.NumberFormat('en-GB', {
       style: 'currency',
@@ -14,7 +14,7 @@ export const formatPrice = (amount: number, currency = 'GBP') => {
       minimumFractionDigits: amount % 1 ? 2 : 0,
     }).format(amount);
   } catch {
-    return `${amount} ${currency}`;
+    return `${amount} ${currency}`.trim();
   }
 };
 

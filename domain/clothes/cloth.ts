@@ -6,11 +6,15 @@ type WithFabric = Pick<Item, 'comp'>;
 const SILK = /silk|seide|soie|seda|seta/i;
 const FINE = /viscose|rayon|modal|lyocell|tencel|cupro|acetate|lace/i;
 
-export const isMostly = (item: WithFabric, fibre: RegExp) =>
-  (item.comp ?? []).some(part => fibre.test(part.fibre) && part.pct >= 40);
+const WOOL =
+  /wool|(^|[^m])wol|cashmere|cachemire?|kas(ch|z)mir|merino|alpa[ckg]a|angora|\byak\b|mohair|laine|lana/i;
 
-export const isWool = (item: WithFabric) =>
-  isMostly(item, /wool|cashmere|merino|alpaca|mohair|laine|lana|wolle/i);
+export const isMostly = (item: WithFabric, fibre: RegExp) =>
+  (item.comp ?? [])
+    .filter(part => fibre.test(part.fibre))
+    .reduce((sum, part) => sum + part.pct, 0) >= 40;
+
+export const isWool = (item: WithFabric) => isMostly(item, WOOL);
 
 export const isSilk = (item: WithFabric) =>
   (item.comp ?? []).some(part => SILK.test(part.fibre) && part.pct >= 15);

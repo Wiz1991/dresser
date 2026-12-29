@@ -105,6 +105,22 @@ describe('the browser shows what the server will make of it', () => {
     expect(withoutMoments(shown)).toEqual(withoutMoments(await dresser.state()));
   });
 
+  it('a plan is removed', async () => {
+    const { body } = await dresser.post('/api/plans', {
+      title: 'Dinner',
+      occ: 'smart',
+      at: Date.now() + DAY,
+    });
+
+    const removal = change('DELETE', `/api/plans/${body.data.id}`);
+    const shown = applyChanges(await dresser.state(), [removal]);
+
+    await send(removal);
+
+    expect(shown.plans.some(({ id }) => id === body.data.id)).toBe(false);
+    expect(withoutMoments(shown)).toEqual(withoutMoments(await dresser.state()));
+  });
+
   it('a suitcase is packed, taken along and unpacked', async () => {
     const { body } = await dresser.post('/api/trips', {
       place: 'Lisbon',
@@ -234,6 +250,56 @@ describe('a change that waited', () => {
     expect(log.map(({ ids }) => ids)).toEqual([[whiteTee, indigoJeans]]);
     expect(await getStatus(whiteTee)).toBe('basket');
     expect(await getStatus(indigoJeans)).toBe('basket');
+  });
+
+  it('leaves what was chosen since for the same plan, and changes the rest', async () => {
+    const { body } = await dresser.post('/api/plans', {
+      title: 'Dinner',
+      occ: 'smart',
+      at: Date.now() + DAY,
+    });
+
+    const { id } = body.data;
+    await dresser.call('PATCH', `/api/plans/${id}`, { ids: [whiteTee] });
+
+    await send(change('PATCH', `/api/plans/${id}`, { ids: [stripedTee], title: 'Party' }, HOUR));
+
+    const plan = (await dresser.state()).plans.find(other => other.id === id)!;
+    expect(plan).toMatchObject({ ids: [whiteTee], title: 'Party' });
+  });
+
+  it('leaves the name an outfit was given since', async () => {
+    const outfit = { name: 'Friday', ids: [whiteTee, indigoJeans] };
+    const { id } = (await dresser.post('/api/outfits', outfit)).body.data;
+    await dresser.call('PATCH', `/api/outfits/${id}`, { name: 'Newer' });
+
+    await send(change('PATCH', `/api/outfits/${id}`, { name: 'Older' }, HOUR));
+
+    expect((await dresser.state()).outfits.find(other => other.id === id)!.name).toBe('Newer');
+  });
+
+  it('does not put a piece in the laundry that was taken out since', async () => {
+    await dresser.post('/api/laundry/basket', { ids: [whiteTee], on: true });
+    await dresser.post('/api/laundry/basket', { ids: [whiteTee], on: false });
+
+    await send(change('POST', '/api/laundry/basket', { ids: [whiteTee], on: true }, HOUR));
+
+    expect(await getStatus(whiteTee)).toBe('ready');
+  });
+
+  it('keeps what was ticked on both devices, and takes the whole list of an older page', async () => {
+    const trip = { place: 'Lisbon', from: Date.now() + DAY, days: 3 };
+    const url = `/api/trips/${(await dresser.post('/api/trips', trip)).body.data.id}`;
+    const getPacked = async () => (await dresser.state()).trips.find(({ id }) => url.endsWith(id))!;
+    const tick = (ids: string[], on: boolean) => ({ packed: on ? ids : [], ticks: { ids, on } });
+
+    await dresser.call('PATCH', url, tick([whiteTee, trainers], true));
+    await send(change('PATCH', url, tick([cableJumper], true), HOUR));
+    await send(change('PATCH', url, tick([trainers], false), HOUR));
+    expect((await getPacked()).packed).toEqual([whiteTee, cableJumper]);
+
+    await send(change('PATCH', url, { packed: [indigoJeans] }, HOUR));
+    expect((await getPacked()).packed).toEqual([indigoJeans]);
   });
 
   it('does not put a piece back in the laundry that was washed since', async () => {

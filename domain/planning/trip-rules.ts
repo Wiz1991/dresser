@@ -1,13 +1,21 @@
 import { getStatusAfterWearing, isWool } from '../clothes/cloth.ts';
 import { getSlot } from '../clothes/kinds.ts';
-import { getDryHours } from '../laundry/wash-time.ts';
-import { DAY, getDaysBetween } from '../time.ts';
+import { getLocation } from '../laundry/availability.ts';
+import { type Dry, getDryHours } from '../laundry/wash-time.ts';
+import { addDays, getDaysBetween } from '../time.ts';
 import type { Item, Trip, TripSky } from '../types.ts';
 
 export const isOnTrip = (trip: Trip, now: number) =>
-  trip.state === 'away' && now < trip.from + (trip.days + 1) * DAY;
+  trip.state === 'away' && now < addDays(trip.from, trip.days + 1);
 
 export const isTripOver = (trip: Trip, now: number) => getDaysBetween(trip.from, now) >= trip.days;
+
+export const canBePacked = (item: Item, now: number, dryer?: Dry) =>
+  ['ready', 'drying'].includes(getLocation(item, now, dryer).k);
+
+export const isInSuitcase = (trip: Trip, item: Item, now: number, dryer?: Dry) =>
+  trip.packed.includes(item.id) &&
+  (item.status === 'packed' || getLocation(item, now, dryer).k === 'ready');
 
 export const isOnSkin = (item: Item) =>
   ['top', 'full', 'base'].includes(getSlot(item)) || item.type === 'leggings';

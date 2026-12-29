@@ -80,6 +80,60 @@ describe('a pasted receipt', () => {
     expect(failed?.error).toContain('already here');
   });
 
+  it('can be added again after its garments were discarded', async () => {
+    await paste(TILL.join('\n'));
+
+    const [jeans, jumper] = (await dresser.drafts()).sort((a, b) =>
+      b.item.name!.localeCompare(a.item.name!),
+    );
+
+    await dresser.delete(`/api/drafts/${jeans.id}`);
+
+    await paste(TILL.join('\n'));
+
+    const drafts = await dresser.drafts();
+
+    expect(drafts.map(({ item }) => item.name).sort()).toEqual([
+      'Merino crew neck jumper',
+      'Slim fit jeans',
+    ]);
+
+    expect(drafts.some(({ id }) => id === jumper.id)).toBe(true);
+  });
+
+  it('adds nothing when discarding was undone', async () => {
+    await paste(TILL.join('\n'));
+    const [first] = await dresser.drafts();
+    const { undo } = (await dresser.delete(`/api/drafts/${first.id}`)).body;
+    await dresser.post(`/api/undo/${undo}`);
+
+    await paste(TILL.join('\n'));
+
+    const drafts = await dresser.drafts();
+    expect(drafts.filter(({ state }) => state === 'ready')).toHaveLength(2);
+  });
+
+  it('gives no date of purchase when none is printed', async () => {
+    const undated = 'ARKET\nLinen shirt  M  59.00\nTotal  59.00';
+    await paste(undated);
+
+    const [draft] = await dresser.drafts();
+    expect(draft.item.price).toBe(59);
+    expect(draft.item.bought).toBeUndefined();
+    expect(draft.orderedAt).toBeUndefined();
+
+    await paste(undated);
+    expect(await dresser.drafts()).toHaveLength(2);
+  });
+
+  it('adds nothing when it is a return', async () => {
+    await paste('ZARA\nRefund\nBlack dress  M  39.95\nRefunded  39.95');
+
+    const [draft, ...others] = await dresser.drafts();
+    expect(others).toHaveLength(0);
+    expect(draft).toMatchObject({ state: 'failed', error: expect.stringContaining('return') });
+  });
+
   it('is refused when there is nothing in it', async () => {
     expect((await paste(' ')).status).toBe(400);
   });
@@ -189,6 +243,31 @@ describe('a photo of a receipt', () => {
     expect(drafts[0].item.photos?.more).toHaveLength(1);
     expect(dresser.ai.calls.find(({ what }) => what === 'receipt')?.images).toBe(1);
   });
+});
+
+it.each(['return', 'cancel'])('adds nothing from a photo of a %s', async kind => {
+  const line = {
+    name: 'Black dress',
+    brand: null,
+    colour: null,
+    size: 'M',
+    price: 39.95,
+    currency: 'GBP',
+    code: null,
+    quantity: 1,
+    wearable: true,
+    picture: null,
+  };
+
+  dresser.useAI();
+  dresser.ai.answers.receipt = { kind, shop: 'Zara', orderId: null, date: null, lines: [line] };
+  const photo = sharp({ create: { width: 500, height: 800, channels: 3, background: '#eee' } });
+
+  await upload('r.jpg', 'image/jpeg', await photo.jpeg().toBuffer());
+
+  const [draft, ...others] = await dresser.drafts();
+  expect(others).toHaveLength(0);
+  expect(draft).toMatchObject({ state: 'failed', error: expect.stringContaining('return') });
 });
 
 describe('a till that prints no currency beside its prices', () => {

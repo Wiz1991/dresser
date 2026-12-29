@@ -24,6 +24,10 @@ describe('the fibres of a label', () => {
     expect(read({ parts: [part('shell', 'wool', 100)] }).unsure).toEqual(['comp']);
     expect(read({ parts: [part('shell', 'wool', 90)] }).notes).toEqual(['Fibres add up to 90%']);
   });
+
+  it('are left out when their share cannot be', () => {
+    expect(read({ parts: [part('shell', 'wool', 250)] }).item.comp).toBeUndefined();
+  });
 });
 
 describe('the washing on a label', () => {

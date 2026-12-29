@@ -38,8 +38,8 @@ interface CenteredMessageProps {
 }
 
 export const CenteredMessage = ({ title, drawing, children }: CenteredMessageProps) => (
-  <div className="grid flex-1 content-center justify-items-center gap-4 py-6 text-center">
-    <Drawing name={drawing} className="max-h-[38vh] w-auto" />
+  <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 py-6 text-center [&>*:not(img)]:shrink-0">
+    <Drawing name={drawing} className="max-h-[38vh] min-h-0 w-auto object-contain" />
     <h2 className="text-2xl font-medium">{title}</h2>
     {children}
   </div>

@@ -68,6 +68,19 @@ describe('photos of a garment', () => {
     return { front, draft: storedDraft(started.body.data.id)! };
   }
 
+  it('become one draft when they are sent twice', async () => {
+    const photos = { front: await savePicture(), label: await savePicture('label') };
+
+    const first = await dresser.post('/api/drafts', { photos });
+    const again = await dresser.post('/api/drafts', { photos });
+    expect(again.body.data.id).toBe(first.body.data.id);
+
+    await dresser.jobsDone();
+    const late = await dresser.post('/api/drafts', { photos });
+    expect(late.body.data.id).toBe(first.body.data.id);
+    expect((await dresser.state()).drafts).toHaveLength(1);
+  });
+
   it('become a draft that cannot be added while it is being read', async () => {
     const front = await savePicture();
 

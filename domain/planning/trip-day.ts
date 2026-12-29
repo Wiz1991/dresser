@@ -5,7 +5,7 @@ import type { Lock } from '../outfits/candidates.ts';
 import type { OutfitContext } from '../outfits/context.ts';
 import type { Scored } from '../outfits/outfit.ts';
 import { suitsStyle } from '../outfits/style-match.ts';
-import { DAY } from '../time.ts';
+import { addDays } from '../time.ts';
 import type { Item, Slot } from '../types.ts';
 import type { Suitcase } from './packing.ts';
 import { getSkyOnDay, getSweatLevel, getWearCost, getWearDays, isOnSkin } from './trip-rules.ts';
@@ -29,7 +29,7 @@ export function getTripDayContext(
   const weather = getSkyOnDay(trip, day) ?? { temp: trip.temp ?? 15, rain: !!trip.rain };
 
   return {
-    ...getOutfitContext(state, trip.acts[day] ?? 'casual', trip.from + day * DAY, weather),
+    ...getOutfitContext(state, trip.acts[day] ?? 'casual', addDays(trip.from, day), weather),
     log: days.flatMap(({ at, outfit, occ: occasion }) =>
       outfit ? [{ id: '', at, ids: outfit.ids, occ: occasion }] : [],
     ),

@@ -126,7 +126,16 @@ function turnFor({ dresser: context, conversation, question, stream, writer }: M
   };
 }
 
+const NO_ANSWER = 'No answer to that. Try other words.';
+
 function sayWhatWasMade({ store }: AppContext, { message }: ReplyWriter): string {
+  if (!message.parts.length) {
+    throw new AppError(422, 'unreadable', NO_ANSWER);
+  }
+  if (message.parts.at(-1)?.type === 'data-ask') {
+    return 'Which one?';
+  }
+
   const card = message.parts.findLast(part => part.type === 'data-card')?.data;
   const now = store.getState('owner');
   const trip = card && now.trips.find(one => one.id === card.id);
@@ -140,7 +149,7 @@ function sayError(error: unknown): string {
     return DOWN;
   }
 
-  return error.code === 'unreadable' ? 'No answer to that. Try other words.' : error.message;
+  return error.code === 'unreadable' ? NO_ANSWER : error.message;
 }
 
 const NewMessage = z.object({

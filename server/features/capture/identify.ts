@@ -116,7 +116,7 @@ export async function identifyGarment(context: AppContext, draft: Draft): Promis
     });
   } catch (error) {
     if (error instanceof AppError && error.code !== 'ai_down') {
-      return { notes: [...(draft.notes ?? []), error.message] };
+      return { notes: [...new Set([...(draft.notes ?? []), error.message])] };
     }
 
     throw error;

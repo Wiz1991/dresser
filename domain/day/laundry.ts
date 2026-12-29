@@ -54,7 +54,10 @@ export function startWash(store: DayStore, day: Day, wash: WashStart) {
   const { ids, load, minutes, minutesAgo = 0 } = wash;
   const isInLoad = (item: Item) =>
     ids ? ids.includes(item.id) : item.status === 'basket' && getLoad(item) === load;
-  const washed = store.getAll('item').filter(item => isInLoad(item) && !day.isWashedSince(item));
+  const isHere = ({ status }: Item) => !['away', 'repair', 'packed'].includes(status);
+  const washed = store
+    .getAll('item')
+    .filter(item => isInLoad(item) && isHere(item) && !day.isWashedSince(item));
   if (!washed.length) {
     throw emptyLoad();
   }

@@ -134,6 +134,7 @@ function replaceEverything(context: AppContext, backup: Backup) {
   store.setValue('again', backup.again ?? null);
   store.setValue('skips', backup.skips ?? null);
   store.setValue('homeAt', backup.homeAt ?? null);
+  store.setValue('emptied', backup.emptied ?? null);
   replaceWhatWasLearned(context, backup);
   store.setValue('machine', getReadyMachine(backup.machine));
   store.setValue('dryer', getReadyMachine(backup.dryer));

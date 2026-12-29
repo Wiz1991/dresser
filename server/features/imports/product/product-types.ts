@@ -24,6 +24,7 @@ export interface Product {
   url: string;
   shop: string;
   how: 'page' | 'lookup' | 'search' | 'text';
+  doubts?: ('name' | 'brand' | 'colour' | 'code')[];
 }
 
 export type FoundPage = {

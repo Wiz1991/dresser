@@ -1,6 +1,6 @@
 import { checkAvailability } from '../laundry/availability.ts';
 import { getRestingOutfits } from '../outfits/outfit.ts';
-import { DAY, HOUR } from '../time.ts';
+import { addDays, DAY, HOUR } from '../time.ts';
 import type { Item, State } from '../types.ts';
 import { planOutfit } from './plan-outfit.ts';
 import {
@@ -24,7 +24,7 @@ function buildTimeline(state: State, days: number): Timeline {
       .filter(
         trip =>
           trip.state !== 'done' &&
-          (trip.state === 'away' || trip.from + trip.days * DAY > state.now),
+          (trip.state === 'away' || addDays(trip.from, trip.days) > state.now),
       )
       .sort((one, other) => one.from - other.from),
   };

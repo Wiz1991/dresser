@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { applyPatch, removeEmptyFields } from '../../../domain/day/patch.ts';
+import { removePlan } from '../../../domain/day/plans.ts';
 import type { AppContext } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { type ById, itemIds, number, occasion, textField } from './input.ts';
@@ -36,19 +37,11 @@ export function addPlanRoutes({ app, store }: AppContext) {
 
     return store.change(() => {
       const plan = store.getOrFail('plan', request.params.id);
-      return store.save('plan', applyPatch(plan, patch));
+      return store.save('plan', applyPatch(plan, store.withoutOvertaken('plan', plan.id, patch)));
     }, 'Changed');
   });
 
   app.delete<ById>('/api/plans/:id', async request =>
-    store.change(() => {
-      const plan = store.getOrFail('plan', request.params.id);
-
-      if (plan.source === 'calendar') {
-        store.save('plan', { ...plan, hidden: true });
-      } else {
-        store.delete('plan', plan.id);
-      }
-    }, 'Removed'),
+    store.change(() => removePlan(store, request.params.id), 'Removed'),
   );
 }

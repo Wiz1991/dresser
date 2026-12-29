@@ -36,6 +36,7 @@ const MINUTE = 60_000;
 const RECONNECT_AFTER = 4000;
 const LOOK_AGAIN_AFTER = 8000;
 const SLOW_AFTER = 4000;
+const LONGEST_LOAD = 25_000;
 const LOCAL = 'local:';
 
 export const toasts = Toast.createToastManager<{ undo?: string }>();
@@ -50,6 +51,37 @@ function showToast(text: string, { undo, bad: isBad }: { undo?: string; bad?: bo
     data: { undo },
     timeout: undo ? 6000 : messageTime,
     ...(isBad && { type: 'bad', priority: 'high' }),
+  });
+}
+
+let refusedTexts: string[] = [];
+
+function describeRefused(texts: string[]) {
+  if (texts.length === 1) {
+    return texts[0]!;
+  }
+
+  return `${texts.length} changes failed. ${[...new Set(texts)].join('. ')}`;
+}
+
+function tellRefused({ text, isUndo }: WaitingChange) {
+  const notSaved = text ? `Not saved: ${text}` : 'Not saved';
+  const texts = [...refusedTexts, isUndo ? 'Could not undo' : notSaved];
+
+  toasts.close();
+  refusedTexts = texts;
+
+  toasts.add({
+    title: describeRefused(texts),
+    data: {},
+    timeout: 0,
+    type: 'bad',
+    priority: 'high',
+    onClose: () => {
+      if (refusedTexts === texts) {
+        refusedTexts = [];
+      }
+    },
   });
 }
 
@@ -105,7 +137,12 @@ function useServerState() {
     const sentKeys = listSentKeys();
 
     try {
-      const next = await api<State>('GET', '/api/state');
+      const next = await api<State>(
+        'GET',
+        '/api/state',
+        undefined,
+        AbortSignal.timeout(LONGEST_LOAD),
+      );
 
       if (isOfSomebodyElse(next)) {
         dispatchEvent(new CustomEvent('dresser:who', { detail: next }));
@@ -175,12 +212,7 @@ function useSending(isOffline: boolean, refresh: () => Promise<void>) {
       return;
     }
 
-    const tell = ({ text, isUndo }: WaitingChange) => {
-      const saved = text ? `Not saved: ${text}` : 'Not saved';
-      showToast(isUndo ? 'Could not undo' : saved, { bad: true });
-    };
-
-    return startSending(tell, refresh);
+    return startSending(tellRefused, refresh);
   }, [isReady, unsentCount, refresh]);
 
   return { waiting, unsentCount };

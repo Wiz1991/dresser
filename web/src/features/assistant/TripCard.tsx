@@ -5,7 +5,7 @@ import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import { getTripWashDays } from '../../../../domain/planning/trip-rules.ts';
 import { planTripOutfits } from '../../../../domain/planning/trips.ts';
-import { DAY } from '../../../../domain/time.ts';
+import { addDays } from '../../../../domain/time.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { useApp } from '../../lib/store.tsx';
@@ -20,7 +20,7 @@ const DAYS_SHOWN = 7;
 
 function describeTrip(trip: Trip) {
   const washDays = getTripWashDays(trip).map(
-    day => formatFullDate(trip.from + day * DAY).split(' ')[0],
+    day => formatFullDate(addDays(trip.from, day)).split(' ')[0],
   );
 
   return [

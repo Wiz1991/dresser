@@ -25,6 +25,8 @@ export interface Profile {
   name: string;
 }
 
+const LONGEST_WAIT = 15_000;
+
 type PersonChange = CustomEvent<{ role: string; who: string }>;
 
 export function useSession() {
@@ -43,7 +45,12 @@ export function useSession() {
     let answer: Session;
 
     try {
-      answer = await api<Session>('GET', '/api/session');
+      answer = await api<Session>(
+        'GET',
+        '/api/session',
+        undefined,
+        AbortSignal.timeout(LONGEST_WAIT),
+      );
     } catch (problem) {
       setError((problem as Error).message);
       return;

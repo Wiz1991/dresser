@@ -7,7 +7,8 @@ import type { AppContext } from '../../../context.ts';
 import { findType, isUntracked } from '../../wardrobe/kind-words.ts';
 import { askReceipt } from '../order-model.ts';
 import { findOrderNumber, parseDate } from '../order-number.ts';
-import { type Line, type Order } from '../order-types.ts';
+import { type Line, type Order, type OrderKind } from '../order-types.ts';
+import { getMessageKind } from '../order-words.ts';
 import { findShopByName } from '../product/shops.ts';
 import { markDraftFailed, updateDraft } from './drafts.ts';
 import { getPdfText, parseMail, readOrderFromMessage, saveInlinePictures } from './mail-message.ts';
@@ -98,7 +99,21 @@ async function askAbout(reading: Reading, receipt: Parameters<typeof askReceipt>
   }
 }
 
+const RETURN_POLICY = /\b(?:days|tage|jours|policy|without)\b/i;
+const isTakenBack = (kind: OrderKind) => kind === 'return' || kind === 'cancel';
+
+function refuseReturn(reading: Reading) {
+  reading.problem = 'That is a return, so nothing was added.';
+}
+
 async function readWords(reading: Reading, text: string, scan?: Buffer) {
+  const top = text.split('\n').slice(0, 6).join('\n');
+
+  if (getMessageKind(top) === 'return' && !RETURN_POLICY.test(top)) {
+    refuseReturn(reading);
+    return;
+  }
+
   const { currency } = reading.dresser.store.getSettings();
   const lines = parseReceiptLines(text, currency, getShopIn(text));
 
@@ -112,8 +127,8 @@ async function readWords(reading: Reading, text: string, scan?: Buffer) {
   if (!found.isSure && hasAI()) {
     const answer = await askAbout(reading, scan && !text.trim() ? { pdfs: [scan] } : { text });
 
-    if (answer?.said.kind === 'return' || answer?.said.kind === 'cancel') {
-      reading.problem = 'That is a return, so nothing was added.';
+    if (answer && isTakenBack(answer.said.kind)) {
+      refuseReturn(reading);
       return;
     }
 
@@ -131,7 +146,7 @@ async function readWords(reading: Reading, text: string, scan?: Buffer) {
 
   add(
     reading,
-    { shop: found.shop, id: findOrderNumber(text), at: found.at ?? Date.now(), lines: found.lines },
+    { shop: found.shop, id: findOrderNumber(text), at: found.at, lines: found.lines },
     { from: 'receipt', doubt: !found.isSure },
   );
 }
@@ -165,7 +180,7 @@ async function readMail(reading: Reading, source: Buffer) {
   const mail = await parseMail(source);
   const order: Order = await readOrderFromMessage(reading.dresser, mail);
 
-  if (order.kind === 'return' || order.kind === 'cancel') {
+  if (isTakenBack(order.kind)) {
     reading.problem = 'That email is about a return, so nothing was added.';
     return;
   }
@@ -205,11 +220,16 @@ async function readPictures(reading: Reading, media: string[]) {
   const images = await Promise.all(media.map(id => context.media.read(id)));
   const answer = await askAbout(reading, { images });
 
+  if (answer && isTakenBack(answer.said.kind)) {
+    refuseReturn(reading);
+    return;
+  }
+
   if (answer) {
     const { said, lines, at } = answer;
     const shop = findShopByName(said.shop ?? '')?.name ?? said.shop ?? '';
     const id = said.orderId?.toUpperCase();
-    add(reading, { shop, id, at: at ?? Date.now(), lines }, { from: 'receipt' });
+    add(reading, { shop, id, at, lines }, { from: 'receipt' });
   }
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
 import { DAY } from '../../../../domain/time.ts';
-import type { State, Trip } from '../../../../domain/types.ts';
+import type { Plan, State, Trip } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from '../today/home-outfit.ts';
 import { countMonthsTo, getMonthDays } from './month.ts';
@@ -12,8 +12,8 @@ import { useLiveState, useNow } from './use-live-state.ts';
 import {
   countWeeksTo,
   type DayOutfit,
+  findOffset,
   getWeekDays,
-  isToday,
   listOutfitsOn,
   type WeekSource,
 } from './week.ts';
@@ -74,16 +74,18 @@ export function useWeek(planId: string) {
   const [open, setOpen] = useState<OpenOutfit | null>(null);
   const { state, days } = useDays(span, offset);
 
+  const openPlan = ({ id, at }: Plan) => {
+    setSpan('week');
+    const week = countWeeksTo(saved.now, at);
+    setOffset(Math.min(LAST_WEEK, Math.max(FIRST_WEEK, week)));
+    setOpen({ day: new Date(at).setHours(12, 0, 0, 0), key: id });
+  };
+
   useEffect(() => {
     const plan = saved.plans.find(({ id }) => id === planId);
-    if (!plan) {
-      return;
+    if (plan) {
+      openPlan(plan);
     }
-
-    setSpan('week');
-    const week = countWeeksTo(saved.now, plan.at);
-    setOffset(Math.min(LAST_WEEK, Math.max(FIRST_WEEK, week)));
-    setOpen({ day: new Date(plan.at).setHours(12, 0, 0, 0), key: planId });
   }, [planId]);
 
   const planOffsets = saved.plans
@@ -93,11 +95,15 @@ export function useWeek(planId: string) {
   const [first, last] = span === 'week' ? [FIRST_WEEK, LAST_WEEK] : [FIRST_MONTH, LAST_MONTH];
 
   const show = (next: Span) => {
-    const isShowingNow = days.some(({ day }) => isToday(day, state.now));
-    const day = isShowingNow ? state.now : days[0].day;
+    const nextOffset = findOffset(
+      days.map(({ day }) => day),
+      state.now,
+      countSpansTo[next],
+    );
+
     const [from, to] = next === 'week' ? [FIRST_WEEK, LAST_WEEK] : [FIRST_MONTH, LAST_MONTH];
     setSpan(next);
-    setOffset(Math.min(to, Math.max(from, countSpansTo[next](state.now, day))));
+    setOffset(Math.min(to, Math.max(from, nextOffset)));
     setOpen(null);
   };
 
@@ -124,6 +130,7 @@ export function useWeek(planId: string) {
     canGoOn: offset < Math.max(last, ...planOffsets),
     moveBy,
     addPlan,
+    openPlan,
     open,
     setOpen,
   };

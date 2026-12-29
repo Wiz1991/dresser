@@ -284,3 +284,28 @@ describe('When the service does not do its part', () => {
     expect(services.ai.calls).toHaveLength(1);
   });
 });
+
+describe('A model that says nothing', () => {
+  beforeEach(() => {
+    useModel();
+    putClothes('owner', [aPlainGarment('blueshirt', 'shirt')]);
+  });
+
+  it('is not taken for something that was done', async () => {
+    services.script(() => ({ say: '' }));
+
+    const reply = await say('Put the shirt in the laundry');
+
+    expect(reply.text).toBe('');
+    expect(reply.error).toBe('No answer to that. Try other words.');
+  });
+
+  it('is said to be done when something was', async () => {
+    services.usesThenSays([{ name: 'remember', input: { sentence: 'Hates ironing' } }], '');
+
+    const reply = await say('I hate ironing');
+
+    expect(reply.done?.text).toBe('Remembered');
+    expect(reply.text).toBe('Done.');
+  });
+});

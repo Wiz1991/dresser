@@ -11,6 +11,7 @@ export interface LabelRead {
   notes: string[];
   numbers: string[];
   maker?: string;
+  problem?: string;
 }
 
 export const NOTHING_READ: LabelRead = { item: {}, unsure: [], notes: [], numbers: [] };
@@ -61,7 +62,7 @@ function getFibres(answer: LabelAnswer): { comp?: Fibre[]; notes: string[] } {
     .map(({ part, fibres }) => ({
       name: part,
       comp: fibres
-        .filter(fibre => fibre.pct > 0 && fibre.fibre.trim())
+        .filter(fibre => fibre.pct > 0 && fibre.pct <= 100 && fibre.fibre.trim())
         .map(fibre => ({ fibre: fibre.fibre.trim().toLowerCase(), pct: fibre.pct })),
     }))
     .filter(part => part.comp.length);

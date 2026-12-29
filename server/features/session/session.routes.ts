@@ -8,6 +8,7 @@ import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
 import { readSentChange, runWithSentChange } from '../../database/sent-change.ts';
 import { createId } from '../../database/store/id.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
+import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail } from './addresses.ts';
 import { getRequiredScopes, hasGoogle } from './google.ts';
@@ -16,7 +17,7 @@ import { addLocalRoutes } from './local.routes.ts';
 import { CODE_MINUTES } from './pairing-codes.ts';
 import { getHeaders, getOrigin, getSessionCookies, isHttps } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
-import { WALL_COOKIE } from './tablets.ts';
+import { readTabletToken, WALL_COOKIE, WALL_COOKIE_AGE } from './tablets.ts';
 
 export const sessionRoutes: FeatureModule = context => {
   context.app.decorateRequest('role', null);
@@ -33,7 +34,7 @@ export const sessionRoutes: FeatureModule = context => {
 const isReading = (request: Req) => ['GET', 'HEAD'].includes(request.method);
 
 function checkEveryRequest(context: AppContext) {
-  context.app.addHook('onRequest', async request => {
+  context.app.addHook('onRequest', async (request, reply) => {
     const route = request.routeOptions.url;
     const isAppFile = !route || route === '/*';
     if (isAppFile && !/^\/(api|media)\//.test(request.url)) {
@@ -50,6 +51,11 @@ function checkEveryRequest(context: AppContext) {
     }
 
     refuseWhatIsNotAllowed(request);
+
+    if (request.wall && route === '/api/state') {
+      setTabletCookie(request, reply, readTabletToken(request.raw)!);
+    }
+
     request.change = isReading(request) ? undefined : readSentChange(request.headers);
   });
 }
@@ -63,9 +69,21 @@ function refuseFromOutside(request: Req) {
   }
 }
 
+async function getSession(auth: AppContext['auth'], headers: Headers) {
+  try {
+    return await auth.api.getSession({ headers });
+  } catch (error) {
+    if (!isDiskFull(error)) {
+      throw error;
+    }
+
+    return auth.api.getSession({ headers, query: { disableRefresh: true } });
+  }
+}
+
 async function identify({ auth, people }: AppContext, request: Req) {
   const hasSession = /(?:^|;)\s*dresser\.session_token=/.test(request.headers.cookie ?? '');
-  const signedIn = hasSession ? await auth.api.getSession({ headers: getHeaders(request) }) : null;
+  const signedIn = hasSession ? await getSession(auth, getHeaders(request)) : null;
 
   if (signedIn && hasAccess(people.db, signedIn.user)) {
     request.me = signedIn.user.id;
@@ -161,7 +179,7 @@ function addSignInRoutes({ app, auth, people, log }: AppContext) {
 
   app.post('/api/logout', { config: { open: true } }, async (request, reply) => {
     if (request.role === 'tablet') {
-      people.tablets.signOut(request.wall!);
+      people.tablets.leave(request.wall!);
       reply.clearCookie(WALL_COOKIE, { path: '/' });
       return { ok: true };
     }
@@ -193,7 +211,9 @@ function getLocalSession(people: AppContext['people'], request: Req) {
     return { way, refused, role: null };
   }
 
-  const profiles = people.local.getAll().map(({ id }) => ({ id, name: people.getShortName(id) }));
+  const ids = people.local.getAll().map(({ id }) => id);
+  const names = people.getDistinctNames(ids);
+  const profiles = ids.map((id, index) => ({ id, name: names[index] }));
   return { way, profiles };
 }
 
@@ -345,13 +365,15 @@ function pairTablet(
     return;
   }
 
-  const { token, maxAge } = tablets.addTablet(userId, tablet.id);
+  setTabletCookie(request, reply, tablets.addTablet(userId, tablet.id));
+}
 
+function setTabletCookie(request: Req, reply: FastifyReply, token: string) {
   reply.setCookie(WALL_COOKIE, token, {
     path: '/',
     httpOnly: true,
     sameSite: 'strict',
     secure: isHttps(request),
-    maxAge,
+    maxAge: WALL_COOKIE_AGE,
   });
 }

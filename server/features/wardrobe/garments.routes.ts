@@ -148,13 +148,22 @@ function changeMany(store: Store, day: Day, { ids, set, tag, untag, remove }: Bu
     }
 
     const settled = day.settle(item);
+
+    if (tag && !settled.tags.includes(tag) && settled.tags.length >= MOST_TAGS) {
+      throw new AppError(
+        409,
+        'too_many_tags',
+        `${item.name} already has ${MOST_TAGS} tags, which is the most. Take one off first. Nothing was tagged.`,
+      );
+    }
+
     const tags = settled.tags.filter(one => one !== untag && one !== tag);
     const isMoved = set?.status && set.status !== item.status;
 
     day.save({
       ...settled,
       ...set,
-      tags: tag ? [...tags, tag].slice(0, MOST_TAGS) : tags,
+      tags: tag ? [...tags, tag] : tags,
       ...(isMoved && { washAt: undefined, load: undefined }),
     });
   }

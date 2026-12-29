@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { isOutingOn } from '../../../../domain/day/outings.ts';
 import type { OutfitContext } from '../../../../domain/outfits/context.ts';
 import { createOutfit, getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import { getWardrobeDay } from '../../../../domain/time.ts';
 import type { Item, Outing, Slot } from '../../../../domain/types.ts';
 import { getStage, type Stage } from '../../components/stage/stage.ts';
 import { useApp } from '../../lib/store.tsx';
@@ -35,10 +35,7 @@ export type View = 'worn' | 'home' | 'suggestion';
 function useOutings() {
   const { state } = useApp();
 
-  const day = useMemo(
-    () => state.day.filter(outing => getWardrobeDay(outing.at) === getWardrobeDay(state.now)),
-    [state],
-  );
+  const day = useMemo(() => state.day.filter(outing => isOutingOn(outing, state.now)), [state]);
 
   const left = day.filter(
     outing => outing.end && !outing.home && listToPutAway(outing, state.day).length,

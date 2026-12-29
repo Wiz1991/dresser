@@ -7,6 +7,7 @@ export const NOT_HERE = 'Not set up on this server.';
 export const USED_UP = 'The AI credit or limit of this server is used up.';
 const AWAY = 'Not available right now. Try again in a few minutes.';
 const OFF = 'Not available right now.';
+export const SERVICE_PROBLEMS = [USED_UP, AWAY, OFF];
 
 const CANNOT = {
   images: 'Photos cannot be read on this server.',

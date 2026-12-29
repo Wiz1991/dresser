@@ -2,7 +2,7 @@ import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import type { TripDay } from '../../../../domain/planning/packing.ts';
 import { isOnTrip, isTripOver } from '../../../../domain/planning/trip-rules.ts';
 import { planTripOutfits } from '../../../../domain/planning/trips.ts';
-import { DAY, getDaysBetween } from '../../../../domain/time.ts';
+import { addDays, getDaysBetween } from '../../../../domain/time.ts';
 import type { Item, State, Trip } from '../../../../domain/types.ts';
 import type { useApp } from '../../lib/store.tsx';
 import { formatFullDate } from '../../lib/words.ts';
@@ -19,7 +19,7 @@ export function findTripDay(state: State): TripDay | null {
 }
 
 export function describeTripEnd(trip: Trip, now: number) {
-  const lastDay = formatFullDate(trip.from + (trip.days - 1) * DAY);
+  const lastDay = formatFullDate(addDays(trip.from, trip.days - 1));
   return isTripOver(trip, now) ? `Ended ${lastDay}` : `Until ${lastDay}`;
 }
 

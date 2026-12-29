@@ -1,7 +1,8 @@
 import { getStatusAfterWearing } from '../clothes/cloth.ts';
+import { getOutingEnd } from '../day/outings.ts';
 import { type Outfit, type Scored, toWearing } from '../outfits/outfit.ts';
 import type { OutfitSuggestion } from '../outfits/suggest-outfit.ts';
-import { DAY, getDayEnd, getDaysBetween } from '../time.ts';
+import { addDays, getDaysBetween } from '../time.ts';
 import type { Item, Outing, Plan, State, Trip } from '../types.ts';
 import { getPacking } from './packing.ts';
 
@@ -40,7 +41,7 @@ export const toLaundry = (items: Item[]) =>
 
 export function getUsesToday(state: State): Use[] {
   const { wearing } = state;
-  const outings: Pick<Outing, 'id' | 'planId' | 'at' | 'end' | 'ids' | 'did'>[] = [
+  const outings: Pick<Outing, 'id' | 'planId' | 'at' | 'end' | 'ids' | 'did' | 'home'>[] = [
     ...(state.day ?? []),
   ];
 
@@ -49,11 +50,11 @@ export function getUsesToday(state: State): Use[] {
     outings.push({ id: 'now', planId, at: since, ids, did: {} });
   }
 
-  return outings.map(({ id, planId, at, end, ids, did }) => ({
+  return outings.map(({ id, planId, at, end, home, ids, did }) => ({
     id: planId ?? id,
     title: state.plans.find(plan => plan.id === planId)?.title ?? '',
     at,
-    end: end ?? getDayEnd(at),
+    end: end ?? getOutingEnd({ at, home }),
     ids: toLaundry(
       state.items.filter(
         item => ids.includes(item.id) && !did[item.id] && !state.again?.includes(item.id),
@@ -90,7 +91,7 @@ export function countTripsBefore({ state, uses, tripsAhead }: Timeline, at: numb
       id: trip.id,
       title: trip.place,
       at: trip.from,
-      end: new Date(trip.from + (trip.days - 1) * DAY).setHours(17, 0, 0, 0),
+      end: new Date(addDays(trip.from, trip.days - 1)).setHours(17, 0, 0, 0),
       ids: toLaundry(state.items.filter(item => taken.has(item.id))),
     });
   }

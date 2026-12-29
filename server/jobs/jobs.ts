@@ -5,6 +5,7 @@ import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
 import { hasAccess } from '../features/session/access.ts';
+import { isDiskFull } from '../storage/disk-full.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
 
 const SHARED_LANE = 'cpu';
@@ -13,6 +14,7 @@ const DAY = 24 * 60 * MINUTE;
 const POLL_EVERY = 5000;
 const KEEP_FINISHED_FOR = 14 * DAY;
 const WAIT_AT_STOP = 8000;
+const INTERRUPTED = 'The server stopped in the middle of this. Try again.';
 
 export class Retry extends Error {
   ms: number;
@@ -166,15 +168,71 @@ export class Jobs {
     }
   }
 
+  startWhenThereIsRoom() {
+    try {
+      this.start();
+    } catch (error) {
+      this.#logDiskFull(error);
+      this.#timers.push(setTimeout(() => this.startWhenThereIsRoom(), POLL_EVERY).unref());
+    }
+  }
+
+  #logDiskFull(error: unknown) {
+    if (!isDiskFull(error)) {
+      throw error;
+    }
+
+    this.log.error(error);
+  }
+
   start() {
-    this.store.db.update(jobs).set({ state: 'queued' }).where(eq(jobs.state, 'running')).run();
+    this.#takeUpInterrupted();
     this.#forgetFinished();
     this.#lookSoon();
 
     this.#timers.push(
       setInterval(() => this.#lookSoon(), POLL_EVERY).unref(),
-      setInterval(() => this.#forgetFinished(), DAY).unref(),
+      setInterval(() => {
+        try {
+          this.#forgetFinished();
+        } catch (error) {
+          this.#logDiskFull(error);
+        }
+      }, DAY).unref(),
     );
+  }
+
+  #takeUpInterrupted() {
+    const interrupted = this.store.db.select().from(jobs).where(eq(jobs.state, 'running')).all();
+
+    for (const job of interrupted) {
+      const handler = this.#handlers.get(job.kind);
+      const isUsedUp = !!handler && job.tries >= handler.tries;
+
+      this.store.db
+        .update(jobs)
+        .set(isUsedUp ? { state: 'failed', error: INTERRUPTED } : { state: 'queued' })
+        .where(isJob(job))
+        .run();
+
+      if (isUsedUp) {
+        this.log.error({ job: job.kind, err: INTERRUPTED }, 'job failed');
+
+        try {
+          runAsUser(job.userId, () => handler.dead?.(job.payload, INTERRUPTED));
+        } catch (error) {
+          this.log.error(error);
+        }
+      }
+    }
+  }
+
+  #giveBackRunning() {
+    this.store.db
+      .update(jobs)
+      .set({ state: 'queued', tries: sql`max(${jobs.tries} - 1, 0)` })
+      .where(eq(jobs.state, 'running'))
+      .run();
   }
 
   #forgetFinished() {
@@ -196,7 +254,12 @@ export class Jobs {
 
     this.#nextLook = setTimeout(() => {
       this.#nextLook = undefined;
-      this.#startDue();
+
+      try {
+        this.#startDue();
+      } catch (error) {
+        this.#logDiskFull(error);
+      }
     }, 5);
   }
 
@@ -226,17 +289,17 @@ export class Jobs {
   }
 
   #startOne(job: Job, handler: Handler, lane: string) {
-    this.#busyLanes.add(lane);
-
-    if (lane === SHARED_LANE) {
-      this.#lastServed = job.userId;
-    }
-
     this.store.db
       .update(jobs)
       .set({ state: 'running', tries: sql`${jobs.tries} + 1` })
       .where(isJob(job))
       .run();
+
+    this.#busyLanes.add(lane);
+
+    if (lane === SHARED_LANE) {
+      this.#lastServed = job.userId;
+    }
 
     const running = runAsUser(job.userId, async () => {
       try {
@@ -247,7 +310,7 @@ export class Jobs {
       }
     }).catch(error => {
       if (!this.#isStopped) {
-        throw error;
+        this.#logDiskFull(error);
       }
     });
 
@@ -258,18 +321,27 @@ export class Jobs {
   async #perform(job: Job, handler: Handler) {
     try {
       await handler.run(job.payload, { id: job.id, tries: job.tries + 1 });
-
-      this.store.db
-        .update(jobs)
-        .set({ state: 'done', done: Date.now(), error: null })
-        .where(isJob(job))
-        .run();
     } catch (error) {
-      this.#afterFailure(job, handler, error);
+      await this.#afterFailure(job, handler, error);
+      return;
+    }
+
+    await this.#saveEnd(job, { state: 'done', done: Date.now(), error: null });
+  }
+
+  async #saveEnd(job: Job, end: Partial<Job>) {
+    while (true) {
+      try {
+        this.store.db.update(jobs).set(end).where(isJob(job)).run();
+        return;
+      } catch (error) {
+        this.#logDiskFull(error);
+        await sleep(POLL_EVERY);
+      }
     }
   }
 
-  #afterFailure(job: Job, handler: Handler, error: any) {
+  async #afterFailure(job: Job, handler: Handler, error: any) {
     const isWaiting = isStorageUnavailable(error) && Date.now() - job.created < DAY;
     const isFinal =
       error?.final ||
@@ -278,16 +350,12 @@ export class Jobs {
     const message = String(error?.message ?? error);
     this.log.error({ job: job.kind, err: message }, 'job failed');
 
-    this.store.db
-      .update(jobs)
-      .set({
-        state: willRetry ? 'queued' : 'failed',
-        runAt: Date.now() + (isWaiting ? MINUTE : retryDelay(job, error)),
-        error: message,
-        ...(isWaiting && { tries: job.tries }),
-      })
-      .where(isJob(job))
-      .run();
+    await this.#saveEnd(job, {
+      state: willRetry ? 'queued' : 'failed',
+      runAt: Date.now() + (isWaiting ? MINUTE : retryDelay(job, error)),
+      error: message,
+      ...(isWaiting && { tries: job.tries }),
+    });
 
     if (!willRetry) {
       handler.dead?.(job.payload, message);
@@ -295,6 +363,10 @@ export class Jobs {
   }
 
   async stop() {
+    if (this.#isStopped) {
+      return;
+    }
+
     this.#isStopped = true;
     clearTimeout(this.#nextLook);
 
@@ -304,6 +376,7 @@ export class Jobs {
     }
 
     await Promise.race([Promise.allSettled(this.#running), sleep(WAIT_AT_STOP)]);
+    this.#giveBackRunning();
   }
 
   async waitUntilIdle(ms = MINUTE) {

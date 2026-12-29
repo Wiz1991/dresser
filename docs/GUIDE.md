@@ -245,7 +245,7 @@ One wash is always in sight. While it waits, you see what to select on the machi
 
 Between 22:00 and 6:00 the screen is dark and only shows the time. Touch it to wake it. **Night**, behind the clock, makes it dark at any hour.
 
-A tablet does not get prices, shops, notes, measurements or photos of you. The screen only stays on over [HTTPS](DEPLOY.md#why-https).
+A tablet does not get prices, shops, notes, your own tags, measurements or photos of you. The screen only stays on over [HTTPS](DEPLOY.md#why-https).
 
 ## Backup
 

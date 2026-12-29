@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
-import { getWardrobeDay } from '../../../../domain/time.ts';
+import { isOutingOn } from '../../../../domain/day/outings.ts';
 import type { Item, Outing } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 
@@ -8,8 +8,7 @@ export type Destination = 'worn' | 'basket';
 type Feeling = 'cold' | 'warm';
 
 export function listToPutAway(outing: Outing, day: Outing[]): string[] {
-  const isLater = (other: Outing) =>
-    other.at > outing.at && getWardrobeDay(other.at) === getWardrobeDay(outing.at);
+  const isLater = (other: Outing) => other.at > outing.at && isOutingOn(outing, other.at);
   const wornLater = new Set(day.filter(isLater).flatMap(other => other.ids));
   return outing.ids.filter(id => !outing.did[id] && !wornLater.has(id));
 }

@@ -29,12 +29,14 @@ const washStart = z.object({
 
 export function addLaundryRoutes({ app, store }: AppContext) {
   const day = getDay(store);
+  const withoutMoved = (ids: string[]) =>
+    ids.filter(itemId => !store.isOvertaken('item', itemId, 'status'));
 
   app.post('/api/laundry/basket', ALSO_TABLETS, async request => {
     const change = basketChange.parse(request.body);
 
     return store.change(
-      () => setBasket(store, day, change),
+      () => setBasket(store, day, { ...change, ids: withoutMoved(change.ids) }),
       change.on ? 'In the wash basket' : 'Out of the basket',
     );
   });
@@ -56,6 +58,10 @@ export function addLaundryRoutes({ app, store }: AppContext) {
 
   app.post('/api/laundry/dry', ALSO_TABLETS, async request => {
     const pieces = z.object({ ids: itemIds(MOST_PIECES).min(1) }).parse(request.body);
-    return store.change(() => markClean(store, day, pieces), 'Clean and put away');
+
+    return store.change(
+      () => markClean(store, day, { ids: withoutMoved(pieces.ids) }),
+      'Clean and put away',
+    );
   });
 }

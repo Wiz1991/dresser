@@ -6,10 +6,21 @@ import { placeOutfit } from '../place-outfit.ts';
 const wear = (...types: GarmentType[]) => types.map(type => anItem({ id: type, type }));
 
 describe('an outfit as one picture', () => {
-  it.each(['wide', 'tall'] as const)(
-    'has a place for every piece inside the picture (%s)',
-    shape => {
-      const items = wear('coat', 'knit', 'tee', 'jeans', 'boot', 'scarf', 'beanie');
+  const outfits: GarmentType[][] = [
+    ['coat', 'knit', 'tee', 'jeans', 'boot', 'scarf', 'beanie'],
+    ['skirt', 'leggings', 'tee', 'boot'],
+    ['tee', 'shirt', 'knit', 'jeans'],
+    ['dress', 'tee', 'cardigan', 'knit', 'heel'],
+    ['dress', 'jumpsuit', 'sleepwear'],
+    ['jeans', 'cap', 'scarf', 'gloves', 'belt', 'bag'],
+    ['coat', 'jacket', 'shell', 'boot', 'sneaker', 'cap', 'scarf', 'bag'],
+    ['tee', 'shirt', 'polo', 'knit', 'hoodie', 'jeans', 'sweats', 'shorts', 'boot', 'heel', 'cap'],
+  ];
+
+  it.each(outfits.flatMap(types => [['wide', types] as const, ['tall', types] as const]))(
+    'has a place for every piece inside the picture (%s, %j)',
+    (shape, types) => {
+      const items = wear(...types);
 
       const placed = placeOutfit(items, shape);
 

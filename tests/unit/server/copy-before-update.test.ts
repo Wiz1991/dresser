@@ -62,6 +62,18 @@ it('copies nothing when the database is new', () => {
   expect(copies()).toEqual([]);
 });
 
+it('clears away a copy that was cut off', () => {
+  makeOldDatabase();
+  mkdirSync(join(folder, 'backups'));
+
+  for (const ending of ['part', 'part-journal']) {
+    writeFileSync(join(folder, 'backups', `before-update-2025-01-01.${ending}`), 'half');
+  }
+
+  openDb(file()).$client.close();
+  expect(copies()).toEqual([expect.stringMatching(/^before-update-.+\.db$/)]);
+});
+
 it('keeps three copies and leaves the nightly ones alone', () => {
   makeOldDatabase();
   mkdirSync(join(folder, 'backups'));

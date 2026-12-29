@@ -155,7 +155,14 @@ export class Media {
     };
 
     await this.#putPatiently(this.getKey(row), picture, options.wait ?? 0);
-    this.addRow(row);
+
+    try {
+      this.addRow(row);
+    } catch (error) {
+      await this.files.remove([this.getKey(row)]);
+      throw error;
+    }
+
     return row;
   }
 

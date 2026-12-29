@@ -37,6 +37,11 @@ function copyBeforeUpdate(database: Database.Database, folder: string) {
   }
 
   mkdirSync(folder, { recursive: true });
+
+  for (const left of readdirSync(folder).filter(file => /^before-update-.+\.part/.test(file))) {
+    rmSync(join(folder, left));
+  }
+
   const name = `${BEFORE_UPDATE}${new Date().toISOString().replace(/\W/g, '-')}`;
   const unfinished = join(folder, `${name}.part`);
 

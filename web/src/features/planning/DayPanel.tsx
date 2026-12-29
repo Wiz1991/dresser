@@ -28,7 +28,7 @@ import { chooseTimeFor, type DayOutfit, isSameDay, isToday } from './week.ts';
 interface NewOutfitProps {
   day: number;
   hasOutfit: boolean;
-  onAdded: (planId: string) => void;
+  onAdded: (plan: Plan) => void;
 }
 
 function NewOutfit({ day, hasOutfit, onAdded }: NewOutfitProps) {
@@ -40,7 +40,7 @@ function NewOutfit({ day, hasOutfit, onAdded }: NewOutfitProps) {
     const plan = { title: OCCASION_INFO[occasion].label, occ: occasion, at };
     const answer = await submitChange<Plan>('POST', '/api/plans', plan, 'Planned');
     if (answer?.data) {
-      onAdded(answer.data.id);
+      onAdded(answer.data);
     }
   };
 
@@ -235,12 +235,13 @@ interface DayPanelProps {
   outfits: DayOutfit[];
   open?: DayOutfit;
   onChoose: (key: string) => void;
+  onAddedElsewhere: (plan: Plan) => void;
   close: () => void;
   startsAdding?: boolean;
 }
 
 export function DayPanel(props: DayPanelProps) {
-  const { day, title, outfits, open, onChoose, close, startsAdding } = props;
+  const { day, title, outfits, open, onChoose, onAddedElsewhere, close, startsAdding } = props;
   const { state } = useApp();
   const isWide = useWide();
   const [wantsToAdd, setWantsToAdd] = useState(!!startsAdding);
@@ -255,6 +256,9 @@ export function DayPanel(props: DayPanelProps) {
     setSwapping(null);
     onChoose(key);
   };
+
+  const showAdded = (added: Plan) =>
+    isSameDay(added.at, day) ? show(added.id) : onAddedElsewhere(added);
 
   const plan = open?.planned?.plan;
   const picker = swapping && plan && (
@@ -279,7 +283,7 @@ export function DayPanel(props: DayPanelProps) {
           onShow={show}
         />
         {isAdding ? (
-          <NewOutfit day={day} hasOutfit={outfits.length > 0} onAdded={show} />
+          <NewOutfit day={day} hasOutfit={outfits.length > 0} onAdded={showAdded} />
         ) : (
           <OpenOutfit
             outfit={open}

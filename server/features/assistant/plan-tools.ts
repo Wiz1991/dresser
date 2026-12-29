@@ -10,7 +10,7 @@ import { getPieces } from '../../../domain/outfits/outfit.ts';
 import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
 import { planTripOutfits } from '../../../domain/planning/trips.ts';
 import { getWeatherAt } from '../../../domain/planning/weather.ts';
-import { DAY, formatClock, toDayKey } from '../../../domain/time.ts';
+import { addDays, DAY, formatClock, toDayKey } from '../../../domain/time.ts';
 import type { State } from '../../../domain/types.ts';
 import { type Plan } from '../../../domain/types.ts';
 import { type AppContext } from '../../context.ts';
@@ -21,7 +21,6 @@ import { describeTrip } from './plans/describe-trip.ts';
 import { lookUpPlace } from './plans/find-town.ts';
 import { type SavedEvent, saveEvent } from './plans/save-event.ts';
 import { saveTripTool } from './plans/save-trip-tool.ts';
-import { addDays } from './plans/trip-dates.ts';
 import {
   createTool,
   day,

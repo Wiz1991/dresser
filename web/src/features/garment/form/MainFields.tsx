@@ -232,7 +232,7 @@ function PriceFields({ form: { item, change, needsCheck } }: { form: GarmentForm
           digits={2}
           isPrice
           value={item.price}
-          onChange={price => change({ price, currency })}
+          onChange={price => change(item.currency ? { price } : { price, currency })}
           placeholder="39.90"
         />
       </Field>

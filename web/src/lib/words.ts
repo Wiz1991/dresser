@@ -66,13 +66,13 @@ export function formatFullDate(time: number) {
 export const formatCount = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
-export function formatMoney(amount: number | undefined, currency = 'GBP') {
+export function formatMoney(amount: number | undefined, currency = '') {
   if (amount === undefined) {
     return '';
   }
 
   if (!/^[A-Z]{3}$/i.test(currency)) {
-    return `${amount} ${currency}`;
+    return `${amount} ${currency}`.trim();
   }
 
   return new Intl.NumberFormat('en-GB', {

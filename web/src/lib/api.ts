@@ -57,7 +57,7 @@ export async function api<T = any>(
   const isJson = response.headers.get('content-type')?.includes('json');
   const j = isJson ? await response.json().catch(failOffline) : null;
 
-  if (!response.ok) {
+  if (!response.ok || !isJson) {
     const requestError = new RequestError(
       j ?? { error: 'The server did not answer properly. Try again in a moment.', code: 'away' },
       response.status,

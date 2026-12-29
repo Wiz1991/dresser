@@ -5,11 +5,12 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { removeTrackingParameters } from '../imports/product/product-address.ts';
 import { getShopByUrl } from '../imports/product/shops.ts';
+import { HIGHEST_PRICE } from '../wardrobe/price-words.ts';
 import { removePriceNotice } from './price-watch.ts';
 
 const MOST_WATCHES = 100;
 const size = z.string().trim().max(40);
-const target = z.number().finite().positive().max(1e6);
+const target = z.number().finite().positive().max(HIGHEST_PRICE);
 
 const NewWatch = z.object({
   url: z.string().trim().max(2000),

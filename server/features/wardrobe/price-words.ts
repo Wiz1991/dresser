@@ -1,3 +1,5 @@
+export const HIGHEST_PRICE = 1e9;
+
 const CURRENCIES: [RegExp, string][] = [
   [/£|\bgbp\b/i, 'GBP'],
   [/€|\beur\b|euro/i, 'EUR'],
@@ -42,4 +44,4 @@ export const findPrices = (text: string) =>
       at: match.index,
       text: match[0],
     }))
-    .filter(({ price }) => price > 0 && price < 1e5);
+    .filter(({ price }) => price > 0 && price <= HIGHEST_PRICE);

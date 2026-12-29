@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DAY } from '../../../../domain/time.ts';
+import { addDays } from '../../../../domain/time.ts';
 import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
@@ -131,7 +131,7 @@ function TripLinks({ trips, state }: { trips: Trip[]; state: State }) {
   );
 }
 
-const getEnd = (trip: Trip) => trip.from + trip.days * DAY;
+const getEnd = (trip: Trip) => addDays(trip.from, trip.days);
 
 const isOver = (trip: Trip, now: number) =>
   trip.state === 'done' || (trip.state !== 'away' && getEnd(trip) <= now);
@@ -229,6 +229,7 @@ export function PlanScreen({ id }: { id: string }) {
               outfits={shown.outfits}
               open={chosen}
               onChoose={key => setOpen({ day: shown.day, key, isAdding: open?.isAdding })}
+              onAddedElsewhere={week.openPlan}
               startsAdding={open?.isAdding}
               close={() => setOpen(null)}
             />

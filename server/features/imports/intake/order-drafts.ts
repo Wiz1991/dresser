@@ -35,7 +35,7 @@ function isSameThing(item: Partial<Item>, line: Line, shop: string) {
   return isSameCode || isSameName;
 }
 
-type Purchase = Pick<Order, 'shop' | 'id' | 'at' | 'lines'>;
+type Purchase = Pick<Order, 'shop' | 'id' | 'lines'> & { at?: number };
 
 interface Source {
   from: 'mail' | 'receipt';
@@ -60,7 +60,8 @@ export function addLines(context: AppContext, purchase: Purchase, source: Source
     }
 
     store.change(() => {
-      if (!store.markHandled(getPieceKey(purchase, line, nth))) {
+      const isNew = store.markHandled(getPieceKey(purchase, line, nth));
+      if (!isNew && !(source.from === 'receipt' && takeBackDiscarded(context, line, purchase))) {
         return;
       }
 
@@ -92,13 +93,43 @@ function* splitPieces(lines: Line[]) {
   }
 }
 
-const getPieceKey = (purchase: Purchase, line: Line, nth: number) =>
-  `line:${toComparableText(purchase.shop)}:${purchase.id ?? Math.floor(purchase.at / DAY)}:${getLineKey(line)}:${nth}`;
+const getPurchaseKey = ({ shop, id, at = Date.now() }: Omit<Purchase, 'lines'>) =>
+  `${toComparableText(shop)}:${id ?? Math.floor(at / DAY)}`;
 
-function isBoughtAlready(context: AppContext, line: Line, { shop, at }: Purchase) {
-  const isNear = (time?: number) => time !== undefined && Math.abs(time - at) < SAME_PURCHASE;
+const getPieceKey = (purchase: Purchase, line: Line, nth: number) =>
+  `line:${getPurchaseKey(purchase)}:${getLineKey(line)}:${nth}`;
+
+const getDiscardedKey = (purchase: Omit<Purchase, 'lines'>, line: Pick<Line, 'name' | 'size'>) =>
+  `discarded:${getPurchaseKey(purchase)}:${getLineKey(line)}`;
+
+export function rememberDiscarded({ store }: AppContext, draft: Draft) {
+  const { item, orderId, orderedAt, created } = draft;
+  const name = getOriginalWording(item, 'name');
+
+  if (name && (draft.from === 'mail' || draft.from === 'receipt')) {
+    const purchase = { shop: item.store ?? '', id: orderId, at: orderedAt ?? created };
+    store.markHandled(getDiscardedKey(purchase, { name, size: item.size }));
+  }
+}
+
+function takeBackDiscarded(context: AppContext, line: Line, purchase: Purchase) {
+  const key = getDiscardedKey(purchase, line);
+  if (!context.store.isHandled(key) || isBoughtAlready(context, line, purchase)) {
+    return false;
+  }
+
+  context.store.clearHandled(key);
+  return true;
+}
+
+function isBoughtAlready(context: AppContext, line: Line, { shop, at = Date.now() }: Purchase) {
+  const isNear = (time: number) => Math.abs(time - at) < SAME_PURCHASE;
   const { drafts, items } = findMatchingItems(context, line, shop);
-  return drafts.some(draft => isNear(draft.orderedAt)) || items.some(item => isNear(item.bought));
+
+  return (
+    drafts.some(draft => isNear(draft.orderedAt ?? draft.created)) ||
+    items.some(item => isNear(item.bought ?? item.created))
+  );
 }
 
 function getDraft(context: AppContext, line: Line, purchase: Purchase, source: Source): Draft {

@@ -11,6 +11,9 @@ const refuse: Answer = () =>
 const loseConnection: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
 const showSignInPage: Answer = () => new Response('<html>', { status: 502 });
 
+const showHotelPage: Answer = () =>
+  new Response('<html>', { headers: { 'content-type': 'text/html' } });
+
 const stumble: Answer = () =>
   Response.json({ error: 'Something went wrong', code: 'server' }, { status: 500 });
 
@@ -152,6 +155,7 @@ test.each([
   ['nobody answers', loseConnection],
   ['something else answers', showSignInPage],
   ['the answer breaks off', breakOff],
+  ['the page of a hotel answers', showHotelPage],
 ])('when %s, everything waits for the next try with the same key', async (_name, answer) => {
   const outbox = await openApp();
   outbox.addToOutbox(wash('first'));
@@ -197,6 +201,47 @@ test('an outfit put on and taken off without a connection leaves nothing to send
   outbox.addToOutbox(takeOff('off'));
 
   expect(outbox.listWaiting().map(change => change.key)).toEqual(['basket']);
+});
+
+test('an outfit that is on its way is taken off afterwards', async () => {
+  const outbox = await openApp();
+  outbox.addToOutbox(wear('on'));
+
+  answers = [
+    () => {
+      outbox.addToOutbox(takeOff('off'));
+      return done();
+    },
+  ];
+
+  await outbox.sendOutbox(() => {});
+
+  expect(sent.map(change => change.key)).toEqual(['on', 'off']);
+});
+
+test('Undo of one that another tab has sent names it by its key', async () => {
+  const outbox = await openApp();
+  outbox.addToOutbox(wash('elsewhere'));
+  outbox.removeFromOutbox(['elsewhere']);
+
+  expect(await outbox.removeChange('elsewhere')).toBe('change/elsewhere');
+});
+
+test('knows when the browser cannot keep what waits', async () => {
+  const outbox = await openApp();
+  outbox.addToOutbox(wash('first'));
+  expect(outbox.useIsKept.getState()).toBe(true);
+
+  vi.stubGlobal('localStorage', {
+    setItem: () => {
+      throw new Error('full');
+    },
+    removeItem: () => {},
+  });
+
+  outbox.addToOutbox(wash('second'));
+  expect(outbox.useIsKept.getState()).toBe(false);
+  expect(outbox.countUnsent()).toBe(2);
 });
 
 describe('with a connection', () => {
