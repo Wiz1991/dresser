@@ -10,6 +10,7 @@ import { canSearchBy, type LabelClues } from '../imports/product-finder/product-
 import { nameDraft } from '../wardrobe/wording.ts';
 import { isEmpty, type LabelRead } from './check-label.ts';
 import { cutGarment } from './cut-garment.ts';
+import { addIdentified, getOwnPhoto, registerDraftCutouts, startCutout } from './draft-cutout.ts';
 import { addLabel, getLabelPages, hasPages, readLabelPhotos } from './draft-label.ts';
 import { NOT_FOUND, searchProduct } from './draft-product.ts';
 import { mergeFacts } from './merge-facts.ts';
@@ -88,6 +89,8 @@ export function registerDraftJobs(context: AppContext) {
     dead: failed,
   });
 
+  registerDraftCutouts(context);
+
   jobs.on('draft.read', ({ id }: ById) => readDraftLabel(context, id), {
     lane: 'label',
     tries: 2,
@@ -115,10 +118,18 @@ export function registerDraftJobs(context: AppContext) {
   });
 }
 
-export function startReading({ jobs }: AppContext, { id, item }: Draft) {
-  const { front, back } = item.photos ?? {};
-  const kind = front || back ? 'draft.photos' : 'draft.read';
-  jobs.add(kind, { id }, { key: 'photos:' + id });
+export function startReading(context: AppContext, { id, item }: Draft) {
+  const { jobs } = context;
+  const photo = getOwnPhoto(item.photos);
+  const hasLabel = getLabelPages(item.photos).length > 0;
+
+  if (photo && !hasLabel && hasAI()) {
+    jobs.add('draft.identify', { id }, { key: 'identify:' + id });
+    startCutout(context, id, photo);
+    return;
+  }
+
+  jobs.add(photo ? 'draft.photos' : 'draft.read', { id }, { key: 'photos:' + id });
 }
 
 async function readPhotos(context: AppContext, id: string) {
@@ -127,10 +138,9 @@ async function readPhotos(context: AppContext, id: string) {
     return;
   }
 
-  const { front, back, cut } = draft.item.photos ?? {};
-  const photo = front ?? back;
+  const photo = getOwnPhoto(draft.item.photos);
 
-  if (photo && !cut) {
+  if (photo && !draft.item.photos?.cut) {
     draft = await cutOut(context, id, photo);
   }
   if (!draft) {
@@ -263,6 +273,7 @@ async function identifyDraft(context: AppContext, id: string, tries: number) {
     return;
   }
 
+  sayStep(context, id, 'Working out what it is');
   let found: Partial<Draft> = {};
   let note: string | undefined;
 
@@ -289,15 +300,23 @@ async function identifyDraft(context: AppContext, id: string, tries: number) {
     note = error instanceof AppError ? error.message : 'Add type and name';
   }
 
-  changeDraft(context, id, now => ({
-    ...(found.item && { item: withTyped(found.item, draft.item, now.item) }),
-    ...(found.unsure && {
-      unsure: found.unsure.filter(fact => now.item.src?.[fact as 'name'] !== 'you'),
-    }),
+  const identify = ({ item, unsure }: Draft) => ({
+    item: found.item ? withTyped(found.item, draft.item, item) : item,
+    unsure: (found.unsure ?? unsure).filter(fact => item.src?.[fact as 'name'] !== 'you'),
     ...(found.notes && { notes: found.notes }),
-  }));
+  });
 
+  changeDraft(context, id, now => addIdentified(now, draft, identify));
   finishDraft(context, id, note);
+  readLateLabel(context, id, draft);
+}
+
+function readLateLabel({ store, jobs }: AppContext, id: string, before: Draft) {
+  const media = store.get('draft', id)?.item.photos?.label;
+
+  if (media && media !== before.item.photos?.label) {
+    jobs.add('draft.label', { id, media }, { key: `label:${id}:${media}` });
+  }
 }
 
 function withTyped(found: Partial<Item>, before: Partial<Item>, now: Partial<Item>): Partial<Item> {

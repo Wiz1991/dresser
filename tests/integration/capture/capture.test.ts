@@ -6,6 +6,7 @@ import { mergeFacts } from '../../../server/features/capture/merge-facts.ts';
 import { deleteOldPictures } from '../../../server/features/capture/unused-pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
+import { shirtPhoto } from '../../fixtures/photo.ts';
 
 let dresser: TestDresser;
 
@@ -21,15 +22,6 @@ afterEach(async () => {
 
 const storedDraft = (id: string) => dresser.server.store.get('draft', id);
 const storedItem = (id: string) => dresser.server.store.getOrFail('item', id);
-
-const shirtPhoto = (fill = '#26304f') =>
-  sharp(
-    Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1100"><rect width="900" height="1100" fill="#d9d5cc"/><path d="M300 200 L600 200 L800 380 L710 470 L640 410 L640 900 L260 900 L260 410 L190 470 L100 380Z" fill="${fill}"/></svg>`,
-    ),
-  )
-    .jpeg()
-    .toBuffer();
 
 async function savePicture(kind = 'front', picture?: Buffer) {
   const { id } = await dresser.server.media.save(picture ?? (await shirtPhoto()), kind);

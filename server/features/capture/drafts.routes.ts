@@ -6,6 +6,7 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { rememberDiscarded } from '../imports/intake/order-drafts.ts';
 import { optionalField } from '../wardrobe/garment-fields.ts';
+import { isCutoutPending } from './draft-cutout.ts';
 import { startReading } from './draft-jobs.ts';
 import { addLabelPages, getLabelPages, removeDraftLabelPage } from './draft-label.ts';
 import { applyEdits, hasValue, mergeFacts, SHOTS } from './merge-facts.ts';
@@ -221,7 +222,7 @@ function acceptDraft(
 
   const kept = stored.data!;
   const hasOwnPhoto = !!into && draft.item.photos?.front !== kept.photos.front;
-  if (!hasOwnPhoto) {
+  if (!hasOwnPhoto && !isCutoutPending(context, draft.id)) {
     drawIfNeeded(context, kept);
   }
 
