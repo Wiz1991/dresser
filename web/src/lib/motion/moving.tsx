@@ -74,9 +74,9 @@ function noteBeforeChange(box: HTMLElement, kind: Kind, isText?: boolean) {
     note(child);
   });
 
-  for (let inner: Element = box; inner !== document.body && !isSheet(inner); ) {
+  for (let inner: Element = box; !isSheet(inner); ) {
     const outer = inner.parentElement;
-    if (!outer || places.get(outer)?.isPath) {
+    if (!outer || outer === document.body || places.get(outer)?.isPath) {
       break;
     }
 

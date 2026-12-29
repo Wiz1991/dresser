@@ -31,7 +31,7 @@ export function GarmentFlag({ item }: { item: Item }) {
   }
 
   return (
-    <span className="absolute top-2 left-2 bg-white px-1.5 py-0.5 text-xs text-neutral-900">
+    <span className="absolute top-2 left-2 bg-background px-1.5 py-0.5 text-xs text-foreground">
       {text}
     </span>
   );

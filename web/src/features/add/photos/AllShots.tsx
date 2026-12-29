@@ -95,7 +95,7 @@ function ShotBox({ kind, photo, isDraggedOver, canTakeSeveral, onFiles, onDelete
           </span>
         )}
         {!photo && (
-          <span className="absolute bottom-2 left-2 flex items-center gap-1 bg-white px-2 py-1 text-xs font-normal text-neutral-900">
+          <span className="absolute bottom-2 left-2 flex items-center gap-1 bg-background px-2 py-1 text-xs font-normal text-foreground">
             <Icon name="plus" size={14} />
             Add
           </span>

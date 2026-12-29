@@ -4,6 +4,8 @@ import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Chip } from '../../components/ui/SegmentedControl.tsx';
@@ -143,6 +145,21 @@ function findShownDay(
   return days.find(({ day }) => isToday(day, state.now)) ?? days[0];
 }
 
+const NothingToPlan = () => (
+  <Page>
+    <h1 className="sr-only">Plan</h1>
+    <EmptyState title="No clothes yet" drawing="hangers">
+      <p className="max-w-xs text-[15px] text-muted-foreground">
+        With a few pieces added, you can choose outfits for the week and pack for trips here.
+      </p>
+      <Button href="#add">
+        <Icon name="plus" />
+        Add clothes
+      </Button>
+    </EmptyState>
+  </Page>
+);
+
 export function PlanScreen({ id }: { id: string }) {
   const { state: saved } = useApp();
   const isWide = useWide();
@@ -152,6 +169,11 @@ export function PlanScreen({ id }: { id: string }) {
   const chosen = shown && findChosenOutfit(shown.outfits, open?.key);
   const dayTimes = useMemo(() => days.map(({ day }) => day), [days]);
   const trips = listTrips(saved.trips, week);
+
+  const hasPlans = saved.trips.length > 0 || days.some(({ outfits }) => outfits.length > 0);
+  if (!saved.items.length && !hasPlans) {
+    return <NothingToPlan />;
+  }
 
   return (
     <Page>

@@ -185,7 +185,7 @@ function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
   const box = (
     <button
       type="button"
-      className="relative block aspect-[2/3] w-full overflow-hidden bg-tile text-neutral-900"
+      className="relative block aspect-[2/3] w-full overflow-hidden bg-tile text-muted-foreground"
       aria-label={`${name} photo`}
       disabled={isLocked}
       onClick={hasPhoneCamera() ? undefined : () => library.current?.click()}

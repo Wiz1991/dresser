@@ -143,7 +143,7 @@ function PutInStep({ load, due, choice }: PutInStepProps) {
 }
 
 const TICK_ON_PHOTO =
-  'absolute! top-1.5 left-1.5 border-neutral-500! bg-white! data-checked:border-neutral-900! data-checked:bg-neutral-900! data-checked:text-white!';
+  'absolute! top-1.5 left-1.5 border-foreground! bg-background! data-checked:bg-foreground! data-checked:text-background!';
 
 interface TickedGarmentProps {
   item: Item;

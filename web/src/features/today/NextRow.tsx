@@ -18,6 +18,27 @@ export const NextRow = ({ words, picture, children }: NextRowProps) => (
   </div>
 );
 
+interface QuietRowProps {
+  href: string;
+  name: string;
+  line: string;
+}
+
+export const QuietRow = ({ href, name, line }: QuietRowProps) => (
+  <li>
+    <a href={href} className="group block press-row py-4 no-underline">
+      <NextRow
+        words={
+          <>
+            <NextLinkName>{name}</NextLinkName>
+            <span className="text-muted-foreground">{line}</span>
+          </>
+        }
+      />
+    </a>
+  </li>
+);
+
 export const NEXT_NAME = 'flex items-center gap-1 text-base font-medium';
 
 export const NextLinkName = ({

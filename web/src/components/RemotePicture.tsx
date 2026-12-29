@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import type { SavedLook } from '../../../domain/types.ts';
-import { getLookPictureUrl, getMediaUrl, getTileUrl } from '../lib/garment.ts';
+import { getAloneUrl, getLookPictureUrl, getMediaUrl } from '../lib/garment.ts';
 import { useSoftArrival } from '../lib/motion/use-soft-arrival.ts';
 import { Icon, type IconName } from './ui/Icon.tsx';
 
@@ -26,13 +26,13 @@ function RemotePicture({ src, alt, icon, iconSize, onLoad, isTile }: RemotePictu
         decoding="async"
         onLoad={onLoad}
         onError={() => setIsBroken(true)}
-        className={clsx('size-full object-cover', isTile && 'mix-blend-multiply')}
+        className={clsx('size-full', isTile ? 'garment object-contain p-[5%]' : 'object-cover')}
       />
     );
   }
 
   return (
-    <span className="grid size-full place-items-center text-neutral-500">
+    <span className="grid size-full place-items-center text-muted-foreground">
       <Icon name={icon} size={iconSize} />
     </span>
   );
@@ -57,7 +57,7 @@ interface ShopPictureProps {
 
 export const ShopPicture = ({ id, alt = '', isSmall, isTile }: ShopPictureProps) => (
   <RemotePicture
-    src={id && (isTile ? getTileUrl(id, 480) : getMediaUrl(id, isSmall ? 160 : 480))}
+    src={id && (isTile ? getAloneUrl(id, 480) : getMediaUrl(id, isSmall ? 160 : 480))}
     isTile={isTile}
     alt={alt}
     icon="tag"

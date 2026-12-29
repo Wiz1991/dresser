@@ -11,15 +11,6 @@ import {
   type WelcomeProgress,
 } from './welcome-progress.ts';
 
-export type Start = 'mail' | 'photo' | 'sample' | 'none';
-
-const FIRST_SCREEN: Record<Start, string> = {
-  mail: 'add-email',
-  photo: 'add',
-  sample: 'today',
-  none: 'today',
-};
-
 const LOCATION_WAIT = 12_000;
 const LOCATION_MAX_AGE = 60 * 60_000;
 
@@ -27,8 +18,10 @@ const blur = (degrees: number) => Math.round(degrees * 100) / 100;
 
 export function useWelcome() {
   const { state, submitChange, showToast } = useApp();
-  const [progress, setProgress] = useState(() => readProgress(state.who ?? ''));
-  const [busyWith, setBusyWith] = useState<Start | 'place' | 'here' | null>(null);
+  const [progress, setProgress] = useState(() =>
+    readProgress(state.who ?? '', state.settings.onboarded),
+  );
+  const [busyWith, setBusyWith] = useState<'leaving' | 'place' | 'here' | null>(null);
   const { step } = progress;
 
   const change = (patch: Partial<WelcomeProgress>) =>
@@ -38,23 +31,25 @@ export function useWelcome() {
       return changed;
     });
 
-  const start = async (way: Start) => {
-    setBusyWith(way);
+  const leave = async (address = 'today') => {
+    setBusyWith('leaving');
 
-    const answer =
-      way === 'sample'
-        ? await submitChange('POST', '/api/sample', undefined, 'Sample added')
-        : await submitChange('PATCH', '/api/settings', { onboarded: true });
+    const isKept =
+      state.settings.onboarded ||
+      (await submitChange('PATCH', '/api/settings', { onboarded: true }));
 
     setBusyWith(null);
 
-    if (answer) {
+    if (isKept) {
       deleteProgress();
-      navigate(FIRST_SCREEN[way]);
+
+      if (location.hash !== `#${address}`) {
+        navigate(address);
+      }
     }
   };
 
-  const goNext = () => (step < STEP_COUNT ? change({ step: step + 1 }) : start('none'));
+  const goNext = () => (step < STEP_COUNT ? change({ step: step + 1 }) : leave());
 
   const savePlace = async ({ name, lat, lon, code }: Place) => {
     setBusyWith('place');
@@ -68,7 +63,7 @@ export function useWelcome() {
     setBusyWith(null);
 
     if (answer) {
-      change({ step: 5 });
+      await leave();
     }
   };
 
@@ -95,7 +90,9 @@ export function useWelcome() {
     isLocating: busyWith === 'here',
     change,
     goNext,
-    start,
+    leave,
+    isOnboarded: state.settings.onboarded,
+    isSaving: !!progress.isSaving,
     savePlace,
     locate,
   };

@@ -218,8 +218,7 @@ export function WallScreen() {
         className={clsx(
           'flex p-4 sm:p-6',
           isBeside ? 'h-full gap-7' : ['flex-col gap-5', isFit ? 'h-full' : 'min-h-dvh'],
-          night.isLate &&
-            '[&_img]:brightness-75 [&_.bg-tile]:bg-neutral-400 [&_.stage]:[--background:var(--color-neutral-400)] [&_.stage]:bg-neutral-400',
+          night.isLate && '[&_img]:brightness-75 [--tile:var(--color-neutral-400)]',
         )}
         style={isFit ? getPixelShift(state.now) : undefined}
       >

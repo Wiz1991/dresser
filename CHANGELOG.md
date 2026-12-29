@@ -4,6 +4,16 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- In Wardrobe each picture has its own white background, and the page around them keeps the colour of the theme.
+- A new person is led to a first outfit: a photo of a top, of trousers and of shoes, and there it is. The questions about you come after it. Without clothes, Today, Wardrobe and Outfits show the same outfit to fill in. Laundry and Plan say what they are for.
+- Today always shows Laundry and Plan, also when there is nothing to wash and nothing planned. On a laptop the pieces are listed beside the outfit.
+
+### Fixed
+
+- The list of styles on Today could open outside the screen right after getting dressed.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

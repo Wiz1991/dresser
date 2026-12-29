@@ -20,7 +20,7 @@ Komoda is a self-hosted wardrobe for one person or a household, each with a ward
 | `server/features/` | One folder for each part of the app. `<name>.routes.ts` has the addresses and checks what comes in, the files beside it do the work |
 | `server/migrations/` | Written by drizzle-kit, run at the start |
 | `web/src/App.tsx`, `web/src/app/` | Which screen is open, the bars around it, the toast |
-| `web/src/features/` | One folder for each part of the app. `<Name>Screen.tsx` is the page, its parts are components beside it, `use-….ts` its hooks, the other `.ts` files its rules and words. `today`, `wall` (the tablet), `wardrobe`, `garment`, `laundry`, `planning`, `wanted`, `add`, `assistant`, `try-on`, `fit`, `fit-style`, `body` (photos of the person), `weather`, `you`, `welcome`, `sign-in` |
+| `web/src/features/` | One folder for each part of the app. `<Name>Screen.tsx` is the page, its parts are components beside it, `use-….ts` its hooks, the other `.ts` files its rules and words. `today`, `wall` (the tablet), `wardrobe`, `garment`, `laundry`, `planning`, `wanted`, `add`, `assistant`, `try-on`, `fit`, `fit-style`, `body` (photos of the person), `weather`, `you`, `welcome`, `first-outfit`, `sign-in` |
 | `web/src/components/` | What several features use: `Page.tsx`, `GarmentPicture.tsx`, `SidePanel.tsx`, and `stage/` for the outfit on Today and the tablet |
 | `web/src/components/ui/` | The basic controls. The components of shadcn/ui on Base UI, in the look of Komoda |
 | `web/src/lib/` | Without a screen of its own: the state in the browser, addresses, dates, prices, alerts, installing, `motion/` for how things move, `photo/` and `pose/` for pictures, `fitcheck/` for sizes, `art/` and `figure/` for drawings |
@@ -255,7 +255,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - `web/src/features/body/BodyPhotos.tsx` is the only place photos of the person go in: first run, You > Photos, You > Style, Try on. One box for each pose. On a phone or tablet a tap offers its own camera or a file, on a laptop it chooses a file.
 - The server checks each photo (`try-on/body-photo.ts`, `domain/photos/pose.ts` finds the person) and refuses a doubtful one with the reason, which can be overruled with "Use anyway". It says nothing when the room is too lively to tell, and nothing about where a face is or which way somebody is turned.
 - Nothing is stored before the one confirmation (`usePhotoConsent()` in `web/src/features/you/use-photo-consent.tsx`).
-- The first run (`web/src/features/welcome/WelcomeScreen.tsx`) is photos, fit, style, location, clothes. With AI switched on, the photos step also offers to read the photos. Every step can be skipped; the step and what was typed stay in `sessionStorage`. No measurement is estimated from a photo.
+- The first run (`web/src/features/welcome/WelcomeScreen.tsx`) begins with the first outfit (`web/src/features/first-outfit/`): `fillPlaces()` puts clothes and photos that are still being read in their places, and what is missing is asked for next. Then come photos, fit, style and location, for who wants them. With AI switched on, the photos step also offers to read the photos. Every step can be skipped; the step and what was typed stay in `sessionStorage`. No measurement is estimated from a photo.
 
 ## Reference
 

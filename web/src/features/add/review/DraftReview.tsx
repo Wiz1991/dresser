@@ -71,7 +71,7 @@ function MatchButton({ match, isDisabled, isLoading, onClick }: MatchButtonProps
       onClick={onClick}
       className="block self-start text-left disabled:opacity-60"
     >
-      <span className="relative mb-2.5 grid aspect-[4/5] place-items-center overflow-hidden bg-tile text-neutral-400">
+      <span className="relative mb-2.5 grid aspect-[4/5] place-items-center overflow-hidden bg-tile text-muted-foreground">
         {pictureId ? (
           <img
             src={getMediaUrl(pictureId, 480)}

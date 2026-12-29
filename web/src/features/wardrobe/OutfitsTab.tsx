@@ -13,7 +13,6 @@ import { PinPicture } from '../../components/RemotePicture.tsx';
 
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { SIDE_COLUMN, SidePanel } from '../../components/SidePanel.tsx';
-import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -22,6 +21,8 @@ import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { hasAbility } from '../../lib/words.ts';
+import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
+import { canMakeOutfit } from '../first-outfit/places.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
@@ -195,7 +196,7 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitCardProps) {
       onClick={onOpen}
       className="group w-full press-picture text-left"
     >
-      <span className="mb-2 block rounded-md bg-tile p-2 outline-foreground group-aria-pressed:outline-2">
+      <span className="mb-2 block rounded-md bg-tile p-2 outline-offset-2 outline-foreground group-aria-pressed:outline-2">
         <OutfitPicture
           items={items}
           className="h-52 lg:h-64"
@@ -229,8 +230,13 @@ export function OutfitsTab() {
   const isWide = useWide();
   const [openId, setOpenId] = useState('');
   const looks = board?.looks ?? [];
+
   if (!outfits.length && !looks.length) {
-    return <NoOutfits />;
+    return canMakeOutfit(state.items) ? (
+      <NoOutfits />
+    ) : (
+      <FirstOutfit className="col-span-full -mt-4 lg:mt-4" />
+    );
   }
 
   const getItems = (outfit: SavedOutfit) => outfit.ids.flatMap(id => getItem(id) ?? []);
@@ -245,7 +251,7 @@ export function OutfitsTab() {
   return (
     <>
       <div>
-        <Stage className="-mt-4 py-4 empty:hidden lg:mt-4 lg:px-5">
+        <div className="pb-4 empty:hidden lg:mt-4">
           {outfits.length > 0 && (
             <MovingList className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
               {outfits.map(outfit => (
@@ -260,7 +266,7 @@ export function OutfitsTab() {
               ))}
             </MovingList>
           )}
-        </Stage>
+        </div>
         <div className="mt-3">
           <NewOutfitButton />
         </div>

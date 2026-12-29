@@ -136,10 +136,7 @@ function WornItems({ items, describe }: { items: Item[]; describe: (item: Item) 
 const WornItem = ({ item, note }: { item: Item; note: string }) => (
   <li className="min-w-0 text-[13px] leading-[18px]">
     <a href={`#item-${encodeURIComponent(item.id)}`} className="block press-picture no-underline">
-      <span
-        {...getPictureName(item.id)}
-        className="mb-2 block h-32 bg-tile p-2.5 has-[.photo]:p-0 lg:h-[150px] [&_.photo]:object-contain!"
-      >
+      <span {...getPictureName(item.id)} className="mb-2 block h-32 bg-tile p-2.5 lg:h-[150px]">
         <GarmentPicture item={item} width={480} alt="" className="size-full object-contain" />
       </span>
       <span className="block truncate lg:text-sm">{item.name}</span>
@@ -325,6 +322,11 @@ function NothingToWash({ state }: { state: State }) {
       title={hasClothes ? 'All clean' : 'No clothes yet'}
       drawing={hasClothes ? 'folded' : 'empty'}
     >
+      <p className="max-w-xs text-[15px] text-muted-foreground">
+        {hasClothes
+          ? 'Clothes you send to the laundry are sorted into loads here.'
+          : 'Worn clothes are sorted into loads here, with a programme for each.'}
+      </p>
       {!hasClothes && (
         <Button href="#add">
           <Icon name="plus" />

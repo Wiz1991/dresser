@@ -3,10 +3,8 @@ import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
-import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
-import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getColourFamily } from '../../lib/colour.ts';
 import { MovingGrid, Reveal } from '../../lib/motion/moving.tsx';
@@ -14,6 +12,7 @@ import { getPictureName } from '../../lib/motion/shared-picture.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount } from '../../lib/words.ts';
+import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
 import { ClothesFilters } from './ClothesFilters.tsx';
 import { ClothesToolbar } from './ClothesToolbar.tsx';
 import {
@@ -134,7 +133,7 @@ const ClothesCard = memo(function ClothesCard({
       <span
         {...getPictureName(item.id)}
         className={cn(
-          'relative mb-2 grid aspect-[8/9] place-items-center bg-tile',
+          'relative mb-2 grid aspect-[8/9] place-items-center rounded-md bg-tile',
           isOn && !isPicking && 'outline-2 outline-offset-1 outline-foreground',
         )}
       >
@@ -144,7 +143,7 @@ const ClothesCard = memo(function ClothesCard({
           alt=""
           isEager={isEager}
           isTile
-          className={cn('transition-opacity duration-300', isFaded && 'opacity-40')}
+          className={cn('transition-opacity duration-300', isFaded && 'opacity-55')}
         />
         {isPicking && <TickMark isOn={isOn} />}
       </span>
@@ -211,7 +210,7 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
     : [['', items]];
 
   return (
-    <Stage className={cn('grid gap-6 pt-3 pb-6 lg:px-5 lg:pt-4', isPicking && !isWide && 'pb-32')}>
+    <div className={cn('grid gap-6 pt-3 pb-6 lg:pt-4', isPicking && !isWide && 'pb-32')}>
       {sections
         .filter(([, clothes]) => clothes.length > 0)
         .map(([name, clothes]) => (
@@ -238,18 +237,9 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
             </MovingGrid>
           </section>
         ))}
-    </Stage>
+    </div>
   );
 }
-
-const NoClothes = () => (
-  <EmptyState title="No clothes yet" drawing="empty">
-    <Button href="#add">
-      <Icon name="plus" />
-      Add clothes
-    </Button>
-  </EmptyState>
-);
 
 interface ClothesTabProps {
   view: ClothesView;
@@ -272,7 +262,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
   );
 
   if (!items.length) {
-    return <NoClothes />;
+    return <FirstOutfit className="col-span-full -mt-4 lg:mt-4" />;
   }
 
   const openItem = items.find(item => item.id === openId) ?? (isWide ? shown[0] : undefined);

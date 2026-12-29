@@ -3,10 +3,10 @@ import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
-import { findShownPhoto, getMediaUrl } from '../../lib/garment.ts';
+import { findShownPhoto } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
 import { type GarmentViewsProps, PictureZoom } from './GarmentViews.tsx';
-import type { GarmentView } from './garment-views.ts';
+import { type GarmentView, getViewUrl } from './garment-views.ts';
 
 export function ViewStrip({ item, pictures }: GarmentViewsProps) {
   const { state } = useApp();
@@ -54,8 +54,8 @@ const SmallPicture = ({ view, isOpen, onPick }: SmallPictureProps) => (
     className="h-20 w-16 shrink-0 bg-tile aria-pressed:outline aria-pressed:outline-foreground"
   >
     <img
-      src={getMediaUrl(view.id, 160)}
-      className={cn('size-full', view.hasBackground ? 'object-cover' : 'object-contain p-[7%]')}
+      src={getViewUrl(view, 160)}
+      className={cn('size-full', view.isOwn ? 'object-cover' : 'garment object-contain p-[7%]')}
       alt=""
       loading="lazy"
       draggable={false}
