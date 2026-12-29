@@ -20,6 +20,7 @@ import {
   addToOutbox,
   createKey,
   hasUnsent,
+  isMine,
   isUnreachable,
   listSentKeys,
   removeChange,
@@ -164,7 +165,8 @@ function useServerState() {
 }
 
 function useSending(isOffline: boolean, refresh: () => Promise<void>) {
-  const waiting = useOutbox();
+  const outbox = useOutbox();
+  const waiting = useMemo(() => outbox.filter(isMine), [outbox]);
   const unsentCount = waiting.filter(change => !change.isSent).length;
   const isReady = !isOffline && unsentCount > 0;
 

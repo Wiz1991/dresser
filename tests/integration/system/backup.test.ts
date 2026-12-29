@@ -192,6 +192,29 @@ describe('a backup', () => {
       );
     });
 
+    it('brings back a trip with underwear ticked off and a very long shop address', async () => {
+      const url = `https://shop.example/tee?from=${'x'.repeat(5000)}`;
+      const tee = (await dresser.post('/api/items', { type: 'tee', name: 'Tee' })).body.data.id;
+      const packed = [tee, 'basic:Underwear and socks'];
+      const { store } = dresser.server;
+      const trip = { place: 'Lisbon', from: Date.now(), days: 3, packed };
+      const { body } = await dresser.post('/api/trips', trip);
+
+      runAsUser('owner', () =>
+        store.change(() => {
+          store.save('item', { ...store.getOrFail('item', tee), url });
+        }),
+      );
+
+      const later = await exportBackup();
+      await moveToAnotherServer();
+      expect((await restore(later)).status).toBe(200);
+
+      const after = await dresser.state();
+      expect(after.trips.find(({ id }) => id === body.data.id)?.packed).toEqual(packed);
+      expect(after.items.find(({ id }) => id === tee)?.url).toBe(url);
+    });
+
     it('brings back what the assistant remembers', async () => {
       await restore(backup);
 

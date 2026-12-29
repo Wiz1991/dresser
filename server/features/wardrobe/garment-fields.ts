@@ -17,6 +17,7 @@ import {
 
 export const webAddress = z
   .string()
+  .max(4000)
   .url()
   .refine(address => /^https?:/.test(address))
   .or(z.literal(''));

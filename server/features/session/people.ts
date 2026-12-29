@@ -163,6 +163,7 @@ export class People {
   signOutEverywhere(userId: string) {
     this.endSessions(userId);
     this.shareKeys.remove(userId);
+    this.codes.forget(userId);
 
     for (const hash of this.tablets.getHashes(userId)) {
       this.tablets.removePerson(hash, userId);

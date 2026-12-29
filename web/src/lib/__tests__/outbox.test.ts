@@ -97,6 +97,44 @@ test('changes go in the order they were made, with their age', async () => {
   expect(sent[1]?.ago).toBeLessThan(5000);
 });
 
+test('a change is only ever sent as the person who made it', async () => {
+  const outbox = await openApp();
+  const { setWho } = await import('../api.ts');
+  setWho('ann');
+  outbox.addToOutbox(wash('of-ann'));
+
+  setWho('ben');
+  expect(outbox.hasUnsent()).toBe(false);
+  outbox.addToOutbox(wash('of-ben'));
+  await outbox.sendOutbox(() => {});
+  expect(sent.map(change => change.key)).toEqual(['of-ben']);
+
+  setWho('ann');
+  await outbox.sendOutbox(() => {});
+  expect(sent.map(change => change.key)).toEqual(['of-ben', 'of-ann']);
+});
+
+test('what waited in an older version is still sent', async () => {
+  kept.set('dresser.outbox', JSON.stringify([wash('from-before')]));
+  const outbox = await openApp();
+  const { setWho } = await import('../api.ts');
+  setWho('ann');
+
+  await outbox.sendOutbox(() => {});
+
+  expect(sent.map(change => change.key)).toEqual(['from-before']);
+});
+
+test('nothing is left for the next person once the device is emptied', async () => {
+  const outbox = await openApp();
+  outbox.addToOutbox(wash('first'));
+
+  outbox.emptyOutbox();
+
+  expect(outbox.listWaiting()).toEqual([]);
+  expect(kept.size).toBe(0);
+});
+
 test('a sent change stays until a state shows it', async () => {
   const outbox = await openApp();
   outbox.addToOutbox(wash('first'));

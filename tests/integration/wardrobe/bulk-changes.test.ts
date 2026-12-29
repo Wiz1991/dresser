@@ -38,6 +38,18 @@ describe('changing many items', () => {
     }
   });
 
+  it('takes a whole large wardrobe at once', async () => {
+    const ids = Array.from({ length: 1200 }, () => whiteTee);
+
+    const answers = await Promise.all([
+      changeMany({ ids, tag: 'holiday' }),
+      dresser.post('/api/laundry/basket', { ids, on: true }),
+      dresser.post('/api/laundry/dry', { ids }),
+    ]);
+
+    expect(answers.map(answer => answer.status)).toEqual([200, 200, 200]);
+  });
+
   it('puts all of them back with one undo', async () => {
     const before = (await dresser.state()).items;
     const { body } = await changeMany(change);

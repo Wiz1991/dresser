@@ -10,9 +10,9 @@ import {
 import { STAIN_NAMES } from '../../../domain/laundry/stains.ts';
 import type { AppContext } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
-import { itemIds, number } from './input.ts';
+import { itemIds, MOST_PIECES, number } from './input.ts';
 
-const basketChange = z.object({ ids: itemIds(200).min(1), on: z.boolean() });
+const basketChange = z.object({ ids: itemIds(MOST_PIECES).min(1), on: z.boolean() });
 
 const stainChange = z.object({
   id: z.string(),
@@ -22,7 +22,7 @@ const stainChange = z.object({
 
 const washStart = z.object({
   load: z.enum(['dark', 'light', 'delicate', 'wool', 'hand', 'clean', 'wipe']).optional(),
-  ids: itemIds(200).optional(),
+  ids: itemIds(MOST_PIECES).optional(),
   minutesAgo: number.min(0).max(1440).default(0),
   minutes: number.min(5).max(600).optional(),
 });
@@ -55,7 +55,7 @@ export function addLaundryRoutes({ app, store }: AppContext) {
   });
 
   app.post('/api/laundry/dry', ALSO_TABLETS, async request => {
-    const pieces = z.object({ ids: itemIds(200).min(1) }).parse(request.body);
+    const pieces = z.object({ ids: itemIds(MOST_PIECES).min(1) }).parse(request.body);
     return store.change(() => markClean(store, day, pieces), 'Clean and put away');
   });
 }
