@@ -15,7 +15,7 @@ import {
   type OutfitSuggestion,
   suggestOutfit,
 } from '../outfits/suggest-outfit.ts';
-import { DAY, getDayEnd } from '../time.ts';
+import { DAY, getDayEnd, toDayKey } from '../time.ts';
 import type { Item, Plan } from '../types.ts';
 import { getPacking } from './packing.ts';
 import {
@@ -101,7 +101,7 @@ const getEarlierSameDay = ({ planned }: Timeline, plan: Plan) =>
           other.pick &&
           !other.away &&
           other.plan.occ === plan.occ &&
-          new Date(other.plan.at).toDateString() === new Date(plan.at).toDateString(),
+          toDayKey(other.plan.at) === toDayKey(plan.at),
       );
 
 const getPiecesKeptOn = (plan: Plan, earlier: Planned): Planned => ({

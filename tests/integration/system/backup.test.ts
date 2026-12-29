@@ -130,6 +130,7 @@ const furnish = async (): Promise<MediaRow> => {
   store.change(() => {
     store.setValue('skips', { 's6,s16': [1, 2] });
     store.setValue('emptied', ['l1', '1798550606024']);
+    store.setZones([{ zone: 'Asia/Tokyo', from: 1000 }]);
   });
 
   addMemory(dresser.server, 'Hates ironing');
@@ -254,6 +255,12 @@ describe('a backup', () => {
       await restore(backup);
 
       expect((await dresser.state()).emptied).toEqual(['l1', '1798550606024']);
+    });
+
+    it('brings back the time zones the days belong to', async () => {
+      await restore(backup);
+
+      expect((await dresser.state()).zones).toEqual([{ zone: 'Asia/Tokyo', from: 1000 }]);
     });
 
     it('takes a backup that was unzipped and zipped again inside its folder', async () => {

@@ -145,6 +145,11 @@ function followSettings(context: AppContext) {
     }
   });
 
+  app.server.on('dresser:zone', () => {
+    queueOnce(context, 'calendar');
+    queueOnce(context, 'reminders');
+  });
+
   app.server.on('dresser:google', (part: string) => {
     if (part === 'calendar') {
       queueOnce(context, 'calendar');

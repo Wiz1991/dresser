@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AppError } from '../../../domain/app-error.ts';
+import { getDeviceZone } from '../../../domain/time.ts';
 import type { AppContext } from '../../context.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
 import { runInChildProcess } from '../../jobs/child-process.ts';
@@ -83,7 +84,7 @@ async function readAddress(address: string, from: number, to: number) {
     );
   }
 
-  return runInChildProcess('calendar', text, from, to);
+  return runInChildProcess('calendar', text, from, to, getDeviceZone());
 }
 
 async function fetchGoogle(

@@ -1,7 +1,7 @@
 import { type Availability, formatDryTime } from '../../../../domain/laundry/availability.ts';
 import { needsDryCleaning } from '../../../../domain/laundry/care.ts';
 import { getLoad } from '../../../../domain/laundry/loads.ts';
-import { addDays, DAY, getDayName } from '../../../../domain/time.ts';
+import { addDays, DAY, getDayName, getLocalDate } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { formatSoon } from '../../lib/words.ts';
 
@@ -36,8 +36,8 @@ function formatDay(day: Date, hasMonth: boolean) {
 }
 
 export function formatDateSpan(from: number, days: number) {
-  const first = new Date(from);
-  const last = new Date(addDays(from, days - 1));
+  const first = getLocalDate(from);
+  const last = getLocalDate(addDays(from, days - 1));
 
   if (days === 1) {
     return formatDay(first, true);
@@ -47,7 +47,7 @@ export function formatDateSpan(from: number, days: number) {
 }
 
 export function toTimeValue(at: number) {
-  const date = new Date(at);
+  const date = getLocalDate(at);
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;

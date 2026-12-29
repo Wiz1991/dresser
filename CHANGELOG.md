@@ -13,6 +13,12 @@ What changed in each version, for people who use Komoda or run it. The format fo
 - When several people add photos at once, everybody gets a turn. Before, the third person could wait until the first two were done.
 - Many photos at once no longer make the server give up on a cut-out because it waited too long.
 
+## [0.14.0] - 2026-12-29
+
+### Added
+
+- Everybody has their own time zone. Komoda takes it from the phone or laptop you use, so days, reminders, wash times, calendar events and the assistant follow you when you travel. Outfits you wore before stay on the day you wore them. `TZ` on the server only counts until somebody opens the app.
+
 ## [0.13.4] - 2026-12-29
 
 ### Fixed
@@ -578,6 +584,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.14.0]: https://github.com/Wiz1991/dresser/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/Wiz1991/dresser/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/Wiz1991/dresser/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/Wiz1991/dresser/compare/v0.13.1...v0.13.2

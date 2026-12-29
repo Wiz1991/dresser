@@ -1,4 +1,4 @@
-import { addDays } from '../../../../domain/time.ts';
+import { addDays, getLocalDate } from '../../../../domain/time.ts';
 import type { GarmentType, State } from '../../../../domain/types.ts';
 
 export interface Example {
@@ -13,7 +13,7 @@ const FOR_HOME: GarmentType[] = ['tee', 'sweats'];
 const SHORT_TRIP = 3;
 
 const formatDate = (at: number) =>
-  new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  getLocalDate(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 function suggestTrip(state: State): Example[] {
   const [notice] = state.notices

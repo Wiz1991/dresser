@@ -12,7 +12,7 @@ This fetches the published image, `ghcr.io/wiz1991/dresser:latest`, and builds n
 
 Open `http://<the server>:8080` and choose a name and a password. Do it right away: whoever opens a new server first owns it. That is enough for a first look. Then set up [HTTPS](#why-https). [Signing in](#signing-in) has the other ways, and how to use the app is in [GUIDE.md](GUIDE.md).
 
-Settings go in a file called `.env` beside `compose.yaml`. All of them are optional. [.env.example](../.env.example) lists all settings with a comment each. Set `TZ` if you are not in the UK, because wash times and reminders use it. After a change in `.env` run `docker compose up -d` again.
+Settings go in a file called `.env` beside `compose.yaml`. All of them are optional. [.env.example](../.env.example) lists all settings with a comment each. Wash times and reminders use the time zone of each person's device. `TZ` is the zone of the server, for the nightly copies. After a change in `.env` run `docker compose up -d` again.
 
 Komoda is young. Try each service after you set it up, keep a [backup](#backups), and [open an issue](https://github.com/Wiz1991/dresser/issues) when something does not work.
 
@@ -428,12 +428,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.13.4`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.14.0`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.13.4 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.14.0 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself

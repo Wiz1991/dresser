@@ -1,4 +1,5 @@
 import { describeLook } from '../../../../../domain/clothes/names.ts';
+import { createLocalTime, getLocalDate } from '../../../../../domain/time.ts';
 import { TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';
@@ -12,8 +13,12 @@ const LONGEST_TAG = 40;
 const MOST_NAMES = 12;
 const LONGEST_NAME = 60;
 
-const toDateValue = (time: Date) => time.toLocaleDateString('sv');
-const readDate = (value: string) => new Date(`${value}T12:00`).getTime();
+const toDateValue = (time: number) => getLocalDate(time).toLocaleDateString('sv');
+
+function readDate(value: string) {
+  const [year, month, date] = value.split('-').map(Number);
+  return createLocalTime(year, month - 1, date, 12);
+}
 
 function readLink(text: string) {
   const typed = text.trim();
@@ -59,8 +64,8 @@ const PurchaseFields = ({ form: { item, change, needsCheck } }: { form: GarmentF
       <Input
         type="date"
         className="appearance-none max-[359px]:px-2 max-[359px]:text-sm"
-        max={toDateValue(new Date())}
-        value={item.bought ? toDateValue(new Date(item.bought)) : ''}
+        max={toDateValue(Date.now())}
+        value={item.bought ? toDateValue(item.bought) : ''}
         onChange={({ target }) =>
           change({ bought: target.value ? readDate(target.value) : undefined })
         }
