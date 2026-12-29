@@ -1,9 +1,13 @@
 import type { Readable } from 'node:stream';
 import { CookieJar } from 'tough-cookie';
-import { Agent, interceptors, request } from 'undici';
+import { Agent, fetch, interceptors, type RequestInit, request } from 'undici';
 import { AppError } from '../../domain/app-error.ts';
 import { decodeUrl } from './decode-url.ts';
-import { getPublicAddresses, lookupPublicAddress } from './network-address.ts';
+import {
+  getPublicAddresses,
+  isHomeNetworkAllowed,
+  lookupPublicAddress,
+} from './network-address.ts';
 
 export interface Fetched {
   status: number;
@@ -117,6 +121,15 @@ const publicOnly = new Agent({
   connect: { lookup: lookupPublicAddress },
   pipelining: 0,
 }).compose(interceptors.decompress({ skipErrorResponses: false, skipStatusCodes: [204, 304] }));
+
+export async function sendTo(address: URL, options: RequestInit) {
+  if (isHomeNetworkAllowed()) {
+    return fetch(address, options);
+  }
+
+  await getPublicAddresses(address.hostname);
+  return fetch(address, { ...options, dispatcher: publicOnly });
+}
 
 async function fetchOnce(
   url: URL,

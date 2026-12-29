@@ -69,7 +69,9 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
         if (isSecondMailbox && way !== 'google') {
           return;
         }
-        if (!isSecondMailbox && (way !== 'google' || !isAllowed(String(user.email ?? '')))) {
+
+        const isListed = user.emailVerified !== false && isAllowed(String(user.email ?? ''));
+        if (!isSecondMailbox && (way !== 'google' || !isListed)) {
           return NOT_LISTED;
         }
 

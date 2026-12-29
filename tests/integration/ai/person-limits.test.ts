@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getAbilities } from '../../../server/ai/abilities.ts';
 import { askAI } from '../../../server/ai/ask.ts';
 import { runAsUser } from '../../../server/current-user.ts';
+import { saveUpload } from '../../../server/features/imports/intake/uploads.ts';
 import { checkServerSettings } from '../../../server/server-settings.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
@@ -210,6 +211,13 @@ describe('room for pictures', () => {
     await expect(fillUp()).rejects.toMatchObject({ status: 403, code: 'no_room' });
     await expect(save(ben, 'cut')).resolves.toBeTruthy();
     expect((await getSystem(ben)).storageMb).toBe(1);
+  });
+
+  it('counts for receipts and mails as well', async () => {
+    const receipt = Buffer.alloc(1_100_000, 'x');
+    const save = runAsUser(ben.id, () => saveUpload(home.server, receipt, 'a.pdf', 'pdf'));
+
+    await expect(save).rejects.toMatchObject({ code: 'no_room' });
   });
 
   it('never ends for the owner', async () => {

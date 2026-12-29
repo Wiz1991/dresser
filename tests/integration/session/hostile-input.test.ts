@@ -8,6 +8,8 @@ import {
 } from 'node:net';
 import { ZipArchive } from 'archiver';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AppContext } from '../../../server/context.ts';
+import { OWNER, runAsUser, setTestUser } from '../../../server/current-user.ts';
 import { addLines } from '../../../server/features/imports/intake/order-drafts.ts';
 import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
 import { findLink } from '../../../server/features/imports/intake/shared-link.ts';
@@ -15,8 +17,9 @@ import { findOrderNumber } from '../../../server/features/imports/order-number.t
 import { readOrder } from '../../../server/features/imports/orders.ts';
 import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
 import { getShopByUrl } from '../../../server/features/imports/product/shops.ts';
-import { readChart } from '../../../server/features/imports/size-chart.ts';
+import { readChart, readSizeChart } from '../../../server/features/imports/size-chart.ts';
 import { readCalendar } from '../../../server/features/planning/calendar-events.ts';
+import { findType } from '../../../server/features/wardrobe/kind-words.ts';
 import { lookupPublicAddress } from '../../../server/http/network-address.ts';
 import { safeFetch } from '../../../server/http/safe-fetch.ts';
 import { runInChildProcess } from '../../../server/jobs/child-process.ts';
@@ -24,6 +27,7 @@ import { type FakeImap, LETTERS, startFakeImap } from '../../fakes/imap.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
+import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 
 const openServers: Server[] = [];
 
@@ -84,6 +88,12 @@ describe('text made to be slow', () => {
       () => parseProduct(`<script>${'var aa={'.repeat(400_000)}</script>`, 'https://x.example/a'),
       4000,
     ],
+    [
+      'a link that ends in brackets',
+      () => findLink(`https://a.example${').'.repeat(30_000)}a`),
+      1500,
+    ],
+    ['a name of blanks', () => findType(' '.repeat(60_000)), 1500],
     ['a size chart without an end', () => readChart('a'.repeat(60_000), 'shirt', 'M'), 1500],
   ])('is read at once: %s', (_what, read, limitMs) => {
     expect(durationOf(read)).toBeLessThan(limitMs);
@@ -143,6 +153,40 @@ describe('a page made to hang the reader', () => {
       name: 'Oxford shirt',
       price: 10,
     });
+  });
+
+  it('does not hold up a size chart, its links or the links to a manual', async () => {
+    withEnv({ DRESSER_READ_LIMIT: '1000' });
+    const nested = '<div>'.repeat(300_000);
+    const pauses = watchForPauses();
+
+    const readings = await Promise.allSettled([
+      readSizeChart({} as AppContext, nested, 'shirt', 'M', true),
+      runInChildProcess('guides', nested, ADDRESS, 'shirt', 'any'),
+      runInChildProcess('departments', nested),
+      runInChildProcess('manuals', nested, ADDRESS, 'WX 840'),
+    ]);
+
+    expect(pauses.stop()).toBeLessThan(700);
+    expect(readings.map(({ status }) => status)).toEqual(Array(4).fill('rejected'));
+  });
+
+  it('makes nobody wait for all the pages of one person', async () => {
+    withEnv({ DRESSER_READ_LIMIT: '1000' });
+    const nested = '<div>'.repeat(300_000);
+    const finished: string[] = [];
+
+    const read = (person: string, html: string) =>
+      runAsUser(person, () => readPage(html))
+        .catch(() => {})
+        .then(() => finished.push(person));
+
+    await Promise.all([
+      ...Array.from({ length: 4 }, () => read('eve', nested)),
+      read('ben', '<p>Hello</p>'),
+    ]);
+
+    expect(finished.indexOf('ben')).toBeLessThan(2);
   });
 
   function watchForPauses() {
@@ -319,6 +363,63 @@ describe('an address that leads into the home network', () => {
     );
 
     expect(result).toMatchObject({ code: 'private_url' });
+  });
+});
+
+describe('servers that somebody else than the owner enters', () => {
+  let home: Household;
+  let ben: Person;
+  let port: number;
+  let connections: number;
+
+  beforeEach(async () => {
+    connections = 0;
+    home = await startHousehold();
+    ben = await home.letIn('ben@example.com');
+    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: undefined });
+
+    port = await listen(
+      createTcpServer(socket => {
+        connections++;
+        socket.destroy();
+      }),
+    );
+  });
+
+  afterEach(async () => {
+    await home.close();
+    setTestUser(OWNER);
+  });
+
+  it('cannot be on the home network for alerts', async () => {
+    await ben.patch('/api/settings', { ntfy: `http://127.0.0.1:${port}/topic` });
+
+    const { body } = await ben.post('/api/integrations/ntfy/test');
+    await ben.post('/api/push/test');
+
+    expect(body.data.state).toBe('error');
+    expect(connections).toBe(0);
+  });
+
+  it('cannot be on the home network for mail', async () => {
+    const answer = await ben.request('PUT', '/api/mail', {
+      host: '127.0.0.1',
+      port,
+      user: 'ben@example.com',
+      pass: 'secret',
+    });
+
+    expect(answer.body.code).toBe('private_url');
+    expect(connections).toBe(0);
+  });
+
+  it('can be there for the owner', async () => {
+    const owner = await home.enterOwner();
+    await owner.patch('/api/settings', { ntfy: `http://127.0.0.1:${port}/topic` });
+
+    await owner.post('/api/integrations/ntfy/test');
+
+    expect(connections).toBeGreaterThan(0);
   });
 });
 

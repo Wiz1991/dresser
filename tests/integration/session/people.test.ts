@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
 import { MACHINE } from '../../fakes/machine.ts';
+import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
 import { routes } from '../../fixtures/routes.ts';
@@ -252,6 +253,16 @@ describe('one washing machine for the home', () => {
 
     expect(await offeredTo(ben)).toEqual([{ brand: 'Norda', model: 'WX 840' }]);
     expect(await offeredTo(ann)).toEqual([]);
+  });
+
+  it('is not offered where that is switched off', async () => {
+    giveAnnTheMachine();
+    withEnv({ SWITCHED_OFF: 'shared-machines' });
+
+    const taken = await ben.post('/api/machine/home', { brand: 'Norda', model: 'WX 840' });
+
+    expect(await offeredTo(ben)).toEqual([]);
+    expect(taken.status).toBe(404);
   });
 
   it('can be taken over when it is there', async () => {

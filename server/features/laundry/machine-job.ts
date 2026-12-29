@@ -1,4 +1,3 @@
-import { load } from 'cheerio';
 import { AppError } from '../../../domain/app-error.ts';
 import type { Machine } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
@@ -12,16 +11,11 @@ import {
   updateMachine,
 } from './machine.ts';
 import { findManuals } from './manual-finder.agent.ts';
+import { flattenText } from './manual-links.ts';
 import { readManual } from './manual-reader/manual-reader.agent.ts';
 import { isSame } from './manual-reader/merge-readings.ts';
 
 const BIG = 60 * 1024 * 1024;
-
-const flattenText = (text: string) =>
-  text
-    .toUpperCase()
-    .normalize('NFKD')
-    .replace(/[^A-Z0-9]/g, '');
 
 const isPdf = (b: Buffer) => b.subarray(0, 1024).includes('%PDF-');
 
@@ -38,47 +32,11 @@ async function fetchManual(url: string, model: string): Promise<{ pdf: Buffer; u
     throw new AppError(415, 'no_pdf', 'That address is not a PDF');
   }
 
-  const $ = load(first.body.toString('utf8'));
-  const want = flattenText(model).slice(0, 6);
-  const found: { url: string; score: number }[] = [];
+  const page = first.body.toString('utf8');
 
-  $('a[href]').each((_, e) => {
-    const href = $(e).attr('href')!;
-    const text = `${$(e).text()} ${$(e).attr('title') ?? ''} ${href}`;
-    let u: URL;
-
+  for (const link of await runInChildProcess('manuals', page, first.url, model)) {
     try {
-      u = new URL(href, first.url);
-    } catch {
-      return;
-    }
-
-    if (!/^https?:$/.test(u.protocol) || !/\.pdf(?:$|[?#])|\/pdf\/|format=pdf/i.test(u.href)) {
-      return;
-    }
-
-    found.push({
-      url: u.href,
-      score:
-        (/manual|instruction|user guide|bedienung|gebrauch|notice|mode d.emploi|istruzioni|handleiding|instrucciones/i.test(
-          text,
-        )
-          ? 3
-          : 0) +
-        (want && flattenText(text).includes(want) ? 2 : 0) +
-        (/english|\ben\b|en[-_]gb/i.test(text) ? 1 : 0) -
-        (/energy|label|install|quick|spare|declaration|warranty|fiche|datasheet/i.test(text)
-          ? 4
-          : 0),
-    });
-  });
-
-  for (const f of found
-    .filter(f => f.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)) {
-    try {
-      const x = await safeFetch(f.url, o);
+      const x = await safeFetch(link, o);
       if (x.status < 400 && isPdf(x.body)) {
         return { pdf: x.body, url: x.url };
       }

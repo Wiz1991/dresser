@@ -74,7 +74,7 @@ export function sizeChartRoutes(context: AppContext) {
             type,
             size!,
             !!page.html,
-            getProductDepartment(context, address, page),
+            await getProductDepartment(context, address, page),
           )
         : { fit: {}, body: undefined, note: noteAbout(page) };
 

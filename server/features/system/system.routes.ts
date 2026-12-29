@@ -2,6 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import pLimit from 'p-limit';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { getLimitedUses } from '../../ai/person-uses.ts';
@@ -68,7 +69,8 @@ export const systemRoutes: FeatureModule = context => {
       .send(zip);
   });
 
-  let isRestoring = false;
+  const restoring = new Set<string>();
+  const inTurn = pLimit(1);
 
   app.post(
     '/api/restore',
@@ -77,21 +79,23 @@ export const systemRoutes: FeatureModule = context => {
       config: { rateLimit: { max: 10, timeWindow: '5 minutes' } },
     },
     async request => {
-      if (isRestoring) {
+      const person = getCurrentUserId();
+      if (restoring.has(person)) {
         throw new AppError(409, 'busy', 'A restore is already running.');
       }
 
-      isRestoring = true;
+      restoring.add(person);
 
       try {
         return await getTempFolder(async dir => {
-          const data = await restoreZip(context, await receiveBackup(request, dir));
+          const backup = await receiveBackup(request, dir);
+          const data = await inTurn(() => restoreZip(context, backup));
           app.server.emit('dresser:settings', store.getSettings());
           log.info({ items: data.items, pictures: data.pictures }, 'restored');
           return { ok: true, rev: store.getRevision(), data };
         });
       } finally {
-        isRestoring = false;
+        restoring.delete(person);
       }
     },
   );
@@ -151,6 +155,16 @@ const readVersion = (): Promise<string> =>
     () => '',
   );
 
+const ROOM_BESIDE_PICTURES = 100 * MB;
+
+function getLargestBackup() {
+  const storageMb = getPersonLimit('storageMb');
+
+  return storageMb === null
+    ? LIMITS.zip
+    : Math.min(LIMITS.zip, storageMb * 1e6 + ROOM_BESIDE_PICTURES);
+}
+
 async function receiveBackup(request: Req, dir: string): Promise<string> {
   const announced = +(request.headers['content-length'] ?? 0);
   if (announced + 16 * MB > (await getFreeSpace())) {
@@ -158,7 +172,7 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
   }
 
   const path = join(dir, 'backup.zip');
-  const upload = await request.file({ limits: { fileSize: LIMITS.zip, files: 1 } });
+  const upload = await request.file({ limits: { fileSize: getLargestBackup(), files: 1 } });
   if (!upload) {
     throw new AppError(400, 'no_file', 'Choose a backup first.');
   }

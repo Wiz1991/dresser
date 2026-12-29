@@ -6,7 +6,7 @@ import { runInChildProcess } from '../../../jobs/child-process.ts';
 import { cleanSize } from '../../wardrobe/size-words.ts';
 import { searchProductAt } from './ask-product.ts';
 import { cleanColourName } from './names.ts';
-import { getPictureUrls, listOf, type PageNode, toText } from './page-values.ts';
+import { getPictureUrls, listOf, type PageNode } from './page-values.ts';
 import { removeTrackingParameters } from './product-address.ts';
 import { lookUpProduct } from './product-lookup.ts';
 import type { Found, FoundPage, MissedPage, Product } from './product-types.ts';
@@ -40,7 +40,7 @@ async function addShopifyData(product: Product, html: string, url: string) {
 }
 
 function addVariants(product: Product, data: PageNode, requested: string | null) {
-  const options = listOf<any>(data.options).map(option => toText(option) ?? '');
+  const options = listOf<any>(data.options).map(option => String(option?.name ?? option));
   const sizeAt = options.findIndex(name => /size|größe|taille/i.test(name));
   const colourAt = options.findIndex(name => /colou?r|farbe|couleur/i.test(name));
   const variants = listOf<any>(data.variants);

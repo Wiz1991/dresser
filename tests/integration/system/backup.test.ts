@@ -309,6 +309,20 @@ describe('a backup', () => {
       expect(filesIn('restore-tmp')).toEqual([]);
     });
 
+    it('keeps the last two of those copies for each person', async () => {
+      const copies = dresser.server.media.files;
+      const ofAnother = 'backups/before-restore-2026-06-09-0000aaaa-abcde.db';
+      await copies.put(ofAnother, Buffer.from('x'));
+
+      for (let time = 0; time < 4; time++) {
+        expect((await restore(backup)).status).toBe(200);
+      }
+
+      const kept = filesIn('backups').filter(name => name.startsWith('before-restore-'));
+      expect(kept).toHaveLength(3);
+      expect(`backups/${kept[0]}`).toBe(ofAnother);
+    });
+
     it('needs a sign-in of its own', () => {
       expect(dresser.cookie).not.toBe(oldCookie);
     });

@@ -2,7 +2,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { Integration } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
-import { safeFetch } from '../../http/safe-fetch.ts';
+import { safeFetch, sendTo } from '../../http/safe-fetch.ts';
 import { getGmailAddress, hasGmail } from '../imports/gmail.ts';
 import { checkMailbox, type MailLogin } from '../imports/mailbox.ts';
 import { sendTestMessage } from '../notifications/delivery.ts';
@@ -147,7 +147,7 @@ async function testNtfy({ store }: AppContext): Promise<Result> {
   }
 
   try {
-    const response = await fetch(address, {
+    const response = await sendTo(address, {
       method: 'POST',
       body: 'Alerts from your wardrobe arrive here.',
       headers: { title: 'Komoda', ...(authorization && { authorization }) },
@@ -166,7 +166,7 @@ const getBasicAuth = ({ username, password }: URL) =>
   'Basic ' +
   Buffer.from(`${decodeURIComponent(username)}:${decodeURIComponent(password)}`).toString('base64');
 
-function ntfyAnswered({ ok, status }: Response): Result {
+function ntfyAnswered({ ok, status }: { ok: boolean; status: number }): Result {
   if (ok) {
     return on('A test alert was sent.');
   }

@@ -154,12 +154,23 @@ function runRequestsAsTheirUser({ app }: AppContext) {
   }
 }
 
+const SIGN_IN_ADDRESSES = new Set([
+  'POST /api/auth/sign-in/social',
+  'GET /api/auth/callback/google',
+  'GET /api/auth/magic-link/verify',
+  'GET /api/auth/error',
+]);
+
 function addSignInRoutes({ app, auth, people, log }: AppContext) {
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
     config: { open: true, rateLimit: { max: 60, timeWindow: '5 minutes' } },
     handler: async (request, reply) => {
+      if (!SIGN_IN_ADDRESSES.has(`${request.method} ${request.url.split('?')[0]}`)) {
+        throw new AppError(404, 'not_found', 'Not found.');
+      }
+
       const answer = await auth.handler(forBetterAuth(request));
 
       if (answer.status >= 400) {

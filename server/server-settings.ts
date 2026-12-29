@@ -1,6 +1,6 @@
 import { getCurrentUserId, OWNER } from './current-user.ts';
 
-const SWITCHES = ['gmail', 'google-calendar', 'pinterest'] as const;
+const SWITCHES = ['gmail', 'google-calendar', 'pinterest', 'shared-machines'] as const;
 type Switch = (typeof SWITCHES)[number];
 
 const LIMITS = {

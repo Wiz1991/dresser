@@ -8,7 +8,7 @@ import { getShopByUrl } from '../product/shops.ts';
 import { getGuessedFields } from './drafts.ts';
 
 export function findLink(text: string): string | null {
-  const address = /https?:\/\/[^\s<>"']+/i.exec(text)?.[0].replace(/[).,;!?]+$/, '');
+  const address = /https?:\/\/[^\s<>"']*[^\s<>"').,;!?]/i.exec(text)?.[0];
   const isBareAddress = /^(?:[\w-]+\.)+[a-z]{2,}\/\S*$/i;
   const link = address ?? (isBareAddress.test(text.trim()) ? 'https://' + text.trim() : null);
   if (!link) {

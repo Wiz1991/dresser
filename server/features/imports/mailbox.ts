@@ -1,6 +1,11 @@
+import { isIP } from 'node:net';
 import { ImapFlow } from 'imapflow';
 import { AppError } from '../../../domain/app-error.ts';
-import { isPrivateAllowed } from '../../http/network-address.ts';
+import {
+  getPublicAddresses,
+  isHomeNetworkAllowed,
+  isPrivateAllowed,
+} from '../../http/network-address.ts';
 
 export interface MailLogin {
   host: string;
@@ -34,7 +39,7 @@ export async function withMailbox<T>(
   login: MailLogin,
   work: (client: ImapFlow) => Promise<T>,
 ): Promise<T> {
-  const client = getClientFor(login);
+  const client = getClientFor(login, await findServer(login.host));
 
   try {
     await client.connect();
@@ -51,11 +56,20 @@ export async function withMailbox<T>(
   }
 }
 
-function getClientFor(login: MailLogin) {
+async function findServer(host: string) {
+  if (isHomeNetworkAllowed()) {
+    return { host };
+  }
+
+  const [{ address }] = await getPublicAddresses(host);
+  return { host: address, ...(!isIP(host) && { servername: host }) };
+}
+
+function getClientFor(login: MailLogin, server: { host: string; servername?: string }) {
   const mayBePlain = isPrivateAllowed() && /^(?:127\.|localhost$)/.test(login.host);
 
   const client = new ImapFlow({
-    host: login.host,
+    ...server,
     port: login.port,
     secure: login.tls,
     ...(!login.tls && !mayBePlain && { doSTARTTLS: true }),

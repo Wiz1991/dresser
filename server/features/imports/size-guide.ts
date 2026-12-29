@@ -1,4 +1,3 @@
-import { load } from 'cheerio';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
@@ -10,19 +9,10 @@ import type { AppContext } from '../../context.ts';
 import { PerUser } from '../../current-user.ts';
 import { safeFetch } from '../../http/safe-fetch.ts';
 import { runInChildProcess } from '../../jobs/child-process.ts';
-import {
-  type Department,
-  getChartPart,
-  getDepartment,
-  hasBodyParts,
-  isForDepartment,
-  scoreSection,
-} from './chart-sections.ts';
-import { getPageText } from './product/page-text.ts';
-import { listOf, type PageNode, toText } from './product/page-values.ts';
+import { type Department, getChartPart, getDepartment, hasBodyParts } from './chart-sections.ts';
+import { decodePath, MOST_LINKS } from './guide-links.ts';
 import type { Found } from './product/product-types.ts';
 import { getShopByUrl } from './product/shops.ts';
-import { parseJsonLd } from './product/structured-data.ts';
 import { type Chart, readSizeChart } from './size-chart.ts';
 
 const DAY = 24 * 60 * 60_000;
@@ -31,12 +21,7 @@ const KEEP_NOTHING_FOR = 7 * DAY;
 const KEEP_PAGES_FOR = 5 * 60_000;
 const LARGEST_PAGE = 6 * 2 ** 20;
 const PAGE_TIMEOUT = 10_000;
-const MOST_LINKS = 4;
 
-const GUIDE_WORDS =
-  /siz(?:e|ing)[-_ ]?(?:and[-_ ]fit|fit|guides?|charts?|tables?|help)|fit[-_ ]?guides?|(?:^|[/ ])sizing(?:$|[/?. ])|tabel[ae][-_ ]?rozmiar|rozmiar[óo]wk|przewodnik[-_ ]po[-_ ]rozmiar|gr(?:ö|oe)(?:ß|ss)en[-_ ]?(?:tabelle|berater|guide)|guides?[-_ ]des[-_ ]tailles|gu[ií]a[-_ ]de[-_ ]tallas|guida[-_ ]alle[-_ ]taglie|maattabel/i;
-
-const NOT_A_PAGE = /\.(?:js|css|json|png|jpe?g|webp|gif|svg|avif|woff2?|pdf|mp4)(?:$|\?)/i;
 const SHOPIFY_ADDRESSES = ['/pages/size-guide', '/pages/size-chart', '/pages/sizing'];
 
 export interface SizeGuide {
@@ -70,7 +55,7 @@ interface StoredAddresses {
   urls: string[];
 }
 
-export function getProductDepartment(context: AppContext, url: string, page: Found) {
+export async function getProductDepartment(context: AppContext, url: string, page: Found) {
   const preferred = context.store.getSettings().dept;
   const address = decodePath(url);
 
@@ -78,46 +63,21 @@ export function getProductDepartment(context: AppContext, url: string, page: Fou
     return getDepartment([address], preferred);
   }
 
-  const inPage = page.html ? listDepartmentNames(page.html) : [];
+  const inPage = page.html ? await runInChildProcess('departments', page.html).catch(() => []) : [];
+
   return getDepartment([address, page.product.name, ...inPage], preferred);
 }
 
-const BREADCRUMBS =
-  '[class*="breadcrumb" i],[aria-label*="breadcrumb" i],[data-testid*="breadcrumb" i]';
-
-const CATEGORY =
-  /"(?:gender|department|categor\w{0,12}|lvl0)":\s?[[{]{0,2}\s?(?:"lvl0":\s?\[)?"([^"]{2,60})"/gi;
-
-function listDepartmentNames(html: string) {
-  const $ = load(html);
-
-  const inData = parseJsonLd($)
-    .filter(node => node['@type'] === 'BreadcrumbList')
-    .flatMap(node => listOf<PageNode>(node.itemListElement))
-    .flatMap(step => [toText(step?.name), toText(step?.item)]);
-
-  const shown = $(BREADCRUMBS)
-    .toArray()
-    .map(element => $(element).text().replace(/\s+/g, ' ').trim())
-    .filter(text => text.length < 300);
-
-  const code = html
-    .replace(/\\?\\u0022/g, '"')
-    .replace(/\\?\\u003A/g, ':')
-    .replace(/\\?\\u005B/g, '[');
-
-  const categories = new Set(
-    [...code.replaceAll('\\u007B', '{').matchAll(CATEGORY)].map(([, name]) => name),
-  );
-
-  return [...inData, ...shown, [...categories].join(' ')].filter(name => name !== undefined);
-}
-
-function createSearch(context: AppContext, url: string, page: Found, type: GarmentType): Search {
+async function createSearch(
+  context: AppContext,
+  url: string,
+  page: Found,
+  type: GarmentType,
+): Promise<Search> {
   const shop = getShopByUrl(new URL(url).hostname);
   const product = page.state === 'ok' ? page.product : null;
   const brand = product?.brand ?? (shop.own ? shop.name : undefined);
-  const department = getProductDepartment(context, url, page);
+  const department = await getProductDepartment(context, url, page);
 
   const isShopOfBrand =
     shop.own || !brand || brand.toLowerCase() === shop.name.toLowerCase() || !shop.known;
@@ -158,7 +118,7 @@ export function createGuideReader(context: AppContext) {
       return null;
     }
 
-    const search = createSearch(context, url, page, wanted.type);
+    const search = await createSearch(context, url, page, wanted.type);
     const { department } = search;
     const key = `${search.key}:${wanted.type}:${url}`;
     const kept = opened.value?.key === key ? opened.value.pages : null;
@@ -211,7 +171,7 @@ async function readByModel(
   { type, size }: Wanted,
   department: Department,
 ) {
-  const likeliest = pages.find(page => mentionsSizes(page.html, size));
+  const likeliest = await findPageWithSizes(pages, size);
   if (!likeliest) {
     return null;
   }
@@ -225,11 +185,22 @@ const readByRules = ({ html }: GuidePage, { type, size }: Wanted, department: De
 
 const isUseful = (chart: Chart) => chart.kind === 'garment' || !!chart.body;
 
-function mentionsSizes(html: string, size: string) {
-  const text = getPageText(html);
+async function findPageWithSizes(pages: GuidePage[], size: string) {
+  for (const page of pages) {
+    if (await mentionsSizes(page.html, size)) {
+      return page;
+    }
+  }
+}
+
+async function mentionsSizes(html: string, size: string) {
+  const text = await runInChildProcess('text', html).catch(() => '');
   const numbers = text.match(/\b\d{2,3}\b/g) ?? [];
   return numbers.length > 12 && text.toUpperCase().includes(size.toUpperCase());
 }
+
+const findLinks = ({ html, url }: GuidePage, type: GarmentType, department: Department) =>
+  runInChildProcess('guides', html, url, type, department).catch(() => []);
 
 async function openGuidesOfShop({ url, html, type, department }: Search, wanted: Wanted) {
   if (!html) {
@@ -237,7 +208,7 @@ async function openGuidesOfShop({ url, html, type, department }: Search, wanted:
   }
 
   const isShopify = /cdn\.shopify\.com|Shopify\.(?:theme|shop)/.test(html);
-  const links = findGuideLinks(html, url, type, department);
+  const links = await findLinks({ html, url }, type, department);
   const guessed = isShopify ? SHOPIFY_ADDRESSES.map(path => new URL(path, url).href) : [];
   const pages = await openAll([...new Set([...links, ...guessed])]);
 
@@ -248,73 +219,10 @@ async function openGuidesOfShop({ url, html, type, department }: Search, wanted:
 
   const seen = new Set([...links, ...guessed, ...pages.map(page => page.url)]);
 
-  const deeper = pages
-    .flatMap(page => findGuideLinks(page.html, page.url, type, department))
-    .filter(link => !seen.has(link));
+  const linked = await Promise.all(pages.map(page => findLinks(page, type, department)));
+  const deeper = linked.flat().filter(link => !seen.has(link));
 
   return [...pages, ...(await openAll([...new Set(deeper)].slice(0, MOST_LINKS)))];
-}
-
-export function findGuideLinks(
-  html: string,
-  pageUrl: string,
-  type: GarmentType,
-  department: Department,
-): string[] {
-  const $ = load(html);
-
-  const links = $('a[href]')
-    .toArray()
-    .map(link => ({ address: $(link).attr('href')!, text: $(link).text().trim() }));
-
-  const inCode = [...html.matchAll(/["']((?:https?:)?(?:\\?\/)[^"'\s<>]{1,250})["']/g)].map(
-    ([, address]) => ({ address: address.replaceAll('\\/', '/'), text: '' }),
-  );
-
-  const found = new Map<string, number>();
-
-  for (const { address, text } of [...links, ...inCode]) {
-    if (!GUIDE_WORDS.test(address) && !(text.length < 60 && GUIDE_WORDS.test(text))) {
-      continue;
-    }
-
-    const url = resolveAddress(address, pageUrl);
-    if (!url || NOT_A_PAGE.test(url)) {
-      continue;
-    }
-
-    const names = [text, decodePath(url)];
-    const score = scoreSection(names, type);
-
-    if (score >= 0 && isForDepartment(names, department) && !found.has(url)) {
-      found.set(url, score);
-    }
-  }
-
-  return [...found]
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, MOST_LINKS)
-    .map(([url]) => url);
-}
-
-function resolveAddress(address: string, pageUrl: string) {
-  try {
-    const url = new URL(address, pageUrl);
-    url.hash = '';
-    return /^https?:$/.test(url.protocol) && url.href !== pageUrl ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function decodePath(url: string) {
-  const { pathname } = new URL(url);
-
-  try {
-    return decodeURIComponent(pathname);
-  } catch {
-    return pathname;
-  }
 }
 
 async function openAll(urls: string[]): Promise<GuidePage[]> {

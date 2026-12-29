@@ -1,6 +1,8 @@
 import { lookup as resolve } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import { AppError } from '../../domain/app-error.ts';
+import { getCurrentUserId, OWNER } from '../current-user.ts';
+import { getSignInWay } from '../features/session/sign-in-way.ts';
 
 const reserved = new BlockList();
 
@@ -51,6 +53,8 @@ export function isPublic(ip: string) {
 
 export const isPrivateAllowed = () =>
   /^(?:1|only)$/.test(process.env.DRESSER_ALLOW_PRIVATE_FETCH ?? '');
+
+export const isHomeNetworkAllowed = () => getCurrentUserId() === OWNER || getSignInWay() === 'none';
 
 const isPrivateOnly = () => process.env.DRESSER_ALLOW_PRIVATE_FETCH === 'only';
 
@@ -117,3 +121,15 @@ function answerLookup(found: Address[], options: any, callback: LookupCallback) 
 export const lookupPublicAddress = (host: string, options: any, callback: LookupCallback) => {
   getPublicAddresses(host).then(found => answerLookup(found, options, callback), callback);
 };
+
+const NETWORK_PARTS = 4;
+
+export function getNetwork(ip: string) {
+  if (isIP(ip) !== 6 || ip.includes('.')) {
+    return ip;
+  }
+
+  const [start, end = ''] = ip.split('::').map(half => half.split(':').filter(Boolean));
+  const zeros = Array(8 - start.length - end.length).fill('0');
+  return [...start, ...zeros, ...end].slice(0, NETWORK_PARTS).join(':');
+}

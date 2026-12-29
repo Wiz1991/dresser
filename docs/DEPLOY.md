@@ -348,7 +348,7 @@ In the bucket, or in the same volume as long as there is none:
 | `u/<user>/media/` | every picture, originals included |
 | `u/<user>/sized/` | smaller versions, made again when they are missing |
 | `u/<user>/files/` | the manuals of the washing machine and the dryer, and receipts that are still being read |
-| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket. |
+| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket. |
 
 One database holds everybody, and every row in it says whose it is.
 
@@ -413,7 +413,7 @@ PERSON_STORAGE_MB=500
 - With `AI_PROVIDER=anthropic` nothing goes on to another paid account when the credit at Claude is used up.
 - The count is kept with the account. Somebody who gets a new account starts with a new trial.
 
-**Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
+**Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. `shared-machines` in it stops offering the washing machine and dryer of one person to the others, which only makes sense in one home. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
 
 Komoda does not start with a setting here that it does not understand.
 
