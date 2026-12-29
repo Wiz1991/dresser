@@ -69,6 +69,7 @@ describe('somebody who travels', () => {
 
       expect(getWardrobeDay(wornAtEight)).toBe(day);
       expect(getWardrobeNoon(wornAtEight)).toBe(noon);
+
       expect(toDayKey(addDays(landed + 1, -2))).toBe(
         toDayKey(createLocalTime(...dateBefore(landed + 1, 2), 12)),
       );

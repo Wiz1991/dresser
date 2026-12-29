@@ -30,6 +30,7 @@ test('the time zone follows the device in use, not one that was left open', asyn
   expect(await listZones(dresser)).toEqual(['Europe/Paris', 'Asia/Tokyo']);
 
   await laptop.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
   await expect
     .poll(() => listZones(dresser))
     .toEqual(['Europe/Paris', 'Asia/Tokyo', 'Europe/Paris']);

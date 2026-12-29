@@ -59,6 +59,7 @@ describe('the zone of a device', () => {
       { zone: 'Asia/Tokyo', from: NOON_IN_PARIS },
       { zone: 'America/New_York', from: NOON_IN_PARIS + 1000 },
     ]);
+
     expect((await stateOf(ann)).zones).toBeUndefined();
   });
 
@@ -149,6 +150,7 @@ describe('two people on one server', () => {
       '2027-01-10T18:00',
       '2027-01-11T19:00',
     ]);
+
     expect(await getPlans(ben)).toEqual([
       '2027-01-09T20:00',
       '2027-01-11T03:00',
@@ -159,6 +161,7 @@ describe('two people on one server', () => {
     await moveTo(ben, 'Asia/Tokyo');
 
     expect((await getPlans(ben))[1]).toBe('2027-01-10T10:00');
+
     expect(as(ben, () => household.server.store.getAll('plan').map(({ id }) => id))).toEqual(
       before,
     );
