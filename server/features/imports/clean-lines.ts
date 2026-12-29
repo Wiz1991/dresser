@@ -1,4 +1,5 @@
 import { isNotClothing } from '../wardrobe/kind-words.ts';
+import { findCurrency } from '../wardrobe/price-words.ts';
 import type { Line } from './order-types.ts';
 import { cleanProductName } from './product/names.ts';
 import { findShopByName } from './product/shops.ts';
@@ -17,6 +18,8 @@ export const cleanLines = (lines: Line[], shop = '') =>
   isWearable(lines, { name: shop, own: !!findShopByName(shop)?.own });
 
 export function cleanOrder(line: Line, shop: OrderShop): Line {
+  const { currency: _written, ...withoutCurrency } = line;
+  const currency = findCurrency(line.currency);
   const brand = line.brand ?? (shop.own ? shop.name : undefined) ?? getBrandInName(line.name);
   let name = cleanProductName(line.name, brand, shop.name, line.colour);
 
@@ -26,12 +29,12 @@ export function cleanOrder(line: Line, shop: OrderShop): Line {
   }
 
   return {
-    ...line,
+    ...withoutCurrency,
     name,
     ...(brand && { brand }),
     ...(!isAddress(line.image) && { image: undefined }),
     ...(!isAddress(line.url) && { url: undefined }),
-    ...(line.currency && { currency: line.currency.toUpperCase().slice(0, 3) }),
+    ...(currency && { currency }),
   };
 }
 

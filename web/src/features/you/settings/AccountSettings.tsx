@@ -5,11 +5,12 @@ import { Input } from '../../../components/ui/input.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { useInstallButton } from '../../../lib/install.tsx';
-import { sendOutbox } from '../../../lib/offline/outbox.ts';
+import { countUnsent, sendOutbox } from '../../../lib/offline/outbox.ts';
 import { disablePush } from '../../../lib/push.ts';
 import { clearStoredData } from '../../../lib/pwa.tsx';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
+import { formatCount } from '../../../lib/words.ts';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
@@ -234,12 +235,24 @@ function RemovePersonSheet({ person, close }: { person: Person; close: () => voi
 export function AccountSettings({ version }: { version?: string }) {
   const { state, showToast } = useApp();
 
+  const [unsentCount, setUnsentCount] = useState(0);
+
+  const askOrSignOut = async () => {
+    await sendOutbox(() => {});
+    const unsent = countUnsent();
+
+    if (unsent) {
+      setUnsentCount(unsent);
+    } else {
+      await signOut();
+    }
+  };
+
   const signOut = async () => {
     const stay = startSignOut();
 
     try {
       await disablePush().catch(() => {});
-      await sendOutbox(() => {});
       await api('POST', '/api/logout');
       location.hash = '#today';
       dispatchEvent(new Event('dresser:signed-out'));
@@ -252,21 +265,36 @@ export function AccountSettings({ version }: { version?: string }) {
 
   const { way, name, email, admin } = state.me ?? {};
   const isOpen = way === 'none';
+  const leaveWord = isOpen ? 'Switch person' : 'Sign out';
   const title = email || (isOpen ? state.settings.name : '') || name || 'Signed in';
 
   return (
     <div className="grid gap-8">
       <SettingRows>
         <SettingRow title={title} note={version && `Version ${version}`}>
-          <SettingButton onClick={signOut}>
+          <SettingButton onClick={askOrSignOut}>
             <Icon name="out" />
-            {isOpen ? 'Switch person' : 'Sign out'}
+            {leaveWord}
           </SettingButton>
         </SettingRow>
         {way === 'password' && <PasswordRow />}
         <InstallRow />
       </SettingRows>
       {way && (isOpen || admin) && <PeopleSettings way={way} />}
+      {unsentCount > 0 && (
+        <Sheet
+          title={`${formatCount(unsentCount, 'change')} not sent`}
+          close={() => setUnsentCount(0)}
+          onDo={signOut}
+          action={leaveWord}
+          isDestructive
+        >
+          <p className="text-sm">
+            The server has not taken everything you did on this device. Stay until it has, or it is
+            lost.
+          </p>
+        </Sheet>
+      )}
     </div>
   );
 }

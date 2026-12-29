@@ -15,6 +15,13 @@ const CURRENCIES: [RegExp, string][] = [
   [/\bczk\b|kč/i, 'CZK'],
 ];
 
+const findCurrencyIn = (text: string) => CURRENCIES.find(([words]) => words.test(text))?.[1];
+
+export function findCurrency(text = ''): string | undefined {
+  const code = text.trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : findCurrencyIn(text);
+}
+
 export const parseAmount = (text: string) => {
   const digits = text.replace(/[^\d.,]/g, '').replace(/^[.,]+|[.,]+$/g, '');
   const decimals = /[.,](\d{1,2})$/.exec(digits);
@@ -31,7 +38,7 @@ export const findPrices = (text: string) =>
   [...text.replace(/\u00a0/g, ' ').matchAll(MONEY)]
     .map(match => ({
       price: parseAmount(match[0]),
-      currency: CURRENCIES.find(([words]) => words.test(match[0]))?.[1],
+      currency: findCurrencyIn(match[0]),
       at: match.index,
       text: match[0],
     }))

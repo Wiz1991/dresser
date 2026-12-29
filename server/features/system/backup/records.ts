@@ -3,6 +3,7 @@ import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { OCCASIONS, toStyle } from '../../../../domain/clothes/occasions.ts';
 import type { Occasion } from '../../../../domain/types.ts';
 import type { Kind } from '../../../database/schema/index.ts';
+import { MOST_PIECES } from '../../wardrobe/input.ts';
 
 export const KINDS = [
   'item',
@@ -26,7 +27,6 @@ export const anything = z.record(z.string(), z.unknown());
 
 export const webAddress = z
   .string()
-  .max(4000)
   .refine(address => address === '' || /^https?:\/\//i.test(address));
 
 const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -95,7 +95,7 @@ export const RECORDS = {
     from: time,
     days: z.number().int().min(1).max(400),
     acts: z.array(occasion).max(400),
-    packed: recordIds,
+    packed: z.array(text).max(MOST_PIECES),
   }),
   draft: z.looseObject({
     id: recordId,

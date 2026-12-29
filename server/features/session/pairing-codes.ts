@@ -33,6 +33,14 @@ export class PairingCodes {
     return found.userId;
   }
 
+  forget(userId: string) {
+    for (const [code, entry] of this.#codes) {
+      if (entry.userId === userId) {
+        this.#codes.delete(code);
+      }
+    }
+  }
+
   #forgetExpired(now: number) {
     for (const [code, { until }] of this.#codes) {
       if (until < now) {

@@ -71,6 +71,10 @@ export function formatMoney(amount: number | undefined, currency = 'GBP') {
     return '';
   }
 
+  if (!/^[A-Z]{3}$/i.test(currency)) {
+    return `${amount} ${currency}`;
+  }
+
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',
     currency,

@@ -4,6 +4,7 @@ import { getCurrentUserId, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
+import { hasAccess } from '../features/session/access.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
 
 const SHARED_LANE = 'cpu';
@@ -146,10 +147,11 @@ export class Jobs {
 
   async #forEverybody(work: () => unknown) {
     const everybody = this.store.db
-      .select({ id: users.id })
+      .select({ id: users.id, email: users.email })
       .from(users)
       .orderBy(asc(users.createdAt))
-      .all();
+      .all()
+      .filter(user => hasAccess(this.store.db, user));
 
     for (const user of everybody) {
       if (this.#isStopped) {

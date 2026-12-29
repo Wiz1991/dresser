@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER } from '../../../server/current-user.ts';
+import { getCurrentUserId, OWNER } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';
@@ -196,6 +196,35 @@ describe('a name and a password', () => {
 
     expect(answers.map(answer => answer.status)).toEqual([403, 403, 403, 403, 401]);
     getClient(await signIn(ANN));
+  });
+
+  it('refuses a tablet code that somebody made before they were removed', async () => {
+    const { id } = (await ann.post('/api/people', BEN)).body.data;
+    const ben = getClient(await signIn(BEN));
+    const { code } = (await ben.post('/api/tablets/code')).body;
+
+    await ann.delete(`/api/people/${id}`);
+    const paired = await household.stranger.post('/api/tablets/pair', { code });
+
+    expect(paired.status).toBe(403);
+    expect(paired.cookies).toEqual([]);
+  });
+
+  it('does no regular work for somebody who was removed', async () => {
+    const { id } = (await ann.post('/api/people', BEN)).body.data;
+
+    const workedFor = async () => {
+      const seen: string[] = [];
+      household.server.jobs.schedule(3_600_000, () => seen.push(getCurrentUserId()), 0);
+      await expect.poll(() => seen.includes(OWNER)).toBe(true);
+      await new Promise(done => setTimeout(done, 20));
+      return seen;
+    };
+
+    expect(await workedFor()).toEqual([OWNER, id]);
+    await ann.delete(`/api/people/${id}`);
+
+    expect(await workedFor()).toEqual([OWNER]);
   });
 
   it('ends the other sign-ins when a password changes', async () => {

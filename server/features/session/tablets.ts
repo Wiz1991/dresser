@@ -6,6 +6,7 @@ import { runAsUser } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import { users, walls, wallUsers } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
+import { hasAccess } from './access.ts';
 import { sha256 } from './hash.ts';
 
 export const WALL_COOKIE = 'dresser_wall';
@@ -41,12 +42,14 @@ export class Tablets {
         userId: walls.userId,
         tablet: wallUsers.tablet,
         seen: walls.seen,
+        email: users.email,
       })
       .from(walls)
+      .innerJoin(users, eq(users.id, walls.userId))
       .innerJoin(wallUsers, and(eq(wallUsers.hash, walls.hash), eq(wallUsers.userId, walls.userId)))
       .where(and(eq(walls.hash, sha256(token)), gte(walls.expires, now)))
       .get();
-    if (!wall) {
+    if (!wall || !hasAccess(this.db, { id: wall.userId, email: wall.email })) {
       return null;
     }
     if (now - wall.seen > SEEN_EVERY) {

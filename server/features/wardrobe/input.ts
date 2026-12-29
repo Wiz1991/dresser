@@ -17,4 +17,5 @@ export const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
 export const currencyCode = z.string().regex(/^[A-Z]{3}$/);
 export const pattern = z.enum(['plain', 'stripe', 'check', 'print', 'colourblock']);
 export const GARMENT_TYPES = Object.keys(TYPES) as [keyof typeof TYPES];
+export const MOST_PIECES = 5000;
 export const itemIds = (most: number) => z.array(z.string()).max(most);

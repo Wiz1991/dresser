@@ -7,12 +7,12 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
 import { type ItemPatch, itemPatch, optionalField } from './garment-fields.ts';
-import { type ById, textField } from './input.ts';
+import { type ById, itemIds, MOST_PIECES, textField } from './input.ts';
 
 const MOST_TAGS = 30;
 
 const bulkChange = z.object({
-  ids: z.array(z.string()).min(1).max(500),
+  ids: itemIds(MOST_PIECES).min(1),
   set: itemPatch.pick({ home: true, status: true }).optional(),
   tag: textField(40).min(1).optional(),
   untag: textField(40).min(1).optional(),

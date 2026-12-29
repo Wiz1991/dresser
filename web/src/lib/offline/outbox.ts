@@ -1,9 +1,10 @@
 import { create } from 'zustand';
-import { api, RequestError } from '../api.ts';
+import { api, getPersonHeader, RequestError } from '../api.ts';
 import { readStored, writeStored } from '../stored.ts';
 import type { SentChange } from './everyday-changes.ts';
 
 export interface WaitingChange extends SentChange {
+  who?: string;
   text?: string;
   isSent?: boolean;
   isMaybeSent?: boolean;
@@ -44,7 +45,14 @@ addEventListener('storage', ({ key }) => {
   }
 });
 
-export const hasUnsent = () => listWaiting().some(change => !change.isSent);
+export const isMine = ({ who }: WaitingChange) => !who || who === getPersonHeader();
+
+export const countUnsent = () =>
+  listWaiting().filter(change => isMine(change) && !change.isSent).length;
+
+export const hasUnsent = () => countUnsent() > 0;
+
+export const emptyOutbox = () => update([]);
 
 export const createKey = () =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))))
@@ -67,8 +75,11 @@ function withoutCancelled(waiting: WaitingChange[]) {
 }
 
 export function addToOutbox(change: WaitingChange) {
-  const cancelled = change.url === '/api/wear/cancel' ? withoutCancelled(listWaiting()) : null;
-  update(cancelled ?? [...listWaiting(), change]);
+  const waiting = listWaiting();
+  const mine = waiting.filter(isMine);
+  const cancelled = change.url === '/api/wear/cancel' ? withoutCancelled(mine) : null;
+  const own = cancelled ?? [...mine, { ...change, who: getPersonHeader() || undefined }];
+  update([...waiting.filter(one => !isMine(one)), ...own]);
 }
 
 export function removeFromOutbox(keys: string[]) {
@@ -146,7 +157,7 @@ async function sendOne(change: WaitingChange, onRefused: (change: WaitingChange)
 
 async function sendInOrder(onRefused: (change: WaitingChange) => void) {
   for (;;) {
-    const next = listWaiting().find(change => !change.isSent);
+    const next = listWaiting().find(change => isMine(change) && !change.isSent);
     if (!next || isPausing(next) || !(await sendOne(next, onRefused))) {
       return;
     }
@@ -191,7 +202,8 @@ export function startSending(
   };
 }
 
-const toUndo = ({ key }: WaitingChange): WaitingChange => ({
+const toUndo = ({ key, who }: WaitingChange): WaitingChange => ({
+  who,
   key: createKey(),
   at: Date.now(),
   method: 'POST',

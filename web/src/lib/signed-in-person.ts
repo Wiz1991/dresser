@@ -1,4 +1,5 @@
 import { setWho } from './api.ts';
+import { emptyOutbox } from './offline/outbox.ts';
 import { findSubscription } from './push.ts';
 import { clearStoredData } from './pwa.tsx';
 
@@ -78,6 +79,7 @@ function clearStorage() {
 
 async function clearDatabase() {
   tryStorage(clearStorage);
+  emptyOutbox();
   await emptyDatabases();
 
   await findSubscription()

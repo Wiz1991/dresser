@@ -4,7 +4,7 @@ import { removeEmptyFields } from '../../../domain/day/patch.ts';
 import { changeTrip, deleteTrip } from '../../../domain/day/trips.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
-import { type ById, itemIds, number, occasion, textField } from './input.ts';
+import { type ById, itemIds, MOST_PIECES, number, occasion, textField } from './input.ts';
 
 const tripPatch = z
   .object({
@@ -16,7 +16,7 @@ const tripPatch = z
     temp: number.min(-40).max(50).nullable(),
     rain: z.boolean().nullable(),
     acts: z.array(occasion).max(60),
-    packed: itemIds(200),
+    packed: itemIds(MOST_PIECES),
     swaps: z.record(z.string(), itemIds(12)).nullable(),
     laundry: z.boolean(),
     state: z.enum(['planned', 'away', 'done']),
