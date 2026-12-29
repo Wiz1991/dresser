@@ -1,4 +1,5 @@
 import type { GarmentType } from '../../../../domain/types.ts';
+import { focusUnreadable } from '../../components/TextInput.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Input, Textarea } from '../../components/ui/input.tsx';
@@ -51,7 +52,10 @@ export function SizeChartForm({ check }: { check: ShopCheckState }) {
       className="grid gap-4"
       onSubmit={event => {
         event.preventDefault();
-        check.check();
+
+        if (!focusUnreadable(event.currentTarget)) {
+          check.check();
+        }
       }}
     >
       {!isTyping && (

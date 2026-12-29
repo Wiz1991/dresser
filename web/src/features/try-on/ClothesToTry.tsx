@@ -53,7 +53,9 @@ const ClothesList = ({ items, onSwap, onAdd }: ClothesProps) => (
             <ClothesPicture item={item} width={160} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px]">{item.name}</span>
+            <span dir="auto" className="block truncate text-[15px]">
+              {item.name}
+            </span>
             <FitLine item={item} />
           </span>
           <span className="text-sm text-muted-foreground">Swap</span>
@@ -86,7 +88,10 @@ const ClothesGrid = ({ items, onSwap, onAdd }: ClothesProps) => (
           <span className="mb-2 block aspect-square bg-tile p-[6%]">
             <ClothesPicture item={item} width={640} />
           </span>
-          <span className="block truncate text-sm underline-offset-4 group-hover:underline">
+          <span
+            dir="auto"
+            className="block truncate text-sm underline-offset-4 group-hover:underline"
+          >
             {item.name}
           </span>
           <FitLine item={item} />

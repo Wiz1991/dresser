@@ -11,11 +11,14 @@ import {
   applyChanges,
   type BodyChanges,
   convertFromInches,
+  describeRange,
   listImpossibleParts,
   looksLikeInches,
   toCentimetres,
   toShownLength,
 } from './body-measures.ts';
+
+const getFieldId = (part: BodyKey) => `fit-${part}`;
 
 function useBodyForm(onSaved?: () => void) {
   const { state, submitChange } = useApp();
@@ -28,6 +31,13 @@ function useBodyForm(onSaved?: () => void) {
   const change = (next: BodyChanges) => setChanges(old => ({ ...old, ...next }));
 
   const save = async () => {
+    const wrongPart = impossible.find(part => part in changes);
+
+    if (wrongPart) {
+      document.getElementById(getFieldId(wrongPart))?.focus();
+      return;
+    }
+
     if (await run(() => submitChange('PATCH', '/api/settings', { body }, 'Saved'))) {
       setChanges({});
       onSaved?.();
@@ -109,18 +119,12 @@ interface MeasureFieldProps {
 }
 
 function MeasureField({ part, name, form, onFocus, onBlur }: MeasureFieldProps) {
-  const { body, unit, impossible, isInInches, setLength } = form;
-  const isImpossible = impossible.includes(part);
+  const { body, unit, impossible, setLength } = form;
 
   return (
-    <Field
-      label={name}
-      unit={unit}
-      isWrong={isImpossible}
-      error={isImpossible && !isInInches && 'Check this'}
-    >
+    <Field label={name} unit={unit} error={impossible.includes(part) && describeRange(part, unit)}>
       <NumberInput
-        id={`fit-${part}`}
+        id={getFieldId(part)}
         key={unit}
         unit={unit}
         value={toShownLength(body[part], unit)}

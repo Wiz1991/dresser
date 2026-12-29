@@ -13,6 +13,7 @@ import { getColourFamily } from '../../lib/colour.ts';
 import { findReference } from '../../lib/fitcheck/reference.ts';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
 import { formatFullDate, hasAbility } from '../../lib/words.ts';
 import { OwnFit } from '../fit/OwnFit.tsx';
 import { GarmentWash } from '../laundry/GarmentWash.tsx';
@@ -185,16 +186,10 @@ function ScanLabelButton({ item }: { item: Item }) {
 
 function GarmentNotes({ item }: { item: Item }) {
   const { submitChange } = useApp();
-  const [draft, setDraft] = useState<string | null>(null);
-  const saved = item.notes ?? '';
 
-  const save = async () => {
-    if (draft !== null && draft.trim() !== saved) {
-      await submitChange('PATCH', `/api/items/${item.id}`, { notes: draft.trim() }, 'Saved');
-    }
-
-    setDraft(null);
-  };
+  const { text, change, finish } = useUnsavedText(item.notes ?? '', notes =>
+    submitChange('PATCH', `/api/items/${item.id}`, { notes }, 'Saved'),
+  );
 
   return (
     <Textarea
@@ -202,9 +197,9 @@ function GarmentNotes({ item }: { item: Item }) {
       rows={2}
       maxLength={2000}
       placeholder="Notes"
-      value={draft ?? saved}
-      onChange={event => setDraft(event.target.value)}
-      onBlur={save}
+      value={text}
+      onChange={event => change(event.target.value)}
+      onBlur={finish}
     />
   );
 }
@@ -239,9 +234,9 @@ function Facts({ item, isFitAsked, onMeasure }: Omit<GarmentDetailsProps, 'pictu
 
 const OwnRecords = ({ item }: { item: Item }) => (
   <>
-    <GarmentTags item={item} />
+    <GarmentTags key={`tags-${item.id}`} item={item} />
     <WearHistory item={item} />
-    <GarmentNotes item={item} />
+    <GarmentNotes key={`notes-${item.id}`} item={item} />
   </>
 );
 

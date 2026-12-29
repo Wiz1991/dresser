@@ -18,6 +18,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getGarmentLink } from '../../lib/garment.ts';
+import { watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { StainSheet } from '../laundry/StainSheet.tsx';
@@ -40,8 +41,9 @@ function useGarmentActions(item: Item) {
   return {
     isToReplace,
     duplicate: async () => {
+      const hasLeft = watchLeaving();
       const copy = await submitChange<Item>('POST', `${address}/copy`, {}, 'Duplicated');
-      if (copy?.data) {
+      if (copy?.data && !hasLeft()) {
         location.hash = `item-${encodeURIComponent(copy.data.id)}`;
       }
     },
@@ -143,7 +145,9 @@ const PhoneHeader = ({ item, isEditing, onMeasure }: HeaderProps) => (
       href={isEditing ? getGarmentLink(item) : '#wardrobe'}
       className="-ml-3 shrink-0"
     />
-    <h1 className="mr-auto truncate text-base font-medium">{item.name}</h1>
+    <h1 dir="auto" className="mr-auto truncate text-base font-medium">
+      {item.name}
+    </h1>
     {!isEditing && (
       <IconButton
         icon="edit"
@@ -161,37 +165,54 @@ const listGuesses = (item: Item) =>
     .filter(([, source]) => source === 'guess')
     .map(([field]) => field);
 
-function EditGarment({ item, onDone }: { item: Item; onDone: () => void }) {
+const unsavedChanges = new Map<string, Partial<Item>>();
+
+function EditGarment({ item }: { item: Item }) {
   const { submitChange } = useApp();
-  const [changes, setChanges] = useState<Partial<Item>>({});
+  const [changes, setChanges] = useState(unsavedChanges.get(item.id) ?? {});
   const edited = { ...item, ...changes };
+
+  const change = (change: Partial<Item>) => {
+    const next = { ...unsavedChanges.get(item.id), ...change };
+    unsavedChanges.set(item.id, next);
+    setChanges(next);
+  };
+
+  const close = () => {
+    unsavedChanges.delete(item.id);
+    location.replace(getGarmentLink(item));
+  };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const hasChanges = Object.keys(changes).length > 0;
 
-    if (
-      !hasChanges ||
-      (await submitChange('PATCH', `/api/items/${item.id}`, clearEmptyFields(changes), 'Saved'))
-    ) {
-      onDone();
+    if (!Object.keys(changes).length) {
+      close();
+      return;
+    }
+
+    const hasLeft = watchLeaving();
+    const address = `/api/items/${item.id}`;
+    if (!(await submitChange('PATCH', address, clearEmptyFields(changes), 'Saved'))) {
+      return;
+    }
+
+    if (hasLeft()) {
+      unsavedChanges.delete(item.id);
+    } else {
+      close();
     }
   };
 
   return (
     <form aria-label="Edit" className="mt-3 grid max-w-3xl gap-5" onSubmit={save}>
-      <GarmentForm
-        hasOwnPage
-        value={edited}
-        unsure={listGuesses(item)}
-        onChange={change => setChanges(earlier => ({ ...earlier, ...change }))}
-      />
+      <GarmentForm hasOwnPage value={edited} unsure={listGuesses(item)} onChange={change} />
       <div className="flex gap-2">
         <Button type="submit" disabled={!edited.name.trim()}>
           <Icon name="ok" />
           Save
         </Button>
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={close}>
           Cancel
         </Button>
       </div>
@@ -276,9 +297,7 @@ function GarmentPage({ item, part }: { item: Item; part: string }) {
     <Page>
       <div className={cn(isWide && TWO_COLUMNS)}>
         <GarmentHeader item={item} isWide={isWide} isEditing={isEditing} onMeasure={measure} />
-        {isEditing && (
-          <EditGarment item={item} onDone={() => location.replace(getGarmentLink(item))} />
-        )}
+        {isEditing && <EditGarment key={item.id} item={item} />}
         {!isEditing && isWide && <WideDetails {...details} />}
         {!isEditing && !isWide && <PhoneDetails {...details} onOpenLook={setLook} />}
         {isWide && (

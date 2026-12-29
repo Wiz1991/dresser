@@ -113,7 +113,9 @@ function ProfilePicker({ profiles, setError, onSignedIn }: ProfilePickerProps) {
           disabled={isBusy}
           onClick={() => enter(id)}
         >
-          <span className="truncate">{name}</span>
+          <span dir="auto" className="truncate">
+            {name}
+          </span>
         </Button>
       ))}
     </div>

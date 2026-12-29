@@ -8,7 +8,7 @@ import { Checkbox } from '../../components/ui/checkbox.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useSuggestion } from '../today/use-suggestion.ts';
 import { findNotReady, findStyle } from '../wardrobe/looks.ts';
@@ -74,9 +74,11 @@ function useNewOutfit() {
       }
     },
     wear: async () => {
-      const ids = pieces.map(({ id }) => id);
+      const hasLeft = watchLeaving();
+      const outfit = { ids: pieces.map(({ id }) => id), occ: findStyle(pieces) };
+      const answer = await submitChange('POST', '/api/wear', outfit, 'Wearing');
 
-      if (await submitChange('POST', '/api/wear', { ids, occ: findStyle(pieces) }, 'Wearing')) {
+      if (answer && !hasLeft()) {
         navigate('today');
       }
     },
@@ -120,16 +122,25 @@ export function NewOutfitScreen() {
                 ))}
               </ul>
             </Stage>
-            <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom,0px))] z-10 -mx-4 -mb-[calc(4.5rem-54px+.75rem)] grid grid-cols-2 gap-2 bg-background px-4 py-3 lg:bottom-0 lg:mx-0 lg:mb-0 lg:px-0">
-              <Button variant="outline" onClick={make.shuffle}>
+            <div className="sticky bottom-[calc(54px+env(safe-area-inset-bottom,0px))] max-[19rem]:static max-[19rem]:mb-0 z-10 -mx-4 -mb-[calc(4.5rem-54px+.75rem)] flex flex-wrap gap-2 bg-background px-4 py-3 lg:bottom-0 lg:mx-0 lg:mb-0 lg:px-0">
+              <Button
+                variant="outline"
+                className="flex-1 max-[19rem]:min-w-fit"
+                onClick={make.shuffle}
+              >
                 <Icon name="shuffle" size={18} />
                 Shuffle
               </Button>
               <SaveOutfitButton
                 key={make.pieces.map(({ id }) => id).join()}
+                className="flex-1 max-[19rem]:min-w-fit"
                 items={make.isWhole ? make.pieces : []}
               />
-              <Button className="col-span-2" disabled={!make.canWear} onClick={make.wear}>
+              <Button
+                className="flex-[1_0_100%] [@media(max-height:500px)]:flex-1"
+                disabled={!make.canWear}
+                onClick={make.wear}
+              >
                 <Icon name="ok" />
                 Wear this
               </Button>

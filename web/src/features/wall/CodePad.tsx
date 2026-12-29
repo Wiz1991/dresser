@@ -8,7 +8,7 @@ const LENGTH = 6;
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 const KEY =
-  'h-16 text-2xl font-normal sm:h-22 sm:text-[32px] pointer-fine:h-16 sm:pointer-fine:h-22';
+  'h-16 text-2xl font-normal sm:h-22 sm:text-[32px] pointer-fine:h-16 sm:pointer-fine:h-22 [@media(max-height:760px)]:h-14!';
 
 const keepDigits = (text: string) => text.replace(/\D/g, '').slice(0, LENGTH);
 
@@ -46,7 +46,10 @@ export function CodePad(props: CodePadProps) {
   const isComplete = code.length === LENGTH;
 
   return (
-    <form onSubmit={submit} className="grid w-full max-w-[400px] gap-6">
+    <form
+      onSubmit={submit}
+      className="grid w-full max-w-[400px] gap-6 [@media(max-height:760px)]:gap-4"
+    >
       <div className="grid justify-items-center gap-2 text-center">
         <h2 className="text-xl font-medium sm:text-[28px]">Code from your phone</h2>
         <p className="text-base text-muted-foreground sm:text-2xl">You, Tablet, Another device</p>

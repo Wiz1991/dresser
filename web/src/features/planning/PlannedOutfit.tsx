@@ -9,6 +9,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { openTryOn } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
 import { formatSoon, formatTimeOfDay, getWornNote, hasAbility } from '../../lib/words.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { LookPieces } from '../wardrobe/LookPieces.tsx';
@@ -115,18 +116,15 @@ function BetterOutfit({
 function PlanTime({ plan }: { plan: Plan }) {
   const { submitChange } = useApp();
 
-  const save = (field: HTMLInputElement) => {
-    if (!field.value) {
-      field.value = toTimeValue(plan.at);
-      return;
+  const { text, change, finish } = useUnsavedText(toTimeValue(plan.at), async time => {
+    if (!time) {
+      return true;
     }
 
-    const [hour, minute] = field.value.split(':').map(Number);
+    const [hour, minute] = time.split(':').map(Number);
     const at = new Date(plan.at).setHours(hour, minute, 0, 0);
-    if (at !== plan.at) {
-      submitChange('PATCH', `/api/plans/${encodeURIComponent(plan.id)}`, { at }, 'Saved');
-    }
-  };
+    return submitChange('PATCH', `/api/plans/${encodeURIComponent(plan.id)}`, { at }, 'Saved');
+  });
 
   return (
     <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
@@ -135,12 +133,12 @@ function PlanTime({ plan }: { plan: Plan }) {
         <span>{formatTimeOfDay(plan.at)}</span>
       ) : (
         <Input
-          key={plan.at}
           type="time"
           required
-          defaultValue={toTimeValue(plan.at)}
+          value={text}
           className="h-11 w-34 pointer-fine:h-9"
-          onBlur={event => save(event.target)}
+          onChange={event => change(event.target.value)}
+          onBlur={finish}
           onKeyDown={event => {
             if (event.key === 'Enter') {
               event.currentTarget.blur();

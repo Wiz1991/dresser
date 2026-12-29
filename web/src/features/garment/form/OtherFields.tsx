@@ -3,6 +3,7 @@ import { TextInput } from '../../../components/TextInput.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Input } from '../../../components/ui/input.tsx';
 import { cn } from '../../../lib/cn.ts';
+import { readList } from '../read-list.ts';
 import { FIELD_GRID } from './FormField.tsx';
 import type { GarmentFormState } from './use-garment-form.ts';
 
@@ -20,10 +21,8 @@ function readLink(text: string) {
   return !url || /^https?:\/\/[^\s.]+\.[^\s.]\S+$/i.test(url) ? url : null;
 }
 
-function readList(text: string, most: number, longest: number) {
-  const words = text.split(',').map(word => word.trim().slice(0, longest));
-  return [...new Set(words.filter(Boolean))].slice(0, most);
-}
+const findLinkProblem = (text: string) =>
+  readLink(text) === null ? 'That is not a web address' : undefined;
 
 interface OtherFieldsProps {
   form: GarmentFormState;
@@ -54,50 +53,42 @@ export const OtherFields = ({ form, hasOwnPage }: OtherFieldsProps) => (
   </div>
 );
 
-function PurchaseFields({ form: { item, change, needsCheck } }: { form: GarmentFormState }) {
-  const setLink = (text: string) => {
-    const url = readLink(text);
-    if (url !== null) {
-      change({ url });
-    }
-  };
-
-  return (
-    <>
-      <Field label="Bought">
-        <Input
-          type="date"
-          className="appearance-none max-[359px]:px-2 max-[359px]:text-sm"
-          max={toDateValue(new Date())}
-          value={item.bought ? toDateValue(new Date(item.bought)) : ''}
-          onChange={({ target }) =>
-            change({ bought: target.value ? readDate(target.value) : undefined })
-          }
-        />
-      </Field>
-      <Field label="Shop">
-        <TextInput value={item.store ?? ''} onChange={store => change({ store })} maxLength={80} />
-      </Field>
-      <Field label="Code" isUnsure={needsCheck('code')}>
-        <TextInput
-          value={item.code ?? ''}
-          onChange={code => change({ code })}
-          maxLength={60}
-          autoCapitalize="characters"
-        />
-      </Field>
-      <Field label="Link">
-        <TextInput
-          type="url"
-          inputMode="url"
-          value={item.url ?? ''}
-          onChange={setLink}
-          placeholder="https://"
-        />
-      </Field>
-    </>
-  );
-}
+const PurchaseFields = ({ form: { item, change, needsCheck } }: { form: GarmentFormState }) => (
+  <>
+    <Field label="Bought">
+      <Input
+        type="date"
+        className="appearance-none max-[359px]:px-2 max-[359px]:text-sm"
+        max={toDateValue(new Date())}
+        value={item.bought ? toDateValue(new Date(item.bought)) : ''}
+        onChange={({ target }) =>
+          change({ bought: target.value ? readDate(target.value) : undefined })
+        }
+      />
+    </Field>
+    <Field label="Shop">
+      <TextInput value={item.store ?? ''} onChange={store => change({ store })} maxLength={80} />
+    </Field>
+    <Field label="Code" isUnsure={needsCheck('code')}>
+      <TextInput
+        value={item.code ?? ''}
+        onChange={code => change({ code })}
+        maxLength={60}
+        autoCapitalize="characters"
+      />
+    </Field>
+    <Field label="Link">
+      <TextInput
+        inputMode="url"
+        autoCapitalize="none"
+        value={item.url ?? ''}
+        findProblem={findLinkProblem}
+        onChange={text => change({ url: readLink(text) ?? undefined })}
+        placeholder="https://"
+      />
+    </Field>
+  </>
+);
 
 const TagAndNoteFields = ({ form: { item, change } }: { form: GarmentFormState }) => (
   <>

@@ -30,7 +30,7 @@ export const SegmentedControl = <Value extends string>({
         key={option}
         value={option}
         className={cn(
-          'h-11 px-4 text-sm whitespace-nowrap transition-colors duration-200 not-first:border-l aria-pressed:text-primary-foreground pointer-fine:h-9',
+          'h-11 shrink-0 px-4 text-sm whitespace-nowrap transition-colors duration-200 not-first:border-l aria-pressed:text-primary-foreground pointer-fine:h-9',
           isBig && 'h-14! px-5 text-base',
         )}
       >

@@ -35,7 +35,9 @@ interface TripHeaderProps {
 export const TripHeader = ({ view, actions, isWide, nextStep }: TripHeaderProps) => (
   <ScreenHeader isAlone>
     <IconButton icon="back" label="Plan" href="#plan" className="-ml-3 shrink-0" />
-    <h1 className="mr-auto truncate text-base font-medium lg:text-lg">{view.trip.place}</h1>
+    <h1 dir="auto" className="mr-auto truncate text-base font-medium lg:text-lg">
+      {view.trip.place}
+    </h1>
     {!view.isDone && (
       <HeaderAction
         icon="edit"

@@ -62,6 +62,7 @@ export const ChoiceSelect = ({
       >
         <Select.Value
           placeholder={placeholder}
+          dir="auto"
           className="truncate data-placeholder:text-muted-foreground"
         />
         <Select.Icon>

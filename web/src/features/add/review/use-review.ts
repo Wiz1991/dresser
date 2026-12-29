@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
+import { watchLeaving } from '../../../lib/route.ts';
 import { findPlaceAfterSaving } from '../../first-outfit/after-saving.ts';
 import { getReviewLink, listWaiting } from '../drafts/draft-words.ts';
 import type { Drafts } from '../drafts/use-drafts.ts';
@@ -26,11 +27,12 @@ export function useReview(id: string, { state }: Drafts) {
 
   const goOnAfter: GoOnAfter = async decide => {
     const next = waiting[index + 1] ?? waiting[index - 1];
+    const hasLeft = watchLeaving();
     setIsLeaving(true);
     const result = await decide();
     setIsLeaving(false);
 
-    if (!result) {
+    if (!result || hasLeft()) {
       return;
     }
 

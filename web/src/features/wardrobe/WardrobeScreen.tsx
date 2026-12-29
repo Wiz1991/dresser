@@ -39,7 +39,7 @@ function WardrobeTabs({ hasCounts }: { hasCounts: boolean }) {
   };
 
   return (
-    <Tabs.List className="slides flex shrink-0 gap-1 max-[359px]:gap-0">
+    <Tabs.List className="slides flex gap-1 overflow-x-auto [scrollbar-width:none] *:shrink-0 max-[359px]:gap-0">
       {TABS.map(([name, label]) => (
         <Tabs.Tab key={name} value={name} className={TAB}>
           {label}

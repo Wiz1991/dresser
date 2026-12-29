@@ -31,6 +31,7 @@ function ColumnOutfit({ outfit, outfitCount, state, isOpen, onOpen }: ColumnOutf
       className="group block w-full press-row text-left"
     >
       <span
+        dir="auto"
         className={cn(
           'block truncate text-sm font-medium underline-offset-4 group-hover:underline',
           outfit.kind === 'past' && 'text-muted-foreground',
@@ -66,6 +67,7 @@ function RowOutfit({ outfit, state, onOpen }: RowOutfitProps) {
     >
       <span className="min-w-0">
         <span
+          dir="auto"
           className={cn(
             'block truncate text-[15px]',
             outfit.kind === 'past' && 'text-muted-foreground',

@@ -329,7 +329,7 @@ function OneColumn({ today, pieces }: ColumnsProps) {
 const Dock = ({ children }: { children: ReactNode }) => (
   <div
     id="dock"
-    className="sticky bottom-[calc(54px+env(safe-area-inset-bottom,0px))] z-10 -mx-4 mt-6 -mb-[calc(4.5rem-54px+.75rem)] flex gap-2 border-t bg-background px-4 py-2.5 lg:bottom-0"
+    className="sticky bottom-[calc(54px+env(safe-area-inset-bottom,0px))] max-[19rem]:static max-[19rem]:mb-0 z-10 -mx-4 mt-6 -mb-[calc(4.5rem-54px+.75rem)] flex flex-wrap gap-2 border-t bg-background px-4 py-2.5 lg:bottom-0"
   >
     {children}
   </div>

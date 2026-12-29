@@ -17,7 +17,9 @@ export const PieceLine = ({ item, note, method, isFaded, children }: PieceLinePr
   <li className="flex min-h-[67px] items-center gap-3 border-t py-1.5 text-[15px]">
     <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" isFaded={isFaded} />
     <span className={cn('min-w-0 flex-1', isFaded && 'text-muted-foreground')}>
-      <span className="block truncate">{item.name}</span>
+      <span dir="auto" className="block truncate">
+        {item.name}
+      </span>
       {note && <span className="block text-[13px] text-muted-foreground">{note}</span>}
     </span>
     {method && <span className="shrink-0 text-sm text-muted-foreground">{method}</span>}

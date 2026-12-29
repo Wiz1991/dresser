@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
@@ -39,19 +39,34 @@ export function SwipeRow({
   const list = useRef<HTMLUListElement>(null);
   const timer = useRef(0);
   const isPlaced = useRef(false);
+  const goal = useRef<number | null>(null);
   const choices = [...(row.isOptional ? [undefined] : []), ...items];
   const index = Math.max(0, choices.indexOf(chosen));
 
   useLayoutEffect(() => {
+    goal.current = index * ITEM_WIDTH;
+
     list.current?.scrollTo({
-      left: index * ITEM_WIDTH,
+      left: goal.current,
       behavior: isPlaced.current ? 'smooth' : 'instant',
     });
 
     isPlaced.current = true;
   }, [index, choices.length]);
 
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const takeOver = () => {
+    goal.current = null;
+  };
+
   const settle = () => {
+    if (goal.current !== null) {
+      list.current!.scrollTo({ left: goal.current, behavior: 'instant' });
+      goal.current = null;
+      return;
+    }
+
     const at = Math.round(list.current!.scrollLeft / ITEM_WIDTH);
     const middle = choices[Math.min(choices.length - 1, Math.max(0, at))];
 
@@ -71,6 +86,9 @@ export function SwipeRow({
         ref={list}
         aria-label={row.title}
         onScroll={waitForRest}
+        onPointerDown={takeOver}
+        onWheel={takeOver}
+        onKeyDown={takeOver}
         className={cn(
           'flex snap-x snap-mandatory overscroll-x-contain px-[calc(50%-72px)] [scrollbar-width:none]',
           isLocked ? 'overflow-x-hidden' : 'overflow-x-auto',

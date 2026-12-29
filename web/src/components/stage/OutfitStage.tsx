@@ -35,7 +35,10 @@ export function StagePicture({ pieces }: { pieces: StagePiece[] }) {
 
 const PieceWords = ({ item, note, isFaded }: StagePiece) => (
   <>
-    <span className={cn('block truncate text-[15px]', isFaded && 'text-muted-foreground')}>
+    <span
+      dir="auto"
+      className={cn('block truncate text-[15px]', isFaded && 'text-muted-foreground')}
+    >
       {item.name}
     </span>
     <span className="block min-h-[18px] truncate text-[13px] text-muted-foreground">{note}</span>

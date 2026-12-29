@@ -1,7 +1,7 @@
 import type { Item, TryOn } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
 import { hasAbility } from '../../lib/words.ts';
@@ -25,7 +25,8 @@ export function TryOnActions({ tried, items, onRetry, onDeleted, isSending }: Tr
 
   const wear = async () => {
     const outfit = { ids: items.map(item => item.id), occ: state.wearing?.occ ?? 'casual' };
-    if (await submitChange('POST', '/api/wear', outfit, 'Wearing')) {
+    const hasLeft = watchLeaving();
+    if ((await submitChange('POST', '/api/wear', outfit, 'Wearing')) && !hasLeft()) {
       navigate('today');
     }
   };

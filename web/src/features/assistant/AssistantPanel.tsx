@@ -134,7 +134,9 @@ const Bubble = ({ isOwn, children }: { isOwn: boolean; children: ReactNode }) =>
 const AboutLabel = ({ subject: { name, item } }: { subject: Subject }) => (
   <p className="mb-2 flex w-fit max-w-full items-center rounded-md border text-sm">
     {item && <GarmentThumb item={item} className="ml-1 h-9 w-7 p-px" />}
-    <span className="truncate py-1.5 pl-3">{name}</span>
+    <span dir="auto" className="truncate py-1.5 pl-3">
+      {name}
+    </span>
     <button
       type="button"
       aria-label={`Not about ${name}`}

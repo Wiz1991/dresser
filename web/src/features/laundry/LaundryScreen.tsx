@@ -139,7 +139,9 @@ const WornItem = ({ item, note }: { item: Item; note: string }) => (
       <span {...getPictureName(item.id)} className="mb-2 block h-32 bg-tile p-2.5 lg:h-[150px]">
         <GarmentPicture item={item} width={480} alt="" className="size-full object-contain" />
       </span>
-      <span className="block truncate lg:text-sm">{item.name}</span>
+      <span dir="auto" className="block truncate lg:text-sm">
+        {item.name}
+      </span>
     </a>
     <span className="mb-2 block truncate text-muted-foreground">{note}</span>
     <LaundryButton item={item} size="default" className="w-full px-0!" />

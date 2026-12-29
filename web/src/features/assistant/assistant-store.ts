@@ -45,7 +45,7 @@ export function updateAssistant(change: Partial<AssistantState>) {
   }
 }
 
-export const BESIDE_PAGE = '(min-width: 1024px)';
+export const BESIDE_PAGE = '(min-width: 64rem)';
 export const isBesidePage = () => matchMedia(BESIDE_PAGE).matches;
 
 let field: HTMLTextAreaElement | null = null;

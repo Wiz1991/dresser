@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
+import { watchLeaving } from '../../../lib/route.ts';
 import { useBusy } from '../../../lib/use-busy.ts';
 import { hasValue, listDoubts } from '../drafts/draft-doubts.ts';
 import { getReviewLink, suggestDraftName } from '../drafts/draft-words.ts';
@@ -79,6 +80,7 @@ export function useReviewForm({ draft, drafts, goOnAfter }: Options) {
 }
 
 async function startOver(draft: Draft, item: Partial<Item>, { act, remove }: Drafts) {
+  const hasLeft = watchLeaving();
   const photos = item.photos ?? {};
   const kinds = PHOTO_KINDS.filter(kind => photos[kind]);
 
@@ -97,6 +99,9 @@ async function startOver(draft: Draft, item: Partial<Item>, { act, remove }: Dra
 
   if (answer?.data) {
     await remove(draft, '');
-    location.replace(getReviewLink(answer.data.id));
+
+    if (!hasLeft()) {
+      location.replace(getReviewLink(answer.data.id));
+    }
   }
 }

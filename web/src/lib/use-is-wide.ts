@@ -1,18 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useAssistant } from '../features/assistant/assistant-store.ts';
 
-const TWO_COLUMNS = 1024;
-const TWO_COLUMNS_AND_ASSISTANT = 1480;
+const TWO_COLUMNS = '(min-width: 64rem)';
+const TWO_COLUMNS_AND_ASSISTANT = '(min-width: 92.5rem)';
 
 export function useWide(): boolean {
   const { takesRoom } = useAssistant();
-  const [width, setWidth] = useState(innerWidth);
+  const query = matchMedia(takesRoom ? TWO_COLUMNS_AND_ASSISTANT : TWO_COLUMNS);
 
-  useEffect(() => {
-    const update = () => setWidth(innerWidth);
-    addEventListener('resize', update);
-    return () => removeEventListener('resize', update);
-  }, []);
+  const subscribe = (update: () => void) => {
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  };
 
-  return width >= (takesRoom ? TWO_COLUMNS_AND_ASSISTANT : TWO_COLUMNS);
+  return useSyncExternalStore(subscribe, () => query.matches);
 }

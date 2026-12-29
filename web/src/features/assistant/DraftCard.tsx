@@ -43,7 +43,7 @@ export function DraftCard({ id }: { id: string }) {
       <span className="w-11 shrink-0">
         <GarmentTile item={item} width={160} />
       </span>
-      <span className="min-w-0 flex-1 truncate">
+      <span dir="auto" className="min-w-0 flex-1 truncate">
         {item.name}
         <span
           className={cn(

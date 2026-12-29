@@ -118,7 +118,9 @@ function OutfitNote({ outfit, obstacle }: { outfit: Outfit; obstacle?: Choice })
       {!isReady && missing}
       {isReady && obstacle && (
         <>
-          <span className="truncate text-foreground">{obstacle.item.name}</span>
+          <span dir="auto" className="truncate text-foreground">
+            {obstacle.item.name}
+          </span>
           <span className="shrink-0">
             {describeAvailability(obstacle.availability, obstacle.item)}
           </span>

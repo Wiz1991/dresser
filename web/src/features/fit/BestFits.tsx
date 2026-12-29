@@ -81,7 +81,9 @@ const BestFitButton = ({ item, kindName, onOpen }: BestFitButtonProps) => (
         <Icon name="plus" />
       )}
     </span>
-    <span className="block truncate text-sm">{item?.name ?? 'Choose'}</span>
+    <span dir="auto" className="block truncate text-sm">
+      {item?.name ?? 'Choose'}
+    </span>
     <span className="block text-[13px] text-muted-foreground">{kindName}</span>
   </button>
 );
