@@ -6,12 +6,14 @@ import { magicLink } from 'better-auth/plugins/magic-link';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../database/db.ts';
 import { accounts, sessions, users, verifications } from '../../database/schema/index.ts';
+import { isSignUpOpen } from '../../server-settings.ts';
 import { hasAccess } from './access.ts';
 import { getListedEmail, isAllowed, normaliseEmail } from './addresses.ts';
 import { getGoogleParts, hasGoogle, type Part } from './google.ts';
 import { sha256 } from './hash.ts';
 import type { People } from './people.ts';
 import { getSignInWay } from './sign-in-way.ts';
+import { rememberSignUp } from './sign-up.ts';
 
 const DAY_SECONDS = 86400;
 const LINK_SECONDS = 600;
@@ -69,7 +71,7 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
         if (isSecondMailbox && way !== 'google') {
           return;
         }
-        if (!isSecondMailbox && (way !== 'google' || !isAllowed(String(user.email ?? '')))) {
+        if (!isSecondMailbox && (way !== 'google' || !mayEnter(db, String(user.email ?? '')))) {
           return NOT_LISTED;
         }
 
@@ -80,7 +82,14 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
     account: ACCOUNT_OPTIONS,
     databaseHooks: {
       account: { create: { after: reportGranted }, update: { after: reportGranted } },
-      user: { create: { after: async user => people.prepareWardrobe(user.id) } },
+      user: {
+        create: {
+          after: async user => {
+            rememberSignUp(people.store, user);
+            people.prepareWardrobe(user.id);
+          },
+        },
+      },
       session: { create: { before: async session => refuseUnlisted(db, session.userId) } },
     },
     plugins: [linkFromTheServer()],
@@ -130,6 +139,18 @@ const linkFromTheServer = () =>
     storeToken: { type: 'custom-hasher', hash: async token => sha256(token) },
     sendMagicLink: async () => {},
   });
+
+function mayEnter(db: Db, address: string): boolean {
+  const email = normaliseEmail(address);
+
+  const known = db
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(eq(users.email, email))
+    .get();
+
+  return known ? hasAccess(db, known) : isAllowed(email) || isSignUpOpen();
+}
 
 function refuseUnlisted(db: Db, userId: string) {
   const user = db

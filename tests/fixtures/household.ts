@@ -65,8 +65,9 @@ export async function startHousehold() {
     },
     stranger: client(''),
     client,
-    restart: async () => {
+    restart: async (options: { whileStopped?: () => void } = {}) => {
       await stop();
+      options.whileStopped?.();
       server = await start();
     },
     enter: async (email: string): Promise<Person> => {
