@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- You, Account has **Delete account** for everybody but the owner of the server. It deletes the clothes, pictures, outfits, trips, chats and connections of that person, and takes back what Google allowed.
+- The owner sees **Removed people** in the same place and can delete what somebody left behind. Until now removing somebody only shut them out.
+
 ## [0.13.4] - 2026-12-29
 
 ### Fixed

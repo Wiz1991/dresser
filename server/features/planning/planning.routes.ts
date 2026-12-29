@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Forecast, Settings } from '../../../domain/types.ts';
 import type { AppContext, FeatureModule } from '../../context.ts';
-import { PerUser } from '../../current-user.ts';
+import { getCurrentUserId, PerUser } from '../../current-user.ts';
 import { ALSO_TABLETS, rateLimit } from '../../http/route-options.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
 import { sendTestMessage } from '../notifications/delivery.ts';
@@ -168,6 +168,11 @@ function followChanges(context: AppContext) {
 
   const check = () => {
     eachPerson.value.checkTimer = undefined;
+
+    if (!context.people.isRegistered(getCurrentUserId())) {
+      return;
+    }
+
     keepLookedUpWeather(context);
 
     if (needsFill(context)) {

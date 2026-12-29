@@ -75,6 +75,20 @@ test('somebody on the list of the server gets a wardrobe of their own, and is ou
     await expect(dresser.signInLink(BEN)).rejects.toThrow(NOT_ON_THE_LIST);
     expect((await dresser.state()).items).toHaveLength(itemCount);
   });
+
+  await test.step('the owner deletes what he left', async () => {
+    const { deleteData, confirmDelete } = WORDS.settings;
+    await openScreen(page, 'you-account');
+    await expect(mainView(page)).toContainText(BEN);
+    await page.getByRole('button', { name: deleteData }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(exactButton(sheet, 'Delete')).toBeDisabled();
+    await sheet.getByLabel(confirmDelete).fill('delete');
+    await exactButton(sheet, 'Delete').click();
+
+    await expect(mainView(page)).not.toContainText(BEN);
+    expect((await dresser.state()).items).toHaveLength(itemCount);
+  });
 });
 
 const readStorage = (page: Page) =>

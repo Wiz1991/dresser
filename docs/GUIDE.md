@@ -253,6 +253,10 @@ You, Data, Backup, **Download** gives you one zip with all facts, a spreadsheet 
 
 The server also keeps a copy of its database for each of the last seven nights. Those have no pictures, so they are no substitute. [Backups](DEPLOY.md#backups) shows how to copy everything.
 
+## Leaving
+
+You, Account, **Delete account** deletes everything you have in Komoda, also the pictures. Download a backup first if you want to keep something. Sign out on your other devices before: what they keep for use without a connection is only cleared by that. The account of the owner cannot be deleted, because the server belongs to it.
+
 ## Problems and answers
 
 | What you see | What to do |

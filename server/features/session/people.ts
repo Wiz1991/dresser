@@ -13,7 +13,7 @@ import {
   walls,
 } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
-import { hasAccess } from './access.ts';
+import { hasAccess, isRegistered } from './access.ts';
 import { getOwnerEmail, normaliseEmail } from './addresses.ts';
 import { sha256 } from './hash.ts';
 import { cleanName, getSignInName, isLocal, NOBODY } from './local-names.ts';
@@ -149,10 +149,8 @@ export class People {
   }
 
   #signOutUnlisted() {
-    for (const user of this.getAll()) {
-      if (user.id !== OWNER && !hasAccess(this.db, user)) {
-        this.signOutEverywhere(user.id);
-      }
+    for (const user of this.getRemoved()) {
+      this.signOutEverywhere(user.id);
     }
   }
 
@@ -176,6 +174,14 @@ export class People {
       .from(users)
       .orderBy(asc(users.createdAt))
       .all();
+  }
+
+  getRemoved() {
+    return this.getAll().filter(user => user.id !== OWNER && !hasAccess(this.db, user));
+  }
+
+  isRegistered(userId: string) {
+    return isRegistered(this.db, userId);
   }
 
   runForAll(step: () => unknown) {

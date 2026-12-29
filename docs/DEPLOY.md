@@ -369,13 +369,19 @@ Use a local disk. SQLite does not work reliably on NFS or SMB shares.
 
 ## Several people
 
-With passwords or without a sign-in, you add and remove people in You, Account, **People**. Whoever is removed is out everywhere, also on tablets. Their wardrobe stays and is there again when you add the same name.
+With passwords or without a sign-in, you add and remove people in You, Account, **People**. Whoever is removed is out everywhere, also on tablets. Their wardrobe stays and is there again when you add the same name, until you [delete it](#deleting-what-somebody-has-here).
 
-With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign in. Everybody else is refused, whatever Google says about them. There is nothing about this in the app.
+With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign in. Everybody else is refused, whatever Google says about them. In the app only you see who has data here and is no longer on the list.
 
 **Add somebody.** Put the address of their Google account in `ALLOWED_EMAILS` in `.env`, separated by commas, and run `docker compose up -d`. They open Komoda and press **Continue with Google**.
 
 **Remove somebody.** Take the address out and run `docker compose up -d`. They are signed out everywhere, also on tablets. Their wardrobe stays in the database and is there again if you add them back.
+
+### Deleting what somebody has here
+
+Whoever was removed is listed for you in You, Account, **Removed people**. **Delete data** deletes their clothes, pictures, chats and everything else for good. Everybody but the owner can do that for themselves with **Delete account** in the same place. With Google, somebody who deletes their account and is still in `ALLOWED_EMAILS` can sign in again and starts empty.
+
+The copies of the database in `backups/` still have what was deleted, without the pictures: the nightly ones for seven days, those from before a restore for 30 days, and the last three from before an update until newer ones replace them. Your own backups keep it as long as you keep them. Going back to a copy also brings back people who were deleted since, so delete them again.
 
 Everybody has a wardrobe, photos, plans, notifications, connections and backups of their own. Nobody can see anything of the others in Komoda, and neither can the owner. One thing is offered to the others: a washing machine or dryer that somebody has added, with its programmes and manual, but not whose it is. Whoever runs the server can read its database and files, so add people who are fine with that.
 
