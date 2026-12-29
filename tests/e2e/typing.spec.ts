@@ -9,9 +9,12 @@ import { WORDS } from './support/words.ts';
 const ITEM = WORDS.item;
 const BODY = WORDS.body;
 const PLAN = WORDS.plan;
+const ANSWERS_AFTER = 1200;
 const PHONE = { width: 390, height: 844 };
 const NOT_A_NUMBER = 'Type a number';
-const ANSWERS_AFTER = 1200;
+
+test.use({ serviceWorkers: 'block' });
+
 const garment = CLOTHES.navyJumper;
 
 const notes = (page: Page) => mainView(page).getByLabel(ITEM.notes, { exact: true });
