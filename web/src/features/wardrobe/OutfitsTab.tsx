@@ -232,7 +232,11 @@ export function OutfitsTab() {
   const [openId, setOpenId] = useState('');
   const looks = board?.looks ?? [];
   if (!outfits.length && !looks.length) {
-    return canMakeOutfit(state.items) ? <NoOutfits /> : <FirstOutfit className="-mt-4 lg:mt-4" />;
+    return canMakeOutfit(state.items) ? (
+      <NoOutfits />
+    ) : (
+      <FirstOutfit className="col-span-full -mt-4 lg:mt-4" />
+    );
   }
 
   const getItems = (outfit: SavedOutfit) => outfit.ids.flatMap(id => getItem(id) ?? []);

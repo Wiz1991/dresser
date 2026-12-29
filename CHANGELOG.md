@@ -10,6 +10,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 - Without clothes, Today, Wardrobe and Outfits show an outfit to fill in, say which piece comes next and have every way to add one. Laundry and Plan say what they are for.
 - Today always shows Laundry and Plan, also when there is nothing to wash and nothing planned. On a laptop the pieces are listed beside the outfit.
 
+### Fixed
+
+- The list of styles on Today could open outside the screen right after getting dressed.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

@@ -263,7 +263,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
   );
 
   if (!items.length) {
-    return <FirstOutfit className="-mt-4 lg:mt-4" />;
+    return <FirstOutfit className="col-span-full -mt-4 lg:mt-4" />;
   }
 
   const openItem = items.find(item => item.id === openId) ?? (isWide ? shown[0] : undefined);
