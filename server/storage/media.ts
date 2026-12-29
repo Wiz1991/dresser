@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt } from 'drizzle-orm';
+import { and, eq, inArray, lt, sum } from 'drizzle-orm';
 import { LRUCache } from 'lru-cache';
 import pLimit from 'p-limit';
 import sharp from 'sharp';
@@ -7,6 +7,7 @@ import { getCurrentUserId } from '../current-user.ts';
 import { media } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
+import { getPersonLimit } from '../server-settings.ts';
 import { type MovingStorage } from './move-to-bucket.ts';
 import { type PreparedPicture, preparePicture } from './prepare-picture.ts';
 import type { Served } from './serve.ts';
@@ -33,6 +34,7 @@ export const FILE_ENDINGS: Record<string, string> = {
 
 const WIDTHS = [160, 320, 480, 640, 960, 1280, 1920];
 const LOOKS = ['tile', 'alone'] as const;
+const MADE_FROM_OTHERS = ['cut', 'flat', 'raw', 'tryon'];
 
 type PictureLook = (typeof LOOKS)[number];
 const MAX_SIDE = 4000;
@@ -96,6 +98,28 @@ export class Media {
       .all();
   }
 
+  getUsedBytes(): number {
+    const row = this.store.db
+      .select({ bytes: sum(media.bytes).mapWith(Number) })
+      .from(media)
+      .where(eq(media.userId, getCurrentUserId()))
+      .get();
+
+    return row?.bytes ?? 0;
+  }
+
+  requireRoom(more = 0, used = this.getUsedBytes()) {
+    const most = getPersonLimit('storageMb');
+
+    if (most !== null && used + more > most * 1e6) {
+      throw new AppError(
+        403,
+        'no_room',
+        `There is no room for this in your ${most} MB for pictures. Delete some clothes or pictures first.`,
+      );
+    }
+  }
+
   getOldRows(before: number, kinds?: string[]) {
     return this.store.db
       .select({ id: media.id })
@@ -143,6 +167,10 @@ export class Media {
     options: { max?: number; wait?: number } = {},
   ): Promise<MediaRow> {
     const picture = await preparePicture(input, options.max ?? MAX_SIDE);
+
+    if (!MADE_FROM_OTHERS.includes(kind)) {
+      this.requireRoom(picture.data.length);
+    }
 
     const row: MediaRow = {
       id: createId('m').replace(/[-_]/g, 'x'),

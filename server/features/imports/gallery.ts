@@ -107,7 +107,7 @@ export async function choosePicture(
 
   const guess = getLeastSkin(looks, sure);
 
-  if (free || !hasAI()) {
+  if (free || !hasAI(context)) {
     return guess;
   }
 

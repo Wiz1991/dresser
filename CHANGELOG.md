@@ -4,6 +4,12 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- For servers that strangers use: a limit for each person on AI and on room for pictures, as so many a month or as one trial, or no AI at all. Nothing is limited until it is set, and the owner never is. See [Limits for each person](docs/DEPLOY.md#limits-for-each-person).
+- `SWITCHED_OFF` takes Gmail, Google Calendar and Pinterest out of the app.
+- You, Data shows what is used of the AI and the room, where there are limits.
+
 ## [0.13.4] - 2026-12-29
 
 ### Fixed

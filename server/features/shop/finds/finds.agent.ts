@@ -345,7 +345,7 @@ export async function findClothes(
   { only, askedAt = Date.now() }: FindOptions = {},
 ) {
   const { store } = context;
-  requireSearch();
+  requireSearch(context);
 
   if (isStopped(context, askedAt)) {
     return 0;

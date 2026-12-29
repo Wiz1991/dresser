@@ -72,6 +72,11 @@ describe('keys for AI belong to the deployment', () => {
 
     expect(state.can).toEqual({
       read: true,
+      chat: true,
+      assistant: true,
+      gmail: true,
+      googleCalendar: true,
+      pinterest: true,
       search: true,
       pictures: true,
       tryon: true,
@@ -161,7 +166,7 @@ describe('what is said at the start about the setup', () => {
       'AI_PROVIDER is openai, but OPENAI_API_KEY is empty. That part stays off.',
     );
 
-    expect(getAbilities()).toMatchObject({ read: false });
+    expect(getAbilities(dresser.server)).toMatchObject({ read: false });
   });
 
   it.each([
@@ -189,8 +194,13 @@ describe('what is said at the start about the setup', () => {
 
     expect(warnings).toBe('');
 
-    expect(getAbilities()).toEqual({
+    expect(getAbilities(dresser.server)).toEqual({
       read: true,
+      chat: true,
+      assistant: true,
+      gmail: true,
+      googleCalendar: true,
+      pinterest: true,
       search: true,
       pictures: true,
       tryon: true,

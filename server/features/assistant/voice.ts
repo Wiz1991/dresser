@@ -5,6 +5,7 @@ import { detect } from 'tinyld/light';
 import { AppError } from '../../../domain/app-error.ts';
 import { fetchHere } from '../../ai/connect.ts';
 import { getRefusal, isOutOfCredit, NOT_HERE, USED_UP } from '../../ai/failures.ts';
+import { takeUse } from '../../ai/person-uses.ts';
 import { getOwnServer, getServiceAccess, getVoiceService } from '../../ai/services.ts';
 import type { AppContext } from '../../context.ts';
 
@@ -136,6 +137,7 @@ export async function transcribeSpeech(
     throw new AppError(400, 'sound', 'That recording cannot be read.');
   }
 
+  const giveBack = takeUse(context.store, 'recordings');
   const abortSignal = AbortSignal.timeout(40_000);
 
   const listen = (words: string[]) =>
@@ -164,6 +166,8 @@ export async function transcribeSpeech(
     if (NoTranscriptGeneratedError.isInstance(error)) {
       return { text: '' };
     }
+
+    giveBack();
 
     const refused = getRefusal(error);
     const isUsedUp = !!refused && isOutOfCredit(refused);

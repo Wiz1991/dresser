@@ -12,6 +12,7 @@ import { Chip } from '../../components/ui/SegmentedControl.tsx';
 import { MovingList, Passing } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
+import { isSwitchedOff } from '../../lib/words.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { describeTripEnd } from './current-trip.ts';
 import { DayPanel } from './DayPanel.tsx';
@@ -32,25 +33,31 @@ const LABELS = {
   month: { back: 'Month before', next: 'Next month' },
 };
 
-const SpanSwitch = ({ week }: { week: Week }) => (
-  <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 pb-3">
-    <Chip isOn={week.span === 'week'} onClick={() => week.show('week')}>
-      Week
-    </Chip>
-    <Chip isOn={week.span === 'month'} onClick={() => week.show('month')}>
-      Month
-    </Chip>
-    <Button
-      variant="outline"
-      size="sm"
-      className="ml-auto font-normal min-[22.5rem]:hidden"
-      onClick={startTrip}
-    >
-      <Icon name="luggage" size={18} />
-      Trip
-    </Button>
-  </div>
-);
+function SpanSwitch({ week }: { week: Week }) {
+  const { state } = useApp();
+
+  return (
+    <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 pb-3">
+      <Chip isOn={week.span === 'week'} onClick={() => week.show('week')}>
+        Week
+      </Chip>
+      <Chip isOn={week.span === 'month'} onClick={() => week.show('month')}>
+        Month
+      </Chip>
+      {!isSwitchedOff(state, 'assistant') && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto font-normal min-[22.5rem]:hidden"
+          onClick={startTrip}
+        >
+          <Icon name="luggage" size={18} />
+          Trip
+        </Button>
+      )}
+    </div>
+  );
+}
 
 const WeekArrows = ({ week }: { week: Week }) => (
   <>
@@ -79,18 +86,24 @@ const WeekArrows = ({ week }: { week: Week }) => (
   </>
 );
 
-const WeekHeader = ({ week }: { week: Week }) => (
-  <ScreenHeader>
-    <WeekArrows week={week} />
-    <HeaderAction
-      icon="luggage"
-      label="Trip"
-      className="max-[22.49rem]:hidden"
-      onClick={startTrip}
-    />
-    <HeaderAction icon="plus" label="Plan" onClick={week.addPlan} />
-  </ScreenHeader>
-);
+function WeekHeader({ week }: { week: Week }) {
+  const { state } = useApp();
+
+  return (
+    <ScreenHeader>
+      <WeekArrows week={week} />
+      {!isSwitchedOff(state, 'assistant') && (
+        <HeaderAction
+          icon="luggage"
+          label="Trip"
+          className="max-[22.49rem]:hidden"
+          onClick={startTrip}
+        />
+      )}
+      <HeaderAction icon="plus" label="Plan" onClick={week.addPlan} />
+    </ScreenHeader>
+  );
+}
 
 function describeProgress(trip: Trip, state: State) {
   if (trip.state === 'done') {

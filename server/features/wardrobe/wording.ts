@@ -52,7 +52,7 @@ export async function nameDraft(context: AppContext, draftId: string): Promise<v
   const { store, log } = context;
   const { language } = store.getSettings();
   const asked = store.get('draft', draftId)?.item;
-  if (!asked || !hasAI() || !isForeign(asked, language)) {
+  if (!asked || !hasAI(context) || !isForeign(asked, language)) {
     return;
   }
 
@@ -105,7 +105,7 @@ export const registerNaming: FeatureModule = context => {
   const work = runAfterChanges(
     context,
     'item.words',
-    () => hasAI() && getWaiting(store).length > 0,
+    () => hasAI(context) && getWaiting(store).length > 0,
   );
 };
 

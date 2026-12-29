@@ -92,7 +92,7 @@ describe('Anthropic with OpenRouter behind it', () => {
 
   it('names both before a photo is sent', () => {
     expect(getServiceName().read).toBe('Anthropic or OpenRouter');
-    expect(getAbilities()).toMatchObject({ read: true, search: true });
+    expect(getAbilities(dresser.server)).toMatchObject({ read: true, search: true });
   });
 
   it('is OpenRouter alone without the key for Anthropic', async () => {
@@ -122,7 +122,7 @@ describe('Anthropic with OpenRouter behind it', () => {
       /ANTHROPIC_API_KEY is empty.*OPENROUTER_API_KEY is empty/,
     );
 
-    expect(getAbilities()).toMatchObject({ read: false });
+    expect(getAbilities(dresser.server)).toMatchObject({ read: false });
   });
 });
 

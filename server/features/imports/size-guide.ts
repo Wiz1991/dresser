@@ -354,7 +354,7 @@ async function findAddresses(context: AppContext, search: Search): Promise<strin
   if (stored && Date.now() - stored.at < keepFor) {
     return stored.urls;
   }
-  if (!hasSearch()) {
+  if (!hasSearch(context)) {
     return [];
   }
 

@@ -19,6 +19,7 @@ import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { getWebDir } from './paths.ts';
+import { checkServerSettings } from './server-settings.ts';
 import { isDiskFull } from './storage/disk-full.ts';
 import { Media } from './storage/media.ts';
 import { openFiles } from './storage/move-to-bucket.ts';
@@ -49,6 +50,8 @@ interface BuildOptions {
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<AppContext> {
+  checkServerSettings();
+
   const app = Fastify({
     logger: options.quiet
       ? { level: 'silent' }

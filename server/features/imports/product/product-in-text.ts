@@ -22,7 +22,7 @@ export async function parseProductText(
     ? getShopByUrl(new URL(url).hostname)
     : (findShopByName(text) ?? { name: '', own: false });
 
-  if (hasAI()) {
+  if (hasAI(context)) {
     try {
       const product = await askAboutText(context, text, url ?? '', shop);
       if (product) {

@@ -124,7 +124,7 @@ async function readWords(reading: Reading, text: string, scan?: Buffer) {
     isSure: !scan && areClear(lines),
   };
 
-  if (!found.isSure && hasAI()) {
+  if (!found.isSure && hasAI(reading.dresser)) {
     const answer = await askAbout(reading, scan && !text.trim() ? { pdfs: [scan] } : { text });
 
     if (answer && isTakenBack(answer.said.kind)) {
@@ -199,20 +199,19 @@ async function readPdf(reading: Reading, pdf: Buffer) {
 
   if (text.replace(/\s/g, '').length > 40) {
     await readWords(reading, text);
-  } else if (hasAI()) {
+  } else if (hasAI(reading.dresser)) {
     await readWords(reading, '', pdf);
   } else {
     reading.problem =
-      'That PDF is a scan without text, which this server cannot read. Paste the text instead.';
+      'That PDF is a scan without text, which cannot be read here. Paste the text instead.';
   }
 }
 
 async function readPictures(reading: Reading, media: string[]) {
   const { dresser: context } = reading;
 
-  if (!hasAI()) {
-    reading.problem ||=
-      'Pictures cannot be read on this server. Paste the text of the receipt instead.';
+  if (!hasAI(context)) {
+    reading.problem ||= 'Pictures cannot be read here. Paste the text of the receipt instead.';
 
     return;
   }

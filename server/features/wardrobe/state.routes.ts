@@ -17,7 +17,7 @@ export function addStateRoutes({ app, store, people }: AppContext) {
       flatlays: state.flatlays.map(toPublicFlatLay),
       watches: state.watches.map(watch => ({ ...watch, item: parseGarmentWords(watch.title) })),
       tryons: state.tryons.map(toPublicTryOn),
-      can: getAbilities(),
+      can: getAbilities({ store }),
       ...people.getProfile(request.wall),
     };
   });

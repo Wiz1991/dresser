@@ -218,7 +218,7 @@ A sign-in lasts as long as the device is used at least once a year, whichever wa
 
 AI is optional. [What AI adds](GUIDE.md#what-ai-adds) says what each service does and costs. The keys go in `.env` and count for everybody on this server.
 
-<a id="what-ai-may-cost"></a>**What it may cost** is decided at the service, not in Komoda, which does not count money and never stops by itself. Set a limit before you let others in: at OpenRouter a credit limit on [the key](https://openrouter.ai/settings/keys), in the Claude Console a [spend limit](https://platform.claude.com/spending/spend-limits). When a limit is reached or the credit is used up, Komoda says so and goes on without AI.
+<a id="what-ai-may-cost"></a>**What it may cost** is decided at the service, not in Komoda, which does not count money. Set a limit before you let others in: at OpenRouter a credit limit on [the key](https://openrouter.ai/settings/keys), in the Claude Console a [spend limit](https://platform.claude.com/spending/spend-limits). When a limit is reached or the credit is used up, Komoda says so and goes on without AI. How much one person may use of it is [set in Komoda](#limits-for-each-person).
 
 **One key for everything, with OpenRouter.** Make a key in your OpenRouter account, see that there is credit on it, and put this in `.env`:
 
@@ -379,11 +379,37 @@ With Google, only `OWNER_EMAIL` and the addresses in `ALLOWED_EMAILS` can sign i
 
 Everybody has a wardrobe, photos, plans, notifications, connections and backups of their own. Nobody can see anything of the others in Komoda, and neither can the owner. One thing is offered to the others: a washing machine or dryer that somebody has added, with its programmes and manual, but not whose it is. Whoever runs the server can read its database and files, so add people who are fine with that.
 
-**[AI services](#ai-services)** are used by everybody. Nobody sees or enters a key in the app. What everybody uses is paid with the same keys, so [set a limit on them](#what-ai-may-cost).
+**[AI services](#ai-services)** are used by everybody. Nobody sees or enters a key in the app. What everybody uses is paid with the same keys, so [set a limit on them](#what-ai-may-cost), and [one for each person](#limits-for-each-person) when you don't know everybody.
 
 **A tablet** on the wall shows Today and the laundry in large. On the tablet itself: sign in, then You, Tablet, **This device**. From another device: You, Tablet, **Another device**, and scan the code with the tablet. One tablet can show several people: tap its clock, then **Add person**, and type the code from the other person's You, Tablet.
 
 **Another address for you.** Change `OWNER_EMAIL` and run `docker compose up -d`. The wardrobe belongs to the new address, and the old one is signed out.
+
+### Limits for each person
+
+For a server that is open to people you don't know. Nothing is limited until you set it, and the owner never is.
+
+```sh
+PERSON_AI=monthly
+PERSON_READINGS=60
+PERSON_MESSAGES=40
+PERSON_SEARCHES=0
+PERSON_RECORDINGS=0
+PERSON_PICTURES=10
+PERSON_STORAGE_MB=500
+```
+
+- **What is counted** are uses, not money. A reading is one question to the AI about a photo, label, receipt or link, for a name, a description or advice; adding a garment by a photo and its label takes two to four. What the AI service did not answer is given back.
+- **`PERSON_AI`** says how the numbers count. `monthly`, or nothing: they start again on the 1st, and a use without a number has no limit. `trial`: they count once and never again, and a use without a number is off. `none`: no AI at all.
+- **`0`** takes a part away. Its buttons are gone for everybody but the owner, as on a server without a key. The same happens when a trial is used up. Clothes, outfits, plans and laundry work without AI, but trips are made and plans changed in the assistant only.
+- **`PERSON_STORAGE_MB`** counts the pictures of one person. At the limit no new photo is taken, and everything already there stays.
+- Everybody sees what they have used in You, Data.
+- With `AI_PROVIDER=anthropic` nothing goes on to another paid account when the credit at Claude is used up.
+- The count is kept with the account. Somebody who gets a new account starts with a new trial.
+
+**Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
+
+Komoda does not start with a setting here that it does not understand.
 
 ## Backups
 

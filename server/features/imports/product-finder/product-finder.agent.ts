@@ -178,7 +178,7 @@ export async function findByLabel(context: AppContext, clues: LabelClues): Promi
   if (known) {
     return { exact: known.product, number: known.number, others: [], maybe: [] };
   }
-  if (!hasSearch()) {
+  if (!hasSearch(context)) {
     return { others: [], maybe: [] };
   }
 

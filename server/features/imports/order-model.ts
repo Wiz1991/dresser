@@ -125,7 +125,7 @@ export const getMessageText = (html: string) =>
 
 export async function parseOrder(context: AppContext, message: Message): Promise<Order> {
   const order = await runInChildProcess('order', message);
-  if (order.kind === 'other' || !order.thin || !hasAI()) {
+  if (order.kind === 'other' || !order.thin || !hasAI(context)) {
     return order;
   }
 

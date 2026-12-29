@@ -18,7 +18,7 @@ export function manualRoutes(context: AppContext) {
   const { app, media } = context;
 
   app.post('/api/machine/manual', SLOW_ROUTE, async request => {
-    requireAI();
+    requireAI(context);
     const which = getMachineKind(request);
     if (!getMachine(context, which)) {
       throw createNoMachineError();

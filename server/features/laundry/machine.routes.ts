@@ -101,8 +101,8 @@ export const machineRoutes: FeatureModule = context => {
   manualRoutes(context);
 
   app.post('/api/machine/photo', SLOW_ROUTE, async request => {
-    if (!hasAI()) {
-      throw new AppError(409, 'no_ai', 'Photos cannot be read on this server. Type the model.');
+    if (!hasAI(context)) {
+      throw new AppError(409, 'no_ai', 'Photos cannot be read here. Type the model.');
     }
 
     const photos: Buffer[] = [];
@@ -141,7 +141,7 @@ export const machineRoutes: FeatureModule = context => {
       }),
     };
 
-    if (hasSearch()) {
+    if (hasSearch(context)) {
       return startReading(context, which, { from: 'find' }, changes);
     }
 

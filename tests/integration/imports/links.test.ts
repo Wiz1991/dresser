@@ -135,7 +135,7 @@ describe('a code or a few words', () => {
 
     expect(code).toMatchObject({ from: 'code', state: 'failed', item: { code: '450535' } });
     expect(code.error).toMatch(/link|key/i);
-    expect((await lookUp('navy oxford shirt')).error).toContain('not set up on this server');
+    expect((await lookUp('navy oxford shirt')).error).toContain('not set up here');
   });
 
   it('give pictures to choose from with a key, and the chosen one fills the same draft', async () => {

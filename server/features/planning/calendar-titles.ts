@@ -65,7 +65,7 @@ export async function classifyTitles(context: AppContext, titles: string[]): Pro
     return known;
   }
 
-  if (hasAI()) {
+  if (hasAI(context)) {
     for (let i = 0; i < Math.min(unknown.length, MOST_ASKED); i += ASKED_AT_ONCE) {
       try {
         Object.assign(known, await askAbout(context, unknown.slice(i, i + ASKED_AT_ONCE)));

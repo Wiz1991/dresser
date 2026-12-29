@@ -7,7 +7,9 @@ import { PRODUCT_ID } from '../../../domain/photos/tried-product.ts';
 import type { BodyPhoto, TryOn } from '../../../domain/types.ts';
 import { type Item } from '../../../domain/types.ts';
 import { toPublicTryOn } from '../../ai/abilities.ts';
-import { createPicture, hasPictures, type Model } from '../../ai/picture-models.ts';
+import { hasPictures } from '../../ai/language.ts';
+import { requireUsesLeft } from '../../ai/person-uses.ts';
+import { createPicture, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { rateLimit } from '../../http/route-options.ts';
@@ -212,9 +214,11 @@ async function orderTryOn(context: AppContext, order: z.infer<typeof Order>): Pr
   if (no) {
     throw no;
   }
-  if (!hasPictures()) {
+  if (!hasPictures(context)) {
     throw NOT_YET.key();
   }
+
+  requireUsesLeft(store, 'pictures');
 
   const photo =
     (order.photo && store.get('bodyphoto', order.photo)) || getBestPhoto(store.getAll('bodyphoto'));

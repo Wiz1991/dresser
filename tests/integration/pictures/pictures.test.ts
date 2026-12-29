@@ -545,6 +545,9 @@ test('no key or no photo is said before anything is ordered', async () => {
     tryon: false,
     hear: false,
     speak: false,
+    gmail: true,
+    googleCalendar: true,
+    pinterest: true,
   });
 
   expect(f.orders).toHaveLength(0);

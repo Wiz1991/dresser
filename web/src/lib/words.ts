@@ -200,3 +200,8 @@ export const getCostPerWear = (item: Item) =>
 
 export const hasAbility = (state: State, ability: keyof NonNullable<State['can']>) =>
   !!state.can?.[ability];
+
+export const isSwitchedOff = (
+  { can }: Pick<State, 'can'>,
+  service: 'assistant' | 'gmail' | 'googleCalendar' | 'pinterest',
+) => can?.[service] === false;

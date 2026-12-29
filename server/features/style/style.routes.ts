@@ -78,7 +78,7 @@ export const styleRoutes: FeatureModule = context => {
     const buf = await media.read(bodyPhoto.id);
 
     if (!b.points) {
-      requireAI();
+      requireAI(context);
     }
 
     const found = b.points ? { at: b.points as Spots } : await findSpots(context, buf);
@@ -93,13 +93,13 @@ export const styleRoutes: FeatureModule = context => {
   });
 
   app.post('/api/style/read', rateLimit(10, 10), async () => {
-    requireAI();
+    requireAI(context);
     return readPhotos(context);
   });
 
   app.post('/api/style/advice', rateLimit(6, 10), async req => {
     const b = z.object({ photos: z.boolean().optional() }).parse(req.body ?? {});
-    requireAI();
+    requireAI(context);
 
     if (jobs.getOpenJobs('style.advice').length) {
       throw new AppError(409, 'busy', 'Komoda is already on it.');
@@ -110,7 +110,7 @@ export const styleRoutes: FeatureModule = context => {
   });
 
   app.post('/api/style/liked', rateLimit(10, 10), async req => {
-    requireAI();
+    requireAI(context);
     const pictures: Buffer[] = [];
 
     for await (const file of req.files()) {
@@ -133,12 +133,12 @@ export const styleRoutes: FeatureModule = context => {
 
   app.post('/api/style/board', rateLimit(10, 10), async req => {
     const { link } = z.object({ link: z.string().trim().min(1).max(600) }).parse(req.body);
-    requireAI();
+    requireAI(context);
     return followBoard(context, link);
   });
 
   app.post('/api/style/board/read', rateLimit(6, 10), async () => {
-    requireAI();
+    requireAI(context);
     return readBoardNow(context);
   });
 

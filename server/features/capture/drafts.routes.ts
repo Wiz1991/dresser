@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import type { Draft, Item, ItemPhotos } from '../../../domain/types.ts';
-import { hasPictures } from '../../ai/picture-models.ts';
+import { hasPictures } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { rememberDiscarded } from '../imports/intake/order-drafts.ts';
@@ -233,13 +233,14 @@ function createNewItem(garment: Partial<Item>, now: number): Item {
   return { ...optionalField(now), ...Object.fromEntries(known) } as Item;
 }
 
-function liftFromShopPicture({ store, jobs }: AppContext, { id: itemId, photos }: Item) {
+function liftFromShopPicture(context: AppContext, { id: itemId, photos }: Item) {
+  const { store, jobs } = context;
   const { worn, shop, front, flat } = photos;
   if (worn !== 'later' || !shop) {
     return;
   }
 
-  const isMade = hasPictures() && !front && !flat;
+  const isMade = hasPictures(context) && !front && !flat;
 
   store.change(() =>
     store.save('item', {

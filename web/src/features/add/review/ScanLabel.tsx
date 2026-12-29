@@ -124,7 +124,7 @@ export function ScanLabel({ draft, item }: ScanLabelProps) {
   if (!hasAbility(state, 'read')) {
     return (
       <p className="text-[13px] text-muted-foreground">
-        Labels are not read on this server. Enter fibres and care by hand.
+        Labels are not read here. Enter fibres and care by hand.
       </p>
     );
   }

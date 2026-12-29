@@ -11,6 +11,7 @@ import {
   storeBoard,
 } from '../../../database/store/board.ts';
 import type { Store } from '../../../database/store/store.ts';
+import { isSwitchedOff } from '../../../server-settings.ts';
 import { describeTaste, PICTURES_AT_ONCE, readLooks } from './board.agent.ts';
 import { withBoardLoves, withoutBoard } from './board-loves.ts';
 import {
@@ -237,7 +238,13 @@ async function readBoard(context: AppContext) {
 function queueDailyReading(context: AppContext) {
   const board = getStoredBoard(context.store);
   const isDue = board && (board.reading || Date.now() - (board.checked ?? 0) > A_DAY);
-  if (isDue && hasAI() && !context.jobs.getOpenJobs(READ).length) {
+
+  if (
+    isDue &&
+    !isSwitchedOff('pinterest') &&
+    hasAI(context) &&
+    !context.jobs.getOpenJobs(READ).length
+  ) {
     queueReading(context);
   }
 }

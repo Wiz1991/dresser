@@ -3,7 +3,9 @@ import { AppError } from '../../../domain/app-error.ts';
 import { isStudioPhoto, STUDIO_POSES, type StudioPose } from '../../../domain/photos/studio.ts';
 import type { BodyPhoto, BodySide, TryOn } from '../../../domain/types.ts';
 import { toPublicTryOn } from '../../ai/abilities.ts';
-import { createPicture, getTryOnModel, hasPictures, type Shot } from '../../ai/picture-models.ts';
+import { hasPictures } from '../../ai/language.ts';
+import { requireUsesLeft } from '../../ai/person-uses.ts';
+import { createPicture, getTryOnModel, type Shot } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { PictureOrders } from './picture-orders.ts';
@@ -65,9 +67,11 @@ async function orderStudioPhoto(context: AppContext, pose: StudioPose): Promise<
   const { store, jobs } = context;
   requireAdult(context);
 
-  if (!hasPictures()) {
+  if (!hasPictures(context)) {
     throw NOT_YET.key();
   }
+
+  requireUsesLeft(store, 'pictures');
 
   const front = getPhoto(context, 'front');
   if (!front) {

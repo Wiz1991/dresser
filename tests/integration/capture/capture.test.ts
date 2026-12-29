@@ -309,7 +309,7 @@ describe('the cut-out of a garment', () => {
 });
 
 describe('a label', () => {
-  const NOT_READ = 'Labels are not read on this server. Enter fibres and care by hand.';
+  const NOT_READ = 'Labels are not read here. Enter fibres and care by hand.';
 
   it('needs a photo', async () => {
     const { id } = await addItem({ photos: { front: await savePicture() } });

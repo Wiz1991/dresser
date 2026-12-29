@@ -1,10 +1,10 @@
 import { useChat } from '@ai-sdk/react';
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { GarmentThumb } from '../../components/GarmentThumb.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
-import { hasAbility } from '../../lib/words.ts';
+import { hasAbility, isSwitchedOff } from '../../lib/words.ts';
 import { AnswerCard } from './AnswerCard.tsx';
 import { sendMessage, setMessageField, updateAssistant, useAssistant } from './assistant-store.ts';
 import { Conversation, WorkingStep } from './Conversation.tsx';
@@ -231,14 +231,17 @@ interface AssistantPanelProps {
 
 export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
   const { state } = useApp();
+  const [couldTalk] = useState(hasAbility(state, 'chat'));
 
-  return hasAbility(state, 'read') ? (
+  return couldTalk || hasAbility(state, 'chat') ? (
     <TalkPanel close={close} isPlanning={isPlanning} />
   ) : (
     <>
       <PanelHeader canClear={false} close={close} />
       <p ref={note => note?.focus()} tabIndex={-1} className="p-4 text-sm outline-none">
-        Not set up on this server. The assistant needs an AI key.
+        {isSwitchedOff(state, 'assistant')
+          ? 'The assistant is not part of your account.'
+          : 'Not set up on this server. The assistant needs an AI key.'}
       </p>
     </>
   );

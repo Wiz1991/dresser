@@ -41,7 +41,7 @@ export const describeRoutes: FeatureModule = context => {
   const work = runAfterChanges(
     context,
     'item.look',
-    () => hasAI() && store.getAll('item').some(needsLook),
+    () => hasAI(context) && store.getAll('item').some(needsLook),
   );
 };
 

@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
+import { getLimitedUses } from '../../ai/person-uses.ts';
 import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
 import { PACKAGE_FILE } from '../../paths.ts';
+import { getPersonLimit } from '../../server-settings.ts';
 import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
 import { hasGmail } from '../imports/gmail.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
@@ -45,7 +47,15 @@ export const systemRoutes: FeatureModule = context => {
   app.get('/api/system', async () => {
     const rows = media.getRows();
     const pictures = { n: rows.length, bytes: rows.reduce((sum, row) => sum + row.bytes, 0) };
-    return { data: { version: await version, url: process.env.DRESSER_URL || null, pictures } };
+
+    return {
+      data: {
+        version: await version,
+        url: process.env.DRESSER_URL || null,
+        pictures,
+        ...getLimits(store),
+      },
+    };
   });
 
   app.get('/api/export', async (_request, reply) => {
@@ -102,6 +112,12 @@ export const systemRoutes: FeatureModule = context => {
   files.start(log);
   app.addHook('onClose', () => files.stop());
 };
+
+function getLimits(store: AppContext['store']) {
+  const limits = getLimitedUses(store);
+  const storageMb = getPersonLimit('storageMb');
+  return { ...(limits.uses.length && { limits }), ...(storageMb !== null && { storageMb }) };
+}
 
 function getConnections(context: AppContext) {
   const { store, secrets } = context;

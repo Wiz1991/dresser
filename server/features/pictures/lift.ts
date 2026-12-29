@@ -4,8 +4,9 @@ import { type Lab, rgbToLab } from '../../../domain/clothes/lab.ts';
 import { getKindName } from '../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
-import { hasAI } from '../../ai/language.ts';
-import { type Book, createPicture, getProductModel, hasPictures } from '../../ai/picture-models.ts';
+import { hasAI, hasPictures } from '../../ai/language.ts';
+import { hasUsesLeft } from '../../ai/person-uses.ts';
+import { type Book, createPicture, getProductModel } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { getClothColourDifference, labToRgb } from '../capture/colour-space.ts';
 import { readRgba } from '../capture/pixels.ts';
@@ -137,7 +138,7 @@ export async function liftGarment(
   shots: Buffer[],
   { book, key, tint, tell }: LiftOptions,
 ): Promise<FlatLay['candidates'][number] | null> {
-  if (!hasPictures() || !shots.length) {
+  if (!hasPictures(context) || !shots.length) {
     return null;
   }
 
@@ -146,13 +147,17 @@ export async function liftGarment(
     shots.slice(0, MOST_PICTURES).map((shot, i) => toJpeg(shot, i ? 1024 : 1536)),
   );
   const name = toPlainText(item.name ?? getKindName(item as Item), 60);
-  const canJudge = hasAI();
+  const canJudge = hasAI(context);
   const parts = canJudge ? await listParts(context, name, pictures) : [];
   const subject: Subject = { item, name, pictures, parts, canJudge };
   let best: Try | null = null;
   let wrong: string[] = [];
 
   for (let round = 0; round < MOST_TRIES; round++) {
+    if (best && !hasUsesLeft(context.store, 'pictures')) {
+      break;
+    }
+
     tell?.(round ? 'Extracting the clothing again' : 'Extracting the clothing');
 
     const drawn = await createPicture(

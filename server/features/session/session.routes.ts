@@ -11,7 +11,7 @@ import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail } from './addresses.ts';
-import { getRequiredScopes, hasGoogle } from './google.ts';
+import { getRequiredScopes, hasGoogle, isOffered } from './google.ts';
 import { getRefusalReason } from './home-network.ts';
 import { addLocalRoutes } from './local.routes.ts';
 import { CODE_MINUTES } from './pairing-codes.ts';
@@ -250,7 +250,7 @@ function addGoogleRoutes({ app, auth, store }: AppContext) {
   app.post('/api/google/:part', async (request, reply) => {
     const { part } = z.object({ part: z.enum(['mail', 'calendar']) }).parse(request.params);
 
-    if (!hasGoogle()) {
+    if (!isOffered(part)) {
       throw new AppError(409, 'no_google', 'Google is not set up on this server');
     }
 

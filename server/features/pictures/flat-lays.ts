@@ -4,7 +4,9 @@ import { hasShopPicture } from '../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
 import { toPublicFlatLay } from '../../ai/abilities.ts';
 import { NOT_HERE } from '../../ai/failures.ts';
-import { CANCELLED, getProductModel, hasPictures, type Model } from '../../ai/picture-models.ts';
+import { hasPictures } from '../../ai/language.ts';
+import { requireUsesLeft } from '../../ai/person-uses.ts';
+import { CANCELLED, getProductModel, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { liftGarment } from './lift.ts';
@@ -218,10 +220,11 @@ async function getExtraPicture({ media }: AppContext, photo: string | undefined)
 }
 
 async function orderFlatLay(context: AppContext, item: Item): Promise<FlatLay> {
-  if (!hasPictures()) {
+  if (!hasPictures(context)) {
     throw new AppError(409, 'no_images', NOT_HERE);
   }
 
+  requireUsesLeft(context.store, 'pictures');
   const { cut, front, shop } = item.photos ?? {};
   if (!cut && !front && !shop) {
     throw createNoPhotoError();

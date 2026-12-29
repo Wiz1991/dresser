@@ -292,7 +292,7 @@ function SectionRows({ name, connections, server, onOpen }: SectionRowsProps) {
     case 'tablet':
       return <TabletSettings onOpen={onOpen} />;
     case 'data':
-      return <DataSettings pictures={server?.pictures} onOpen={onOpen} />;
+      return <DataSettings server={server} onOpen={onOpen} />;
     case 'account':
       return <AccountSettings version={server?.version} />;
   }

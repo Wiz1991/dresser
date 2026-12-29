@@ -44,6 +44,7 @@ export async function restoreZip(context: AppContext, path: string): Promise<Res
   try {
     const files = await listFiles(zip);
     const backup = await readData(zip, files.data);
+    context.media.requireRoom(sumBytes(backup.media), 0);
     await checkRoom(context, files.bytes);
     await checkPictures(zip, backup.media, files.pictures);
     const safety = await copyDatabase(context, safetyCopyName());
@@ -60,6 +61,8 @@ export async function restoreZip(context: AppContext, path: string): Promise<Res
     zip.close();
   }
 }
+
+const sumBytes = (rows: Backup['media']) => rows.reduce((sum, { bytes }) => sum + bytes, 0);
 
 const safetyCopyName = () =>
   `before-restore-${toDayKey()}-${createId().replace(/[-_]/g, 'x').slice(0, 5)}.db`;
