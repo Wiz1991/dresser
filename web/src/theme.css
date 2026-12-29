@@ -14,7 +14,7 @@
   color-scheme: light dark;
   --background: light-dark(#fff, #0a0a0a); --foreground: light-dark(#111, #fafafa); --card: light-dark(#fff, #141414); --muted: light-dark(#f5f5f5, #1f1f1f); --muted-foreground: light-dark(#6b6b6b, #a3a3a3);
   --border: light-dark(#e5e5e5, #2b2b2b); --input: light-dark(#c9c9c9, #454545); --ring: light-dark(#111, #fafafa); --destructive: light-dark(#c81e1e, #f87171); --good: light-dark(#15803d, #4ade80); --warn: light-dark(#a15c00, #fbbf24);
-  --tile: light-dark(#f4f4f4, #262626);
+  --tile: var(--background);
 }
 :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
 :root:has(#dock) { --dock: 4rem; }
@@ -29,10 +29,10 @@
   html.locked { overflow: hidden; }
   @media (min-width: 1280px) { html.beside #view { padding-right: 28rem; } }
 }
-@utility stage { background: var(--tile); --background: var(--tile); --muted: light-dark(#dcdcdc, #3a3a3a); --muted-foreground: light-dark(#595959, #b3b3b3); --border: light-dark(#cfcfcf, #434343); --input: light-dark(#8c8c8c, #6b6b6b); }
+@utility stage { background: transparent; }
 @utility line-drawing { @variant dark { filter: invert(1) hue-rotate(180deg); } }
-@utility garment { @variant dark { filter: drop-shadow(0 0 .7px rgb(255 255 255 / .6)); } }
-@utility drawn-garment { @variant dark { filter: drop-shadow(0 0 .4px rgb(255 255 255 / .4)); } }
+@utility garment { @variant dark { filter: drop-shadow(0 0 .5px rgb(255 255 255 / .7)); } }
+@utility drawn-garment { @variant dark { filter: drop-shadow(0 0 .4px rgb(255 255 255 / .45)); } }
 @utility hit { position: relative; &::after { content: ''; position: absolute; inset: -11px -15px; } }
 @utility hit-x { position: relative; &::after { content: ''; position: absolute; inset: 0 -15px; } }
 @utility tab-ring { &:focus-visible { outline: none; } &:focus-visible::before { content: ''; position: absolute; inset: 6px -6px; outline: 2px solid var(--ring); } &:first-child:focus-visible::before { left: 0; right: -8px; } }

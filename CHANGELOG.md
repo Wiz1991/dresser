@@ -6,7 +6,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Changed
 
-- The dark theme is dark everywhere. Clothes no longer lie on a white background in Wardrobe, Today, Outfits, Laundry, Plan, Wanted, on a garment's page and on the wall tablet. Black clothes have a thin light edge, so you still see them.
+- Clothes lie straight on the page, without a white or grey panel behind them, in Wardrobe, Today, Outfits, Laundry, Plan, Wanted, on a garment's page and on the wall tablet. In the dark theme black clothes have a thin light edge, so you still see them.
 - Without clothes, Today, Wardrobe and Outfits show an outfit to fill in, say which piece comes next and have every way to add one. Laundry and Plan say what they are for.
 - Today always shows Laundry and Plan, also when there is nothing to wash and nothing planned. On a laptop the pieces are listed beside the outfit.
 

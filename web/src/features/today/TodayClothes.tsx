@@ -153,7 +153,7 @@ export function TodayStage({ today, pieces }: ClothesProps) {
 
   return (
     <section aria-label="What to wear" className="min-w-0">
-      <Stage className="-mt-3 pt-2 pb-3 lg:mt-0 lg:px-5 lg:pt-3">
+      <Stage className="-mt-3 pt-2 pb-3 lg:mt-0 lg:pt-0">
         <StageTabs
           stage={stage}
           onChoose={tab => {

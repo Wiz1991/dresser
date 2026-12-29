@@ -247,7 +247,7 @@ export function OutfitsTab() {
   return (
     <>
       <div>
-        <Stage className="-mt-4 py-4 empty:hidden lg:mt-4 lg:px-5">
+        <Stage className="-mt-4 py-4 empty:hidden lg:mt-4">
           {outfits.length > 0 && (
             <MovingList className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
               {outfits.map(outfit => (

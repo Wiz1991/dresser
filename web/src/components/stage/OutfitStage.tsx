@@ -14,7 +14,7 @@ export interface StagePiece {
 }
 
 export const Stage = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn('stage -mx-4 px-4 lg:mx-0 lg:rounded-lg', className)}>{children}</div>
+  <div className={cn('stage -mx-4 px-4 lg:mx-0 lg:px-0', className)}>{children}</div>
 );
 
 export function StagePicture({ pieces }: { pieces: StagePiece[] }) {
