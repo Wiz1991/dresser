@@ -3,7 +3,6 @@ import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
-import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -134,7 +133,7 @@ const ClothesCard = memo(function ClothesCard({
       <span
         {...getPictureName(item.id)}
         className={cn(
-          'relative mb-2 grid aspect-[8/9] place-items-center bg-tile',
+          'relative mb-2 grid aspect-[8/9] place-items-center rounded-md bg-tile',
           isOn && !isPicking && 'outline-2 outline-offset-1 outline-foreground',
         )}
       >
@@ -211,7 +210,7 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
     : [['', items]];
 
   return (
-    <Stage className={cn('grid gap-6 pt-3 pb-6 lg:px-0 lg:pt-4', isPicking && !isWide && 'pb-32')}>
+    <div className={cn('grid gap-6 pt-3 pb-6 lg:pt-4', isPicking && !isWide && 'pb-32')}>
       {sections
         .filter(([, clothes]) => clothes.length > 0)
         .map(([name, clothes]) => (
@@ -238,7 +237,7 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
             </MovingGrid>
           </section>
         ))}
-    </Stage>
+    </div>
   );
 }
 

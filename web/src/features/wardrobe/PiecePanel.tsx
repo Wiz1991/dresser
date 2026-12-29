@@ -29,7 +29,7 @@ const PictureLink = ({ item }: { item: Item }) => (
     {...getPictureName(item.id)}
     tabIndex={-1}
     aria-hidden="true"
-    className="block press bg-tile p-3"
+    className="block press rounded-md bg-tile p-3"
   >
     <GarmentPicture item={item} width={960} alt="" isEager className="size-full object-contain" />
   </a>
