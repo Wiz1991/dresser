@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 
 - You, Account has **Delete account** for everybody but the owner of the server. It deletes the clothes, pictures, outfits, trips, chats and connections of that person, and takes back what Google allowed.
@@ -580,6 +582,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.15.0]: https://github.com/Wiz1991/dresser/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Wiz1991/dresser/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/Wiz1991/dresser/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/Wiz1991/dresser/compare/v0.13.2...v0.13.3
