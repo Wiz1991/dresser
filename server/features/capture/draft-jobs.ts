@@ -123,7 +123,7 @@ export function startReading(context: AppContext, { id, item }: Draft) {
   const photo = getOwnPhoto(item.photos);
   const hasLabel = getLabelPages(item.photos).length > 0;
 
-  if (photo && !hasLabel && hasAI()) {
+  if (photo && !hasLabel && hasAI(context)) {
     jobs.add('draft.identify', { id }, { key: 'identify:' + id });
     startCutout(context, id, photo);
     return;
