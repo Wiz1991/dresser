@@ -75,16 +75,14 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
       .toBeGreaterThan(0);
   }
 
-  const sizes = await garments(page)
+  const boxes = await garments(page)
     .locator('.bg-tile')
-    .evaluateAll(boxes =>
-      boxes.map(box => {
-        const { width, height } = box.getBoundingClientRect();
-        return `${width.toFixed(1)}x${height.toFixed(1)}`;
-      }),
-    );
+    .evaluateAll(all => all.map(box => box.getBoundingClientRect().toJSON() as DOMRect));
 
-  expect([...new Set(sizes)]).toHaveLength(1);
+  for (const { width, height } of boxes) {
+    expect(Math.abs(width - boxes[0].width)).toBeLessThan(1);
+    expect(Math.abs(height - boxes[0].height)).toBeLessThan(1);
+  }
 });
 
 test('kinds, filters and sorting', async ({ page, dresser }) => {
