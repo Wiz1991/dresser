@@ -540,11 +540,16 @@ test('no key or no photo is said before anything is ordered', async () => {
 
   expect((await state()).can).toEqual({
     read: false,
+    chat: false,
+    assistant: true,
     search: false,
     pictures: false,
     tryon: false,
     hear: false,
     speak: false,
+    gmail: true,
+    googleCalendar: true,
+    pinterest: true,
   });
 
   expect(f.orders).toHaveLength(0);

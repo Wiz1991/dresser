@@ -19,6 +19,7 @@ import {
   type Job,
   loadRouterModels,
 } from './models.ts';
+import { takeUse } from './person-uses.ts';
 import { removeTracking, resolveLinks } from './search-results.ts';
 
 export interface ModelRequest<T> {
@@ -42,6 +43,23 @@ const MOST_PAUSES = 6;
 const refusesSchemas = new Set<string>();
 
 export async function askAI<T>(context: AppContext, question: ModelRequest<T>): Promise<T> {
+  const isPartOfPicture = question.what === 'judge';
+  const giveBack = isPartOfPicture
+    ? () => {}
+    : takeUse(context.store, question.web ? 'searches' : 'readings');
+
+  try {
+    return await askModels(context, question);
+  } catch (error) {
+    if ((error as Partial<AppError>).code !== 'unreadable') {
+      giveBack();
+    }
+
+    throw error;
+  }
+}
+
+async function askModels<T>(context: AppContext, question: ModelRequest<T>): Promise<T> {
   await loadRouterModels();
   const need = { images: !!question.images?.length, web: !!question.web };
   const all = getModelChoices({ ...need, pdf: !!question.pdfs?.length }, question.job);

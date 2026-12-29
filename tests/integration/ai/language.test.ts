@@ -399,8 +399,8 @@ describe('web search', () => {
     });
 
     expect(fake.calls).toHaveLength(0);
-    expect(hasAI()).toBe(true);
-    expect(hasSearch()).toBe(false);
+    expect(hasAI(dresser.server)).toBe(true);
+    expect(hasSearch(dresser.server)).toBe(false);
   });
 });
 
@@ -474,7 +474,7 @@ describe('which model is used', () => {
   };
 
   it('is none without a key, and nothing is sent', async () => {
-    expect(hasAI()).toBe(false);
+    expect(hasAI(dresser.server)).toBe(false);
 
     await expect(ask(aQuestion)).rejects.toMatchObject({
       status: 409,

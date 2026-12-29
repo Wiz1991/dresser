@@ -1,10 +1,13 @@
 import { isIP } from 'node:net';
 import type { FlatLay, State, TryOn } from '../../domain/types.ts';
+import type { AppContext } from '../context.ts';
 import { hasReadingVoice } from '../features/assistant/reading-voice/model.ts';
 import { isPublic } from '../http/network-address.ts';
-import { hasAI, hasSearch } from './language.ts';
+import { isSwitchedOff } from '../server-settings.ts';
+import { hasAI, hasChat, hasPictures, hasReader, hasSearch } from './language.ts';
 import { type Chosen, getModelChoices } from './models.ts';
-import { getProductModel, getTryOnModel, hasPictures } from './picture-models.ts';
+import { isIncluded } from './person-uses.ts';
+import { getProductModel, getTryOnModel, hasPictureService } from './picture-models.ts';
 import {
   getConfiguredServices,
   getOwnServer,
@@ -14,13 +17,18 @@ import {
   type Service,
 } from './services.ts';
 
-export const getAbilities = (): State['can'] => ({
-  read: hasAI(),
-  search: hasSearch(),
-  pictures: hasPictures(),
-  tryon: hasPictures(),
-  hear: !!getVoiceService().model,
+export const getAbilities = (context: Pick<AppContext, 'store'>): State['can'] => ({
+  read: hasAI(context),
+  chat: hasChat(context),
+  search: hasSearch(context),
+  pictures: hasPictures(context),
+  tryon: hasPictures(context),
+  hear: !!getVoiceService().model && isIncluded(context.store, 'recordings'),
   speak: hasReadingVoice(),
+  assistant: hasChat(context) || !hasReader(),
+  gmail: !isSwitchedOff('gmail'),
+  googleCalendar: !isSwitchedOff('google-calendar'),
+  pinterest: !isSwitchedOff('pinterest'),
 });
 
 export function getServiceName(): { read?: string; tryon?: string } {
@@ -28,7 +36,7 @@ export function getServiceName(): { read?: string; tryon?: string } {
 
   return {
     ...(readers.size && { read: [...readers].join(' or ') }),
-    ...(hasPictures() && { tryon: SERVICES.openrouter.name }),
+    ...(hasPictureService() && { tryon: SERVICES.openrouter.name }),
   };
 }
 
@@ -73,8 +81,8 @@ export function logAbilities(log: { info: Function; warn: Function }) {
       voice: speech.model ? `${speech.from}:${speech.model}` : 'off',
       text: sortByOrder(getModelChoices()),
       search: sortByOrder(getModelChoices({ web: true }, 'search').filter(({ can }) => can.web)),
-      flatlay: hasPictures() ? getProductModel().id : 'off',
-      tryon: hasPictures() ? getTryOnModel().id : 'off',
+      flatlay: hasPictureService() ? getProductModel().id : 'off',
+      tryon: hasPictureService() ? getTryOnModel().id : 'off',
     },
     'AI services',
   );

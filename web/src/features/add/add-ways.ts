@@ -1,6 +1,6 @@
 import type { State } from '../../../../domain/types.ts';
 import type { IconName } from '../../components/ui/Icon.tsx';
-import { hasAbility } from '../../lib/words.ts';
+import { hasAbility, isSwitchedOff } from '../../lib/words.ts';
 
 export interface Way {
   id: 'photos' | 'several' | 'barcode' | 'link' | 'receipt' | 'email';
@@ -21,8 +21,17 @@ export const OTHER_WAYS: Way[] = [
 
 export const WAYS = [PHOTOS, ...OTHER_WAYS];
 
+const hasMailbox = ({ integrations }: State) =>
+  integrations.some(({ id, state }) => id === 'mail' && state !== 'off');
+
 export const listWays = (ways: Way[], state: State) =>
-  ways.filter(({ id }) => id !== 'several' || hasAbility(state, 'read'));
+  ways.filter(({ id }) => {
+    if (id === 'several') {
+      return hasAbility(state, 'read');
+    }
+
+    return id !== 'email' || !isSwitchedOff(state, 'gmail') || hasMailbox(state);
+  });
 
 const OLD_IDS: Record<string, Way['id']> = { code: 'barcode', orders: 'email' };
 

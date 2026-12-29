@@ -44,7 +44,7 @@ export function findsRoutes(context: AppContext) {
 
   app.post('/api/deals/run', rateLimit(6, 10), async request => {
     const { only } = SearchBody.parse(request.body ?? {});
-    requireSearch();
+    requireSearch(context);
 
     if (jobs.getOpenJobs('deals.run').length) {
       throw new AppError(409, 'busy', 'Komoda is already looking.');

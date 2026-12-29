@@ -11,7 +11,13 @@ import { Input } from '../../components/ui/input.tsx';
 import { openTryOn } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
-import { formatSoon, formatTimeOfDay, getWornNote, hasAbility } from '../../lib/words.ts';
+import {
+  formatSoon,
+  formatTimeOfDay,
+  getWornNote,
+  hasAbility,
+  isSwitchedOff,
+} from '../../lib/words.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { LookPieces } from '../wardrobe/LookPieces.tsx';
 import { getPlanState, type PlanState } from './plan-state.ts';
@@ -286,10 +292,12 @@ export function PlannedOutfit({ outfit, planned, onSwap, onLeave }: PlannedOutfi
               Try on
             </Button>
           )}
-          <Button variant="outline" onClick={change}>
-            <Icon name="edit" size={18} />
-            Change
-          </Button>
+          {!isSwitchedOff(state, 'assistant') && (
+            <Button variant="outline" onClick={change}>
+              <Icon name="edit" size={18} />
+              Change
+            </Button>
+          )}
         </div>
       </div>
       {items.length ? (

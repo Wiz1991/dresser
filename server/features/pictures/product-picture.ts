@@ -61,7 +61,7 @@ async function judgeSameGarment(
   real: Buffer,
   made: Buffer,
 ): Promise<Judgement> {
-  if (hasAI()) {
+  if (hasAI(context)) {
     try {
       const comparison = await askAI(context, {
         what: 'judge',

@@ -32,7 +32,7 @@ export function startReading(
   changes: Partial<Machine> = {},
 ) {
   const { store, jobs } = context;
-  requireAI();
+  requireAI(context);
   const at = Date.now();
   removeNotice(context, which);
 

@@ -12,6 +12,7 @@ import {
   NOT_HERE,
   USED_UP,
 } from './failures.ts';
+import { takeUse } from './person-uses.ts';
 import { getApiKey, readEnv } from './services.ts';
 
 export interface Shot {
@@ -35,7 +36,7 @@ const TRY_ON: Model[] = [
 
 const QUICK: Model = { id: 'meta/muse-image-2', refs: 10 };
 
-export const hasPictures = () =>
+export const hasPictureService = () =>
   !!getApiKey('openrouter') &&
   (readEnv('IMAGE_PROVIDER') ?? 'openrouter').toLowerCase() === 'openrouter';
 
@@ -138,19 +139,21 @@ export async function createPicture(
     throw getLostPictures('The server stopped just as this picture was ordered.');
   }
 
-  if (!hasPictures()) {
+  if (!hasPictureService()) {
     throw isFinal(409, 'no_images', NOT_HERE);
   }
   if (!book.alive()) {
     throw new Gone();
   }
 
+  const giveBack = reservePicture(context);
   save({});
   let picture: Buffer;
 
   try {
     picture = await draw(model, shot);
   } catch (error) {
+    giveBack();
     save({ state: 'failed' });
     throw explain(context, model, error);
   }
@@ -162,6 +165,15 @@ export async function createPicture(
 
   save({ state: 'done', media: [id] });
   return id;
+}
+
+function reservePicture({ store, media }: AppContext) {
+  try {
+    media.requireRoom();
+    return takeUse(store, 'pictures');
+  } catch (error) {
+    throw Object.assign(error as Error, { final: true });
+  }
 }
 
 async function draw(model: Model, shot: Shot): Promise<Buffer> {

@@ -166,7 +166,9 @@ async function readLabelLink(context: AppContext, draftId: string, link: Product
     return applyProduct(context, draftId, page.product, { html: page.html });
   }
 
-  const found = hasSearch() ? await findByLabel(context, { ean, ...(site && { site }) }) : null;
+  const found = hasSearch(context)
+    ? await findByLabel(context, { ean, ...(site && { site }) })
+    : null;
   if (found?.exact) {
     return applyProduct(context, draftId, found.exact, { others: found.others });
   }
@@ -197,13 +199,13 @@ async function lookUpWords(context: AppContext, draftId: string, text: string) {
     return;
   }
 
-  if (!hasSearch()) {
+  if (!hasSearch(context)) {
     return markDraftFailed(
       context,
       draftId,
       code
         ? `${code.shop ?? 'The shop'} could not be asked about ${code.code} directly. Paste the link of the product page.`
-        : 'Searching by name is not set up on this server. Paste the link of the product page.',
+        : 'Searching by name is not set up here. Paste the link of the product page.',
     );
   }
 

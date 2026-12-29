@@ -384,7 +384,7 @@ export async function readSizeChart(
 ): Promise<Chart> {
   const byRules = readChart(source, type, size, isHtml, department);
   const allowed = getFieldsFor(type);
-  if (byRules.kind !== 'none' || !hasAI() || !allowed.size) {
+  if (byRules.kind !== 'none' || !hasAI(context) || !allowed.size) {
     return byRules;
   }
 

@@ -114,7 +114,7 @@ export async function readProduct(
   }
 
   const isWorthASearch = page.state !== 'ok' && page.state !== 'gone';
-  if (!isWorthASearch || options.web === false || !hasSearch()) {
+  if (!isWorthASearch || options.web === false || !hasSearch(context)) {
     return page;
   }
 
@@ -204,7 +204,7 @@ async function searchInstead(context: AppContext, missed: MissedPage): Promise<F
 
     context.log.info({ code: error.code }, 'product search failed');
 
-    return error.code === 'ai_used_up'
+    return ['ai_used_up', 'person_limit'].includes(error.code)
       ? { ...missed, message: `${missed.message} ${error.message}` }
       : missed;
   }

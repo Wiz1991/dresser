@@ -40,6 +40,11 @@ Every one of these protects against paying twice.
 - `style/read-photos.ts` never asks about the same photo twice. It finds nothing new.
 - `imports/size-guide.ts` opens the pages of the shop first, which is free. The address that a search found is kept for 90 days for each brand, department and part of the body, and that nothing was found for a week.
 - A product picture gets one more try only when the check named a mistake.
+- The check of a made picture (`judge`) is not counted as a reading of the person. It belongs to the picture, and without it that would be paid for nothing.
+- A person with no pictures left is told when they order, not when the job runs, and a second try is left out then.
+- The month of the limits is the one in UTC for everybody. With the time zone of the person, changing it on the last day would start the count again.
+- In a trial a use without a number is off. Otherwise a forgotten line would give it away without a limit.
+- Pictures made from a photo are kept also when the room for pictures is full, because they are paid for or needed.
 - Pictures made automatically are off until somebody switches them on.
 - While somebody talks hands-free, the microphone stops after a few answers without a tap. With a television on it would hear something for ever.
 - The noise of the room is the quietest level of the last five seconds, and complete silence does not count. A microphone gives that for a moment before it really listens, and any room is loud next to it.

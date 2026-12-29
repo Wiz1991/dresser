@@ -31,7 +31,7 @@ const LABEL_PROMPT = `Transcribe this garment label exactly. Copy numbers and wo
 - null for whatever cannot be read. A wrong percentage is worse than a missing one. Never add a fibre that is not printed.`;
 
 async function readLabel(context: AppContext, pages: Buffer[]): Promise<LabelRead> {
-  if (!hasAI()) {
+  if (!hasAI(context)) {
     return NOTHING_READ;
   }
 

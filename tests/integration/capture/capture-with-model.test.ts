@@ -141,7 +141,7 @@ describe('a label on which nothing can be read', () => {
 
   it('is not blamed on the photo when there is no key', async () => {
     withEnv({ ANTHROPIC_API_KEY: undefined });
-    const NOT_READ = 'Labels are not read on this server. Enter fibres and care by hand.';
+    const NOT_READ = 'Labels are not read here. Enter fibres and care by hand.';
 
     const scanned = await scanLabel(await addItem({}));
     expect(scanned).toMatchObject({ status: 409, body: { code: 'no_reader', error: NOT_READ } });

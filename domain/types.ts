@@ -745,11 +745,16 @@ export interface State {
   tablets: Tablet[];
   can?: {
     read: boolean;
+    chat?: boolean;
     search: boolean;
     pictures: boolean;
     tryon: boolean;
     hear?: boolean;
     speak?: boolean;
+    assistant?: boolean;
+    gmail?: boolean;
+    googleCalendar?: boolean;
+    pinterest?: boolean;
   };
 }
 

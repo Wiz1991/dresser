@@ -4,6 +4,7 @@ import type { AppContext } from '../../context.ts';
 import { getCurrentUserId } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import { accounts } from '../../database/schema/index.ts';
+import { isSwitchedOff } from '../../server-settings.ts';
 
 export type Part = 'mail' | 'calendar';
 
@@ -23,6 +24,10 @@ const MAX_EVENTS = 3000;
 
 export const hasGoogle = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
+const SWITCHES = { mail: 'gmail', calendar: 'google-calendar' } as const;
+
+export const isOffered = (part: Part) => hasGoogle() && !isSwitchedOff(SWITCHES[part]);
+
 const splitScopes = (scope?: string | null) => (scope ?? '').split(/[\s,]+/).filter(Boolean);
 
 export const getGoogleParts = (scope?: string | null): Part[] => {
@@ -39,10 +44,10 @@ const getAccountWith = (db: Db, part: Part) =>
     .find(account => getGoogleParts(account.scope).includes(part));
 
 export const isConnected = (context: AppContext, part: Part) =>
-  !!getAccountWith(context.store.db, part);
+  !isSwitchedOff(SWITCHES[part]) && !!getAccountWith(context.store.db, part);
 
 export function getRequiredScopes(db: Db, part: Part): string[] {
-  const inUse = PARTS.filter(other => getAccountWith(db, other));
+  const inUse = PARTS.filter(other => isOffered(other) && getAccountWith(db, other));
   return [...new Set([...inUse, part])].map(one => SCOPES[one]);
 }
 
@@ -102,7 +107,7 @@ function createRefusalError(part: Part, status: number, text: string): AppError 
 }
 
 export async function fetchGoogle<T>(context: AppContext, part: Part, url: string): Promise<T> {
-  const account = getAccountWith(context.store.db, part);
+  const account = isConnected(context, part) && getAccountWith(context.store.db, part);
   if (!account) {
     throw new AppError(409, `no_${part}`, `Connect ${NAMES[part].service} in Settings first.`);
   }

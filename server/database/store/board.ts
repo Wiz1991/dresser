@@ -1,4 +1,5 @@
 import type { LookBoard, SavedLook } from '../../../domain/types.ts';
+import { isSwitchedOff } from '../../server-settings.ts';
 import type { Store } from './store.ts';
 
 const BOARD = 'style:board';
@@ -20,7 +21,7 @@ export const storeBoard = (store: Store, board: KeptBoard | null) => store.setVa
 
 export function getBoard(store: Store): LookBoard | null {
   const board = getStoredBoard(store);
-  if (!board) {
+  if (!board || isSwitchedOff('pinterest')) {
     return null;
   }
 

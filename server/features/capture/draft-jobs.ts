@@ -62,7 +62,7 @@ const failDraft = (context: AppContext, id: string) =>
 function identifyOrFinish(context: AppContext, id: string) {
   const { front, back, shop } = context.store.get('draft', id)?.item.photos ?? {};
 
-  if ((front || back || shop) && hasAI()) {
+  if ((front || back || shop) && hasAI(context)) {
     sayStep(context, id, 'Working out what it is');
     context.jobs.add('draft.identify', { id }, { key: 'identify:' + id });
   } else {
@@ -71,7 +71,7 @@ function identifyOrFinish(context: AppContext, id: string) {
 }
 
 export const RETAKE_LABEL = 'Retake the label, flat and close';
-export const NO_LABEL_READER = 'Labels are not read on this server. Enter fibres and care by hand.';
+export const NO_LABEL_READER = 'Labels are not read here. Enter fibres and care by hand.';
 
 interface ById {
   id: string;
@@ -123,7 +123,7 @@ export function startReading(context: AppContext, { id, item }: Draft) {
   const photo = getOwnPhoto(item.photos);
   const hasLabel = getLabelPages(item.photos).length > 0;
 
-  if (photo && !hasLabel && hasAI()) {
+  if (photo && !hasLabel && hasAI(context)) {
     jobs.add('draft.identify', { id }, { key: 'identify:' + id });
     startCutout(context, id, photo);
     return;
@@ -166,7 +166,7 @@ async function readDraftLabel(context: AppContext, id: string) {
   if (pages.length) {
     sayStep(context, id, 'Reading the label');
     const { label, clues } = await readLabelPhotos(context, pages);
-    if (!changeDraft(context, id, now => withLabel(now, label))) {
+    if (!changeDraft(context, id, now => withLabel(context, now, label))) {
       return;
     }
 
@@ -214,7 +214,9 @@ async function readNewLabel(context: AppContext, { id, media, searched }: LabelJ
   const { label, clues } = await readLabelPhotos(context, pages);
   const isCurrent = ({ item }: Draft) =>
     item.photos?.label === media && hasPages(item.photos, pages);
-  const draft = changeDraft(context, id, now => (isCurrent(now) ? withLabel(now, label) : {}));
+  const draft = changeDraft(context, id, now =>
+    isCurrent(now) ? withLabel(context, now, label) : {},
+  );
   if (draft && !isCurrent(draft)) {
     return;
   }
@@ -228,8 +230,8 @@ async function readNewLabel(context: AppContext, { id, media, searched }: LabelJ
   }
 }
 
-function withLabel(draft: Draft, label: LabelRead) {
-  const unreadNote = hasAI() ? RETAKE_LABEL : NO_LABEL_READER;
+function withLabel(context: AppContext, draft: Draft, label: LabelRead) {
+  const unreadNote = hasAI(context) ? RETAKE_LABEL : NO_LABEL_READER;
 
   return addLabel(draft, label, {
     unread: label.problem ?? (isEmpty(label) ? unreadNote : undefined),

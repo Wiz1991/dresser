@@ -59,6 +59,7 @@ export function addPictureRoutes({ app, store, media }: AppContext) {
       throw new AppError(400, 'no_file', 'Choose a picture first.');
     }
 
+    media.requireRoom();
     const picture = await file.toBuffer();
     const kind = file.fields.kind as { value?: unknown } | undefined;
     return { data: await media.save(picture, String(kind?.value ?? 'photo').slice(0, 20)) };

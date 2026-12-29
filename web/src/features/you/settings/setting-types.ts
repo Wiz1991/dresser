@@ -22,10 +22,18 @@ export interface Sharing {
   key: ShareKey | null;
 }
 
+export interface Uses {
+  name: 'messages' | 'readings' | 'searches' | 'recordings' | 'pictures';
+  used: number;
+  most: number;
+}
+
 export interface ServerInfo {
   version: string;
   url: string | null;
   pictures: { n: number; bytes: number };
+  limits?: { isTrial: boolean; uses: Uses[] };
+  storageMb?: number | null;
 }
 
 export const SETTINGS_SECTIONS = [

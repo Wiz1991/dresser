@@ -49,7 +49,7 @@ export async function getProductOnLabel(
     return null;
   });
   if (!found?.exact) {
-    return { maybe: found?.maybe ?? [], isMissing: !!found && hasSearch() };
+    return { maybe: found?.maybe ?? [], isMissing: !!found && hasSearch(context) };
   }
 
   const { exact: product, others, number } = found;

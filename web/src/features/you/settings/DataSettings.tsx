@@ -10,7 +10,7 @@ import { formatCount } from '../../../lib/words.ts';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { formatBytes } from './setting-text.ts';
-import type { ServerInfo, SettingsSheetName } from './setting-types.ts';
+import type { ServerInfo, SettingsSheetName, Uses } from './setting-types.ts';
 
 interface Memory {
   id: string;
@@ -65,13 +65,17 @@ function describeBackup(itemCount: number, pictures?: ServerInfo['pictures']) {
   return `${items}, ${formatCount(pictures.n, 'picture')}, ${formatBytes(pictures.bytes)}`;
 }
 
+const describeUses = (uses: Uses[]) =>
+  uses.map(({ name, used, most }) => `${used} of ${most} ${name}`).join(', ');
+
 interface DataSettingsProps {
-  pictures?: ServerInfo['pictures'];
+  server: ServerInfo | null;
   onOpen: (sheet: SettingsSheetName) => void;
 }
 
-export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
+export function DataSettings({ server, onOpen }: DataSettingsProps) {
   const { state } = useApp();
+  const { pictures, limits, storageMb } = server ?? {};
 
   return (
     <>
@@ -94,6 +98,18 @@ export function DataSettings({ pictures, onOpen }: DataSettingsProps) {
             Restore
           </SettingButton>
         </SettingRow>
+        {!!limits?.uses.length && (
+          <SettingRow
+            title={limits.isTrial ? 'AI trial' : 'AI this month'}
+            note={describeUses(limits.uses)}
+          />
+        )}
+        {pictures && typeof storageMb === 'number' && (
+          <SettingRow
+            title="Space for pictures"
+            note={`${formatBytes(pictures.bytes)} of ${storageMb} MB`}
+          />
+        )}
         <SampleRow count={state.items.filter(item => item.sample).length} />
       </SettingRows>
       <Remembered />

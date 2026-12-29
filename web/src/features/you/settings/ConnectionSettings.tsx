@@ -4,7 +4,7 @@ import { ConnectGoogle } from '../../../components/ConnectGoogle.tsx';
 import { CalendarMark, GmailMark } from '../../../components/GoogleMarks.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { useApp } from '../../../lib/store.tsx';
-import { formatFullDate, formatTimeOfDay } from '../../../lib/words.ts';
+import { formatFullDate, formatTimeOfDay, isSwitchedOff } from '../../../lib/words.ts';
 import { describeFault } from './describe-fault.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
@@ -30,14 +30,16 @@ export function ConnectionSettings({ connections, onOpen }: ConnectionSettingsPr
 
   return (
     <SettingRows>
-      <GmailRow google={google} mail={mail} onOpen={onOpen} />
+      {!isSwitchedOff(state, 'gmail') && <GmailRow google={google} mail={mail} onOpen={onOpen} />}
       {connections?.mail.set && (
         <MailboxRow user={connections.mail.user} mail={google?.mail ? undefined : mail} />
       )}
-      <GoogleCalendarRow
-        google={google}
-        calendar={findIntegration(state.integrations, 'calendar')}
-      />
+      {!isSwitchedOff(state, 'googleCalendar') && (
+        <GoogleCalendarRow
+          google={google}
+          calendar={findIntegration(state.integrations, 'calendar')}
+        />
+      )}
       <CalendarLinkRows calendars={state.settings.calendars} />
       <WeatherRow
         town={state.settings.place?.name}

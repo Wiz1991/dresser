@@ -3,6 +3,8 @@ import { Suspense, useEffect, useLayoutEffect } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { loadLater } from '../../lib/load-later.ts';
 import { useRoute } from '../../lib/route.ts';
+import { useApp } from '../../lib/store.tsx';
+import { isSwitchedOff } from '../../lib/words.ts';
 import { closeAssistant, followHistory, openAssistant, useAssistant } from './assistant-store.ts';
 
 const LOAD_AFTER = 1500;
@@ -40,8 +42,13 @@ function usePageSubject() {
 }
 
 export function AssistantButton() {
+  const { state } = useApp();
   const { isOpen } = useAssistant();
   const about = usePageSubject();
+
+  if (isSwitchedOff(state, 'assistant')) {
+    return null;
+  }
 
   return (
     <Button
@@ -57,8 +64,13 @@ export function AssistantButton() {
 }
 
 export function AssistantTab() {
+  const { state } = useApp();
   const { isOpen } = useAssistant();
   const about = usePageSubject();
+
+  if (isSwitchedOff(state, 'assistant')) {
+    return null;
+  }
 
   return (
     <button

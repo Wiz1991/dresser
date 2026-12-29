@@ -99,7 +99,7 @@ export async function identifyGarment(context: AppContext, draft: Draft): Promis
   const have = shots.filter(
     (shot): shot is [string, string] => !!shot[1] && !!context.media.getRow(shot[1]),
   );
-  if (!hasAI() || !have.length) {
+  if (!hasAI(context) || !have.length) {
     return {};
   }
 

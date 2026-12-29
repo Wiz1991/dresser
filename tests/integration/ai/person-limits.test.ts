@@ -1,0 +1,270 @@
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { getAbilities } from '../../../server/ai/abilities.ts';
+import { askAI } from '../../../server/ai/ask.ts';
+import { runAsUser } from '../../../server/current-user.ts';
+import { checkServerSettings } from '../../../server/server-settings.ts';
+import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
+import { shirt } from '../../fakes/drawn.ts';
+import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
+import { type FakePinterest, startFakePinterest } from '../../fakes/pinterest.ts';
+import { converse } from '../../fixtures/assistant.ts';
+import { setClock } from '../../fixtures/december.ts';
+import { withEnv } from '../../fixtures/environment.ts';
+import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
+import { anItem, NOW } from '../../fixtures/wardrobe.ts';
+
+const A_QUESTION = { what: 'shirt', text: 'What is it?', schema: z.object({ name: z.string() }) };
+const A_SEARCH = { ...A_QUESTION, web: { maxUses: 1, country: 'gb', domains: ['zara.com'] } };
+
+let ai: FakeAI;
+let home: Household;
+let ben: Person;
+
+beforeEach(async () => {
+  ai = await startFakeAI();
+  home = await startHousehold();
+  withEnv({ ...ai.env, ANTHROPIC_API_KEY: 'fake', AI_PROVIDER: 'anthropic' });
+  ai.answers.shirt = { name: 'Shirt' };
+  ai.answers.chat = 'Hello.';
+  ben = await home.letIn('ben@example.com');
+});
+
+afterEach(async () => {
+  await home.close();
+  await ai.close();
+});
+
+const ask = (person: Person, question = A_QUESTION) =>
+  runAsUser(person.id, () => askAI(home.server, question));
+
+const getCan = (person: Person) => runAsUser(person.id, () => getAbilities(home.server));
+const getSystem = async (person: Person) => (await person.get('/api/system')).body.data;
+
+async function aPicture() {
+  const noise = { type: 'gaussian', mean: 128, sigma: 60 } as const;
+
+  return sharp({ create: { width: 900, height: 900, channels: 3, background: '#888', noise } })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+}
+
+const save = async (person: Person, kind: string) => {
+  const picture = await aPicture();
+  return runAsUser(person.id, () => home.server.media.save(picture, kind));
+};
+
+describe('without limits', () => {
+  it('nothing is counted or shown', async () => {
+    await ask(ben);
+
+    expect(runAsUser(ben.id, () => home.server.store.getValue('uses'))).toBeFalsy();
+    expect(await getSystem(ben)).not.toHaveProperty('limits');
+    expect(await getSystem(ben)).not.toHaveProperty('storageMb');
+  });
+});
+
+describe('a limit for a month', () => {
+  beforeEach(() => withEnv({ PERSON_READINGS: '2', PERSON_MESSAGES: '1' }));
+
+  it('refuses one more without asking the AI', async () => {
+    await ask(ben);
+    await ask(ben);
+
+    await expect(ask(ben)).rejects.toMatchObject({ status: 403, code: 'person_limit' });
+    expect(ai.calls).toHaveLength(2);
+    expect((await getSystem(ben)).limits.uses[1]).toEqual({ name: 'readings', used: 2, most: 2 });
+  });
+
+  it('counts for each person alone, and never for the owner', async () => {
+    const eve = await home.letIn('eve@example.com');
+    const owner = await home.enterOwner();
+    await ask(ben);
+    await ask(ben);
+
+    for (let time = 0; time < 4; time++) {
+      await ask(owner);
+    }
+
+    await expect(ask(eve)).resolves.toEqual({ name: 'Shirt' });
+    expect(await getSystem(owner)).not.toHaveProperty('limits');
+  });
+
+  it('gives back what the AI did not answer', async () => {
+    ai.odd.push(
+      ...Array.from({ length: 12 }, () => ({ status: 401, type: 'authentication_error' })),
+    );
+
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'ai_off' });
+    expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 0 });
+  });
+
+  it('starts again with the next month, and the app keeps its buttons until then', async () => {
+    setClock(NOW);
+    await ask(ben);
+    await ask(ben);
+    await expect(ask(ben)).rejects.toThrow('It starts again on the 1st.');
+    expect(getCan(ben)).toMatchObject({ read: true, chat: true });
+
+    setClock(NOW + 15 * 864e5);
+    await expect(ask(ben)).resolves.toEqual({ name: 'Shirt' });
+  });
+
+  it('counts messages to the assistant', async () => {
+    expect((await converse(ben, 'Hello')).text).toContain('Hello.');
+
+    const refused = await converse(ben, 'And again');
+    expect(refused.raw).toContain('You have used all your messages for this month');
+    expect(ai.calls.filter(call => call.what === 'chat')).toHaveLength(1);
+  });
+});
+
+describe('a trial', () => {
+  beforeEach(() => withEnv({ PERSON_AI: 'trial', PERSON_READINGS: '1', PERSON_MESSAGES: '1' }));
+
+  it('is given once, and then the AI is gone from the app', async () => {
+    setClock(NOW);
+    expect(getCan(ben)).toMatchObject({ read: true, chat: true, assistant: true });
+    await ask(ben);
+    await converse(ben, 'Hello');
+
+    setClock(NOW + 60 * 864e5);
+    expect(getCan(ben)).toMatchObject({ read: false, chat: false, assistant: false });
+    await expect(ask(ben)).rejects.toThrow('Your AI trial is used up.');
+  });
+
+  it('has only what a number is set for', async () => {
+    expect(getCan(ben)).toMatchObject({
+      search: false,
+      pictures: false,
+      tryon: false,
+      hear: false,
+    });
+
+    await expect(ask(ben, A_SEARCH)).rejects.toThrow('This is not part of your account.');
+    expect(ai.calls).toHaveLength(0);
+  });
+});
+
+describe('no AI', () => {
+  it('leaves nothing but the owner with it, whatever numbers are set', async () => {
+    withEnv({ PERSON_AI: 'none', PERSON_READINGS: '5' });
+    const owner = await home.enterOwner();
+
+    expect(getCan(ben)).toMatchObject({ read: false, chat: false, assistant: false });
+    expect(getCan(owner)).toMatchObject({ read: true, chat: true, assistant: true });
+    await expect(ask(ben)).rejects.toThrow('This is not part of your account.');
+  });
+});
+
+describe('pictures by AI', () => {
+  let painter: FakePictures;
+
+  beforeEach(async () => {
+    painter = await startFakePictures();
+    withEnv({ ...painter.env, AI_PROVIDER: 'anthropic, openrouter' });
+  });
+
+  afterEach(() => painter.close());
+
+  const orderPicture = () => ben.post('/api/items/shirt/flatlay', {});
+
+  async function addShirt() {
+    const front = await shirt({ ground: '#b9b2a4' });
+
+    await runAsUser(ben.id, async () => {
+      const { store, media } = home.server;
+      const { id } = await media.save(front, 'photo');
+      store.change(() => store.save('item', anItem({ id: 'shirt', photos: { front: id } })));
+    });
+  }
+
+  it('are refused before anything is ordered when they are not included', async () => {
+    withEnv({ PERSON_PICTURES: '0' });
+    await addShirt();
+
+    expect((await orderPicture()).body).toMatchObject({ code: 'no_images' });
+    expect(painter.orders).toHaveLength(0);
+  });
+
+  it('end with the last one', async () => {
+    withEnv({ PERSON_PICTURES: '1' });
+    await addShirt();
+    home.server.jobs.start();
+
+    expect((await orderPicture()).status).toBe(200);
+    await home.server.jobs.waitUntilIdle(60_000);
+    expect(painter.orders).toHaveLength(1);
+
+    expect((await orderPicture()).body).toMatchObject({ code: 'person_limit' });
+    expect(painter.orders).toHaveLength(1);
+  });
+});
+
+describe('room for pictures', () => {
+  beforeEach(() => withEnv({ PERSON_STORAGE_MB: '1' }));
+
+  it('ends for new photos, but what is made from them is still kept', async () => {
+    await save(ben, 'photo');
+    await expect(fillUp()).rejects.toMatchObject({ status: 403, code: 'no_room' });
+    await expect(save(ben, 'cut')).resolves.toBeTruthy();
+    expect((await getSystem(ben)).storageMb).toBe(1);
+  });
+
+  it('never ends for the owner', async () => {
+    const owner = await home.enterOwner();
+
+    for (let time = 0; time < 5; time++) {
+      await save(owner, 'photo');
+    }
+  });
+
+  async function fillUp() {
+    for (let time = 0; time < 12; time++) {
+      await save(ben, 'photo');
+    }
+  }
+});
+
+describe('what is switched off', () => {
+  let pinterest: FakePinterest;
+
+  beforeEach(async () => {
+    pinterest = await startFakePinterest();
+
+    withEnv({
+      ...pinterest.env,
+      SWITCHED_OFF: 'gmail, Google-Calendar pinterest',
+      GOOGLE_CLIENT_ID: 'id',
+      GOOGLE_CLIENT_SECRET: 'secret',
+    });
+  });
+
+  afterEach(() => pinterest.close());
+
+  it('is off for everybody, also the owner', async () => {
+    const owner = await home.enterOwner();
+    expect(getCan(owner)).toMatchObject({ gmail: false, googleCalendar: false, pinterest: false });
+  });
+
+  it('is refused when it is asked for anyway', async () => {
+    const link = 'https://www.pinterest.com/someone/looks/';
+
+    expect((await ben.post('/api/style/board', { link })).body.code).toBe('no_pinterest');
+    expect((await ben.post('/api/google/mail', {})).body.code).toBe('no_google');
+    expect((await ben.post('/api/google/calendar', {})).body.code).toBe('no_google');
+  });
+});
+
+describe('a wrong setting', () => {
+  it.each([
+    [{ SWITCHED_OFF: 'gmial' }, 'SWITCHED_OFF does not know gmial'],
+    [{ PERSON_AI: 'sometimes' }, 'PERSON_AI must be'],
+    [{ PERSON_READINGS: '-3' }, 'PERSON_READINGS must be a whole number'],
+    [{ PERSON_STORAGE_MB: '1GB' }, 'PERSON_STORAGE_MB must be a whole number'],
+  ])('stops the start: %o', (setting, reason) => {
+    withEnv(setting);
+    expect(checkServerSettings).toThrow(reason);
+  });
+});

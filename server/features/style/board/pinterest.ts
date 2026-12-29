@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../../domain/app-error.ts';
 import { type Fetched, parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
+import { isSwitchedOff } from '../../../server-settings.ts';
 
 const LIVE = 'https://widgets.pinterest.com';
 const PICTURES = 'https://i.pinimg.com';
@@ -51,6 +52,12 @@ const createBoardGoneError = () =>
 const createBoardAwayError = () =>
   new AppError(502, 'board_away', 'Pinterest did not answer. Try again later.');
 
+function refuseWhenOff() {
+  if (isSwitchedOff('pinterest')) {
+    throw new AppError(409, 'no_pinterest', 'Pinterest is not set up on this server.');
+  }
+}
+
 function linkIn(text: string): URL {
   const [link] = /https?:\/\/\S+/i.exec(text) ?? [];
   return parseWebUrl(link ?? `https://${text.trim()}`);
@@ -67,6 +74,7 @@ function getBoardIn({ hostname, origin, pathname }: URL): string | null {
 }
 
 export async function findBoard(text: string): Promise<string> {
+  refuseWhenOff();
   let link: URL;
 
   try {
@@ -114,6 +122,7 @@ function readPin(answer: unknown): Pin | [] {
 }
 
 export async function readBoardPage(board: string): Promise<BoardPage> {
+  refuseWhenOff();
   const [user, slug] = new URL(board).pathname.split('/').filter(Boolean);
   const address = `${standIn() ?? LIVE}/v3/pidgets/boards/${user}/${slug}/pins/`;
   let answer: Fetched;
@@ -146,6 +155,8 @@ export async function readBoardPage(board: string): Promise<BoardPage> {
 }
 
 export async function fetchPinPicture(address: string): Promise<{ type: string; body: Buffer }> {
+  refuseWhenOff();
+
   const gone = () =>
     new AppError(404, 'no_picture', 'Pinterest does not have this picture any more.');
 

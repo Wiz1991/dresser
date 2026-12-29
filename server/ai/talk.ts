@@ -10,6 +10,7 @@ import {
   toAppError,
 } from './failures.ts';
 import { type Chosen, getModelChoices, getModelKey, loadRouterModels } from './models.ts';
+import { takeUse } from './person-uses.ts';
 
 interface ConversationRequest {
   what: string;
@@ -32,12 +33,29 @@ export async function* streamAnswer(
   context: AppContext,
   question: ConversationRequest,
 ): AsyncGenerator<Piece> {
+  const giveBack = takeUse(context.store, 'messages');
+  const progress = { hasBegun: false };
+
+  try {
+    yield* askModels(context, question, progress);
+  } catch (error) {
+    if (!progress.hasBegun && !question.signal.aborted) {
+      giveBack();
+    }
+
+    throw error;
+  }
+}
+
+async function* askModels(
+  context: AppContext,
+  question: ConversationRequest,
+  progress: { hasBegun: boolean },
+): AsyncGenerator<Piece> {
   await loadRouterModels();
   const models = getModelChoices();
 
   for (const model of models) {
-    const progress = { hasBegun: false };
-
     try {
       yield* createConversation(context, question, model, progress);
       return;

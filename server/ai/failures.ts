@@ -2,12 +2,13 @@ import { APICallError, RetryError } from 'ai';
 import { AppError } from '../../domain/app-error.ts';
 import type { AppContext } from '../context.ts';
 import { type Chosen, markServiceRefused } from './models.ts';
+import { USED_UP_BY_PERSON } from './person-uses.ts';
 
 export const NOT_HERE = 'Not set up on this server.';
 export const USED_UP = 'The AI credit or limit of this server is used up.';
 const AWAY = 'Not available right now. Try again in a few minutes.';
 const OFF = 'Not available right now.';
-export const SERVICE_PROBLEMS = [USED_UP, AWAY, OFF];
+export const SERVICE_PROBLEMS = [USED_UP, AWAY, OFF, ...USED_UP_BY_PERSON];
 
 const CANNOT = {
   images: 'Photos cannot be read on this server.',

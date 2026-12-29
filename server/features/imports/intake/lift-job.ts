@@ -1,6 +1,5 @@
 import type { Item, ItemPhotos, PictureCall } from '../../../../domain/types.ts';
-import { hasSearch } from '../../../ai/language.ts';
-import { hasPictures } from '../../../ai/picture-models.ts';
+import { hasPictures, hasSearch } from '../../../ai/language.ts';
 import type { AppContext } from '../../../context.ts';
 import { isStorageUnavailable } from '../../../storage/storage.ts';
 import { labToHex } from '../../capture/colour-space.ts';
@@ -31,7 +30,7 @@ export function showWorn(
   worn: 'busy' | 'later' | 'done',
   searched = false,
 ) {
-  const canMake = hasPictures();
+  const canMake = hasPictures(context);
   const { shop } = pictures.photos;
   const { views, tint } = pictures.lift!;
   const hex = tint && labToHex(tint);
@@ -178,7 +177,7 @@ async function useOtherShop(
   shop: string,
   item: Partial<Item>,
 ): Promise<boolean> {
-  if (!hasSearch()) {
+  if (!hasSearch(context)) {
     return false;
   }
 

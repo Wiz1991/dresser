@@ -94,7 +94,7 @@ export function itemPhotoRoutes(context: AppContext) {
     const { media, more } = NewPages.parse(req.body ?? {});
     const job = startLabel(context, req.params.id, media, more);
 
-    if (!hasAI()) {
+    if (!hasAI(context)) {
       throw new AppError(409, 'no_reader', NO_LABEL_READER);
     }
 

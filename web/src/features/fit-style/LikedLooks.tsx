@@ -13,7 +13,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { makeSmallCopy } from '../../lib/photo/files.ts';
 import { useApp } from '../../lib/store.tsx';
-import { formatCount, formatFullDate, hasAbility } from '../../lib/words.ts';
+import { formatCount, formatFullDate, hasAbility, isSwitchedOff } from '../../lib/words.ts';
 import { usePhotoServices } from '../you/use-photo-services.ts';
 
 const TasteWords = ({ words, onYou }: { words: string; onYou: string[] }) => (
@@ -199,6 +199,8 @@ export function LikedLooks() {
   const service = usePhotoServices(canRead)?.read;
   const { liked } = state.settings.look;
   const { board } = state;
+  const canFollow = canRead && !isSwitchedOff(state, 'pinterest');
+
   if (!canRead && !liked && !board) {
     return null;
   }
@@ -226,7 +228,7 @@ export function LikedLooks() {
           Up to {MOST_PICTURES} at a time. {service} reads them once, Komoda doesn’t keep them.
         </p>
       )}
-      {(board || canRead) && (
+      {(board || canFollow) && (
         <Reveal className="mt-5">
           <FollowedBoard />
         </Reveal>
