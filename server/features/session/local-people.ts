@@ -5,7 +5,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import { OWNER, runAsUser } from '../../current-user.ts';
 import { accounts, users, values } from '../../database/schema/index.ts';
 import { hasAccess, REMOVED } from './access.ts';
-import { getLocalEmail, NOBODY, normaliseName } from './local-names.ts';
+import { cleanName, getLocalEmail, looksLike, NOBODY, normaliseName } from './local-names.ts';
 import type { People } from './people.ts';
 
 const PASSWORD = 'credential';
@@ -53,7 +53,8 @@ export class LocalPeople {
     const { db } = this.people;
     const email = getLocalEmail(name);
     const known = db.select().from(users).where(eq(users.email, email)).get();
-    if (known && hasAccess(db, known)) {
+    const isTaken = this.getAll().some(user => user.email === email || looksLike(user.name, name));
+    if (isTaken) {
       throw new AppError(409, 'name_taken', 'Somebody here already has that name.');
     }
 
@@ -96,6 +97,12 @@ export class LocalPeople {
       .run();
 
     this.people.signOutEverywhere(userId);
+  }
+
+  findEmail(name: string): string {
+    const email = getLocalEmail(name);
+    const isKnown = this.people.getAll().some(user => user.email === email);
+    return isKnown ? email : getLocalEmail(cleanName(name));
   }
 
   hasPassword(userId: string): boolean {

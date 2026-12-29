@@ -2,11 +2,13 @@ import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import { getSlot } from '../clothes/kinds.ts';
 import { getLocation } from '../laundry/availability.ts';
 import { getStain, setStainTag } from '../laundry/stains.ts';
+import { canBePacked } from '../planning/trip-rules.ts';
 import { getWardrobeDay } from '../time.ts';
-import type { Did, Item, Outing } from '../types.ts';
+import type { Did, Item, ItemStatus, Outing } from '../types.ts';
 import type { DayStore } from './day-store.ts';
 
 const MOST_AGAIN = 20;
+const NOT_IN_THE_WARDROBE: ItemStatus[] = ['basket', 'washing', 'away', 'repair'];
 
 const ON_ITS_WAY = 5000;
 export const isLater = (time: number, now: number) => time > now + ON_ITS_WAY;
@@ -28,8 +30,26 @@ export function getPieceIds(store: DayStore) {
         }
       : item;
 
-  const save = (item: Item) =>
-    store.save('item', { ...item, updated: Math.max(item.updated ?? 0, store.now()) });
+  const takeOffPackingLists = (itemId: string) => {
+    for (const trip of store.getAll('trip')) {
+      if ((trip.state ?? 'planned') === 'planned' && trip.packed.includes(itemId)) {
+        store.save('trip', { ...trip, packed: trip.packed.filter(id => id !== itemId) });
+      }
+    }
+  };
+
+  const save = (item: Item) => {
+    if (NOT_IN_THE_WARDROBE.includes(item.status)) {
+      const before = store.get('item', item.id);
+
+      if (before && canBePacked(before, store.now(), store.getSettings())) {
+        takeOffPackingLists(item.id);
+      }
+    }
+
+    return store.save('item', { ...item, updated: Math.max(item.updated ?? 0, store.now()) });
+  };
+
   const isWashedSince = (item: Item) =>
     item.status === 'washing' && isLater(item.washAt ?? 0, store.now());
   const isWornSince = (item: Item) => isLater(item.last ?? 0, store.now());

@@ -16,7 +16,7 @@ function getAtHome(store: DayStore, pieces: Pieces, outings: Outings) {
       return;
     }
 
-    outings.closeYesterday();
+    outings.closeUnlessOvertaken();
 
     if (ids) {
       for (const itemId of ids) {
@@ -172,7 +172,7 @@ export function getDay(store: DayStore) {
   const { today, saveToday, current, finish } = outings;
 
   const wear = (worn: Pick<Outing, 'ids' | 'occ' | 'planId' | 'passed'>) => {
-    outings.closeYesterday();
+    outings.closeUnlessOvertaken();
 
     if (outings.isOvertaken(today())) {
       outings.startEarlier(worn);
@@ -278,15 +278,18 @@ export function getDay(store: DayStore) {
   const turn = () => {
     const all = today();
     const hasNothingToDo = all.length
-      ? all.some(outings.isFromToday)
+      ? all.every(outings.isFromToday)
       : atHome.away() || !store.getSettings().homeSet.some(pieces.isClean);
     if (hasNothingToDo) {
       return;
     }
 
     store.change(() => {
-      outings.closeDay();
-      atHome.home();
+      outings.closeYesterday();
+
+      if (!today().length) {
+        atHome.home();
+      }
     });
   };
 

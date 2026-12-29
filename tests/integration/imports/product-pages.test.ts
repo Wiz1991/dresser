@@ -190,4 +190,42 @@ describe('page text that somebody pasted', () => {
     expect(product!.comp).toEqual(COTTON_AND_ACRYLIC);
     expect(product!.price).toBeUndefined();
   });
+
+  it('asks to check a name, brand and colour that are not in the text', async () => {
+    dresser.useAI();
+
+    dresser.ai.answers['link:product'] = {
+      ...FACTS,
+      name: 'Golden shirt',
+      brand: 'Zara',
+      colour: 'Gold',
+      care: 'Machine wash at 90 degrees',
+      code: null,
+    };
+
+    const { product } = await parseProductText(dresser.server, TEXT);
+    const { item, unsure } = toItem(product!);
+
+    expect(unsure).toEqual(expect.arrayContaining(['name', 'brand', 'colour']));
+    expect(item.src).toMatchObject({ name: 'guess', colour: 'guess', type: 'guess' });
+    expect(item.care?.temp).toBe(30);
+  });
+
+  it('does not doubt what the text says', async () => {
+    dresser.useAI();
+
+    const facts = {
+      ...FACTS,
+      name: 'Waffle jumper',
+      brand: 'Arket',
+      colour: 'Oatmeal',
+      code: null,
+    };
+
+    dresser.ai.answers['link:product'] = facts;
+
+    const { product } = await parseProductText(dresser.server, TEXT);
+
+    expect(product!.doubts).toEqual([]);
+  });
 });

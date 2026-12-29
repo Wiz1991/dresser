@@ -17,12 +17,12 @@ import type { TripActions, TripView } from './use-trip.ts';
 interface PackedGarmentProps {
   item: Item;
   note: Note;
-  isPacked: boolean;
+  isTicked: boolean;
   onTick?: (isTicked: boolean) => void;
 }
 
-function PackedGarment({ item, note, isPacked, onTick }: PackedGarmentProps) {
-  const isDealtWith = !!onTick && isPacked;
+function PackedGarment({ item, note, isTicked, onTick }: PackedGarmentProps) {
+  const isDealtWith = !!onTick && isTicked;
 
   return (
     <li>
@@ -36,8 +36,8 @@ function PackedGarment({ item, note, isPacked, onTick }: PackedGarmentProps) {
           <Checkbox
             className={TICK_BOX}
             aria-label={item.name}
-            checked={isPacked}
-            onCheckedChange={isTicked => onTick(!!isTicked)}
+            checked={isTicked}
+            onCheckedChange={isChecked => onTick(!!isChecked)}
           />
         )}
         <GarmentThumb item={item} className="h-[46px] w-[38px] p-0.5" isFaded={isDealtWith} />
@@ -154,20 +154,31 @@ const BasicsList = ({ basics, tickedIds, onTick }: BasicsListProps) => (
   </>
 );
 
-const NothingToPack = ({ hasClothes }: { hasClothes: boolean }) => (
-  <EmptyState title="Nothing to pack" drawing="suitcase">
-    {!hasClothes && (
-      <Button href="#add">
-        <Icon name="plus" />
-        Add clothes
-      </Button>
-    )}
-  </EmptyState>
-);
+function NothingToPack({ items }: { items: Item[] }) {
+  const isInLaundry = items.some(({ status }) => status === 'basket' || status === 'washing');
+
+  return (
+    <EmptyState title={isInLaundry ? 'Clothes in laundry' : 'Nothing to pack'} drawing="suitcase">
+      {isInLaundry && (
+        <Button variant="outline" href="#laundry">
+          <Icon name="washing" size={18} />
+          Laundry
+        </Button>
+      )}
+      {!items.length && (
+        <Button href="#add">
+          <Icon name="plus" />
+          Add clothes
+        </Button>
+      )}
+    </EmptyState>
+  );
+}
 
 function PackingListHeader({ view, onPackAll }: { view: TripView; onPackAll: () => void }) {
-  const { tickedCount, totalCount, items } = view.suitcase;
-  const canPackAll = view.isPlanned && tickedCount < totalCount && items.length > 0;
+  const { tickedCount, totalCount, tickedIds, items } = view.suitcase;
+  const isAllTicked = view.packableIds.every(id => tickedIds.has(id));
+  const canPackAll = view.isPlanned && !isAllTicked && items.length > 0;
 
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
@@ -199,7 +210,7 @@ interface PackingListProps {
 }
 
 export function PackingList({ view, actions, className, onSwap, onAdd }: PackingListProps) {
-  const { suitcase, state, now, isPlanned, isPacked, tickItems } = view;
+  const { suitcase, state, now, isPlanned, tickItems } = view;
   const { items, basics, tickedIds, notReady, loads, packing } = suitcase;
 
   const swapItem = (item: Item) => {
@@ -224,12 +235,12 @@ export function PackingList({ view, actions, className, onSwap, onAdd }: Packing
             key={item.id}
             item={item}
             note={getPackingNote(item, view)}
-            isPacked={isPacked(item)}
+            isTicked={tickedIds.has(item.id)}
             onTick={isPlanned ? isTicked => tickItems([item.id], isTicked) : undefined}
           />
         ))}
       </MovingList>
-      {isPlanned && !items.length && <NothingToPack hasClothes={state.items.length > 0} />}
+      {isPlanned && !items.length && <NothingToPack items={state.items} />}
       {isPlanned && (
         <>
           <Button variant="outline" className="mt-2 w-full" onClick={onAdd}>

@@ -10,11 +10,10 @@ import {
   getTripWashDays,
 } from '../../../../domain/planning/trip-rules.ts';
 import { listOf } from '../../../../domain/text.ts';
-import { toDayKey } from '../../../../domain/time.ts';
+import { addDays, toDayKey } from '../../../../domain/time.ts';
 import type { Trip } from '../../../../domain/types.ts';
 import { formatShortDate } from '../turn.ts';
 import type { SavedTrip } from './save-trip.ts';
-import { addDays } from './trip-dates.ts';
 
 const getDayName = (day: number) => `day ${day + 1}`;
 

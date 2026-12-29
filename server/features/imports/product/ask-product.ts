@@ -6,7 +6,7 @@ import { parseCare } from '../../wardrobe/care-words.ts';
 import { findPrices } from '../../wardrobe/price-words.ts';
 import { cleanSize, isSize } from '../../wardrobe/size-words.ts';
 import { cleanColourName, cleanProductName } from './names.ts';
-import { findFibres } from './page-text.ts';
+import { findCare, findFibres } from './page-text.ts';
 import { getCodeFromUrl, isWebAddress } from './product-address.ts';
 import type { Product } from './product-types.ts';
 import { getShopByUrl, type Shop } from './shops.ts';
@@ -66,8 +66,20 @@ export async function askAboutText(
   if (!product) {
     return null;
   }
-  if (facts.composition && !toComparableText(text).includes(toComparableText(facts.composition))) {
+
+  const isWritten = (words: string) => toComparableText(text).includes(toComparableText(words));
+  const isNamed = (words: string) => words.split(/\s+/).every(isWritten);
+
+  product.doubts = (['name', 'brand', 'colour', 'code'] as const).filter(fact => {
+    const said = facts[fact];
+    return !!said && !isNamed(said);
+  });
+
+  if (facts.composition && !isWritten(facts.composition)) {
     product.comp = findFibres(text);
+  }
+  if (facts.care && !isWritten(facts.care)) {
+    product.care = findCare(text);
   }
   if (product.price && !findPrices(text).some(({ price }) => price === product.price)) {
     delete product.price;

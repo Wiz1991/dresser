@@ -1,5 +1,5 @@
 import { getSkyKey } from '../../../domain/planning/trip-rules.ts';
-import { DAY, HOUR, toDayKey } from '../../../domain/time.ts';
+import { addDays, DAY, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Forecast, Trip, TripSky } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getLocalTime, isDaytime } from './dates.ts';
@@ -21,7 +21,7 @@ export async function getDailyWeather(
   const feelsByDate = getDaytimeFeels(forecast);
 
   return Array.from({ length: days }, (_, index) => {
-    const date = toDayKey(from + index * DAY);
+    const date = toDayKey(addDays(from, index));
     const day = forecast.days.find(one => one.date === date);
     const feels = feelsByDate.get(date);
     if (!day || !feels?.length) {

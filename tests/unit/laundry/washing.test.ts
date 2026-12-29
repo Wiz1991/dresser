@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getWashAction } from '../../../domain/laundry/cloths.ts';
+import { getCareRules } from '../../../domain/laundry/care.ts';
+import { getCloth, getWashAction } from '../../../domain/laundry/cloths.ts';
 import { getSafeProgrammes } from '../../../domain/laundry/programmes.ts';
 import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import type { Item, Machine, Programme } from '../../../domain/types.ts';
@@ -57,6 +58,32 @@ describe('which programme', () => {
       expect(wash.set).toBeUndefined();
       expect(wash.none).toBe('No wool programme on this machine');
       expect(getSetting(wash)).toBe('By hand, up to 30°');
+    });
+  });
+
+  describe('a blend without a label', () => {
+    const inBlend = (...comp: Item['comp']) => inBasket({ type: 'knit', comp });
+
+    it('is wool when its wools together are most of it', () => {
+      const blend = inBlend(
+        { fibre: 'wool', pct: 35 },
+        { fibre: 'alpaca', pct: 35 },
+        { fibre: 'polyamide', pct: 30 },
+      );
+
+      expect(getCloth(blend)).toBe('wool');
+      expect(getCareRules(blend).wash).toBe('wool');
+    });
+
+    it.each(['angora', 'yak', 'wol', 'Kaschmir', 'Schurwolle', 'lana merino'])(
+      'knows %s',
+      fibre => {
+        expect(getCloth(inBlend({ fibre, pct: 100 }))).toBe('wool');
+      },
+    );
+
+    it.each(['Baumwolle', 'cotton', 'elastane'])('does not take %s for wool', fibre => {
+      expect(getCloth(inBlend({ fibre, pct: 100 }))).toBe('cotton');
     });
   });
 

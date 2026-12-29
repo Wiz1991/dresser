@@ -13,6 +13,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import pMap from 'p-map';
+import { isDiskFull } from './disk-full.ts';
 import {
   type Checksum,
   type Content,
@@ -27,7 +28,6 @@ import {
 
 const getCode = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(getCode(error));
-const isDiskFull = (error: unknown) => ['ENOSPC', 'EDQUOT'].includes(getCode(error));
 
 const whenMissing =
   <T>(instead: T) =>

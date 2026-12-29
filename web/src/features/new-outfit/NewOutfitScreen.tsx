@@ -52,6 +52,7 @@ function useNewOutfit() {
   const pieces = listChosen(chosen);
 
   return {
+    hasClothes: owned.length > 0,
     rows: rows.filter(({ name }) => name !== 'bottom' || !isDressed(chosen)),
     chosen,
     pieces,
@@ -84,6 +85,23 @@ function useNewOutfit() {
     },
   };
 }
+
+const NothingToChoose = ({ hasClothes }: { hasClothes: boolean }) =>
+  hasClothes ? (
+    <EmptyState title="Nothing clean" drawing="hangers">
+      <Button href="#laundry">
+        <Icon name="basket" />
+        Laundry
+      </Button>
+    </EmptyState>
+  ) : (
+    <EmptyState title="No clothes yet" drawing="empty">
+      <Button href="#add">
+        <Icon name="plus" />
+        Add clothes
+      </Button>
+    </EmptyState>
+  );
 
 export function NewOutfitScreen() {
   const make = useNewOutfit();
@@ -147,7 +165,7 @@ export function NewOutfitScreen() {
             </div>
           </>
         ) : (
-          <EmptyState title="Nothing clean" drawing="hangers" />
+          <NothingToChoose hasClothes={make.hasClothes} />
         )}
       </div>
     </Page>

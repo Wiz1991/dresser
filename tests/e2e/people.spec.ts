@@ -3,7 +3,7 @@ import { button, exactButton, mainView } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
 import type { Dresser } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';
-import { stageTab } from './support/outfits.ts';
+import { backHome, stageTab, wearThis } from './support/outfits.ts';
 import { openScreen } from './support/screens.ts';
 import {
   enterPairingCode,
@@ -163,12 +163,35 @@ test('a tablet for two shows one wall at a time', async ({ dresser, browser }, t
     expect(await findFaults(tablet, 'a wall for two')).toEqual([]);
   });
 
+  await test.step('on a low screen his message makes room for the tabs', async () => {
+    await tablet.getByRole('button', { name: 'Close' }).click();
+    await tablet.setViewportSize({ width: 700, height: 720 });
+    const choose = await exactButton(tablet, 'Choose').boundingBox();
+    const tab = await stageTab(tablet, 'home').boundingBox();
+    expect(choose!.y + choose!.height).toBeLessThanOrEqual(tab!.y);
+    await tablet.setViewportSize(WALL_SCREEN.viewport);
+    await openTabletMenu(tablet);
+  });
+
   await test.step('a tap goes back to Ann, with nothing of Ben', async () => {
     await exactButton(people, 'Ann').click();
     await expect(annsWall).toBeVisible();
     await expect(tablet.getByRole('heading', { name: BENS_TEE.name })).toHaveCount(0);
     const seenByTablet = await dresser.state(await tabletCookie(tablet));
     expect(seenByTablet.items).toHaveLength((await dresser.state()).items.length);
+  });
+
+  await test.step('what Ann did without a connection goes out before the wall turns to Ben', async () => {
+    await tablet.route('**/api/wear', route => route.abort());
+    await stageTab(tablet, 'out').click();
+    await wearThis(tablet).click();
+    await expect(backHome(tablet)).toBeVisible();
+    await tablet.unroute('**/api/wear');
+
+    await openTabletMenu(tablet);
+    await exactButton(people, 'Ben').click();
+    await expect(bensWall).toBeVisible();
+    await dresser.until(state => state.wearing, 3000);
   });
 
   await test.step("Ben takes himself off; Ann's wall stays", async () => {

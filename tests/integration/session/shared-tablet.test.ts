@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isWideLeg } from '../../../domain/outfits/score.ts';
 import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import * as schema from '../../../server/database/schema/index.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -23,7 +24,10 @@ beforeEach(async () => {
   tablet = await household.pairTablet(ann, { name: 'Hall' });
 });
 
-afterEach(() => household.close());
+afterEach(() => {
+  vi.useRealTimers();
+  return household.close();
+});
 
 async function nameWithATee(person: Person, name: string) {
   const { users } = schema;
@@ -98,6 +102,25 @@ describe('naming', () => {
   });
 });
 
+it('learns of a piece only what the outfits need', async () => {
+  const tags = ['stain: blood', 'old stain on sleeve', 'Date', 'annsecret'];
+
+  await ann.post('/api/items', {
+    type: 'jeans',
+    name: 'Wide jeans',
+    tags,
+    fit: { waist: 81.5, hem: 27.5 },
+  });
+
+  const onPhone = (await ann.state()).items.find(item => item.type === 'jeans')!;
+  const onTablet = (await tablet.state()).items.find(item => item.type === 'jeans')!;
+
+  expect(onPhone).toMatchObject({ tags, fit: { waist: 81.5, hem: 27.5 } });
+  expect(onTablet.tags).toEqual(['stain: blood', 'stain', 'Date']);
+  expect(onTablet.fit).toEqual({ hem: 24 });
+  expect(isWideLeg(onTablet)).toBe(isWideLeg(onPhone));
+});
+
 describe('the wall that is showing', () => {
   beforeEach(addBen);
 
@@ -156,12 +179,44 @@ describe('leaving the tablet', () => {
     expect((await tablet.get('/api/state')).status).toBe(401);
   });
 
+  it('from the tablet itself takes it off the lists of everybody', async () => {
+    expect((await tablet.post('/api/logout')).status).toBe(200);
+
+    expect((await tablet.get('/api/state')).status).toBe(401);
+    expect((await ann.state()).tablets).toEqual([]);
+    expect((await ben.state()).tablets).toEqual([]);
+  });
+
   it('happens to somebody who is taken off the list, and it goes on with whoever is left', async () => {
     withEnv({ ALLOWED_EMAILS: '' });
 
     await household.restart();
 
     expect((await tablet.state()).who).toBe(OWNER);
+  });
+});
+
+describe('a year on the wall', () => {
+  const MONTH = 30 * 864e5;
+  const YEAR_IN_SECONDS = 365 * 86_400;
+
+  const passMonths = (count: number) =>
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + count * MONTH });
+
+  it('does not end a tablet that is used, and its cookie goes along', async () => {
+    passMonths(8);
+    const seen = await tablet.get('/api/state');
+    passMonths(8);
+
+    expect((await tablet.get('/api/state')).status).toBe(200);
+    expect(seen.cookies.join()).toContain(tablet.cookie);
+    expect(seen.cookies.join()).toContain(`Max-Age=${YEAR_IN_SECONDS}`);
+  });
+
+  it('ends a tablet that nobody used', async () => {
+    passMonths(13);
+
+    expect((await tablet.get('/api/state')).status).toBe(401);
   });
 });
 

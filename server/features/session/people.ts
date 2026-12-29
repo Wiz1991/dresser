@@ -16,7 +16,7 @@ import type { Store } from '../../database/store/store.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail, normaliseEmail } from './addresses.ts';
 import { sha256 } from './hash.ts';
-import { isLocal, NOBODY } from './local-names.ts';
+import { cleanName, getSignInName, isLocal, NOBODY } from './local-names.ts';
 import { LocalPeople } from './local-people.ts';
 import { PairingCodes } from './pairing-codes.ts';
 import { getSignInWay, type SignInWay } from './sign-in-way.ts';
@@ -223,19 +223,35 @@ export class People {
     });
   }
 
-  getShortName(userId: string): string {
+  getDistinctNames(userIds: string[]): string[] {
+    const choices = userIds.map(id => this.#getNameChoices(id));
+    const toKey = (name: string) => name.toLowerCase();
+
+    const isDistinct = (name: string, step: number) =>
+      choices.filter(names => toKey(names[step]) === toKey(name)).length === 1;
+
+    return choices.map(names => names.find(isDistinct) ?? names[names.length - 1]);
+  }
+
+  #getNameChoices(userId: string): string[] {
     const user = this.db
       .select({ name: users.name, email: users.email })
       .from(users)
       .where(eq(users.id, userId))
       .get();
 
-    return (
-      runAsUser(userId, () => this.store.getSettings().name) ||
-      getFirstName(user?.name) ||
+    const fullName = cleanName(user?.name ?? '');
+
+    const short =
+      cleanName(runAsUser(userId, () => this.store.getSettings().name) ?? '') ||
+      getFirstName(fullName) ||
       user?.email.split('@')[0] ||
-      '?'
-    );
+      '?';
+
+    const withDetail = (detail = '') =>
+      detail.toLowerCase().startsWith(short.toLowerCase()) ? detail : `${short} (${detail})`;
+
+    return [short, withDetail(fullName || user?.email), withDetail(user && getSignInName(user))];
   }
 
   getProfile(tabletHash?: string): Pick<State, 'who' | 'me' | 'wall'> {
@@ -250,11 +266,13 @@ export class People {
       return { who };
     }
 
+    const names = this.getDistinctNames(onTablet.map(({ userId }) => userId));
+
     return {
       who,
-      wall: onTablet.map(({ userId }) => ({
+      wall: onTablet.map(({ userId }, index) => ({
         id: userId,
-        name: this.getShortName(userId),
+        name: names[index],
         on: userId === who,
       })),
     };

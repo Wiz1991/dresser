@@ -23,6 +23,10 @@ const tripPatch = z
   })
   .partial();
 
+const tripChange = tripPatch.extend({
+  ticks: z.object({ ids: itemIds(MOST_PIECES), on: z.boolean() }).optional(),
+});
+
 const newTrip = tripPatch.required({ place: true, from: true, days: true });
 const SAID = { planned: 'Changed', away: 'Have a good trip', done: 'Welcome back' };
 
@@ -46,10 +50,11 @@ export function addTripRoutes({ app, store }: AppContext) {
   });
 
   app.patch<ById>('/api/trips/:id', async request => {
-    const patch = tripPatch.parse(request.body);
+    const patch = tripChange.parse(request.body);
+    const { id } = request.params;
 
     return store.change(
-      () => changeTrip(store, day, request.params.id, patch),
+      () => changeTrip(store, day, id, store.withoutOvertaken('trip', id, patch)),
       patch.state ? SAID[patch.state] : 'Changed',
     );
   });

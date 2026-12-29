@@ -17,7 +17,11 @@ export function writeStored(
     } else {
       storage().removeItem(key);
     }
-  } catch {}
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const createTabStorage = () => sessionStorage;

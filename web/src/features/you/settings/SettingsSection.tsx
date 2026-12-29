@@ -4,11 +4,12 @@ import { Button } from '../../../components/ui/button.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { copyText } from '../../../lib/copy-text.ts';
+import { countUnsent, sendOutbox } from '../../../lib/offline/outbox.ts';
 import { disablePush } from '../../../lib/push.ts';
 import { isIos } from '../../../lib/pwa.tsx';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { formatFullDate, formatTimeOfDay } from '../../../lib/words.ts';
+import { formatCount, formatFullDate, formatTimeOfDay } from '../../../lib/words.ts';
 import { AccountSettings } from './AccountSettings.tsx';
 import { AlertSettings } from './AlertSettings.tsx';
 import { ConnectionSettings } from './ConnectionSettings.tsx';
@@ -185,6 +186,12 @@ function UseAsTabletSheet({ close }: { close: () => void }) {
   const [name, setName] = useState('');
 
   const turnIntoTablet = async () => {
+    await sendOutbox(() => {});
+    const unsent = countUnsent();
+    if (unsent) {
+      throw new Error(`${formatCount(unsent, 'change')} not sent. Try again with a connection.`);
+    }
+
     const stay = startSignOut();
 
     try {

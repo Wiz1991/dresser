@@ -123,6 +123,7 @@ export const backupFormat = z.object({
   again: recordIds.nullish(),
   skips: z.record(z.string().max(200), z.array(time).max(2)).nullish(),
   homeAt: time.nullish(),
+  emptied: z.array(text).max(500).nullish(),
   machine: machineOnFile.nullish(),
   dryer: machineOnFile.nullish(),
   findsStyle: z

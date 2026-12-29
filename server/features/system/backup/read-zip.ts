@@ -81,40 +81,49 @@ export async function listFiles(zip: yauzl.ZipFile): Promise<BackupFiles> {
     throw createRefusalError('This zip holds far more files than a Komoda backup does.');
   }
 
+  const entries: yauzl.Entry[] = [];
+
+  await orRefuse('This zip is damaged or was changed by something else.', async () => {
+    for await (const entry of zip.eachEntry()) {
+      if (!PACKING_LEFTOVERS.test(entry.fileName)) {
+        entries.push(entry);
+      }
+    }
+  });
+
+  const folder = getOuterFolder(entries.map(entry => entry.fileName));
   const pictures = new Map<string, yauzl.Entry>();
   let data: yauzl.Entry | undefined;
   let bytes = 0;
 
-  await orRefuse('This zip is damaged or was changed by something else.', async () => {
-    for await (const entry of zip.eachEntry()) {
-      const name = entry.fileName;
-      if (PACKING_LEFTOVERS.test(name) || name === PICTURES_FOLDER) {
-        continue;
-      }
-
-      const picture = PICTURE_FILE.exec(name)?.[1];
-      checkEntry(entry, picture !== undefined);
-      bytes += entry.uncompressedSize;
-
-      if (bytes > LIMITS.zip) {
-        throw createRefusalError('This backup is larger than this server accepts.');
-      }
-
-      if (name === DATA_FILE) {
-        if (data) {
-          throw createRefusalError('This zip holds two sets of data.');
-        }
-
-        data = entry;
-      } else if (picture) {
-        if (pictures.has(picture)) {
-          throw createRefusalError('This zip holds the same picture twice.');
-        }
-
-        pictures.set(picture, entry);
-      }
+  for (const entry of entries) {
+    const name = entry.fileName.slice(folder.length);
+    if (!name || name === PICTURES_FOLDER) {
+      continue;
     }
-  });
+
+    const picture = PICTURE_FILE.exec(name)?.[1];
+    checkEntry(entry, name, picture !== undefined);
+    bytes += entry.uncompressedSize;
+
+    if (bytes > LIMITS.zip) {
+      throw createRefusalError('This backup is larger than this server accepts.');
+    }
+
+    if (name === DATA_FILE) {
+      if (data) {
+        throw createRefusalError('This zip holds two sets of data.');
+      }
+
+      data = entry;
+    } else if (picture) {
+      if (pictures.has(picture)) {
+        throw createRefusalError('This zip holds the same picture twice.');
+      }
+
+      pictures.set(picture, entry);
+    }
+  }
 
   if (!data) {
     throw createRefusalError('There is no dresser.json in this zip, so it is not a Komoda backup.');
@@ -123,8 +132,17 @@ export async function listFiles(zip: yauzl.ZipFile): Promise<BackupFiles> {
   return { data, pictures, bytes };
 }
 
-function checkEntry(entry: yauzl.Entry, isPicture: boolean) {
-  const most = isPicture ? LIMITS.picture : getMostBytes(entry.fileName);
+function getOuterFolder(names: string[]) {
+  const folder = /^[^/]+\//.exec(names[0] ?? '')?.[0] ?? '';
+
+  const isAroundEverything =
+    folder !== PICTURES_FOLDER && names.every(name => name.startsWith(folder));
+
+  return isAroundEverything ? folder : '';
+}
+
+function checkEntry(entry: yauzl.Entry, name: string, isPicture: boolean) {
+  const most = isPicture ? LIMITS.picture : getMostBytes(name);
   if (!most) {
     throw createRefusalError('This zip holds files that Komoda did not put there.');
   }

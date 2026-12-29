@@ -15,6 +15,7 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 ## The day
 
 - The day turns at 04:00, so a late night still belongs to the evening before.
+- An outfit put on less than two hours before that stays on until the next turn: somebody who gets dressed at 03:40 is on the way to work, not to bed. Somebody who puts on an outfit at midnight is going out and takes it off that night.
 - Trips are changed one at a time, because each is saved before the next is looked at.
 - `domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
 - A trip that nobody finished does not go on for ever: it ends one day after its last day.
@@ -82,7 +83,7 @@ Every one of these protects against paying twice.
 - After a failure of the bucket each call is tried once for a while, so that a page full of pictures does not wait for every one.
 - `storage/move-to-bucket.ts` does one thing at a time for each file, so that a move never puts back what was just deleted.
 - Files are deleted before their row. If the bucket is away, the row stays and it is tried again.
-- Columns that are not written any more stay in the schema, so that an older version can still open the database.
+- An update may drop columns, and then an older version can no longer use the database. The way back is the copy that `database/db.ts` makes before each update of the database, `backups/before-update-….db`.
 - `session.routes.ts` adds `Secure` to the cookies itself, because the same server may be reached with and without https.
 - Wrong passwords are counted before they are looked at, so that many at once count as many.
 - The keys for alerts are made once. Phones are tied to them, and a new one would silence them all.

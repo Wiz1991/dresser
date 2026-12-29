@@ -11,6 +11,7 @@ import {
 } from '../../../../domain/day/laundry.ts';
 import { changeOutfit, saveOutfit } from '../../../../domain/day/outfits.ts';
 import { applyPatch } from '../../../../domain/day/patch.ts';
+import { removePlan } from '../../../../domain/day/plans.ts';
 import { comeHome } from '../../../../domain/day/return-home.ts';
 import { changeTrip } from '../../../../domain/day/trips.ts';
 import { wearAtHome, wearOutfit } from '../../../../domain/day/wearing.ts';
@@ -158,6 +159,7 @@ const EVERYDAY: Record<string, Work | undefined> = {
     store.save('plan', applyPatch({ ...body, id: store.newId('p'), source: 'you' }, {})),
   'PATCH /api/plans/:id': ({ store, id }, body) =>
     store.save('plan', applyPatch(store.getOrFail('plan', id), body)),
+  'DELETE /api/plans/:id': ({ store, id }) => removePlan(store, id),
   'POST /api/outfits': ({ store }, body) => saveOutfit(store, body),
   'PATCH /api/outfits/:id': ({ store, id }, body) => changeOutfit(store, id, body),
   'DELETE /api/outfits/:id': ({ store, id }) => store.delete('outfit', id),

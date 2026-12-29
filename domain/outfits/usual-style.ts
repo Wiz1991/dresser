@@ -1,8 +1,10 @@
 import { OCCASIONS } from '../clothes/occasions.ts';
-import { DAY } from '../time.ts';
+import { DAY, getWardrobeDay } from '../time.ts';
 import type { Occasion, WearLog } from '../types.ts';
 
 const HALF_AS_MUCH_AFTER = 14 * DAY;
+
+const getWeekday = (time: number) => new Date(getWardrobeDay(time)).getDay();
 
 const getWeight = ({ at }: WearLog, now: number) =>
   0.5 ** (Math.max(0, now - at) / HALF_AS_MUCH_AFTER);
@@ -22,8 +24,8 @@ function findMostWorn(log: WearLog[], now: number) {
 }
 
 export function findUsualOccasion(log: WearLog[], now: number): Occasion {
-  const weekday = new Date(now).getDay();
-  const sameDays = log.filter(entry => new Date(entry.at).getDay() === weekday);
+  const weekday = getWeekday(now);
+  const sameDays = log.filter(entry => getWeekday(entry.at) === weekday);
   const usual = findMostWorn(sameDays, now);
   const total = sameDays.reduce((sum, entry) => sum + getWeight(entry, now), 0);
   const isHabit = usual.count >= 2 && usual.weight > total / 2;

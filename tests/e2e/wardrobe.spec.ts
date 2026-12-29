@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
 import type { ItemStatus } from '../../domain/types.ts';
-import { button, exactButton, mainView, undo } from './support/controls.ts';
+import { button, exactButton, mainView, undo, widthOfPicture } from './support/controls.ts';
 import { asForm } from './support/pictures.ts';
+import { CLOTHES } from './support/sample.ts';
 import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
 import { WORDS } from './support/words.ts';
@@ -85,6 +86,20 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
     expect(Math.abs(width - boxes[0].width)).toBeLessThan(1);
     expect(Math.abs(height - boxes[0].height)).toBeLessThan(1);
   }
+});
+
+test('a piece whose photo is gone is drawn', async ({ page, dresser, problems }) => {
+  problems.allow(/404/);
+
+  await dresser.call('PATCH', `/api/items/${CLOTHES.whiteShirt}`, {
+    photos: { front: 'mgone12345' },
+  });
+
+  await openScreen(page, 'wardrobe');
+  const picture = page.locator(`[data-id="${CLOTHES.whiteShirt}"] img`);
+
+  await expect(picture).toHaveClass(/drawn-garment/);
+  await expect.poll(() => widthOfPicture(picture)).toBeGreaterThan(0);
 });
 
 test('kinds, filters and sorting', async ({ page, dresser }) => {

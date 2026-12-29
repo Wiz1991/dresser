@@ -24,6 +24,7 @@ const MOST_FAILURES = 10;
 
 export const useOutbox = create<WaitingChange[]>(read);
 export const listWaiting = useOutbox.getState;
+export const useIsKept = create(() => true);
 const undoTokens = new Map<string, string>();
 
 function read(): WaitingChange[] {
@@ -36,7 +37,8 @@ function read(): WaitingChange[] {
 
 function update(changes: WaitingChange[]) {
   useOutbox.setState(changes, true);
-  writeStored(STORAGE_KEY, changes.length ? JSON.stringify(changes) : null);
+  const isStored = writeStored(STORAGE_KEY, changes.length ? JSON.stringify(changes) : null);
+  useIsKept.setState(isStored || !changes.length, true);
 }
 
 addEventListener('storage', ({ key }) => {
@@ -133,6 +135,10 @@ function isPausing({ failures = 0, failedAt = 0 }: WaitingChange) {
 }
 
 async function sendOne(change: WaitingChange, onRefused: (change: WaitingChange) => void) {
+  if (!change.isMaybeSent) {
+    editOutbox(change.key, { isMaybeSent: true });
+  }
+
   try {
     const { undo } = await sendChange<{ undo?: string }>(change);
     if (undo) {
@@ -142,9 +148,6 @@ async function sendOne(change: WaitingChange, onRefused: (change: WaitingChange)
     editOutbox(change.key, { isSent: true });
     return true;
   } catch (error) {
-    if (isUnreachable(error)) {
-      editOutbox(change.key, { isMaybeSent: true });
-    }
     if (isForLater(error) || isSignedOut(error) || isWorthAnotherTry(change, error)) {
       return false;
     }
@@ -215,7 +218,7 @@ export async function removeChange(key: string): Promise<string | undefined> {
   await sending;
   const change = listWaiting().find(waiting => waiting.key === key && !waiting.isSent);
   if (!change) {
-    return undoTokens.get(key);
+    return undoTokens.get(key) ?? `change/${key}`;
   }
 
   if (change.isMaybeSent) {

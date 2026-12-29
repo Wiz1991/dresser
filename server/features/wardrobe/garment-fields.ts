@@ -14,6 +14,7 @@ import {
   pattern,
   textField,
 } from './input.ts';
+import { HIGHEST_PRICE } from './price-words.ts';
 
 export const webAddress = z
   .string()
@@ -120,7 +121,7 @@ export const itemPatch = z
     origin: textField(60).nullable(),
     fit: measurements.nullable(),
     code: textField(60),
-    price: number.min(0).max(1e6).nullable(),
+    price: number.min(0).max(HIGHEST_PRICE).nullable(),
     currency: currencyCode,
     store: textField(80),
     url: webAddress,

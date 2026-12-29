@@ -78,7 +78,7 @@ const isSturdyCloth = (item: Item) => ['cotton', 'synthetic'].includes(getCloth(
 
 const MADE_FOR: Partial<Record<Fabric, (item: Item) => boolean>> = {
   dark: item => isDark(item) && isSturdyCloth(item),
-  denim: item => isDenim(item) && isDark(item),
+  denim: item => isDenim(item) && isDark(item) && isSturdyCloth(item),
   shirts: item => item.type === 'shirt' && isSturdyCloth(item),
   sport: item =>
     (getCloth(item) === 'synthetic' && !!item.sport) ||

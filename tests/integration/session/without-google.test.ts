@@ -160,6 +160,39 @@ describe('a name and a password', () => {
     google.close();
   });
 
+  it.each(['\u200b', '\u200b \u2060', '\u3164', '\u2800', '\u200d', '\u202e'])(
+    'refuses a name nobody can see: %j',
+    async name => {
+      const refused = await ann.post('/api/people', { ...BEN, name });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body.error).toContain('Type a name');
+    },
+  );
+
+  it('takes letters nobody can see out of a name, and finds it with and without them', async () => {
+    await ann.post('/api/people', { ...BEN, name: 'Be\u200bn\u200b' });
+
+    getClient(await signIn(BEN));
+    getClient(await signIn({ ...BEN, name: 'Be\u200bn\u200b' }));
+    expect((await ann.get('/api/people')).body.data[1].signInName).toBe('Ben');
+  });
+
+  it('refuses a name that only differs in what nobody can see', async () => {
+    await ann.post('/api/people', BEN);
+
+    const again = await ann.post('/api/people', { ...BEN, name: 'Be\u200dn' });
+
+    expect(again.body.code).toBe('name_taken');
+  });
+
+  it('still lets in somebody whose stored name has letters nobody can see', async () => {
+    const name = 'Ben\u200b';
+    await household.server.people.local.add(name, BEN.password);
+
+    getClient(await signIn({ ...BEN, name }));
+  });
+
   it('refuses a short password', async () => {
     const short = await ann.post('/api/people', { ...BEN, password: 'short' });
 
@@ -284,6 +317,20 @@ describe('no sign-in', () => {
 
     expect(await itemNames(me)).toEqual([]);
     expect(await itemNames(ben)).toEqual(['Ben tee']);
+  });
+
+  it('tells two people of the same name apart', async () => {
+    const me = await enter();
+    await me.patch('/api/settings', { name: 'Ann' });
+    const add = async (name: string) => (await me.post('/api/people', { name })).body.data.id;
+    await add('Ann Marie');
+    await add('Ann Lee');
+    const ben = await enter(await add('Ben'));
+    await ben.patch('/api/settings', { name: '\u200b' });
+
+    const names = ['Ann (Me)', 'Ann Marie', 'Ann Lee', 'Ben'];
+    expect((await session()).profiles.map((one: any) => one.name)).toEqual(names);
+    expect((await me.get('/api/people')).body.data.map((one: any) => one.name)).toEqual(names);
   });
 
   it('does not let in somebody who was removed', async () => {

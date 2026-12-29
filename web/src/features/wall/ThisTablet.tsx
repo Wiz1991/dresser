@@ -3,6 +3,8 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
 import { api } from '../../lib/api.ts';
+import { sendOutbox } from '../../lib/offline/outbox.ts';
+import { startSignOut } from '../../lib/signed-in-person.ts';
 import { useApp } from '../../lib/store.tsx';
 import { askAgain } from '../today/suggestion-session.ts';
 import { CodePad } from './CodePad.tsx';
@@ -28,6 +30,7 @@ function WallPeople() {
     setIsBusy(true);
 
     try {
+      await sendOutbox(() => {});
       await api('POST', '/api/wall', { person });
       await refresh();
     } catch (error) {
@@ -141,8 +144,16 @@ function AddPerson({ close }: { close: () => void }) {
 
 function LeaveSheet({ close }: { close: () => void }) {
   const leave = async () => {
-    await api('POST', '/api/logout');
-    dispatchEvent(new Event('dresser:signed-out'));
+    const stay = startSignOut();
+
+    try {
+      await sendOutbox(() => {});
+      await api('POST', '/api/logout');
+      dispatchEvent(new Event('dresser:signed-out'));
+    } catch (error) {
+      stay();
+      throw error;
+    }
   };
 
   return (

@@ -1,5 +1,5 @@
 import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
-import { DAY, formatClock } from '../../../domain/time.ts';
+import { addDays, DAY, formatClock } from '../../../domain/time.ts';
 import type { ChatMessage, Item, Plan, State, Trip } from '../../../domain/types.ts';
 import { findOpenAsk, getOpenGroup } from './answer-tools.ts';
 import { getWeatherToday, getWornNow } from './garment-facts.ts';
@@ -17,7 +17,7 @@ const sayItems = (items: Item[]) =>
 const sayPlan = (plan: Plan) =>
   `${plan.source === 'calendar' ? 'an event from the calendar' : say(plan.title)} (${plan.id}) ${formatShortDate(plan.at)} ${formatClock(plan.at)}`;
 
-const getEnd = (trip: Trip) => trip.from + (trip.days - 1) * DAY;
+const getEnd = (trip: Trip) => addDays(trip.from, trip.days - 1);
 const getDays = (trip: Trip) => `${formatShortDate(trip.from)} to ${formatShortDate(getEnd(trip))}`;
 
 function sayTopic(now: State, about?: string): string {

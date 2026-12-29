@@ -111,6 +111,8 @@ export function listSearchWords(item: Item): string {
     .toLowerCase();
 }
 
+const isSameTag = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
+
 export function filterClothes(
   state: Wardrobe,
   view: Pick<ClothesView, 'query' | 'statuses' | 'colours' | 'tags'>,
@@ -122,23 +124,24 @@ export function filterClothes(
     item =>
       words.every(word => searchWords.get(item.id)!.includes(word)) &&
       view.statuses.every(status => STATUS_TESTS[status](item, state)) &&
-      view.tags.every(tag => item.tags.includes(tag)) &&
+      view.tags.every(tag => item.tags.some(other => isSameTag(other, tag))) &&
       (!view.colours.length || view.colours.includes(getColourFamily(item.hex))),
   );
 }
 
 export function listGroups(items: Item[]): string[] {
-  const counts = new Map<string, number>();
+  const groups = new Map<string, { tag: string; count: number }>();
 
   for (const tag of items.flatMap(item => item.tags)) {
     if (tag !== REPLACE_TAG) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      const group = groups.get(tag.toLowerCase());
+      groups.set(tag.toLowerCase(), { tag: group?.tag ?? tag, count: (group?.count ?? 0) + 1 });
     }
   }
 
-  return [...counts.keys()].sort(
-    (one, other) => counts.get(other)! - counts.get(one)! || one.localeCompare(other),
-  );
+  return [...groups.values()]
+    .sort((one, other) => other.count - one.count || one.tag.localeCompare(other.tag))
+    .map(({ tag }) => tag);
 }
 
 const roundToCents = (amount: number) => Math.round(amount * 100) / 100;

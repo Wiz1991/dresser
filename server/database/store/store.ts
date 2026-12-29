@@ -1,11 +1,22 @@
 import { and, eq, gt, inArray, lt, notLike, sql } from 'drizzle-orm';
 import { AppError } from '../../../domain/app-error.ts';
 import { createChangeId } from '../../../domain/day/change-id.ts';
+import { isLater } from '../../../domain/day/pieces.ts';
 import type { Changed, Machine, Settings, State } from '../../../domain/types.ts';
 import { type Programme } from '../../../domain/types.ts';
 import { getCurrentUserId, PerUser } from '../../current-user.ts';
 import { type Db } from '../db.ts';
-import { type AnyTable, jobs, seen, TABLES, undo, values, wearLog } from '../schema/index.ts';
+import {
+  type AnyTable,
+  jobs,
+  type Kind,
+  type Kinds,
+  seen,
+  TABLES,
+  undo,
+  values,
+  wearLog,
+} from '../schema/index.ts';
 import { getSentChange, getUndoToken, isChangeKey } from '../sent-change.ts';
 import { DEFAULT_SETTINGS } from './default-settings.ts';
 import { createId } from './id.ts';
@@ -89,6 +100,21 @@ const hasAnything = (before: Before) =>
 
 const isHandled = (key: string) => and(eq(seen.userId, getCurrentUserId()), eq(seen.key, key));
 
+const TRACKED_FIELDS: Partial<Record<Kind, string[]>> = {
+  item: ['status'],
+  plan: ['title', 'occ', 'at', 'place', 'ids', 'skip', 'hidden'],
+  outfit: ['name', 'ids'],
+  trip: ['place', 'from', 'days', 'acts', 'swaps', 'laundry', 'state'],
+};
+
+const getEditKey = (kind: Kind, id: string, field: string) => `edited:${kind}:${id}:${field}`;
+
+const listTouched = ({ docs, kv: keyValues, log }: Before) => [
+  ...docs.map(([kind, id]) => `${kind}:${id}`),
+  ...keyValues.map(([key]) => `value:${key}`),
+  ...log.map(([id]) => `log:${id}`),
+];
+
 export class Store extends Records {
   #wall = new PerUser(() => ({ rev: -1, pictures: new Set<string>() }));
 
@@ -141,6 +167,43 @@ export class Store extends Records {
 
   clearHandled(key: string) {
     this.db.delete(seen).where(isHandled(key)).run();
+  }
+
+  save<K extends Kind>(kind: K, thing: Kinds[K]) {
+    this.#noteEdits(kind, thing);
+    return super.save(kind, thing);
+  }
+
+  #noteEdits<K extends Kind>(kind: K, thing: Kinds[K]) {
+    const fields = TRACKED_FIELDS[kind];
+    const before = fields && (this.get(kind, thing.id) as Record<string, unknown> | undefined);
+    if (!before) {
+      return;
+    }
+
+    const at = this.now();
+    const after = thing as unknown as Record<string, unknown>;
+
+    for (const field of fields) {
+      if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+        this.db
+          .insert(seen)
+          .values({ userId: getCurrentUserId(), key: getEditKey(kind, thing.id, field), at })
+          .onConflictDoUpdate({ target: [seen.userId, seen.key], set: { at } })
+          .run();
+      }
+    }
+  }
+
+  isOvertaken(kind: Kind, id: string, field: string) {
+    const key = getEditKey(kind, id, field);
+    const edited = this.db.select({ at: seen.at }).from(seen).where(isHandled(key)).get();
+    return !!edited && isLater(edited.at, this.now());
+  }
+
+  withoutOvertaken<T extends object>(kind: Kind, id: string, patch: T): T {
+    const current = Object.entries(patch).filter(([field]) => !this.isOvertaken(kind, id, field));
+    return Object.fromEntries(current) as T;
   }
 
   getRevision() {
@@ -238,11 +301,18 @@ export class Store extends Records {
         userId: getCurrentUserId(),
         at: Date.now(),
         label,
-        data: JSON.stringify(before),
+        data: JSON.stringify({ ...before, kv: this.#listChangedValues(before) }),
       })
       .run();
 
     return token;
+  }
+
+  #listChangedValues({ kv: keyValues }: Before) {
+    return keyValues.filter(([key, was]) => {
+      const value = this.getValue(key);
+      return was !== (value === null ? null : JSON.stringify(value));
+    });
   }
 
   notifyScreens() {
@@ -282,11 +352,28 @@ export class Store extends Records {
     }
 
     const before: Before = JSON.parse(stored.data);
+    if (this.#isChangedSince(token, before)) {
+      throw new AppError(409, 'changed_since', 'Not undone, it was changed again since.');
+    }
 
     return this.change(() => {
       this.#bringBack(before);
       this.db.delete(undo).where(isThisOne).run();
     });
+  }
+
+  #isChangedSince(token: string, before: Before) {
+    const order = sql`rowid`;
+    const row = this.db.select({ order }).from(undo).where(eq(undo.token, token));
+
+    const newer = this.db
+      .select({ data: undo.data })
+      .from(undo)
+      .where(and(eq(undo.userId, getCurrentUserId()), gt(order, row)))
+      .all();
+
+    const touched = new Set(listTouched(before));
+    return newer.some(({ data }) => listTouched(JSON.parse(data)).some(name => touched.has(name)));
   }
 
   #bringBack(before: Before) {

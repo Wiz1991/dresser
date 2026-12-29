@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getSkyOnDay, getTripWashDays } from '../../../../domain/planning/trip-rules.ts';
+import {
+  getSkyOnDay,
+  getTripWashDays,
+  isInSuitcase,
+} from '../../../../domain/planning/trip-rules.ts';
 import { getOutfitContext } from '../../../../domain/planning/weather.ts';
-import { DAY } from '../../../../domain/time.ts';
+import { addDays } from '../../../../domain/time.ts';
 import type { Slot, Trip } from '../../../../domain/types.ts';
 import { type Item } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
@@ -50,7 +54,6 @@ function DayOutfitPicker({ view, actions, dayIndex, kind, close }: DayOutfitPick
   const day = suitcase.packing.days[dayIndex];
   const typed = trip.temp === undefined ? null : { temp: trip.temp, rain: !!trip.rain };
   const weather = getSkyOnDay(trip, dayIndex) ?? typed ?? USUAL_WEATHER;
-  const isInSuitcase = (item: Item) => item.status === 'packed';
 
   return (
     <PiecePicker
@@ -59,7 +62,9 @@ function DayOutfitPicker({ view, actions, dayIndex, kind, close }: DayOutfitPick
       firstKind={kind}
       context={getOutfitContext(state, day.occ, day.at, weather)}
       checkAvailability={item =>
-        stage === 'away' ? { k: isInSuitcase(item) ? 'yes' : 'no' } : getAvailability(item)
+        stage === 'away'
+          ? { k: isInSuitcase(trip, item, state.now, state.settings) ? 'yes' : 'no' }
+          : getAvailability(item)
       }
       close={close}
       onSave={ids => actions.chooseOutfit(dayIndex, ids)}
@@ -89,7 +94,8 @@ function AddToListSheet({ view, close }: Omit<SheetProps, 'actions'>) {
 }
 
 function NotPackedSheet({ view, actions, close }: SheetProps) {
-  const { unpackedItems, unpackedBasics, suitcase } = view;
+  const { unpackedItems, unpackedBasics, packableIds, suitcase } = view;
+  const canPackMore = packableIds.some(id => !suitcase.tickedIds.has(id));
 
   const leave = async (isAll: boolean) => {
     if (await actions.leave(isAll)) {
@@ -104,15 +110,17 @@ function NotPackedSheet({ view, actions, close }: SheetProps) {
         <p className="text-sm">{unpackedBasics.map(basic => basic.name).join(', ')}</p>
       )}
       <div className={SHEET_FOOTER}>
-        {suitcase.tickedCount > 0 && (
+        {(suitcase.tickedCount > 0 || !canPackMore) && (
           <Button variant="outline" onClick={() => leave(false)}>
             Leave out
           </Button>
         )}
-        <Button onClick={() => leave(true)}>
-          <Icon name="all" />
-          Pack all
-        </Button>
+        {canPackMore && (
+          <Button onClick={() => leave(true)}>
+            <Icon name="all" />
+            Pack all
+          </Button>
+        )}
       </div>
     </Sheet>
   );
@@ -211,7 +219,7 @@ export function TripScreen({ id }: { id: string }) {
 
 function describeTrip(trip: Trip) {
   const washDays = getTripWashDays(trip).map(
-    day => formatFullDate(trip.from + day * DAY).split(' ')[0],
+    day => formatFullDate(addDays(trip.from, day)).split(' ')[0],
   );
 
   return [

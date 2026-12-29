@@ -419,13 +419,62 @@ describe('taking an outfit back', () => {
   });
 });
 
+describe('a piece that is lent or in repair', () => {
+  it.each(['away', 'repair'] as const)(
+    'is %s again when its outfit is taken back',
+    async status => {
+      await dresser.patch(`/api/items/${whiteTee}`, { status });
+      await wear(whiteTee, indigoJeans);
+      expect((await dresser.item(whiteTee)).status).toBe('ready');
+
+      await cancelOutfit();
+
+      expect((await dresser.item(whiteTee)).status).toBe(status);
+    },
+  );
+});
+
+describe('Undo when something was changed again since', () => {
+  const getStatus = async (id: string) => (await dresser.item(id)).status;
+
+  it('changes nothing and says so', async () => {
+    const first = await wear(whiteTee, indigoJeans);
+    await wear(stripedTee, indigoJeans);
+
+    const answer = await undo(first);
+
+    expect(answer.status).toBe(409);
+    expect(answer.body.error).toBe('Not undone, it was changed again since.');
+    expect(await wornNow()).toEqual([stripedTee, indigoJeans]);
+  });
+
+  it('works from the last one back', async () => {
+    const first = await putInLaundry(whiteTee);
+    const second = await dresser.post('/api/laundry/start', { ids: [whiteTee] });
+
+    expect((await undo(second)).status).toBe(200);
+    expect(await getStatus(whiteTee)).toBe('basket');
+    expect((await undo(first)).status).toBe(200);
+    expect(await getStatus(whiteTee)).toBe('ready');
+  });
+
+  it('works for another garment', async () => {
+    const first = await putInLaundry(whiteTee);
+    await putInLaundry(stripedTee);
+
+    expect((await undo(first)).status).toBe(200);
+    expect(await getStatus(whiteTee)).toBe('ready');
+    expect(await getStatus(stripedTee)).toBe('basket');
+  });
+});
+
 describe('a piece that is gone', () => {
-  it('does not stop the day when it was worn at home and its arrival is undone', async () => {
+  it('does not stop the day when it was worn at home', async () => {
     const added = await dresser.post('/api/items', { type: 'hoodie', name: 'New hoodie' });
     const hoodie = added.body.data.id;
     await wearAtHome(hoodie, indigoJeans);
 
-    await undo(added);
+    dresser.server.store.delete('item', hoodie);
     expect((await dresser.state()).items.some(item => item.id === hoodie)).toBe(false);
 
     expect(aNightPasses).not.toThrow();

@@ -1,8 +1,22 @@
-import { getWardrobeDay } from '../time.ts';
+import { getDayEnd, getWardrobeDay, HOUR } from '../time.ts';
 import type { Item, Outing, WearLog } from '../types.ts';
 import type { DayStore } from './day-store.ts';
 import { learnChoice } from './learn-choice.ts';
 import { isLater, type Pieces } from './pieces.ts';
+
+const PUT_ON_LATE = 2 * HOUR;
+
+export function getOutingEnd({ at, end, home }: Pick<Outing, 'at' | 'end' | 'home'>): number {
+  const nextTurn = getDayEnd(at);
+  const isPutOnLate = !home && nextTurn - at < PUT_ON_LATE;
+  const isStillOn = end === undefined || end > nextTurn;
+  return isPutOnLate && isStillOn ? getDayEnd(nextTurn) : nextTurn;
+}
+
+export function isOutingOn(outing: Outing, time: number): boolean {
+  const day = getWardrobeDay(time);
+  return day === getWardrobeDay(outing.at) || day === getWardrobeDay(getOutingEnd(outing) - 1);
+}
 
 export type Outings = ReturnType<typeof getOutings>;
 type NewOuting = Pick<Outing, 'ids' | 'occ' | 'planId' | 'home' | 'passed'>;
@@ -65,11 +79,11 @@ export function getOutings(store: DayStore, pieces: Pieces) {
       other => other !== outing && other.ids.includes(itemId) && !other.did[itemId],
     );
 
-    if (item.status === 'basket' || item.status === 'washing') {
-      outing.was = { ...outing.was, [itemId]: getLaundryState(item) };
+    if (item.status !== 'ready') {
+      outing.was = { ...outing.was, [itemId]: getPlaceBefore(item) };
     }
 
-    const worn = takeOutOfLaundry(item);
+    const worn = bringBack(item);
     const wornSince = wornIn[0]?.at ?? (outing.home ? store.now() : undefined);
     pieces.save(wornSince === undefined ? worn : pieces.countWearing(worn, wornSince));
     pieces.setAgain(itemId, false);
@@ -87,12 +101,12 @@ export function getOutings(store: DayStore, pieces: Pieces) {
   };
 
   const takeOffPiece = (outings: Outing[], outing: Outing, itemId: string) => {
-    const laundryState = outing.was?.[itemId];
+    const placeBefore = outing.was?.[itemId];
 
-    if (laundryState) {
+    if (placeBefore) {
       const item = store.get('item', itemId);
       if (item?.status === 'ready') {
-        pieces.save({ ...item, ...laundryState });
+        pieces.save({ ...item, ...placeBefore });
       }
 
       delete outing.was![itemId];
@@ -193,8 +207,17 @@ export function getOutings(store: DayStore, pieces: Pieces) {
     saveToday(outings);
   };
 
-  const closeDay = () => {
-    for (const outing of today()) {
+  const isFromToday = (outing: Outing) => isOutingOn(outing, store.now());
+
+  const closeYesterday = () => {
+    const outings = today();
+    const isOver = (outing: Outing) => !isFromToday(outing);
+
+    if (!outings.some(isOver)) {
+      return;
+    }
+
+    for (const outing of outings.filter(isOver)) {
       putAwayTheRest(outing);
 
       if (!outing.end) {
@@ -202,15 +225,12 @@ export function getOutings(store: DayStore, pieces: Pieces) {
       }
     }
 
-    store.setValue('day', null);
+    saveToday(outings.filter(isFromToday));
   };
 
-  const isFromToday = (outing: Outing) => getWardrobeDay(outing.at) === getWardrobeDay(store.now());
-
-  const closeYesterday = () => {
-    const outings = today();
-    if (outings.length > 0 && !outings.some(isFromToday) && !isOvertaken(outings)) {
-      closeDay();
+  const closeUnlessOvertaken = () => {
+    if (!isOvertaken(today())) {
+      closeYesterday();
     }
   };
 
@@ -226,13 +246,13 @@ export function getOutings(store: DayStore, pieces: Pieces) {
     isOvertaken,
     startEarlier,
     endHome,
-    closeDay,
     closeYesterday,
+    closeUnlessOvertaken,
     isFromToday,
   };
 }
 
-const getLaundryState = ({ status, washAt, washMin, load, wears }: Item): Partial<Item> => ({
+const getPlaceBefore = ({ status, washAt, washMin, load, wears }: Item): Partial<Item> => ({
   status,
   washAt,
   washMin,
@@ -240,7 +260,7 @@ const getLaundryState = ({ status, washAt, washMin, load, wears }: Item): Partia
   wears,
 });
 
-const takeOutOfLaundry = (item: Item): Item =>
+const bringBack = (item: Item): Item =>
   item.status === 'ready'
     ? item
     : {

@@ -235,7 +235,7 @@ async function readItemLabel(
 
   const { label, clues } = await readLabelPhotos(context, pages);
   if (isEmpty(label)) {
-    return;
+    return label.problem ? new AppError(422, 'not_read', label.problem) : undefined;
   }
 
   const facts = getFactsWithDoubts(label);

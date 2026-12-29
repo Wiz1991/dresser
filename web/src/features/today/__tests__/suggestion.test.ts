@@ -267,6 +267,16 @@ describe('the usual style', () => {
     expect(findUsualOccasion(log, TUESDAY_MORNING)).toBe('smart');
   });
 
+  it('is still that of the evening before at one in the morning', () => {
+    const log = [
+      { id: 'monday', at: onDay(-1, 20), ids: [], occ: 'smart' as const },
+      { id: 'late-monday', at: onDay(-7, 1), ids: [], occ: 'smart' as const },
+      ...wornOn('casual', [-7, -14, -2, -3, -4]),
+    ];
+
+    expect(findUsualOccasion(log, onDay(0, 1))).toBe('smart');
+  });
+
   it('is casual when nothing was worn', () => {
     expect(findUsualOccasion([], TUESDAY_MORNING)).toBe('casual');
   });

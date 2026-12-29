@@ -182,15 +182,25 @@ function OutfitToPutAway({ outing, onOpen }: { outing: Outing; onOpen: () => voi
   );
 }
 
-const FirstDay = () => (
-  <Page>
-    <h1 className="sr-only">Today</h1>
-    <FirstOutfit className="-mt-4 lg:mt-0" />
-    <div className="mt-6 max-w-md empty:hidden">
-      <TodayWeather isWide={useWide()} />
-    </div>
-  </Page>
-);
+function FirstDay() {
+  const { state } = useApp();
+  const today = useToday();
+
+  return (
+    <Page>
+      <h1 className="sr-only">Today</h1>
+      <FirstOutfit className="-mt-4 lg:mt-0" />
+      <div className="mt-6 max-w-md empty:hidden">
+        <TodayWeather isWide={useWide()} />
+      </div>
+      {state.items.length > 0 && (
+        <div className="mt-6 max-w-md">
+          <NextList today={today} />
+        </div>
+      )}
+    </Page>
+  );
+}
 
 function TodayPanel({ panel, today }: { panel: OpenPanel; today: Today }) {
   const { suggestion, close } = today;

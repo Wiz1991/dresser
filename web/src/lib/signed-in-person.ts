@@ -105,11 +105,27 @@ export async function clearSignedOutPerson() {
   } catch {}
 }
 
+function hasLeft() {
+  try {
+    return !!localStorage.getItem(LEFT_KEY);
+  } catch {
+    return false;
+  }
+}
+
 function readLastPerson(fallback: string) {
   try {
     return localStorage.getItem(WHO_KEY) ?? FIRST_PERSON;
   } catch {
     return fallback;
+  }
+}
+
+export function wasSomebodyElse(who: string) {
+  try {
+    return ![null, who].includes(localStorage.getItem(WHO_KEY));
+  } catch {
+    return false;
   }
 }
 
@@ -128,7 +144,7 @@ export function isStillHere(who: string) {
 
 export async function setSignedInPerson(who: string) {
   const before = readLastPerson(who);
-  const isSamePerson = before === who || before === NOBODY;
+  const isSamePerson = !hasLeft() && (before === who || before === NOBODY);
   if (!isSamePerson) {
     await clearDatabase();
   }

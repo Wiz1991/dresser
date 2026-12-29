@@ -152,6 +152,38 @@ describe('a label on which nothing can be read', () => {
   });
 });
 
+describe('a label while the AI has no credit left', () => {
+  const USED_UP = 'The AI credit or limit of this server is used up.';
+
+  beforeEach(() => {
+    claude.odd.push({ status: 402, message: 'Insufficient credits' });
+  });
+
+  it('is not blamed on the photo of a garment', async () => {
+    const scanned = await scanLabel(await addItem({}));
+
+    expect(scanned.status).toBe(422);
+    expect(scanned.body.error).toBe(USED_UP);
+  });
+
+  it('is not blamed on the photo of a draft', async () => {
+    const draft = await readDraft({ label: await savePicture('label') });
+
+    expect(draft.notes).toEqual([USED_UP]);
+  });
+
+  it('is said once when the garment could not be read either', async () => {
+    claude.odd.push({ status: 402, message: 'Insufficient credits' });
+
+    const draft = await readDraft({
+      front: await savePicture('front'),
+      label: await savePicture('label'),
+    });
+
+    expect(draft.notes?.filter(note => note === USED_UP)).toHaveLength(1);
+  });
+});
+
 describe('a draft read with Claude', () => {
   it('gets a type and a name, and only the doubts are asked', async () => {
     const draft = await readDraft({ front: await savePicture('front') });

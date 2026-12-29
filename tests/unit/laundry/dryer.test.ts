@@ -4,6 +4,7 @@ import { getDryerProgrammes, getMaxDryerHeat, planDrying } from '../../../domain
 import { getDryHours } from '../../../domain/laundry/wash-time.ts';
 import { getDryingSteps } from '../../../domain/laundry/wash-words.ts';
 import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
+import { weighItem } from '../../../domain/laundry/weight.ts';
 import { HOUR } from '../../../domain/time.ts';
 import type { Care, Item, Programme } from '../../../domain/types.ts';
 import { DRIES, MACHINE } from '../../fakes/machine.ts';
@@ -230,6 +231,14 @@ describe('washing and drying in one go', () => {
   ])('is not when %s', (_, items, settings) => {
     const [wash] = sortIntoWashes(items, MACHINE, settings);
 
+    expect(wash.both).toBeUndefined();
+  });
+
+  it('is not when the load is more than the machine can dry', () => {
+    const load = [vest(), vest()];
+    const [wash] = sortIntoWashes(load, { ...MACHINE, dryKg: weighItem(load) - 0.1 }, WITH_DRYER);
+
+    expect(wash.set).toBeDefined();
     expect(wash.both).toBeUndefined();
   });
 });

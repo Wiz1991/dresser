@@ -78,6 +78,20 @@ describe('tagging many items', () => {
     expect((await dresser.item(whiteShirt)).tags).toEqual(['dates', 'stain', 'winter']);
   });
 
+  it('says so when a piece has no room for one more, and tags nothing', async () => {
+    const tags = Array.from({ length: 30 }, (_, index) => `tag ${index}`);
+    await dresser.patch(`/api/items/${whiteShirt}`, { tags });
+
+    const { status, body } = await changeMany({ ids: [whiteTee, whiteShirt], tag: 'winter' });
+
+    expect(status).toBe(409);
+    expect(body.error).toContain((await dresser.item(whiteShirt)).name);
+    expect(body.error).toMatch(/already has 30 tags/);
+    expect((await dresser.item(whiteTee)).tags).not.toContain('winter');
+    expect((await changeMany({ ids: [whiteShirt], tag: 'tag 3' })).status).toBe(200);
+    expect((await dresser.item(whiteShirt)).tags).toHaveLength(30);
+  });
+
   it('takes a tag off and leaves the others', async () => {
     await changeMany({ ids: [whiteShirt], tag: 'winter' });
 

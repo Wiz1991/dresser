@@ -3,7 +3,7 @@ import { type Availability, checkAvailability } from '../laundry/availability.ts
 import { needsDryCleaning } from '../laundry/care.ts';
 import type { OutfitContext } from '../outfits/context.ts';
 import { createOutfitFromIds, getOutfitIds, getPieces, type Scored } from '../outfits/outfit.ts';
-import { DAY } from '../time.ts';
+import { addDays } from '../time.ts';
 import type { Item, Occasion, State, Trip } from '../types.ts';
 import { type Basic, getBasics } from './basics.ts';
 import type { Use } from './planned-use.ts';
@@ -14,6 +14,7 @@ import {
   getSweatLevel,
   getTripWashDays,
   getWearCost,
+  isInSuitcase,
   isLeftAtHome,
   isOnSkin,
 } from './trip-rules.ts';
@@ -55,7 +56,7 @@ function emptySuitcase(state: State, trip: Trip, usedBefore: Map<string, Use>): 
 
   const getAvailability = (item: Item): Availability =>
     trip.state === 'away'
-      ? { k: item.status === 'packed' ? 'yes' : 'no' }
+      ? { k: isInSuitcase(trip, item, state.now, state.settings) ? 'yes' : 'no' }
       : checkAvailability(item, trip.from, state.now, state.settings, usedBefore.get(item.id)?.end);
 
   return {
@@ -86,8 +87,17 @@ function getChosenFor(
     return null;
   }
 
-  const chosen = createOutfitFromIds(ids, state.items);
-  const outfit = fixes ? repairOutfit(suitcase, day, context, chosen, fixes) : chosen;
+  const isGone = (id: string) =>
+    !state.items.some(item => item.id === id) ||
+    (trip.state === 'away' && !trip.packed.includes(id));
+
+  const chosen = createOutfitFromIds(
+    ids.filter(id => !isGone(id)),
+    state.items,
+  );
+
+  const needsRepair = !!fixes || ids.some(isGone);
+  const outfit = needsRepair ? repairOutfit(suitcase, day, context, chosen, fixes ?? []) : chosen;
 
   return outfit && (fixes || getPieces(outfit).length)
     ? { score: 0, o: outfit, ids: getOutfitIds(outfit) }
@@ -138,7 +148,7 @@ export function calculatePacking(
       getChosenFor(suitcase, day, context, fixes) ?? getBestOutfit(suitcase, day, context);
 
     wear(suitcase, day, outfit);
-    days.push({ d: day, occ: context.occ, at: trip.from + day * DAY, outfit });
+    days.push({ d: day, occ: context.occ, at: addDays(trip.from, day), outfit });
 
     if (washDays.has(day)) {
       washOnTheWay(suitcase, day);

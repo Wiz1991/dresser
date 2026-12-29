@@ -25,9 +25,7 @@ export const time = z.number().finite();
 export const text = z.string().max(4000);
 export const anything = z.record(z.string(), z.unknown());
 
-export const webAddress = z
-  .string()
-  .refine(address => address === '' || /^https?:\/\//i.test(address));
+export const webAddress = z.string().refine(address => address === '' || /^https?:/i.test(address));
 
 const hexColour = z.string().regex(/^#[0-9a-f]{6}$/i);
 

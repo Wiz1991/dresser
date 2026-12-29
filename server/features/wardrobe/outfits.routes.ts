@@ -23,7 +23,12 @@ export const outfitRoutes: FeatureModule = ({ app, store }) => {
 
   app.patch<ById>('/api/outfits/:id', async request => {
     const change = savedOutfit.partial().parse(request.body);
-    return store.change(() => changeOutfit(store, request.params.id, change), 'Saved');
+    const { id } = request.params;
+
+    return store.change(
+      () => changeOutfit(store, id, store.withoutOvertaken('outfit', id, change)),
+      'Saved',
+    );
   });
 
   app.delete<ById>('/api/outfits/:id', async request =>

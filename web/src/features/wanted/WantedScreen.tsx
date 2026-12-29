@@ -10,6 +10,7 @@ import { MovingList } from '../../lib/motion/moving.tsx';
 import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
+import { hasAbility } from '../../lib/words.ts';
 import { findProductTryOn } from '../try-on/try-ons.ts';
 import { keepDraft } from './check-draft.ts';
 import { FindsSection } from './FindsSection.tsx';
@@ -139,7 +140,9 @@ function SavedList({ opened, onOpen }: SavedListProps) {
       ) : (
         <EmptyState title="Nothing saved yet" drawing="parcels">
           <p className="max-w-72 text-sm text-muted-foreground">
-            Look up clothes from a shop to check your size, try them on or follow the price
+            {hasAbility(state, 'tryon')
+              ? 'Look up clothes from a shop to check your size, try them on or follow the price'
+              : 'Look up clothes from a shop to check your size or follow the price'}
           </p>
         </EmptyState>
       )}

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { getSlot } from '../../../../domain/clothes/kinds.ts';
+import { isOutingOn } from '../../../../domain/day/outings.ts';
 import { formatDryTime } from '../../../../domain/laundry/availability.ts';
 import { getPieces, type Outfit } from '../../../../domain/outfits/outfit.ts';
-import { getWardrobeDay } from '../../../../domain/time.ts';
 import type { Item, Slot } from '../../../../domain/types.ts';
 import { type State } from '../../../../domain/types.ts';
 import { getStage, type Stage } from '../../components/stage/stage.ts';
@@ -34,7 +34,7 @@ function chooseMode(isAway: boolean, { tab, isWorn }: Stage): Mode {
 const isItem = (item: Item | undefined): item is Item => !!item;
 
 function findOutings(state: State) {
-  const today = state.day.filter(outing => getWardrobeDay(outing.at) === getWardrobeDay(state.now));
+  const today = state.day.filter(outing => isOutingOn(outing, state.now));
 
   return {
     today,

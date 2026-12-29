@@ -1,4 +1,4 @@
-import { DAY } from '../../../../domain/time.ts';
+import { addDays } from '../../../../domain/time.ts';
 import type { GarmentType, State } from '../../../../domain/types.ts';
 
 export interface Example {
@@ -30,7 +30,7 @@ function suggestTrip(state: State): Example[] {
   }
 
   const start = notice.due!;
-  const end = start + (days - 1) * DAY;
+  const end = addDays(start, days - 1);
   return [{ text: `${place}, ${formatDate(start)} to ${formatDate(end)}` }];
 }
 

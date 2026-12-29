@@ -19,6 +19,7 @@ import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { getWebDir } from './paths.ts';
+import { isDiskFull } from './storage/disk-full.ts';
 import { Media } from './storage/media.ts';
 import { openFiles } from './storage/move-to-bucket.ts';
 import type { StorageUnavailable } from './storage/storage.ts';
@@ -216,6 +217,13 @@ function answerError(
   }
 
   request.log.error(error);
+
+  if (isDiskFull(error)) {
+    return reply.code(507).send({
+      error: 'The disk of the server is full. Nothing was saved. Free some space and try again.',
+      code: 'no_space',
+    });
+  }
 
   return reply
     .code(500)

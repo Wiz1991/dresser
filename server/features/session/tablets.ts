@@ -6,11 +6,13 @@ import { runAsUser } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import { users, walls, wallUsers } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
+import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { sha256 } from './hash.ts';
 
 export const WALL_COOKIE = 'dresser_wall';
 const YEAR = 365 * 864e5;
+export const WALL_COOKIE_AGE = YEAR / 1000;
 const SEEN_EVERY = 10 * 60_000;
 
 interface Wall {
@@ -18,6 +20,9 @@ interface Wall {
   userId: string;
   tablet: string;
 }
+
+export const readTabletToken = (request: IncomingMessage) =>
+  /(?:^|;)\s*dresser_wall=([\w-]+)/.exec(request.headers.cookie ?? '')?.[1];
 
 export class Tablets {
   db: Db;
@@ -29,7 +34,7 @@ export class Tablets {
   }
 
   getTablet(request: IncomingMessage): Wall | null {
-    const token = /(?:^|;)\s*dresser_wall=([\w-]+)/.exec(request.headers.cookie ?? '')?.[1];
+    const token = readTabletToken(request);
     if (!token) {
       return null;
     }
@@ -52,15 +57,26 @@ export class Tablets {
     if (!wall || !hasAccess(this.db, { id: wall.userId, email: wall.email })) {
       return null;
     }
+
     if (now - wall.seen > SEEN_EVERY) {
-      this.#markSeen(wall.hash, now);
+      try {
+        this.#markSeen(wall.hash, now);
+      } catch (error) {
+        if (!isDiskFull(error)) {
+          throw error;
+        }
+      }
     }
 
     return wall;
   }
 
   #markSeen(hash: string, now: number) {
-    this.db.update(walls).set({ seen: now }).where(eq(walls.hash, hash)).run();
+    this.db
+      .update(walls)
+      .set({ seen: now, expires: now + YEAR })
+      .where(eq(walls.hash, hash))
+      .run();
 
     for (const person of this.getPeople(hash)) {
       runAsUser(person.userId, () => {
@@ -93,7 +109,7 @@ export class Tablets {
       .run();
 
     this.db.insert(wallUsers).values({ hash, userId, tablet }).run();
-    return { token, maxAge: YEAR / 1000 };
+    return token;
   }
 
   addPerson(hash: string, userId: string, tablet: string) {
@@ -142,6 +158,16 @@ export class Tablets {
       .where(and(eq(wallUsers.userId, userId), tablet ? eq(wallUsers.tablet, tablet) : undefined))
       .all()
       .map(row => row.hash);
+  }
+
+  leave(hash: string) {
+    for (const person of this.getPeople(hash)) {
+      runAsUser(person.userId, () =>
+        this.store.change(() => this.store.delete('tablet', person.tablet)),
+      );
+    }
+
+    this.signOut(hash);
   }
 
   signOut(hash: string) {

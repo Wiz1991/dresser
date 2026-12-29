@@ -1,11 +1,12 @@
 import type { AppContext } from '../context.ts';
 import { PerUser } from '../current-user.ts';
+import { isDiskFull } from '../storage/disk-full.ts';
 
 const HOUR = 36e5;
 const WAIT = 2500;
 
 export function runAfterChanges(
-  { app, store, jobs }: AppContext,
+  { app, store, jobs, log }: AppContext,
   name: string,
   isNeeded: () => boolean,
 ): { pause: () => void } {
@@ -33,7 +34,16 @@ export function runAfterChanges(
     const timer = setTimeout(() => {
       timers.delete(timer);
       person.timer = undefined;
-      start();
+
+      try {
+        start();
+      } catch (error) {
+        if (!isDiskFull(error)) {
+          throw error;
+        }
+
+        log.error(error);
+      }
     }, WAIT).unref();
 
     timers.add(timer);

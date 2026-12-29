@@ -4,6 +4,7 @@ import type { Draft, Item, ItemPhotos } from '../../../domain/types.ts';
 import { hasPictures } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
+import { rememberDiscarded } from '../imports/intake/order-drafts.ts';
 import { optionalField } from '../wardrobe/garment-fields.ts';
 import { addLabelPages, getLabelPages, removeDraftLabelPage } from './draft-label.ts';
 import { applyEdits, hasValue, mergeFacts, SHOTS } from './merge-facts.ts';
@@ -48,8 +49,10 @@ export function draftRoutes(context: AppContext) {
 
   app.delete<ById>('/api/drafts/:id', async req => {
     const draft = store.getOrFail('draft', req.params.id);
+
     const removed = store.change(() => {
       store.delete('draft', draft.id);
+      rememberDiscarded(context, draft);
     }, 'Removed');
 
     deletePicturesLater(context, draft.item.photos);
@@ -65,8 +68,16 @@ export function draftRoutes(context: AppContext) {
   );
 }
 
+const isOfSamePhotos = (draft: Draft, photos: ItemPhotos) =>
+  SHOTS.some(shot => photos[shot]) &&
+  SHOTS.every(shot => draft.item.photos?.[shot] === photos[shot]);
+
 export function startDraft(context: AppContext, photos: ItemPhotos) {
   const { labelMore = [], more = [] } = photos;
+  const existing = context.store.getAll('draft').find(draft => isOfSamePhotos(draft, photos));
+  if (existing) {
+    return context.store.change(() => existing);
+  }
 
   for (const photo of [...SHOTS.map(shot => photos[shot]), ...labelMore, ...more]) {
     if (photo) {

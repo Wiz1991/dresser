@@ -45,7 +45,7 @@ function usePackingTicks(saved: Trip) {
       const answer = await submitChange(
         'PATCH',
         getTripUrl(trip),
-        { packed, ...(swaps && { swaps }) },
+        { packed, ticks: { ids, on: isPacked }, ...(swaps && { swaps }) },
         toast,
       );
 
@@ -80,8 +80,8 @@ export function useTrip(saved: Trip) {
     [state, trip],
   );
 
-  const { items, basics, tickedIds } = suitcase;
-  const isPacked = (item: Item) => tickedIds.has(item.id);
+  const { items, basics, tickedIds, absentIds } = suitcase;
+  const isPacked = (item: Item) => tickedIds.has(item.id) && !absentIds.has(item.id);
   const stage = getTripStage(trip);
 
   const tickItems = (ids: string[], isTicked: boolean, toast?: string) => {
@@ -102,6 +102,10 @@ export function useTrip(saved: Trip) {
     packedItems: items.filter(isPacked),
     unpackedItems: items.filter(item => !isPacked(item)),
     unpackedBasics: basics.filter(basic => !tickedIds.has(getBasicId(basic.what))),
+    packableIds: [
+      ...items.map(item => item.id),
+      ...basics.map(basic => getBasicId(basic.what)),
+    ].filter(id => !absentIds.has(id)),
     tickItems,
     waitForTicks,
   };
@@ -111,24 +115,26 @@ export type TripView = ReturnType<typeof useTrip>;
 
 export function useTripActions(view: TripView) {
   const { submitChange, showToast } = useApp();
-  const { trip, suitcase, waitForTicks, tickItems } = view;
-  const { items, basics, tickedIds } = suitcase;
-  const allIds = [...items.map(item => item.id), ...basics.map(basic => getBasicId(basic.what))];
+  const { trip, suitcase, packableIds, waitForTicks, tickItems } = view;
+  const { items, tickedIds, absentIds } = suitcase;
   const patch = (changes: Record<string, unknown>, toast: string) =>
     submitChange('PATCH', getTripUrl(trip), changes, toast);
 
   return {
     leave: async (isAll: boolean) => {
       await waitForTicks();
-      const packed = isAll ? [...new Set([...trip.packed, ...allIds])] : trip.packed;
+      const packed = isAll ? [...new Set([...trip.packed, ...packableIds])] : trip.packed;
 
       const swaps = Object.fromEntries(
-        Object.entries(getOutfitIds(suitcase)).filter(
-          ([, ids]) => isAll || ids.every(id => tickedIds.has(id)),
+        Object.entries(getOutfitIds(suitcase)).filter(([, ids]) =>
+          ids.every(id => !absentIds.has(id) && (isAll || tickedIds.has(id))),
         ),
       );
 
-      return patch({ state: 'away', packed, swaps }, 'Packed');
+      return patch(
+        { state: 'away', packed, ticks: { ids: isAll ? packableIds : [], on: true }, swaps },
+        'Packed',
+      );
     },
     finish: () =>
       finishTrip(
@@ -136,7 +142,7 @@ export function useTripActions(view: TripView) {
         trip,
         items.filter(item => item.status === 'packed'),
       ),
-    packAll: () => tickItems(allIds, true, 'Packed'),
+    packAll: () => tickItems(packableIds, true, 'Packed'),
     chooseOutfit: (day: number, ids: string[]) =>
       patch({ swaps: { ...getOutfitIds(suitcase), [day]: ids } }, 'Saved'),
     resetOutfits: () => patch({ swaps: null }, 'Shuffled'),

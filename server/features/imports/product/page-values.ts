@@ -1,5 +1,5 @@
 import { load } from 'cheerio';
-import { parseAmount } from '../../wardrobe/price-words.ts';
+import { HIGHEST_PRICE, parseAmount } from '../../wardrobe/price-words.ts';
 
 export type PageNode = Record<string, any>;
 
@@ -35,7 +35,7 @@ export const toText = (value: unknown): string | undefined => {
 
 export const toPrice = (value: unknown) => {
   const price = typeof value === 'string' ? parseAmount(value) : value;
-  return typeof price === 'number' && price > 0 && price < 1e6 ? price : undefined;
+  return typeof price === 'number' && price > 0 && price <= HIGHEST_PRICE ? price : undefined;
 };
 
 export const isA = (node: PageNode, type: RegExp) =>

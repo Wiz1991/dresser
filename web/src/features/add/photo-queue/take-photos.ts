@@ -200,7 +200,7 @@ export function finishGarment(id: string) {
 
   const unusable = listSlots(garment).filter(slot => {
     const photo = garment.shots[slot]!;
-    return photo.state === 'failed' && !photo.media;
+    return photo.state === 'failed' && !photo.media && !photo.check;
   });
 
   const usable = unusable

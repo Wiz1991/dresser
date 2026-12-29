@@ -4,6 +4,48 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+Your day and trips
+
+- An outfit put on just before four in the morning is no longer put away at four, and one planned after midnight no longer disappears. The day also turns at four when the clocks change, and a late night counts for one month only.
+- Clothes that are dirty or lent no longer count as packed, nothing stays packed after a trip, and a trip says when your clothes are in the laundry. Getting dressed on a trip leaves its other days alone, and a deleted garment is replaced.
+- A lent piece, or one in repair, stays so when you take its outfit back, and never ends up in a wash.
+- The picture of an outfit shows every piece, also a second pair of trousers or a fourth accessory. On a laptop the names of your clothes at home are no longer cut off.
+- Today shows Laundry and Plan also while your first outfit is not complete, and **New outfit** leads to Add or Laundry when there is nothing to choose from.
+- A tag written with and without a capital has one button in Wardrobe.
+
+Laundry
+
+- Wool blends without a care label are washed as wool, and German "Baumwolle" is cotton.
+- Wash and dry is only offered for as much as your machine can dry.
+
+Bad connection
+
+- The sign-in page of a hotel or café no longer counts as "saved". A first visit without an answer says that Komoda can't be reached.
+- Changes made offline no longer overwrite newer ones from another device, and packing ticks from both are kept. Undo no longer removes newer changes, it says so instead.
+- "Not wearing this" works while the outfit is still being sent, and plans can be removed offline.
+- Komoda says when the browser can't keep waiting changes, and names every change that was not saved. A photo that was refused stays and can be sent again.
+
+Adding clothes
+
+- Garments with an odd price, currency or share of a fibre can be edited again. Prices without a currency are no longer shown in pounds, and prices of a million and more are kept.
+- A photo of a return or a cancellation adds no clothes, a discarded receipt can be added again, and one without a date no longer gets today's. Guessed details are marked **Check**.
+- The assistant no longer says "Done" when nothing happened. When the AI is unavailable, Komoda says so instead of asking for a new photo of the label.
+- After repeated crashes the same paid request is no longer sent again and again.
+
+People and tablets
+
+- A tablet in use no longer has to be paired again after a year, and leaving tablet view removes it from your list.
+- **Use as tablet** leaves no drafts, receipts or photos in the browser. Tablets no longer receive measurements or your own tags. What you did on a shared tablet is sent before it turns to somebody else.
+- Without sign-in, the phone of a removed person no longer opens somebody else's wardrobe by itself. Names nobody can see are refused, and people with the same name can be told apart.
+
+Server
+
+- When the disk is full, Komoda says so, saves nothing by halves and keeps running.
+- A backup that was unzipped and zipped again in its folder can be restored, and so can one with a shop address that lacks its slashes. A backup remembers which washes were taken out of the machine.
+- A tag that no longer fits on a piece is refused instead of left out.
+
 ## [0.13.3] - 2026-12-29
 
 ### Fixed

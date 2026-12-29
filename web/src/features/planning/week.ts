@@ -39,6 +39,12 @@ export const isSameDay = (one: number, other: number) =>
 
 export const isToday = (day: number, now: number) => isSameDay(day, getDayAt(now));
 
+export const findOffset = (
+  days: number[],
+  now: number,
+  countSpans: (now: number, at: number) => number,
+) => (days.some(day => isToday(day, now)) ? 0 : countSpans(now, days[0]));
+
 export function formatWeek(days: number[]): string {
   const [first, last] = [new Date(days[0]), new Date(days[6])];
   const month = (date: Date) => date.toLocaleDateString('en-GB', { month: 'short' });
@@ -171,6 +177,11 @@ export const findChosenOutfit = (outfits: DayOutfit[], key?: string) =>
 const getTimeOn = (day: number, hour: number) => new Date(day).setHours(hour, 0, 0, 0);
 
 export function chooseTimeFor(day: number, now: number, hasOutfit: boolean): number {
+  const isAfterMidnight = isToday(day, now) && !isSameDay(day, now);
+  if (isAfterMidnight) {
+    return getTimeOn(now, 19);
+  }
+
   const usual = getTimeOn(day, hasOutfit || isToday(day, now) ? 19 : 9);
   if (usual > now) {
     return usual;

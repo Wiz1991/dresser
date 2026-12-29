@@ -631,6 +631,25 @@ test('what goes in the laundry at home makes room for a clean one of the same ki
   });
 });
 
+test('beside the picture the pieces at home keep their whole names', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openToday(page);
+  const pieces = page.getByRole('group', { name: 'Pieces' });
+  const names = pieces.getByRole('button', { name: /^Change/ });
+  await expect(names.first()).toBeVisible();
+
+  const cut = await names.evaluateAll(buttons =>
+    buttons
+      .filter(({ firstElementChild }) => {
+        const { scrollWidth, clientWidth } = firstElementChild!;
+        return scrollWidth > clientWidth;
+      })
+      .map(({ textContent }) => textContent),
+  );
+
+  expect(cut).toEqual([]);
+});
+
 test('without a clean one it says where the piece is', async ({ page, dresser }) => {
   const { items } = await dresser.state();
   const otherTees = items.filter(item => item.type === 'tee' && item.id !== oldTee);
@@ -714,6 +733,16 @@ test.describe('the first clothes', () => {
       await expect(first.getByRole('link', { name: 'Plain tee' })).toBeVisible();
       await expect(first.getByRole('heading', { name: 'Now trousers or a skirt' })).toBeVisible();
       expect(await findFaults(page, 'first outfit')).toEqual([]);
+    });
+
+    await test.step('what is in the laundry is still on Today', async () => {
+      const { items } = await dresser.state();
+      await dresser.call('POST', '/api/laundry/basket', { ids: [items[0].id], on: true });
+      await page.reload();
+      const next = page.getByRole('list', { name: 'Next' });
+      await expect(next.getByRole('link', { name: /^Laundry/ })).toContainText('1 piece');
+      await expect(next.getByRole('link', { name: /^Plan/ })).toBeVisible();
+      await dresser.call('POST', '/api/laundry/basket', { ids: [items[0].id], on: false });
     });
 
     await test.step('with trousers the outfit is ready', async () => {

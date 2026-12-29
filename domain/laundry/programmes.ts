@@ -19,7 +19,7 @@ export interface Setting {
   max?: number;
 }
 
-export type Washer = Pick<Machine, 'programmes' | 'kg' | 'spins'>;
+export type Washer = Pick<Machine, 'programmes' | 'kg' | 'dryKg' | 'spins'>;
 
 const DRUM_SHARE = [1, 2 / 3, 1 / 3];
 
@@ -130,6 +130,7 @@ function getRoomFor(programme: Programme, washer: Washer) {
   const limits = [
     programme.kg,
     washer.kg && washer.kg * DRUM_SHARE[getGentleness(programme.action)],
+    programme.use === 'washdry' && washer.dryKg,
   ].filter((kg): kg is number => !!kg);
 
   return limits.length ? Math.round(Math.min(...limits) * 10) / 10 : undefined;

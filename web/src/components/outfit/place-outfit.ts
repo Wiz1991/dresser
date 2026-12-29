@@ -109,6 +109,25 @@ const pair = (items: Item[], places: Place[], lift = 0): PlacedItem[] =>
     isStanding: getSlot(item) === 'shoes',
   }));
 
+const SHRUNK = 0.78;
+
+const shrink = (piece: PlacedItem): PlacedItem => {
+  const [left, top, width, height] = piece.place.map(share => share * SHRUNK);
+  return { ...piece, place: [left + (100 - 100 * SHRUNK) / 2, top, width, height] };
+};
+
+function placeBelow(items: Item[]): PlacedItem[] {
+  const width = Math.min(25, 100 / items.length);
+  const start = (100 - width * items.length) / 2;
+
+  return items.map((item, index) => ({
+    item,
+    place: [start + index * width, 80, width, 20],
+    layer: LAYERS[getSlot(item)],
+    isStanding: getSlot(item) === 'shoes',
+  }));
+}
+
 export function placeOutfit(items: Item[], shape: OutfitShape): PlacedItem[] {
   const [coat, ...moreCoats] = listOf(items, 'outer');
   const layouts = coat ? UNDER_COAT : WITHOUT_COAT;
@@ -118,7 +137,7 @@ export function placeOutfit(items: Item[], shape: OutfitShape): PlacedItem[] {
   const tops = listOf(items, 'mid', 'top');
   const small = [...listOf(items, 'extra'), ...listOf(items, 'shoes').slice(1), ...moreCoats];
 
-  return [
+  const placed = [
     ...(coat && outer ? pair([coat], [outer]) : []),
     ...(dress ? pair([dress], [dresses[shape]]) : []),
     ...pair(tops, dress ? upper.slice(1) : upper),
@@ -126,4 +145,7 @@ export function placeOutfit(items: Item[], shape: OutfitShape): PlacedItem[] {
     ...pair(listOf(items, 'shoes'), [shoes]),
     ...pair(small, extras),
   ];
+
+  const left = items.filter(item => !placed.some(piece => piece.item === item));
+  return left.length ? [...placed.map(shrink), ...placeBelow(left)] : placed;
 }

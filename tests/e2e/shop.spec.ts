@@ -217,6 +217,8 @@ test('without a search nothing offers one', async ({ page }) => {
   await openWanted(page);
 
   await expect(page.getByRole('region', { name: WANTED.finds })).toHaveCount(0);
+  await expect(page.locator('main#view')).toContainText('check your size');
+  await expect(page.locator('main#view')).not.toContainText('try them on');
 });
 
 test.describe('with Claude', () => {

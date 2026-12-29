@@ -2,6 +2,7 @@ import { capitalise } from '../../../../domain/clothes/names.ts';
 import { sortIntoWashes, type Wash } from '../../../../domain/laundry/washes.ts';
 import { formatBasic } from '../../../../domain/planning/basics.ts';
 import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
+import { canBePacked } from '../../../../domain/planning/trip-rules.ts';
 import { planTripOutfits } from '../../../../domain/planning/trips.ts';
 import type { Item, State, Trip } from '../../../../domain/types.ts';
 
@@ -17,6 +18,7 @@ export interface Suitcase {
   basics: Basic[];
   addedIds: Set<string>;
   tickedIds: Set<string>;
+  absentIds: Set<string>;
   tickedCount: number;
   totalCount: number;
   notReady: Item[];
@@ -52,7 +54,12 @@ export function getSuitcase(state: State, trip: Trip): Suitcase {
   ];
 
   const isPlanned = getTripStage(trip) === 'planned';
-  const isMissing = (item: Item) => !tickedIds.has(item.id) && getAvailability(item).k === 'no';
+  const absent = isPlanned
+    ? items.filter(item => !canBePacked(item, state.now, state.settings))
+    : [];
+  const absentIds = new Set(absent.map(item => item.id));
+  const isPacked = (item: Item) => tickedIds.has(item.id) && !absentIds.has(item.id);
+  const isMissing = (item: Item) => !isPacked(item) && getAvailability(item).k === 'no';
 
   return {
     packing,
@@ -60,8 +67,9 @@ export function getSuitcase(state: State, trip: Trip): Suitcase {
     basics,
     addedIds: new Set(added.map(item => item.id)),
     tickedIds,
+    absentIds,
     tickedCount:
-      items.filter(item => tickedIds.has(item.id)).length +
+      items.filter(isPacked).length +
       basics.filter(basic => tickedIds.has(getBasicId(basic.what))).length,
     totalCount: items.length + basics.length,
     notReady: isPlanned ? packing.list.filter(isMissing) : [],

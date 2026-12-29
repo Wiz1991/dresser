@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
-import { DAY } from '../../../../domain/time.ts';
+import { addDays } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { OutfitPicture } from '../../components/outfit/OutfitPicture.tsx';
 import { StageTabs } from '../../components/stage/StageTabs.tsx';
@@ -126,7 +126,7 @@ function Clothes({ wall, isFit }: { wall: Wall; isFit: boolean }) {
     return (
       <CenteredMessage title={trip.place} drawing="suitcase">
         <p className="text-lg text-muted-foreground">
-          Back {formatFullDate(trip.from + trip.days * DAY)}
+          Back {formatFullDate(addDays(trip.from, trip.days))}
         </p>
       </CenteredMessage>
     );
