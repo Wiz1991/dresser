@@ -88,6 +88,12 @@ export function registerDraftJobs(context: AppContext) {
     dead: failed,
   });
 
+  jobs.on('draft.read', ({ id }: ById) => readDraftLabel(context, id), {
+    lane: 'label',
+    tries: 2,
+    dead: failed,
+  });
+
   jobs.on('draft.product', ({ id, clues }: ProductJob) => findProduct(context, id, clues), {
     lane: 'ai',
     tries: 1,
@@ -109,6 +115,12 @@ export function registerDraftJobs(context: AppContext) {
   });
 }
 
+export function startReading({ jobs }: AppContext, { id, item }: Draft) {
+  const { front, back } = item.photos ?? {};
+  const kind = front || back ? 'draft.photos' : 'draft.read';
+  jobs.add(kind, { id }, { key: 'photos:' + id });
+}
+
 async function readPhotos(context: AppContext, id: string) {
   let draft = context.store.get('draft', id);
   if (draft?.state !== 'working') {
@@ -120,10 +132,23 @@ async function readPhotos(context: AppContext, id: string) {
 
   if (photo && !cut) {
     draft = await cutOut(context, id, photo);
+  }
+  if (!draft) {
+    return;
+  }
 
-    if (!draft) {
-      return;
-    }
+  if (getLabelPages(draft.item.photos).length) {
+    sayStep(context, id, 'Reading the label');
+    context.jobs.add('draft.read', { id }, { key: 'read:' + id });
+  } else {
+    identifyOrFinish(context, id);
+  }
+}
+
+async function readDraftLabel(context: AppContext, id: string) {
+  const draft = context.store.get('draft', id);
+  if (draft?.state !== 'working') {
+    return;
   }
 
   const pages = getLabelPages(draft.item.photos);

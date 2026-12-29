@@ -1,3 +1,4 @@
+import pLimit from 'p-limit';
 import sharp from 'sharp';
 import { type Lab } from '../../../../domain/clothes/lab.ts';
 import { getPalette, toLab } from '../colour-space.ts';
@@ -239,27 +240,42 @@ const getModelSquare = (photo: Photo) =>
 const toSmallCopy = (square: Float32Array, { width, height }: SmallCopy) =>
   resample(square, MODEL_SIDE, MODEL_SIDE, width, height);
 
+const onePhotoAtATime = pLimit(1);
+
 async function lookWithModel(
   infer: Infer,
   square: Buffer,
   small: SmallCopy,
   plain: Flooded,
 ): Promise<Shape> {
-  const started = performance.now();
-  const look = toSmallCopy(await infer(square), small);
-  const isSlow = performance.now() - started >= SLOW;
-  if (isSlow || !looksOdd(look, small, plain)) {
+  const [look, ...turned] = await onePhotoAtATime(() => takeLooks(infer, square, small, plain));
+  if (!turned.length) {
     return { garment: Float32Array.from(look), confident: true, method: 'model' };
   }
 
-  const upsideDown = turnSquare(await infer(turnSquare(square, 3, 2)), 1, 2);
-  const onItsSide = turnSquare(await infer(turnSquare(square, 3, 1)), 1, 3);
+  return combineLooks([look, ...turned], small, plain);
+}
 
-  return combineLooks(
-    [look, toSmallCopy(upsideDown, small), toSmallCopy(onItsSide, small)],
-    small,
-    plain,
-  );
+async function takeLooks(
+  infer: Infer,
+  square: Buffer,
+  small: SmallCopy,
+  plain: Flooded,
+): Promise<Look[]> {
+  const { likelihood, ms } = await infer(square);
+  const look = toSmallCopy(likelihood, small);
+  if (ms >= SLOW || !looksOdd(look, small, plain)) {
+    return [look];
+  }
+
+  const upsideDown = await infer(turnSquare(square, 3, 2));
+  const onItsSide = await infer(turnSquare(square, 3, 1));
+
+  return [
+    look,
+    toSmallCopy(turnSquare(upsideDown.likelihood, 1, 2), small),
+    toSmallCopy(turnSquare(onItsSide.likelihood, 1, 3), small),
+  ];
 }
 
 function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded): boolean {

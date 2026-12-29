@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { AppError } from '../../domain/app-error.ts';
 import { getCurrentUserId, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
@@ -9,6 +9,7 @@ import { isDiskFull } from '../storage/disk-full.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
 
 const SHARED_LANE = 'cpu';
+export const SHARED_AT_ONCE = 2;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const POLL_EVERY = 5000;
@@ -55,7 +56,9 @@ export class Jobs {
   #nextLook?: NodeJS.Timeout;
   #timers: NodeJS.Timeout[] = [];
   #isStopped = false;
-  #lastServed = '';
+  #sharedRunning = 0;
+  #served = 0;
+  #lastServed = new Map<string, number>();
   store: Store;
   log: Log;
 
@@ -264,48 +267,78 @@ export class Jobs {
   }
 
   #startDue() {
-    const due = this.store.db
-      .select()
-      .from(jobs)
-      .where(and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now())))
-      .orderBy(asc(jobs.runAt))
-      .limit(200)
-      .all();
+    const shared: Job[] = [];
 
-    const wasServedLast = (job: Job) => Number(job.userId === this.#lastServed);
-    due.sort((a, b) => wasServedLast(a) - wasServedLast(b));
-
-    for (const job of due) {
+    for (const job of this.#getNextOfEverybody()) {
       const handler = this.#handlers.get(job.kind);
       if (!handler) {
         continue;
       }
 
-      const lane = handler.lane === SHARED_LANE ? SHARED_LANE : `${job.userId} ${handler.lane}`;
-      if (!this.#busyLanes.has(lane)) {
-        this.#startOne(job, handler, lane);
+      const lane = `${job.userId} ${handler.lane}`;
+
+      if (handler.lane === SHARED_LANE) {
+        shared.push(job);
+      } else if (!this.#busyLanes.has(lane)) {
+        this.#startOne(job, handler, () => this.#busyLanes.delete(lane));
+        this.#busyLanes.add(lane);
       }
+    }
+
+    this.#startShared(shared);
+  }
+
+  #getNextOfEverybody(): Job[] {
+    const { db } = this.store;
+
+    const lines = db
+      .select({
+        ...getTableColumns(jobs),
+        place:
+          sql<number>`row_number() over (partition by ${jobs.userId}, ${jobs.kind} order by ${jobs.runAt}, ${jobs.created})`.as(
+            'place',
+          ),
+      })
+      .from(jobs)
+      .where(and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now())))
+      .as('lines');
+
+    return db
+      .select()
+      .from(lines)
+      .where(lte(lines.place, SHARED_AT_ONCE))
+      .orderBy(asc(lines.runAt), asc(lines.created))
+      .all();
+  }
+
+  #startShared(waiting: Job[]) {
+    const getTurn = ({ userId }: Job) => this.#lastServed.get(userId) ?? 0;
+
+    while (waiting.length && this.#sharedRunning < SHARED_AT_ONCE) {
+      waiting.sort((a, b) => getTurn(a) - getTurn(b));
+      const job = waiting.shift()!;
+
+      this.#startOne(job, this.#handlers.get(job.kind)!, () => {
+        this.#sharedRunning--;
+      });
+
+      this.#sharedRunning++;
+      this.#lastServed.set(job.userId, ++this.#served);
     }
   }
 
-  #startOne(job: Job, handler: Handler, lane: string) {
+  #startOne(job: Job, handler: Handler, leaveLane: () => void) {
     this.store.db
       .update(jobs)
       .set({ state: 'running', tries: sql`${jobs.tries} + 1` })
       .where(isJob(job))
       .run();
 
-    this.#busyLanes.add(lane);
-
-    if (lane === SHARED_LANE) {
-      this.#lastServed = job.userId;
-    }
-
     const running = runAsUser(job.userId, async () => {
       try {
         await this.#perform(job, handler);
       } finally {
-        this.#busyLanes.delete(lane);
+        leaveLane();
         this.#lookSoon();
       }
     }).catch(error => {

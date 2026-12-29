@@ -6,6 +6,7 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { rememberDiscarded } from '../imports/intake/order-drafts.ts';
 import { optionalField } from '../wardrobe/garment-fields.ts';
+import { startReading } from './draft-jobs.ts';
 import { addLabelPages, getLabelPages, removeDraftLabelPage } from './draft-label.ts';
 import { applyEdits, hasValue, mergeFacts, SHOTS } from './merge-facts.ts';
 import { drawIfNeeded } from './order-product-picture.ts';
@@ -96,7 +97,7 @@ export function startDraft(context: AppContext, photos: ItemPhotos) {
   };
 
   const stored = context.store.change(() => context.store.save('draft', draft));
-  context.jobs.add('draft.photos', { id: draft.id }, { key: 'photos:' + draft.id });
+  startReading(context, draft);
   return stored;
 }
 
