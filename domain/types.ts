@@ -452,6 +452,11 @@ export interface BodyPhoto {
   at: number;
 }
 
+export interface LegalPages {
+  terms: string;
+  privacy: string;
+}
+
 export interface Settings {
   name?: string;
   place?: { name: string; lat: number; lon: number };
@@ -731,6 +736,8 @@ export interface State {
     email: string;
     admin: boolean;
     way?: 'password' | 'none';
+    legal?: LegalPages;
+    bodyConsent?: 'needed' | 'given';
   };
   wall?: { id: string; name: string; on: boolean }[];
   advice?: Advice;

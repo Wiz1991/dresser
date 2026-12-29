@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LegalLinks } from '../../../components/LegalLinks.tsx';
 import { Field } from '../../../components/ui/field.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
 import { Input } from '../../../components/ui/input.tsx';
@@ -11,11 +12,13 @@ import { clearStoredData } from '../../../lib/pwa.tsx';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { formatCount } from '../../../lib/words.ts';
+import { BodyConsentRow } from './BodyConsentRow.tsx';
 import { DeleteAccountRow, RemovedPeople } from './DeleteAccount.tsx';
 import { PasswordField } from './PasswordField.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
+import { SignedUpPeople } from './SignedUpPeople.tsx';
 import { useFetched } from './use-fetched.ts';
 
 function PasswordRow() {
@@ -250,7 +253,7 @@ export function AccountSettings({ version }: { version?: string }) {
     }
   };
 
-  const { way, name, email, admin } = state.me ?? {};
+  const { way, name, email, admin, legal } = state.me ?? {};
   const isOpen = way === 'none';
   const managesPeople = isOpen || admin;
   const leaveWord = isOpen ? 'Switch person' : 'Sign out';
@@ -267,12 +270,17 @@ export function AccountSettings({ version }: { version?: string }) {
         </SettingRow>
         {way === 'password' && <PasswordRow />}
         <InstallRow />
+        <BodyConsentRow />
         {!admin && <DeleteAccountRow />}
       </SettingRows>
       {way && managesPeople && (
         <PeopleSettings way={way} round={round} onChange={() => setRound(count => count + 1)} />
       )}
+      {!way && managesPeople && (
+        <SignedUpPeople round={round} onChange={() => setRound(count => count + 1)} />
+      )}
       {managesPeople && <RemovedPeople round={round} />}
+      {legal && <LegalLinks legal={legal} />}
       {unsentCount > 0 && (
         <Sheet
           title={`${formatCount(unsentCount, 'change')} not sent`}

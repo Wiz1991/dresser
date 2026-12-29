@@ -9,6 +9,7 @@ import { useApp } from '../../lib/store.tsx';
 import { ColourPoints } from '../fit-style/ColourPoints.tsx';
 import { BUILDS, EYE_COLOURS, HAIR_COLOURS, SKIN_COLOURS } from '../fit-style/look-colours.ts';
 import { useLook } from '../fit-style/use-look.ts';
+import { useBodyConsent } from './use-body-consent.tsx';
 
 interface ColourSwatchesProps {
   label: string;
@@ -49,12 +50,17 @@ function ColourSwatches({ label, value, colours, onChange, children }: ColourSwa
 export function ChangeLook({ close }: { close: () => void }) {
   const { state } = useApp();
   const { look, save } = useLook();
+  const { askFirst, sheet: consentSheet } = useBodyConsent();
   const [isTapping, setIsTapping] = useState(false);
   const face = state.bodyPhotos.find(photo => photo.kind === 'face');
   const markOwn = (part: 'skin' | 'hair' | 'eyes') => ({ ...look.src, [part]: 'you' as const });
 
   if (isTapping && face) {
     return <ColourPoints photoId={face.id} close={() => setIsTapping(false)} />;
+  }
+
+  if (consentSheet) {
+    return consentSheet;
   }
 
   return (
@@ -64,24 +70,26 @@ export function ChangeLook({ close }: { close: () => void }) {
           label="Skin"
           value={look.skin}
           colours={SKIN_COLOURS}
-          onChange={skin => save({ skin, src: markOwn('skin') })}
+          onChange={skin => askFirst(() => save({ skin, src: markOwn('skin') }))}
         />
         <ColourSwatches
           label="Hair"
           value={look.bald ? undefined : look.hair}
           colours={HAIR_COLOURS}
-          onChange={hair => save({ hair, bald: null, src: markOwn('hair') })}
+          onChange={hair => askFirst(() => save({ hair, bald: null, src: markOwn('hair') }))}
         >
           <NoHairButton
             isOn={!!look.bald}
-            onClick={() => save({ bald: look.bald ? null : true, src: markOwn('hair') })}
+            onClick={() =>
+              askFirst(() => save({ bald: look.bald ? null : true, src: markOwn('hair') }))
+            }
           />
         </ColourSwatches>
         <ColourSwatches
           label="Eyes"
           value={look.eyes}
           colours={EYE_COLOURS}
-          onChange={eyes => save({ eyes, src: markOwn('eyes') })}
+          onChange={eyes => askFirst(() => save({ eyes, src: markOwn('eyes') }))}
         />
         <BuildSelect />
         <div className="flex justify-between gap-2">

@@ -244,6 +244,7 @@ What the sky does besides temperature. Missing in forecasts from before this was
 - `rates`: day: today's outfits; again: to wear again next; wearing: what is on now, out of `day`; log: last 60 days
 - `who`: whose state this is; when it changes, everything on the screen belongs to somebody else
 - `me.way`: how people get in, when it is not with Google
+- `me.bodyConsent`: only for people who signed up themselves, whether they let Komoda keep photos of them and their colours
 - `can`: what this deployment can do with AI; a screen leaves out what is not there
 - `can.read`: read photos, receipts and labels, and give advice
 - `can.speak`: read an answer out with a voice of its own

@@ -4,9 +4,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- For servers that strangers use: `SIGN_UP=open` lets anybody with a Google account make a wardrobe. They first say that they are 18 or older and agree to your terms. The owner sees who signed up in You, Account and can remove them. Without this setting only the people on your list get in, as before. See [Open sign-up](docs/DEPLOY.md#open-sign-up).
+- People who sign up are asked before Komoda keeps photos of them or their skin, hair and eye colour. Taking that back in You, Account deletes them.
+- `UPDATE_COPY_DAYS` deletes the copies of the database from before an update after so many days. Without it the last three stay, as before.
+
 ### Changed
 
 - Adding photos takes about half the work: a photo is no longer cut out in full when it is added, only looked at long enough to measure the colour, which stays the same. The full cut-out is made when a product picture or a try-on needs it, so the first of those for a garment takes some seconds longer.
+
+### Fixed
+
+- Putting back an old copy of the database no longer brings back people who deleted their account since. Komoda deletes them again when it starts. This works for accounts deleted from this version on.
 
 ## [0.16.0] - 2026-12-29
 

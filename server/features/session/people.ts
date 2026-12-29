@@ -13,8 +13,10 @@ import {
   walls,
 } from '../../database/schema/index.ts';
 import type { Store } from '../../database/store/store.ts';
+import { getLegalPages } from '../../server-settings.ts';
 import { hasAccess, isRegistered } from './access.ts';
 import { getOwnerEmail, normaliseEmail } from './addresses.ts';
+import { getBodyConsent } from './body-consent.ts';
 import { sha256 } from './hash.ts';
 import { cleanName, getSignInName, isLocal, NOBODY } from './local-names.ts';
 import { LocalPeople } from './local-people.ts';
@@ -303,6 +305,8 @@ export class People {
         email: isLocal(email) ? '' : email,
         admin: who === OWNER,
         ...(way !== 'google' && { way }),
+        legal: getLegalPages(),
+        bodyConsent: getBodyConsent(this.store),
       },
     };
   }
