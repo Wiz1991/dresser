@@ -22,6 +22,7 @@ const folderOf = (id: string) => join(household.server.dir, 'u', id);
 
 const rowsAbout = (id: string) => {
   const client = household.server.store.db.$client;
+
   const tables = client
     .prepare(
       "select m.name from sqlite_master m join pragma_table_info(m.name) c where m.type = 'table' and c.name = 'user_id'",

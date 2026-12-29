@@ -63,6 +63,7 @@ function DeleteAccountSheet({ close }: { close: () => void }) {
       confirm: CONFIRM,
       ...(hasPassword && { password: text }),
     });
+
     startSignOut();
     location.hash = '#today';
     dispatchEvent(new Event('dresser:signed-out'));
