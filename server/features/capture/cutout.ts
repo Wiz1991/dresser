@@ -1,5 +1,6 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import pLimit from 'p-limit';
 import type { Ask, Reply } from './cutout/helper-process.ts';
 import type { Cutout } from './cutout/render.ts';
 
@@ -7,6 +8,7 @@ const HELPER = fileURLToPath(new URL('./cutout/helper-process.ts', import.meta.u
 const IDLE = 5 * 60_000;
 const LIMIT = 90_000;
 const MOST_TRIES = 3;
+export const CUTOUTS_AT_ONCE = 2;
 
 interface Waiting {
   resolve: (answer: Cutout) => void;
@@ -21,14 +23,16 @@ let idle: NodeJS.Timeout | undefined;
 let lastId = 0;
 let crashes = 0;
 const waiting = new Map<number, Waiting>();
+const limit = pLimit({ concurrency: CUTOUTS_AT_ONCE, rejectOnClear: true });
 
 export async function createCutout(photo: Buffer): Promise<Cutout> {
-  const made = await send(photo);
+  const made = await limit(() => send(photo));
   return { ...made, image: Buffer.from(made.image) };
 }
 
 export function stopCutout() {
   clearTimeout(idle);
+  limit.clearQueue();
   const stopped = helper;
   helper = undefined;
   stopped?.kill('SIGKILL');

@@ -159,7 +159,7 @@ describe('who is calling', () => {
 });
 
 describe('work in the background', () => {
-  it('is done for whoever asked, heavy work one at a time with everybody getting a turn', async () => {
+  it('is done for whoever asked, heavy work two at a time with everybody getting a turn', async () => {
     const { jobs, store } = household.server;
     let running = 0;
     let mostAtOnce = 0;
@@ -185,10 +185,43 @@ describe('work in the background', () => {
     await expect.poll(() => order.length, { timeout: 5000 }).toBe(6);
     await jobs.waitUntilIdle();
 
-    expect(mostAtOnce).toBe(1);
-    expect(order.join('')).toMatch(/^(ab){3}$|^(ba){3}$/);
+    expect(mostAtOnce).toBe(2);
+    expect(order.join('')).toMatch(/^(ab|ba){3}$/);
     expect(runAsUser(ann.id, () => store.getValue('done for'))).toBe('a');
     expect(runAsUser(ben.id, () => store.getValue('done for'))).toBe('b');
+  });
+
+  it('comes round to everybody, also behind somebody with hundreds of photos', async () => {
+    const cleo = await household.letIn('cleo@example.com');
+    const { jobs } = household.server;
+    const order: string[] = [];
+
+    jobs.on(
+      'test.heavy',
+      async ({ name }: { name: string }) => {
+        order.push(name);
+        await sleep(1);
+      },
+      { lane: 'cpu' },
+    );
+
+    const addFor = (id: string, name: string, times: number) =>
+      runAsUser(id, () => {
+        for (let i = 0; i < times; i++) {
+          jobs.add('test.heavy', { name });
+        }
+      });
+
+    addFor(ann.id, 'a', 250);
+    addFor(ben.id, 'b', 3);
+    addFor(cleo.id, 'c', 3);
+    jobs.start();
+
+    await expect.poll(() => order.length, { timeout: 15_000 }).toBe(256);
+
+    for (let round = 0; round < 3; round++) {
+      expect(new Set(order.slice(round * 3, round * 3 + 3)).size).toBe(3);
+    }
   });
 
   it('that repeats runs once for each person, with their own data', async () => {

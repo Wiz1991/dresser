@@ -202,7 +202,8 @@ function showInstead(
   store.change(() => {
     const item = store.get('item', itemId);
     const isSettled = !item || !!item.photos.flat || hasShopPicture(item);
-    if (isSettled || item.photos.front !== drawnFrom.front || item.photos.cut !== drawnFrom.cut) {
+    const hasNewCutout = !!drawnFrom.cut && item?.photos.cut !== drawnFrom.cut;
+    if (isSettled || item.photos.front !== drawnFrom.front || hasNewCutout) {
       return;
     }
 
