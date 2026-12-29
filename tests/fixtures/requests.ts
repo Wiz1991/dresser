@@ -63,7 +63,7 @@ export function clientWith(cookie: string, server: () => AppContext) {
     post: (url: string, body?: unknown, options?: RequestOptions) =>
       request('POST', url, body, options),
     patch: (url: string, body: unknown) => request('PATCH', url, body),
-    delete: (url: string) => request('DELETE', url),
+    delete: (url: string, body?: unknown) => request('DELETE', url, body),
     state: async (): Promise<State> => (await request('GET', '/api/state')).body,
   };
 }

@@ -9,6 +9,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 - For servers that strangers use: a limit for each person on AI and on room for pictures, as so many a month or as one trial, or no AI at all. Nothing is limited until it is set, and the owner never is. See [Limits for each person](docs/DEPLOY.md#limits-for-each-person).
 - `SWITCHED_OFF` takes Gmail, Google Calendar and Pinterest out of the app.
 - You, Data shows what is used of the AI and the room, where there are limits.
+- You, Account has **Delete account** for everybody but the owner of the server. It deletes the clothes, pictures, outfits, trips, chats and connections of that person, and takes back what Google allowed.
+- The owner sees **Removed people** in the same place and can delete what somebody left behind. Until now removing somebody only shut them out.
 
 ## [0.14.0] - 2026-12-29
 

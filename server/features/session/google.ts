@@ -146,6 +146,16 @@ async function revokeAtGoogle(context: AppContext, accountId: string) {
   }).catch(() => {});
 }
 
+export async function revokeAllOfGoogle(context: AppContext) {
+  const connected = context.store.db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.userId, getCurrentUserId()), eq(accounts.providerId, 'google')))
+    .all();
+
+  await Promise.all(connected.map(({ id }) => revokeAtGoogle(context, id)));
+}
+
 export async function disconnectGoogle(context: AppContext, part: Part) {
   const { db } = context.store;
   const account = getAccountWith(db, part);

@@ -4,7 +4,7 @@ import { getCurrentUserId, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
-import { hasAccess } from '../features/session/access.ts';
+import { hasAccess, isRegistered } from '../features/session/access.ts';
 import { isDiskFull } from '../storage/disk-full.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
 
@@ -70,6 +70,11 @@ export class Jobs {
 
   add(kind: string, payload: unknown = {}, options: { at?: number; key?: string } = {}) {
     const jobId = options.key ?? createId('j');
+
+    if (!isRegistered(this.store.db, getCurrentUserId())) {
+      return jobId;
+    }
+
     const now = Date.now();
 
     const fresh = {
@@ -322,7 +327,10 @@ export class Jobs {
     try {
       await handler.run(job.payload, { id: job.id, tries: job.tries + 1 });
     } catch (error) {
-      await this.#afterFailure(job, handler, error);
+      if (isRegistered(this.store.db, job.userId)) {
+        await this.#afterFailure(job, handler, error);
+      }
+
       return;
     }
 

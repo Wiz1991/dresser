@@ -11,6 +11,7 @@ import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail } from './addresses.ts';
+import { addDeleteRoutes } from './delete-person.routes.ts';
 import { getRequiredScopes, hasGoogle, isOffered } from './google.ts';
 import { getRefusalReason } from './home-network.ts';
 import { addLocalRoutes } from './local.routes.ts';
@@ -27,6 +28,7 @@ export const sessionRoutes: FeatureModule = context => {
   runRequestsAsTheirUser(context);
   addSignInRoutes(context);
   addLocalRoutes(context);
+  addDeleteRoutes(context);
   addGoogleRoutes(context);
   addTabletRoutes(context);
 };

@@ -9,6 +9,7 @@ import { readBucketSettings } from './s3-settings.ts';
 import {
   type Checksum,
   type Content,
+  checkKey,
   compareKeys,
   type Files,
   isStorageUnavailable,
@@ -193,6 +194,14 @@ export class MovingStorage implements Files {
     }
 
     await this.to.remove(keys);
+  }
+
+  async removeFolder(folder: string) {
+    const files = await this.list(folder);
+    await this.remove(files.map(file => file.key));
+
+    const path = join(this.root, checkKey(folder.replace(/\/$/, '')));
+    await rm(path, { recursive: true, force: true });
   }
 
   async list(prefix: string) {

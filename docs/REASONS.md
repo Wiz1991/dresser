@@ -88,6 +88,8 @@ Every one of these protects against paying twice.
 - After a failure of the bucket each call is tried once for a while, so that a page full of pictures does not wait for every one.
 - `storage/move-to-bucket.ts` does one thing at a time for each file, so that a move never puts back what was just deleted.
 - Files are deleted before their row. If the bucket is away, the row stays and it is tried again.
+- With a deleted person it is the other way round: the rows go at once and a job of the owner deletes the folder, so that a bucket that is away does not keep somebody in. The job runs a second time after an hour, for files that work still running had written.
+- Work that is still running for a deleted person ends without a word (`isRegistered()` in `jobs.ts`). Writing down its end would fail, and that would stop the server.
 - An update may drop columns, and then an older version can no longer use the database. The way back is the copy that `database/db.ts` makes before each update of the database, `backups/before-update-….db`.
 - `session.routes.ts` adds `Secure` to the cookies itself, because the same server may be reached with and without https.
 - Wrong passwords are counted before they are looked at, so that many at once count as many.
