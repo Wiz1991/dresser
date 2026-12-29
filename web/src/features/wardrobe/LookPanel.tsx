@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Item, SavedOutfit } from '../../../../domain/types.ts';
+import { OutfitPicture } from '../../components/outfit/OutfitPicture.tsx';
 import { SidePanel, type SidePanelProps } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -160,7 +161,16 @@ export function LookBody({ look, close, onDeleted }: LookBodyProps) {
 
   return (
     <>
-      <p className="-mt-3 text-sm text-muted-foreground">{describeLook(items, state)}</p>
+      <div className="stage -mx-5 -mt-1 p-3 lg:mx-0 lg:mt-0 lg:rounded-lg">
+        <OutfitPicture
+          items={items}
+          shape="wide"
+          pictureWidth={640}
+          className="h-[min(40dvh,340px)]"
+          isFaded={isMissing}
+        />
+      </div>
+      <p className="-mt-1 text-sm text-muted-foreground">{describeLook(items, state)}</p>
       <LookActions look={look} missing={missing} close={close} onDeleted={onDeleted} />
       <LookPieces
         items={items}

@@ -115,6 +115,32 @@ test('today shows what was worn before, which can be saved as an outfit', async 
   await expect(button(page, WORDS.saveOutfit)).toBeVisible();
 });
 
+test('the month shows each day, what was worn most, and opens a day', async ({ page, dresser }) => {
+  const { waffleJumper, chinos, loafers } = CLOTHES;
+  await dresser.call('POST', '/api/wear', { ids: [waffleJumper, chinos, loafers], occ: 'casual' });
+  await dresser.call('POST', '/api/return', { to: {} });
+  await openScreen(page, 'plan');
+
+  await button(page, PLAN.month).click();
+  const today = page.getByRole('list', { name: PLAN.month }).locator('[aria-current=date]');
+  await expect(today).toHaveCount(1);
+
+  await expect(
+    button(today, /Casual/)
+      .locator('img')
+      .first(),
+  ).toBeVisible();
+
+  await button(page, new RegExp(`^${PLAN.wornMost}`)).click();
+  const list = page.getByRole('dialog', { name: PLAN.wornMost });
+  await expect(list.getByRole('link').first()).toContainText(/\d+ days?/);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+
+  await button(today, /Casual/).click();
+  await expect(page.getByRole('group', { name: WORDS.outfits, exact: true })).toBeVisible();
+});
+
 test('pack for a trip, leave, and come back', async ({ page, dresser }) => {
   await openScreen(page, `trip-${LISBON_TRIP}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Lisbon');

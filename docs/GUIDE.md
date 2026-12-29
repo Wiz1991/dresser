@@ -18,7 +18,7 @@ The daily part runs without any outside account. Komoda is young, so keep a [bac
 ## First steps
 
 1. **The first screens** ask for photos of you, your sizes, what you like to wear, your town and your first clothes. You can skip any of them. The weather needs the town.
-2. **Add clothes.** Press the plus at the top. You can take photos, scan a barcode or the QR code on a care label, paste a link to a shop, add a receipt or read your order emails. Order emails need [Google](DEPLOY.md#google-sign-in-and-gmail) on the server. On a laptop you can also drop photos, receipts and saved emails on the page. What was found waits under **To review**: **Save** takes a piece as it is, a tap on it opens it to check first, and **Save all** takes everything that is clear.
+2. **Add clothes.** Press the plus at the top. You can take photos, photograph several pieces at once, scan a barcode or the QR code on a care label, paste a link to a shop, add a receipt or read your order emails. Order emails need [Google](DEPLOY.md#google-sign-in-and-gmail) on the server. On a laptop you can also drop photos, receipts and saved emails on the page. What was found waits under **To review**: **Save** takes a piece as it is, a tap on it opens it to check first, and **Save all** takes everything that is clear. **Several** finds each piece in one photo: lay the clothes side by side, untick what you don't want, and press **Add**. It needs an AI key.
 3. **Or look around first.** The sample wardrobe has made-up clothes and an example washer-dryer. Add and remove it under **You**, the person at the top right, in **Data**.
 4. **Install it.** You, Account, **Install app**, and [here](#on-your-phone-and-computer) for each device. Open it from there and switch on alerts: You, Alerts, **This device**. Both need [HTTPS](DEPLOY.md#why-https).
 5. **Add your washing machine.** Laundry, **Machine**. Take a photo of the plate inside the door or type the model. The tumble dryer and your wash days are in the same place.
@@ -38,7 +38,7 @@ Socks and underwear are not kept in Komoda. The packing list of a trip has one l
 - Tap a piece to change it. In the same place, **Laundry** puts it in the laundry, and a clean one of the same kind takes its place, if there is one. **Take off** leaves it out, and **Details** opens its page.
 - **Add** puts one more piece on.
 
-**Going out.** You see an outfit for the weather from your own clothes right away. It is for the next plan of today. Without a plan it is in the style you usually wear on this day of the week, or else the one you wore most lately. The button above the outfit names the style. Tap it for another plan of today or another style: **Casual**, **Street**, **Smart casual**, **Smart** or **Sporty**. **Different outfit** shows the next one, a tap on a piece changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
+**Going out.** You see an outfit for the weather from your own clothes right away. It is for the next plan of today. Without a plan it is in the style you usually wear on this day of the week, or else the one you wore most lately. The button above the outfit names the style. Tap it for another plan of today or another style: **Casual**, **Street**, **Smart casual**, **Smart** or **Sporty**. **Different outfit** shows the next one, a tap on a piece, in the picture or in the list under it, changes that piece, and **Wear this** puts it on. If you change your mind, press the dots beside **Back home**, then **Not wearing this**.
 
 ![Today on a phone: at home, an outfit to put on, changing a piece, and coming home](images/today-phone.webp)
 
@@ -62,9 +62,9 @@ You can set this for one piece on its own page, under **After wearing**. If you 
 
 **What comes next** is below the clothes, or beside them on a laptop: the wash that is needed first, or the one in the machine until you press **Emptied**, and the next plan with its outfit. A second plan on the same day is named after it. Everything else is under Laundry and Plan.
 
-**Clothes, in Wardrobe.** Tap a piece to see it, on a laptop beside the list. **Wear today** puts it on over what you have on, **Laundry** puts it in the basket. **Goes with** has up to four outfits: first what you really wore it with, then new ones. Tap one to wear it or save it. **Details** has the materials, the care label, the fit if you measured it, what it cost and your notes. You change its styles under **Edit**, **More**.
+**Clothes, in Wardrobe.** They lie sorted by kind. The buttons above show only what is clean, what you haven't worn lately, or the clothes with one of your own tags. Tap a piece to see it, on a laptop beside the list. **Wear today** puts it on over what you have on, **Laundry** puts it in the basket. **Goes with** has up to four outfits: first what you really wore it with, then new ones. Tap one to wear it or save it. **Details** has the materials, the care label, the fit if you measured it, what it cost and your notes. You change its styles under **Edit**, **More**.
 
-**Saved outfits.** **Save outfit** on Today, or on an outfit under **Goes with**, keeps it under a name in Wardrobe, **Outfits**. There you see which are all clean and wear one with a tap. **Change** puts other pieces in it. If you press **Different outfit** past the same outfit on two days, it is not offered again for a month.
+**Saved outfits.** The heart on Today, or **Save outfit** under **Goes with**, keeps it under a name in Wardrobe, **Outfits**. There you see which are all clean and wear one with a tap. **Change** puts other pieces in it. **New outfit** has a row for each kind of clothes: swipe until you like what is in the middle. The lock keeps a row while **Shuffle** changes the others, and only clean clothes are shown until you untick **Clean only**. If you press **Different outfit** past the same outfit on two days, it is not offered again for a month.
 
 **Looks from Pinterest** are below them when you follow a board (You, Style, **Looks you like**). Tap one: Komoda puts it together from your own clean clothes, says what stands in for what, and lists what is missing. **Find** looks for that piece in shops.
 
@@ -93,6 +93,8 @@ Below that is each piece, with what to turn inside out or put in a mesh bag, whe
 ## Plans and trips
 
 **Plan** is the next seven days, today first: columns on a laptop, a list on a phone. The arrows go to the days after and before, and past days show what you wore. A day can hold several outfits, each with its own time, such as one for work and one for dinner.
+
+**Month** shows the whole month in small: what you wore, and paler what is planned. Under it are the pieces you wore most and the ones you didn't wear.
 
 Tap an outfit to see its pieces, change its time or swap a piece. **Different outfit** shows the next one, and what has to be washed first is said there. **Plan** adds an outfit to a day: pick what you want to wear.
 

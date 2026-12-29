@@ -3,6 +3,7 @@ import { getSlot } from '../../../../domain/clothes/kinds.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
+import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -20,10 +21,11 @@ import {
   describeInList,
   FRESH_VIEW,
   filterClothes,
+  listGroups,
   listSearchWords,
   sortClothes,
 } from './clothes-view.ts';
-import { KIND_ORDER } from './kinds.ts';
+import { KIND_NAMES, KIND_ORDER } from './kinds.ts';
 import { findNotReady } from './looks.ts';
 import { PiecePanel } from './PiecePanel.tsx';
 import { SelectionBar } from './SelectionBar.tsx';
@@ -155,7 +157,7 @@ const ClothesCard = memo(function ClothesCard({
 function useClothesList(view: ClothesView) {
   const { state } = useApp();
   const { items } = state;
-  const { kind, statuses, colours, sort } = view;
+  const { kind, statuses, colours, tags, sort } = view;
   const query = useDeferredValue(view.query.trim().toLowerCase());
 
   const searchWords = useMemo(
@@ -164,8 +166,8 @@ function useClothesList(view: ClothesView) {
   );
 
   const found = useMemo(
-    () => filterClothes(state, { query, statuses, colours }, searchWords),
-    [items, searchWords, query, statuses, colours, state.now, state.settings],
+    () => filterClothes(state, { query, statuses, colours, tags }, searchWords),
+    [items, searchWords, query, statuses, colours, tags, state.now, state.settings],
   );
 
   const shown = useMemo(() => {
@@ -183,7 +185,9 @@ function useClothesList(view: ClothesView) {
     [items],
   );
 
-  return { shown, kindsOwned, coloursOwned };
+  const tagsOwned = useMemo(() => listGroups(items), [items]);
+
+  return { shown, kindsOwned, coloursOwned, tagsOwned };
 }
 
 const EAGER_PICTURES = 12;
@@ -200,28 +204,41 @@ interface ClothesGridProps {
 function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGridProps) {
   const { state } = useApp();
   const notReady = new Set(findNotReady(items, state));
+  const isByKind = view.sort === 'type' && !view.kind;
+
+  const sections: [name: string, items: Item[]][] = isByKind
+    ? KIND_ORDER.map(kind => [KIND_NAMES[kind], items.filter(item => getSlot(item) === kind)])
+    : [['', items]];
 
   return (
-    <MovingGrid
-      className={cn(
-        'grid gap-x-2 gap-y-4',
-        isWide ? 'grid-cols-4 xl:grid-cols-6' : 'grid-cols-3 sm:grid-cols-5',
-        isPicking && !isWide && 'pb-32',
-      )}
-    >
-      {items.map((item, index) => (
-        <ClothesCard
-          key={item.id}
-          item={item}
-          line={describeInList(item, view.sort, state)}
-          isPicking={isPicking}
-          isOn={isOn(item)}
-          isFaded={notReady.has(item)}
-          onTap={onTap}
-          isEager={index < EAGER_PICTURES}
-        />
-      ))}
-    </MovingGrid>
+    <Stage className={cn('grid gap-6 pt-3 pb-6 lg:px-5 lg:pt-4', isPicking && !isWide && 'pb-32')}>
+      {sections
+        .filter(([, clothes]) => clothes.length > 0)
+        .map(([name, clothes]) => (
+          <section key={name} aria-label={name || undefined}>
+            {name && <h2 className="mb-2 text-base">{name}</h2>}
+            <MovingGrid
+              className={cn(
+                'grid gap-x-3 gap-y-4',
+                isWide ? 'grid-cols-4 xl:grid-cols-6' : 'grid-cols-3 sm:grid-cols-5',
+              )}
+            >
+              {clothes.map(item => (
+                <ClothesCard
+                  key={item.id}
+                  item={item}
+                  line={describeInList(item, view.sort, state)}
+                  isPicking={isPicking}
+                  isOn={isOn(item)}
+                  isFaded={notReady.has(item)}
+                  onTap={onTap}
+                  isEager={items.indexOf(item) < EAGER_PICTURES}
+                />
+              ))}
+            </MovingGrid>
+          </section>
+        ))}
+    </Stage>
   );
 }
 
@@ -246,7 +263,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
   const [openId, setOpenId] = useState(() => (isWide && getKeptPlace()?.id) || '');
   const [isFiltering, setIsFiltering] = useState(false);
   const [isTagging, setIsTagging] = useState(false);
-  const { shown, kindsOwned, coloursOwned } = useClothesList(view);
+  const { shown, kindsOwned, coloursOwned, tagsOwned } = useClothesList(view);
   useKeptPlace(view, openId);
   const { isPicking, selected, setSelected, start, stop, tap } = useSelection(shown, setOpenId);
   const chosen = items.filter(item => selected.has(item.id));
@@ -271,6 +288,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
           hasFocus={isSearching}
           isWide={isWide}
           kinds={kindsOwned}
+          tags={tagsOwned}
           isFiltering={isFiltering}
           onFilter={() => setIsFiltering(!isFiltering)}
           isPicking={isPicking}

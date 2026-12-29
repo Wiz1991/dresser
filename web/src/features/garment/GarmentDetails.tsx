@@ -5,7 +5,7 @@ import { isSimilar } from '../../../../domain/outfits/gaps.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { FileButton } from '../../components/FileButton.tsx';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
-import { GarmentThumbnails } from '../../components/GarmentThumbnails.tsx';
+import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Textarea } from '../../components/ui/input.tsx';
@@ -56,14 +56,20 @@ function WearHistory({ item }: { item: Item }) {
     <GarmentSection title="Worn with">
       <ul className="divide-y border-y">
         {(isAllShown ? outings : outings.slice(0, AT_FIRST)).map(outing => (
-          <li key={outing.id} className="flex items-center gap-4 py-2">
+          <li key={outing.id} className="flex items-center justify-between gap-4 py-2">
             <span className="w-24 text-sm">
               {formatFullDate(outing.at)}
               <span className="block text-[13px] text-muted-foreground">
                 {OCCASION_INFO[outing.occ]?.label}
               </span>
             </span>
-            <GarmentThumbnails items={findOthers(outing.ids)} />
+            <OutfitThumb
+              items={[item, ...findOthers(outing.ids)]}
+              label={findOthers(outing.ids)
+                .map(({ name }) => name)
+                .join(', ')}
+              className="h-20 w-16"
+            />
           </li>
         ))}
       </ul>

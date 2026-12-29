@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { DAY } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
+import { OutfitPicture } from '../../components/outfit/OutfitPicture.tsx';
 import { StageTabs } from '../../components/stage/StageTabs.tsx';
 import { StyleSelect } from '../../components/stage/StyleSelect.tsx';
 import { type Stage, showTab } from '../../components/stage/stage.ts';
@@ -11,8 +12,7 @@ import { describeGarment } from '../../lib/garment.ts';
 import { formatFullDate, getStatusText, getWornNote } from '../../lib/words.ts';
 import type { Wall } from './use-wall.ts';
 import { CenteredMessage } from './WallPanel.tsx';
-import { GarmentTile, type GarmentTileProps, getTileSpan, WallTiles } from './WallTiles.tsx';
-import { MAIN_BUTTON, SINGLE_BUTTON, SMALL_BUTTON } from './wall-classes.ts';
+import { MAIN_BUTTON, MUTED, SMALL_BUTTON } from './wall-classes.ts';
 
 interface ActionProps {
   icon: IconName;
@@ -135,38 +135,81 @@ function Clothes({ wall, isFit }: { wall: Wall; isFit: boolean }) {
     return <NoClothes wall={wall} />;
   }
 
-  const describeTile = mode === 'home' ? describeHomeTile : describeOutfitTile;
+  const describe = mode === 'home' ? describeHomePiece : describeOutfitPiece;
+  const pieces = items.map(item => describe(wall, item));
+  const find = (item: Item) => pieces.find(piece => piece.item === item);
 
   return (
-    <WallTiles isFit={isFit}>
-      {items.map((item, index) => (
-        <GarmentTile
-          key={item.id}
-          item={item}
-          isFit={isFit}
-          span={getTileSpan(items.length, index)}
-          {...describeTile(wall, item)}
-        />
-      ))}
-    </WallTiles>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <OutfitPicture
+        items={items}
+        shape="wide"
+        pictureWidth={900}
+        className={isFit ? 'min-h-0 flex-1' : 'h-[52dvh]'}
+        isFaded={item => !!find(item)?.isFaded}
+        onPick={item => find(item)?.onTap?.()}
+      />
+      <ul className="flex shrink-0 flex-wrap gap-x-6 gap-y-2">
+        {pieces.map(piece => (
+          <WallPiece key={piece.item.id} piece={piece} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
-type TileContent = Pick<GarmentTileProps, 'isFaded' | 'note' | 'label' | 'onTap' | 'children'>;
+interface Piece {
+  item: Item;
+  isFaded: boolean;
+  note?: string;
+  onTap?: () => void;
+  action?: ReactNode;
+}
 
-function describeHomeTile(wall: Wall, item: Item): TileContent {
+function WallPiece({ piece: { item, isFaded, note, onTap, action } }: { piece: Piece }) {
+  const words = (
+    <>
+      <span className={clsx('block truncate text-base sm:text-xl', isFaded && MUTED)}>
+        {item.name}
+      </span>
+      <span className={clsx('block min-h-5 truncate text-sm sm:min-h-6 sm:text-base', MUTED)}>
+        {note}
+      </span>
+    </>
+  );
+
+  return (
+    <li className="flex max-w-full min-w-0 items-center gap-4">
+      {onTap ? (
+        <button
+          type="button"
+          className="min-h-14 min-w-0 press-row text-left"
+          aria-label={`Change ${item.name}`}
+          onClick={onTap}
+        >
+          {words}
+        </button>
+      ) : (
+        <div className="min-h-14 min-w-0">{words}</div>
+      )}
+      {action}
+    </li>
+  );
+}
+
+function describeHomePiece(wall: Wall, item: Item): Piece {
   const { state, view, setOpen, sendToLaundry } = wall;
   const isOff = view.isOffAtHome(item);
 
   return {
+    item,
     isFaded: isOff,
     note: isOff ? describeGarment(item, state) : getWornNote(item, state),
-    label: `Change ${item.name}`,
     onTap: () => setOpen({ kind: 'home-piece', item }),
-    children: !isOff && !view.outings.current && (
+    action: !isOff && !view.outings.current && (
       <Button
         variant="outline"
-        className={`${SINGLE_BUTTON} mt-2.5 w-full shrink-0`}
+        className={`${SMALL_BUTTON} shrink-0`}
         aria-label={`${item.name}: laundry`}
         onClick={() => sendToLaundry(item)}
       >
@@ -177,20 +220,19 @@ function describeHomeTile(wall: Wall, item: Item): TileContent {
   };
 }
 
-function describeOutfitTile(wall: Wall, item: Item): TileContent {
+function describeOutfitPiece(wall: Wall, item: Item): Piece {
   const { state, view, suggestion, setOpen } = wall;
   const isWearing = view.mode === 'wearing';
   const isNotReady = suggestion.needs.includes(item);
-  const label = `Change ${item.name}`;
 
   if (isWearing && view.outings.current!.did[item.id]) {
-    return { isFaded: true, note: describeGarment(item, state), label };
+    return { item, isFaded: true, note: describeGarment(item, state) };
   }
 
   return {
+    item,
     isFaded: !isWearing && isNotReady,
     note: isNotReady ? getStatusText(item, state.settings) : getWornNote(item, state),
-    label,
     onTap: () => setOpen({ kind: 'swap', item }),
   };
 }

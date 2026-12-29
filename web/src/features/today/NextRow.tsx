@@ -1,23 +1,21 @@
 import type { ReactNode } from 'react';
-import type { Item } from '../../../../domain/types.ts';
-import { GarmentThumbnails } from '../../components/GarmentThumbnails.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 
 interface NextRowProps {
   words: ReactNode;
-  items: Item[];
+  picture?: ReactNode;
   children?: ReactNode;
 }
 
-export const NextRow = ({ words, items, children }: NextRowProps) => (
-  <>
-    <div className="mb-3 text-[15px] leading-[22px]">{words}</div>
-    <div className="flex items-end justify-between gap-3">
-      <GarmentThumbnails items={items} />
-      {children}
+export const NextRow = ({ words, picture, children }: NextRowProps) => (
+  <div className="grid gap-3">
+    <div className="flex items-center justify-between gap-3">
+      <div className="text-[15px] leading-[22px]">{words}</div>
+      {picture}
     </div>
-  </>
+    {children && <div className="grid">{children}</div>}
+  </div>
 );
 
 export const NEXT_NAME = 'flex items-center gap-1 text-base font-medium';

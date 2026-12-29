@@ -22,6 +22,7 @@ import { type Say, type TakeFiles, useArrivals } from './photos/use-arrivals.tsx
 import { CodeWay } from './ways/CodeWay.tsx';
 import { MailWay } from './ways/MailWay.tsx';
 import { addPapers, changePapers, PAPER_TYPES, usePapers } from './ways/receipt-papers.ts';
+import { SeveralWay } from './ways/SeveralWay.tsx';
 
 const TEXT_EXAMPLE = '2 Nov 2026\nMerino crew neck, navy, M   39.90';
 
@@ -230,6 +231,8 @@ export function WayContent({ way, drafts, isInPanel, isAtHome }: WayContentProps
   switch (way.id) {
     case 'photos':
       return <PhotoWay say={drafts.say} isInPanel={isInPanel} isAtHome={isAtHome} />;
+    case 'several':
+      return <SeveralWay say={drafts.say} />;
     case 'receipt':
       return <ReceiptWay drafts={listed} />;
     case 'email':

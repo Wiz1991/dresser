@@ -7,7 +7,7 @@ import { Input } from '../../../components/ui/input.tsx';
 import { Spinner } from '../../../components/ui/Spinner.tsx';
 import { api } from '../../../lib/api.ts';
 import { readCode } from '../../../lib/photo/codes.ts';
-import { prepareUpload } from '../../../lib/photo/files.ts';
+import { BadPicture, prepareUpload } from '../../../lib/photo/files.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { useBusy } from '../../../lib/use-busy.ts';
 import { getHost } from '../get-host.ts';
@@ -16,12 +16,9 @@ type CodeKind = 'barcode' | 'link';
 
 const typedText: Record<CodeKind, string> = { barcode: '', link: '' };
 
-const isBadPicture = (error: unknown) =>
-  (error as Error | undefined)?.constructor?.name === 'BadPicture';
-
 async function readBarcode(file: File) {
   const code = await readCode(file).catch(error => {
-    if (isBadPicture(error)) {
+    if (error instanceof BadPicture) {
       throw error;
     }
 

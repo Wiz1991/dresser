@@ -53,6 +53,7 @@ describe('every route, called with everything that belongs to somebody else', ()
         'POST /api/undo/:token',
         'GET /media/:id',
         'GET /media/:id/tile',
+        'GET /media/:id/alone',
       ]) {
         expect(accepted).not.toContain(route);
       }

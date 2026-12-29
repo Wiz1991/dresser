@@ -100,6 +100,15 @@ test('kinds, filters and sorting', async ({ page, dresser }) => {
     await exactButton(kinds, WORDS.all).click();
   });
 
+  await test.step('only what is clean', async () => {
+    const clean = items.filter(item => item.status === 'ready');
+    const onlyClean = button(page.getByRole('group', { name: 'Groups' }), WARDROBE.onlyClean);
+    await onlyClean.click();
+    await expect(garments(page)).toHaveCount(clean.length);
+    await onlyClean.click();
+    await expect(garments(page)).toHaveCount(items.length);
+  });
+
   await test.step('one status', async () => {
     const inLaundry = items.filter(item => item.status === 'basket');
     await button(page, WARDROBE.filter).click();

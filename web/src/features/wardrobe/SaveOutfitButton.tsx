@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
+import { IconButton } from '../../components/ui/IconButton.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { isSameLook } from './looks.ts';
 import { NameOutfitSheet } from './NameOutfitSheet.tsx';
@@ -9,9 +10,10 @@ import { NameOutfitSheet } from './NameOutfitSheet.tsx';
 interface SaveOutfitButtonProps {
   items: Item[];
   className?: string;
+  isIcon?: boolean;
 }
 
-export function SaveOutfitButton({ items, className }: SaveOutfitButtonProps) {
+export function SaveOutfitButton({ items, className, isIcon }: SaveOutfitButtonProps) {
   const { state } = useApp();
   const [isNaming, setIsNaming] = useState(false);
   const ids = items.map(item => item.id);
@@ -21,17 +23,19 @@ export function SaveOutfitButton({ items, className }: SaveOutfitButtonProps) {
     return null;
   }
 
+  const label = isSaved ? 'Saved' : 'Save outfit';
+  const save = { className, disabled: isSaved, onClick: () => setIsNaming(true) };
+
   return (
     <>
-      <Button
-        variant="outline"
-        className={className}
-        disabled={isSaved}
-        onClick={() => setIsNaming(true)}
-      >
-        <Icon name={isSaved ? 'ok' : 'heart'} size={18} />
-        {isSaved ? 'Saved' : 'Save outfit'}
-      </Button>
+      {isIcon ? (
+        <IconButton icon={isSaved ? 'ok' : 'heart'} label={label} {...save} />
+      ) : (
+        <Button variant="outline" {...save}>
+          <Icon name={isSaved ? 'ok' : 'heart'} size={18} />
+          {label}
+        </Button>
+      )}
       {isNaming && <NameOutfitSheet items={items} close={() => setIsNaming(false)} />}
     </>
   );

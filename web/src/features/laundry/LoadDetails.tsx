@@ -18,7 +18,7 @@ import { PieceButton, PieceLine } from './PieceLine.tsx';
 import { StainSheet } from './StainSheet.tsx';
 import { StartTimeField, useStartTime } from './StartTimeField.tsx';
 import { useLaundryActions } from './use-laundry-actions.ts';
-import { DryerFacts, Fact, MachineFacts, OtherFacts } from './WashFacts.tsx';
+import { DryerFacts, Fact, OtherFacts, WashStage } from './WashFacts.tsx';
 import { describeCare, describeDrying } from './wash-text.ts';
 
 interface WarningProps {
@@ -160,15 +160,16 @@ export function LoadDetails({ load, due, worn, machineFreeAt, onDone }: LoadDeta
           <LoadDeadline load={load} by={due.by} reason={due.for} />
         </p>
       )}
-      <StartButton
-        load={load}
-        machineFreeAt={machineFreeAt}
-        isEmpty={!items.length}
-        onStart={start}
-      />
+      <WashStage wash={wash} items={items.length ? items : load.items}>
+        <StartButton
+          load={load}
+          machineFreeAt={machineFreeAt}
+          isEmpty={!items.length}
+          onStart={start}
+        />
+      </WashStage>
       <div>
-        <dl className="divide-y border-t">
-          <MachineFacts wash={wash} />
+        <dl className="divide-y">
           <DryerFacts wash={wash} />
           <OtherFacts wash={wash} />
           {!isWiped && items.length > 0 && (

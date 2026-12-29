@@ -15,6 +15,7 @@ import {
   getStatusText,
   getWornNote,
 } from '../../lib/words.ts';
+import { REPLACE_TAG } from '../garment/replace-tag.ts';
 import { KIND_ORDER } from './kinds.ts';
 import { isInLaundry } from './looks.ts';
 
@@ -26,6 +27,7 @@ export interface ClothesView {
   kind: Slot | '';
   statuses: StatusFilter[];
   colours: Family[];
+  tags: string[];
   sort: SortOrder;
 }
 
@@ -34,6 +36,7 @@ export const FRESH_VIEW: ClothesView = {
   kind: '',
   statuses: [],
   colours: [],
+  tags: [],
   sort: 'type',
 };
 
@@ -110,7 +113,7 @@ export function listSearchWords(item: Item): string {
 
 export function filterClothes(
   state: Wardrobe,
-  view: Pick<ClothesView, 'query' | 'statuses' | 'colours'>,
+  view: Pick<ClothesView, 'query' | 'statuses' | 'colours' | 'tags'>,
   searchWords: Map<string, string>,
 ): Item[] {
   const words = view.query.split(/\s+/).filter(Boolean);
@@ -119,7 +122,22 @@ export function filterClothes(
     item =>
       words.every(word => searchWords.get(item.id)!.includes(word)) &&
       view.statuses.every(status => STATUS_TESTS[status](item, state)) &&
+      view.tags.every(tag => item.tags.includes(tag)) &&
       (!view.colours.length || view.colours.includes(getColourFamily(item.hex))),
+  );
+}
+
+export function listGroups(items: Item[]): string[] {
+  const counts = new Map<string, number>();
+
+  for (const tag of items.flatMap(item => item.tags)) {
+    if (tag !== REPLACE_TAG) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+
+  return [...counts.keys()].sort(
+    (one, other) => counts.get(other)! - counts.get(one)! || one.localeCompare(other),
   );
 }
 

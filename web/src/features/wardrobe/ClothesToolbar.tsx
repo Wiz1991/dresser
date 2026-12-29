@@ -1,7 +1,9 @@
 import type { Slot } from '../../../../domain/types.ts';
 import { SearchField } from '../../components/SearchField.tsx';
 import { Button } from '../../components/ui/button.tsx';
-import { type ClothesView, toggleIn } from './clothes-view.ts';
+import { Chip } from '../../components/ui/SegmentedControl.tsx';
+import { capitalise } from '../../lib/words.ts';
+import { type ClothesView, type StatusFilter, toggleIn } from './clothes-view.ts';
 import { KIND_NAMES } from './kinds.ts';
 
 const SMALL = 'h-11 shrink-0 font-normal pointer-fine:h-9';
@@ -43,19 +45,42 @@ function FilterButton({ view, isOpen, onClick }: FilterButtonProps) {
   );
 }
 
-function CleanButton({ view, change }: Pick<WardrobeSearchProps, 'view' | 'change'>) {
-  const isOn = view.statuses.includes('ready');
+const QUICK_STATUSES: [StatusFilter, string][] = [
+  ['ready', 'Clean'],
+  ['unworn', 'Not worn lately'],
+];
 
+function QuickFilters({ view, change, tags }: QuickFiltersProps) {
   return (
-    <Button
-      variant={isOn ? 'default' : 'outline'}
-      className={SMALL}
-      aria-pressed={isOn}
-      onClick={() => change({ statuses: toggleIn(view.statuses, 'ready') })}
+    <div
+      role="group"
+      aria-label="Groups"
+      className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:px-0"
     >
-      Clean
-    </Button>
+      {QUICK_STATUSES.map(([status, label]) => (
+        <Chip
+          key={status}
+          isOn={view.statuses.includes(status)}
+          onClick={() => change({ statuses: toggleIn(view.statuses, status) })}
+        >
+          {label}
+        </Chip>
+      ))}
+      {tags.map(tag => (
+        <Chip
+          key={tag}
+          isOn={view.tags.includes(tag)}
+          onClick={() => change({ tags: toggleIn(view.tags, tag) })}
+        >
+          {capitalise(tag)}
+        </Chip>
+      ))}
+    </div>
   );
+}
+
+interface QuickFiltersProps extends Pick<WardrobeSearchProps, 'view' | 'change'> {
+  tags: string[];
 }
 
 interface KindButtonProps {
@@ -78,6 +103,7 @@ const KindButton = ({ kind, isOn, onClick }: KindButtonProps) => (
 interface ClothesToolbarProps extends WardrobeSearchProps {
   isWide: boolean;
   kinds: Slot[];
+  tags: string[];
   isFiltering: boolean;
   onFilter: () => void;
   isPicking: boolean;
@@ -90,6 +116,7 @@ export function ClothesToolbar({
   hasFocus,
   isWide,
   kinds,
+  tags,
   isFiltering,
   onFilter,
   isPicking,
@@ -120,16 +147,12 @@ export function ClothesToolbar({
             />
           ))}
         </div>
-        {isWide && (
-          <>
-            {filterButton}
-            <CleanButton view={view} change={change} />
-          </>
-        )}
+        {isWide && filterButton}
         <Button variant="outline" className={SMALL} aria-pressed={isPicking} onClick={onSelect}>
           {isPicking ? 'Cancel' : 'Select'}
         </Button>
       </div>
+      <QuickFilters view={view} change={change} tags={tags} />
     </>
   );
 }

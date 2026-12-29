@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import {
   countReady,
   getLookPieceName,
@@ -7,14 +6,14 @@ import {
   matchLook,
   type WornLook,
 } from '../../../../domain/outfits/match-look.ts';
-import { createOutfit } from '../../../../domain/outfits/outfit.ts';
 import type { Item, SavedOutfit } from '../../../../domain/types.ts';
 import { type LookBoard, type LookPiece, type SavedLook } from '../../../../domain/types.ts';
-import { OutfitCollage } from '../../components/OutfitCollage.tsx';
+import { OutfitPicture } from '../../components/outfit/OutfitPicture.tsx';
 import { PinPicture } from '../../components/RemotePicture.tsx';
 
 import { SectionHeading } from '../../components/SectionHeading.tsx';
 import { SIDE_COLUMN, SidePanel } from '../../components/SidePanel.tsx';
+import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -26,7 +25,6 @@ import { hasAbility } from '../../lib/words.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
-import { MiniPicture } from './MiniPicture.tsx';
 
 function describePiece(item: Item, { matches, added }: WornLook): string {
   if (added.includes(item)) {
@@ -53,8 +51,8 @@ function WearLookPanel({ look, close }: { look: SavedLook; close: () => void }) 
           <PinPicture look={look} />
         </span>
         {worn.items.length > 0 && (
-          <span className="relative block aspect-[4/5] bg-tile" aria-hidden="true">
-            <OutfitCollage outfit={createOutfit(worn.items)} pictureWidth={320} />
+          <span className="block aspect-[4/5] bg-tile p-2">
+            <OutfitPicture items={worn.items} className="size-full" />
           </span>
         )}
       </div>
@@ -179,16 +177,16 @@ function BoardLooks({ board, openId, onOpen }: BoardLooksProps) {
   );
 }
 
-const MOST_PICTURES = 5;
-
-interface OutfitProps {
+interface OutfitCardProps {
   outfit: SavedOutfit;
   items: Item[];
+  isOpen: boolean;
   onOpen: () => void;
 }
 
-function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: boolean }) {
+function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitCardProps) {
   const { state } = useApp();
+  const missing = findNotReady(items, state);
 
   return (
     <button
@@ -197,52 +195,31 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitProps & { isOpen: b
       onClick={onOpen}
       className="group w-full press-picture text-left"
     >
-      <span
-        aria-hidden="true"
-        className="relative mb-2.5 block aspect-square bg-tile outline-offset-2 outline-foreground group-aria-pressed:outline-2"
-      >
-        <OutfitCollage outfit={createOutfit(items)} pictureWidth={320} />
+      <span className="mb-2 block rounded-md bg-tile p-2 outline-foreground group-aria-pressed:outline-2">
+        <OutfitPicture
+          items={items}
+          className="h-52 lg:h-64"
+          isFaded={item => missing.includes(item)}
+        />
       </span>
-      <span className="block truncate text-[15px]">{outfit.name}</span>
-      <span className="block truncate text-sm text-muted-foreground">
+      <span className="block truncate text-[15px] font-medium">{outfit.name}</span>
+      <span className="block truncate text-[13px] text-muted-foreground">
         {describeLook(items, state)}
       </span>
     </button>
   );
 }
 
-function OutfitRow({ outfit, items, onOpen }: OutfitProps) {
-  const { state } = useApp();
-  const worn = [...items].sort(
-    (one, other) => SLOTS.indexOf(getSlot(one)) - SLOTS.indexOf(getSlot(other)),
-  );
-  const missing = findNotReady(worn, state);
-
-  return (
-    <button type="button" onClick={onOpen} className="w-full press-row py-4 text-left">
-      <span className="mb-2 flex items-baseline justify-between gap-3">
-        <span className="truncate text-[15px] font-medium">{outfit.name}</span>
-        <span className="shrink-0 text-[13px] text-muted-foreground">
-          {describeLook(worn, state)}
-        </span>
-      </span>
-      <span className="grid grid-cols-5 gap-1 sm:grid-cols-8">
-        {worn.slice(0, MOST_PICTURES).map(item => (
-          <span key={item.id} className="block aspect-[5/6] bg-tile p-1 has-[.photo]:p-0">
-            <MiniPicture item={item} width={240} isFaded={missing.includes(item)} />
-          </span>
-        ))}
-      </span>
-    </button>
-  );
-}
+const NewOutfitButton = () => (
+  <Button href="#make" className="max-lg:h-12 max-lg:w-full">
+    <Icon name="plus" />
+    New outfit
+  </Button>
+);
 
 const NoOutfits = () => (
   <EmptyState title="No saved outfits" drawing="hangers">
-    <Button href="#today">
-      <Icon name="today" />
-      Today
-    </Button>
+    <NewOutfitButton />
   </EmptyState>
 );
 
@@ -268,25 +245,25 @@ export function OutfitsTab() {
   return (
     <>
       <div>
-        {outfits.length > 0 && (
-          <MovingList
-            className={isWide ? 'mt-4 grid grid-cols-2 gap-x-2 gap-y-6 xl:grid-cols-3' : 'divide-y'}
-          >
-            {outfits.map(outfit => {
-              const props = { outfit, items: getItems(outfit), onOpen: () => setOpenId(outfit.id) };
-
-              return (
+        <Stage className="-mt-4 py-4 empty:hidden lg:mt-4 lg:px-5">
+          {outfits.length > 0 && (
+            <MovingList className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+              {outfits.map(outfit => (
                 <li key={outfit.id}>
-                  {isWide ? (
-                    <OutfitCard {...props} isOpen={outfit === shown} />
-                  ) : (
-                    <OutfitRow {...props} />
-                  )}
+                  <OutfitCard
+                    outfit={outfit}
+                    items={getItems(outfit)}
+                    isOpen={isWide && outfit === shown}
+                    onOpen={() => setOpenId(outfit.id)}
+                  />
                 </li>
-              );
-            })}
-          </MovingList>
-        )}
+              ))}
+            </MovingList>
+          )}
+        </Stage>
+        <div className="mt-3">
+          <NewOutfitButton />
+        </div>
         {board && looks.length > 0 && (
           <div className={outfits.length ? 'mt-10' : 'mt-2'}>
             <BoardLooks board={board} openId={shownId} onOpen={setOpenId} />
