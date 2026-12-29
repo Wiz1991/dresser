@@ -147,7 +147,9 @@ const ClothesCard = memo(function ClothesCard({
         />
         {isPicking && <TickMark isOn={isOn} />}
       </span>
-      <span className="block truncate text-sm">{item.name}</span>
+      <span dir="auto" className="block truncate text-sm">
+        {item.name}
+      </span>
       <span className="block min-h-5 truncate text-[13px] text-muted-foreground">{line}</span>
     </button>
   );

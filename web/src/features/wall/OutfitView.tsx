@@ -41,8 +41,9 @@ function WallActions({ wall, isFit }: { wall: Wall; isFit: boolean }) {
   return (
     <div
       className={clsx(
-        'flex shrink-0 items-center gap-2 bg-background empty:hidden',
-        !isFit && 'sticky bottom-0 py-2 pb-[max(.5rem,env(safe-area-inset-bottom,0px))]',
+        'flex shrink-0 flex-wrap items-center gap-2 bg-background empty:hidden',
+        !isFit &&
+          'sticky bottom-0 max-[19rem]:static py-2 pb-[max(.5rem,env(safe-area-inset-bottom,0px))]',
       )}
     >
       {toPutAway && !suggested && (
@@ -169,7 +170,7 @@ interface Piece {
 function WallPiece({ piece: { item, isFaded, note, onTap, action } }: { piece: Piece }) {
   const words = (
     <>
-      <span className={clsx('block truncate text-base sm:text-xl', isFaded && MUTED)}>
+      <span dir="auto" className={clsx('block truncate text-base sm:text-xl', isFaded && MUTED)}>
         {item.name}
       </span>
       <span className={clsx('block min-h-5 truncate text-sm sm:min-h-6 sm:text-base', MUTED)}>

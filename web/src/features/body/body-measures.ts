@@ -61,5 +61,10 @@ export function toShownLength(centimetres: number | undefined, unit: Unit) {
     : roundToMillimetre(centimetres);
 }
 
+export function describeRange(part: BodyKey, unit: Unit) {
+  const [least, most] = BODY_RANGES[part].map(length => toShownLength(length, unit));
+  return `Between ${least} and ${most} ${unit}`;
+}
+
 export const toCentimetres = (length: number, unit: Unit) =>
   roundToMillimetre(unit === 'in' ? length * CM_PER_INCH : length);

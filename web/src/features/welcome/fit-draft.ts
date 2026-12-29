@@ -32,14 +32,16 @@ export const isBirthYearOdd = (year?: number) =>
   year !== undefined &&
   (year < EARLIEST_BIRTH_YEAR || year > new Date().getFullYear() - YOUNGEST_AGE);
 
-export function hasOddValue(draft: FitDraft, { body, look }: Settings) {
-  const parts: BodyKey[] = ['height', ...TAPE_PARTS];
+export const describeBirthYears = () =>
+  `Between ${EARLIEST_BIRTH_YEAR} and ${new Date().getFullYear() - YOUNGEST_AGE}`;
 
-  return (
-    isBirthYearOdd(getBirthYear(draft, look.born)) ||
-    parts.some(part => isLengthOdd(part, getLength(draft, body, part)))
-  );
-}
+export const hasOddTape = (draft: FitDraft, { body }: Settings) =>
+  TAPE_PARTS.some(part => isLengthOdd(part, getLength(draft, body, part)));
+
+export const hasOddValue = (draft: FitDraft, settings: Settings) =>
+  isBirthYearOdd(getBirthYear(draft, settings.look.born)) ||
+  isLengthOdd('height', getLength(draft, settings.body, 'height')) ||
+  hasOddTape(draft, settings);
 
 export const toUnit = (length: number, unit: Unit) =>
   unit === 'in' ? Math.round((length / CM_PER_INCH) * 4) / 4 : Math.round(length * 10) / 10;

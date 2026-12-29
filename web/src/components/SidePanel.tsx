@@ -74,7 +74,9 @@ export function SidePanel({
     <section aria-label={title} className="grid gap-4">
       {wayBack}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <Heading className="truncate text-base font-medium">{title}</Heading>
+        <Heading dir="auto" className="truncate text-base font-medium">
+          {title}
+        </Heading>
         {link}
       </div>
       <SheetInPlace value={true}>{children}</SheetInPlace>

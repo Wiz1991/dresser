@@ -95,6 +95,11 @@ export const useRoute = () => readRoute(useSyncExternalStore(watchAddress, getSh
 export const openTryOn = (items: { id: string }[]) =>
   `#tryon-${items.map(item => encodeURIComponent(item.id)).join()}`;
 
+export function watchLeaving() {
+  const start = readAddress();
+  return () => readAddress() !== start;
+}
+
 export function navigate(address: string) {
   location.hash = address;
 }

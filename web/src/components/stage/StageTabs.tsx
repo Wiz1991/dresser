@@ -7,7 +7,7 @@ const tabClass = cva(
   {
     variants: {
       size: {
-        default: 'min-h-11 gap-2 px-4 text-[15px]',
+        default: 'min-h-11 gap-2 px-4 text-[15px] max-[19rem]:px-1',
         big: 'min-h-14 gap-1.5 px-2 text-[15px] sm:min-h-19 sm:gap-3 sm:px-5 sm:text-2xl',
       },
     },

@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { getSlot, SLOT_NAMES, TYPES } from '../../../../domain/clothes/kinds.ts';
 import { type GarmentType, type Item, type State } from '../../../../domain/types.ts';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
 
 interface SizeRow {
   key: string;
@@ -87,17 +88,11 @@ export function UsualSizes() {
 interface SizeFieldProps {
   row: SizeRow;
   value: string;
-  onSave: (size: string) => void;
+  onSave: (size: string) => Promise<unknown>;
 }
 
 function SizeField({ row, value, onSave }: SizeFieldProps) {
-  const [text, setText] = useState(value);
-
-  const saveChange = () => {
-    if (text.trim() !== value) {
-      onSave(text.trim());
-    }
-  };
+  const { text, change, finish } = useUnsavedText(value, onSave);
 
   return (
     <Field label={row.label}>
@@ -106,8 +101,8 @@ function SizeField({ row, value, onSave }: SizeFieldProps) {
         maxLength={40}
         autoComplete="off"
         placeholder={row.usual}
-        onChange={event => setText(event.target.value)}
-        onBlur={saveChange}
+        onChange={event => change(event.target.value)}
+        onBlur={finish}
         onKeyDown={event => {
           if (event.key === 'Enter') {
             event.currentTarget.blur();

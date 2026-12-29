@@ -158,7 +158,9 @@ export function SeveralWay({ say }: { say: Say }) {
                     alt=""
                     className="size-14 shrink-0 rounded-md bg-tile object-cover"
                   />
-                  <span className="min-w-0 flex-1 truncate">{piece.name}</span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate">
+                    {piece.name}
+                  </span>
                   <Checkbox
                     className="size-6"
                     checked={chosen.includes(piece)}

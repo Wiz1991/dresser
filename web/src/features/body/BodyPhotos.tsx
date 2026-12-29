@@ -227,7 +227,9 @@ function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
         onFile={onAdd}
       />
       <div className="flex min-h-11 items-center justify-between gap-1 text-[13px]">
-        <span className="truncate">{name}</span>
+        <span dir="auto" className="truncate">
+          {name}
+        </span>
         {photo && (
           <IconButton
             icon="trash"

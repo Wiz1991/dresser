@@ -15,7 +15,7 @@ import type { Wall } from './use-wall.ts';
 import { describeReadyTime, useWallLaundry } from './use-wall-laundry.ts';
 import { MUTED, SINGLE_BUTTON } from './wall-classes.ts';
 
-const LARGE_TEXT = 'text-2xl font-medium sm:text-4xl sm:leading-[42px]';
+const LARGE_TEXT = 'text-2xl font-medium sm:text-4xl sm:leading-10.5';
 
 const chooseRow = (isBeside: boolean) =>
   isBeside ? 'grid gap-3.5' : 'flex items-center gap-x-5 gap-y-3 max-sm:flex-wrap';
@@ -140,7 +140,11 @@ const WashRow = ({ isBeside, title, items, action, children }: WashRowProps) => 
       <span className={clsx('text-base sm:text-[22px] sm:leading-[30px]', MUTED)}>{title}</span>
       {children}
     </p>
-    <GarmentPile items={items} width={240} className={isBeside ? 'h-28 w-full' : 'h-28 w-60'} />
+    <GarmentPile
+      items={items}
+      width={240}
+      className={isBeside ? 'h-28 w-full' : 'h-28 w-60 max-w-full'}
+    />
     <Button
       variant="outline"
       className={chooseButton(isBeside)}

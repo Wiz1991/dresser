@@ -170,7 +170,9 @@ const TickedGarment = ({ item, isIn, onChange, note, isUrgent }: TickedGarmentPr
           onCheckedChange={value => onChange(!!value)}
         />
       </span>
-      <span className="mt-1 block truncate text-base font-normal">{item.name}</span>
+      <span dir="auto" className="mt-1 block truncate text-base font-normal">
+        {item.name}
+      </span>
     </label>
     <span
       className={clsx(

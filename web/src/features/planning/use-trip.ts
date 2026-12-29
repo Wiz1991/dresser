@@ -3,7 +3,7 @@ import { getSlot, SLOTS } from '../../../../domain/clothes/kinds.ts';
 import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
 import type { Item, Trip } from '../../../../domain/types.ts';
 import { copyText } from '../../lib/copy-text.ts';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { finishTrip, getTripUrl } from './current-trip.ts';
 import { getBasicId, getSuitcase, getTripStage, type Suitcase } from './suitcase.ts';
@@ -150,7 +150,9 @@ export function useTripActions(view: TripView) {
       }
     },
     remove: async () => {
-      if (await submitChange('DELETE', getTripUrl(trip), undefined, 'Deleted')) {
+      const hasLeft = watchLeaving();
+      const answer = await submitChange('DELETE', getTripUrl(trip), undefined, 'Deleted');
+      if (answer && !hasLeft()) {
         navigate('plan');
       }
     },

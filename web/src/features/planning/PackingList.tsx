@@ -41,7 +41,10 @@ function PackedGarment({ item, note, isPacked, onTick }: PackedGarmentProps) {
           />
         )}
         <GarmentThumb item={item} className="h-[46px] w-[38px] p-0.5" isFaded={isDealtWith} />
-        <span className={cn('min-w-0 flex-1 truncate', isDealtWith && 'text-muted-foreground')}>
+        <span
+          dir="auto"
+          className={cn('min-w-0 flex-1 truncate', isDealtWith && 'text-muted-foreground')}
+        >
           {item.name}
         </span>
         <span

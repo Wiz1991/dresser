@@ -7,7 +7,7 @@ import { readRoute } from '../lib/route.ts';
 import { SCREENS } from './screens.ts';
 import { chooseTurn, type TurnKind } from './transition-kind.ts';
 
-const WIDE = '(min-width: 1024px)';
+const WIDE = '(min-width: 64rem)';
 const PATIENCE = 250;
 const LONGEST_TRAIL = 50;
 

@@ -259,22 +259,14 @@ function MeasureField({ measure, letter, form, onActive }: MeasureFieldProps) {
 
   return (
     <Field label={`${letter} ${guide.name}`} hint={hint}>
-      <span className="relative block">
-        <NumberInput
-          id={getFieldId(measure)}
-          className="pr-10"
-          value={toTape(measure, stored)}
-          onFocusCapture={() => onActive(true)}
-          onBlurCapture={() => onActive(false)}
-          onChange={onTape => form.typeMeasure(measure, fromTape(measure, onTape))}
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[13px] font-normal text-muted-foreground"
-        >
-          cm
-        </span>
-      </span>
+      <NumberInput
+        id={getFieldId(measure)}
+        unit="cm"
+        value={toTape(measure, stored)}
+        onFocusCapture={() => onActive(true)}
+        onBlurCapture={() => onActive(false)}
+        onChange={onTape => form.typeMeasure(measure, fromTape(measure, onTape))}
+      />
     </Field>
   );
 }

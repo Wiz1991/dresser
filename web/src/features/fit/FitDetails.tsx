@@ -86,7 +86,7 @@ function DressedFigure({ item, rows }: DressedFigureProps) {
   );
 }
 
-const CELL = 'py-2.5 pr-2.5 text-left font-normal whitespace-nowrap';
+const CELL = 'py-2.5 pr-2.5 text-left font-normal whitespace-nowrap max-[19rem]:whitespace-normal';
 
 interface ResultTableProps {
   caption?: ReactNode;

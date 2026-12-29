@@ -33,13 +33,22 @@ const LABELS = {
 };
 
 const SpanSwitch = ({ week }: { week: Week }) => (
-  <div role="group" aria-label="Show" className="flex gap-1.5 pb-3">
+  <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 pb-3">
     <Chip isOn={week.span === 'week'} onClick={() => week.show('week')}>
       Week
     </Chip>
     <Chip isOn={week.span === 'month'} onClick={() => week.show('month')}>
       Month
     </Chip>
+    <Button
+      variant="outline"
+      size="sm"
+      className="ml-auto font-normal min-[22.5rem]:hidden"
+      onClick={startTrip}
+    >
+      <Icon name="luggage" size={18} />
+      Trip
+    </Button>
   </div>
 );
 
@@ -53,7 +62,7 @@ const WeekArrows = ({ week }: { week: Week }) => (
       onClick={() => week.moveBy(-1)}
     />
     <h1
-      className="min-w-32 shrink-0 text-center text-base font-medium tabular-nums"
+      className="min-w-[128px] max-[19rem]:min-w-0 text-center text-base font-medium tabular-nums max-[19rem]:text-[18px]"
       aria-live="polite"
     >
       {week.span === 'week'
@@ -73,7 +82,12 @@ const WeekArrows = ({ week }: { week: Week }) => (
 const WeekHeader = ({ week }: { week: Week }) => (
   <ScreenHeader>
     <WeekArrows week={week} />
-    <HeaderAction icon="luggage" label="Trip" className="max-[359px]:hidden" onClick={startTrip} />
+    <HeaderAction
+      icon="luggage"
+      label="Trip"
+      className="max-[22.49rem]:hidden"
+      onClick={startTrip}
+    />
     <HeaderAction icon="plus" label="Plan" onClick={week.addPlan} />
   </ScreenHeader>
 );
@@ -102,7 +116,7 @@ function TripLinks({ trips, state }: { trips: Trip[]; state: State }) {
         <li key={trip.id}>
           <a
             href={'#trip-' + encodeURIComponent(trip.id)}
-            className="flex min-h-14 press-row items-center gap-3 text-sm no-underline"
+            className="flex min-h-14 press-row items-center gap-3 text-sm no-underline max-[19rem]:flex-wrap max-[19rem]:py-3"
           >
             <span className="font-medium">{trip.place}</span>
             <span className="mr-auto truncate text-muted-foreground">

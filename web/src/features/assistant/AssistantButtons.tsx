@@ -68,7 +68,7 @@ export function AssistantTab() {
       aria-label="Assistant"
       className="group hit-x grid flex-1 place-items-center [-webkit-tap-highlight-color:transparent] sm:hidden"
     >
-      <span className="grid size-12 place-items-center rounded-full border bg-secondary transition-[scale] duration-(--snap-time) ease-(--snap) group-active:scale-90 group-active:duration-75">
+      <span className="grid size-[48px] place-items-center rounded-full border bg-secondary transition-[scale] duration-(--snap-time) ease-(--snap) group-active:scale-90 group-active:duration-75">
         <MessageCircle size={22} strokeWidth={1.5} aria-hidden="true" />
       </span>
     </button>

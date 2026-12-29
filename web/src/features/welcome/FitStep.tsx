@@ -1,18 +1,21 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { DepartmentControl } from '../../components/DepartmentControl.tsx';
-import { NumberInput } from '../../components/TextInput.tsx';
+import { focusUnreadable, NumberInput } from '../../components/TextInput.tsx';
 import { Folded } from '../../components/ui/collapsible.tsx';
 import { Field } from '../../components/ui/field.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { BODY_PARTS, type BodyKey } from '../../lib/figure/body-guide.ts';
 import { useApp } from '../../lib/store.tsx';
+import { describeRange } from '../body/body-measures.ts';
 import { UnitSwitch } from '../fit/UnitSwitch.tsx';
 import { useUnit } from '../fit/use-unit.ts';
 import {
   buildFitPatch,
+  describeBirthYears,
   type FitDraft,
   getBirthYear,
   getLength,
+  hasOddTape,
   hasOddValue,
   isBirthYearOdd,
   isLengthOdd,
@@ -34,9 +37,10 @@ interface LengthInputProps {
 function LengthInput({ part, value, onChange, onLeave, wasTried, example }: LengthInputProps) {
   const unit = useUnit();
   const name = BODY_PARTS.find(([key]) => key === part)![1];
+  const isWrong = wasTried && isLengthOdd(part, value);
 
   return (
-    <Field label={name} unit={unit} isWrong={wasTried && isLengthOdd(part, value)}>
+    <Field label={name} unit={unit} error={isWrong && describeRange(part, unit)}>
       <NumberInput
         key={unit}
         unit={unit}
@@ -68,13 +72,29 @@ interface FitStepProps {
 export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps) {
   const { state, submitChange } = useApp();
   const { settings } = state;
+  const formRef = useRef<HTMLFormElement>(null);
   const [wasTried, setWasTried] = useState(false);
+  const [refusedCount, setRefusedCount] = useState(0);
+  const hasTapeLength = TAPE_PARTS.some(part => getLength(draft, settings.body, part));
+  const [isTapeOpen, setIsTapeOpen] = useState(hasTapeLength);
 
-  const save = async (event: FormEvent) => {
+  useEffect(() => {
+    if (refusedCount) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
+    }
+  }, [refusedCount]);
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (focusUnreadable(event.currentTarget)) {
+      return;
+    }
 
     if (hasOddValue(draft, settings)) {
       setWasTried(true);
+      setIsTapeOpen(isTapeOpen || hasOddTape(draft, settings));
+      setRefusedCount(refusedCount + 1);
       return;
     }
 
@@ -98,10 +118,9 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
   );
 
   const birthYear = getBirthYear(draft, settings.look.born);
-  const hasTapeLength = TAPE_PARTS.some(part => getLength(draft, settings.body, part));
 
   return (
-    <form id={FIT_FORM_ID} noValidate onSubmit={save} className="grid gap-5">
+    <form ref={formRef} id={FIT_FORM_ID} noValidate onSubmit={save} className="grid gap-5">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-5 text-sm">
         <Choice title="Department">
           <DepartmentControl
@@ -115,7 +134,10 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
       </div>
       <div className="grid grid-cols-2 gap-3">
         {renderLength('height', EXAMPLE_HEIGHT)}
-        <Field label="Birth year" isWrong={wasTried && isBirthYearOdd(birthYear)}>
+        <Field
+          label="Birth year"
+          error={wasTried && isBirthYearOdd(birthYear) && describeBirthYears()}
+        >
           <NumberInput
             inputMode="numeric"
             value={birthYear}
@@ -129,7 +151,7 @@ export function FitStep({ draft = EMPTY_DRAFT, onChange, onSaved }: FitStepProps
         sizes={{ ...settings.sizes, ...draft.sizes }}
         onChange={(kind, size) => onChange({ ...draft, sizes: { ...draft.sizes, [kind]: size } })}
       />
-      <Measurements isOpen={hasTapeLength}>
+      <Measurements isOpen={isTapeOpen} onOpenChange={setIsTapeOpen}>
         {TAPE_PARTS.map(part => renderLength(part))}
       </Measurements>
     </form>
@@ -170,9 +192,20 @@ const SizeFields = ({ sizes, onChange }: SizeFieldsProps) => (
   </fieldset>
 );
 
-const Measurements = ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) => (
+interface MeasurementsProps {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  children: ReactNode;
+}
+
+const Measurements = ({ isOpen, onOpenChange, children }: MeasurementsProps) => (
   <div className="border-t">
-    <Folded title="Measurements" defaultOpen={isOpen} className="-mx-1 grid-cols-2 gap-3 px-1">
+    <Folded
+      title="Measurements"
+      open={isOpen}
+      onOpenChange={onOpenChange}
+      className="-mx-1 grid-cols-2 gap-3 px-1"
+    >
       {children}
     </Folded>
   </div>

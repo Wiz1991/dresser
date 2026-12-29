@@ -2,6 +2,7 @@ import type { FormEvent } from 'react';
 import { useState } from 'react';
 import type { Draft, Item } from '../../../../../domain/types.ts';
 import { GarmentPicture } from '../../../components/GarmentPicture.tsx';
+import { focusUnreadable } from '../../../components/TextInput.tsx';
 import { Button } from '../../../components/ui/button.tsx';
 import { Folded } from '../../../components/ui/collapsible.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
@@ -150,10 +151,10 @@ export function ReviewForm({ draft, drafts, goOnAfter, heading: Heading }: Revie
   const { item, name, isBusy } = form;
   const isReading = draft.state === 'working';
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!isBusy && !isReading) {
+    if (!isBusy && !isReading && !focusUnreadable(event.currentTarget)) {
       form.save();
     }
   };

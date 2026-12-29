@@ -1,11 +1,14 @@
-import { type ChangeEvent, type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, useMemo } from 'react';
 import type { Item } from '../../../../domain/types.ts';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
 import { useList } from '../../lib/list.ts';
 import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
+import { readList } from './read-list.ts';
 import { REPLACE_TAG } from './replace-tag.ts';
 
+const MOST = 30;
 const LONGEST = 40;
 const SUGGESTIONS_ID = 'it-tags';
 
@@ -34,9 +37,9 @@ export function GarmentTags({ item }: { item: Item }) {
     return [...used].filter(tag => tag !== REPLACE_TAG && !tags.includes(tag)).sort();
   }, [state.items, tags]);
 
-  const add = (tag: string) => {
-    if (!tags.includes(tag)) {
-      changeTags(list => [...list.filter(other => other !== tag), tag], 'Tagged');
+  const add = (added: string[]) => {
+    if (added.some(tag => !tags.includes(tag))) {
+      changeTags(list => [...new Set([...list, ...added])], 'Tagged');
     }
   };
 
@@ -55,37 +58,34 @@ export function GarmentTags({ item }: { item: Item }) {
   );
 }
 
-function NewTag({ suggestions, onAdd }: { suggestions: string[]; onAdd: (tag: string) => void }) {
-  const [text, setText] = useState('');
+interface NewTagProps {
+  suggestions: string[];
+  onAdd: (tags: string[]) => void;
+}
 
-  const add = (typed: string) => {
-    const tag = typed.trim().replace(/,+$/, '').slice(0, LONGEST);
-    setText('');
-
-    if (tag) {
-      onAdd(tag);
-    }
-  };
+function NewTag({ suggestions, onAdd }: NewTagProps) {
+  const { text, change, finish } = useUnsavedText('', async typed => {
+    onAdd(readList(typed, MOST, LONGEST));
+    return true;
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    add(text);
+    finish();
   };
 
-  const change = (event: ChangeEvent<HTMLInputElement>) => {
-    const { value } = event.target;
-    setText(value);
+  const type = (event: ChangeEvent<HTMLInputElement>) => {
+    const field = event.target;
+    change(field.value);
 
-    if (value.endsWith(',')) {
-      setTimeout(() => add(value));
+    if (field.value.endsWith(',')) {
+      setTimeout(() => field.value.endsWith(',') && finish());
     }
   };
 
   const addAfterEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-    const field = event.currentTarget;
-
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-      setTimeout(() => field.value.trim() && add(field.value));
+      setTimeout(finish);
     }
   };
 
@@ -101,9 +101,9 @@ function NewTag({ suggestions, onAdd }: { suggestions: string[]; onAdd: (tag: st
         placeholder="Add tag"
         className="h-11 pointer-fine:h-9"
         value={text}
-        onChange={change}
+        onChange={type}
         onKeyDown={addAfterEnter}
-        onBlur={() => text.trim() && add(text)}
+        onBlur={finish}
       />
       <datalist id={SUGGESTIONS_ID}>
         {suggestions.map(tag => (

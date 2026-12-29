@@ -105,7 +105,10 @@ const TileFace = ({ item, isFit, isFaded, note, footer }: TileFaceProps) => (
         )}
       />
     </span>
-    <span className="block w-full shrink-0 truncate pt-1.5 text-sm sm:text-xl sm:leading-[26px]">
+    <span
+      dir="auto"
+      className="block w-full shrink-0 truncate pt-1.5 text-sm sm:text-xl sm:leading-[26px]"
+    >
       {item.name}
       {note && <span className={MUTED}> {note}</span>}
     </span>

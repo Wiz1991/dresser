@@ -87,7 +87,7 @@ const body = z
 
 const settingsPatch = z
   .object({
-    name: textField(60),
+    name: textField(60).nullable(),
     place: z.object({ name: textField(80), lat: number, lon: number }).nullable(),
     country: z.string().regex(/^[A-Z]{2}$/),
     currency: currencyCode,

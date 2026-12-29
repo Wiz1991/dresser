@@ -21,16 +21,17 @@
 @layer base {
   * { border-color: var(--border); min-width: 0; }
   html { -webkit-text-size-adjust: 100%; } html, body { height: 100%; }
-  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; overflow-x: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); -webkit-font-smoothing: antialiased; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; overflow-wrap: break-word; overflow-x: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); -webkit-font-smoothing: antialiased; }
   button, [role=button], label[for], select, summary { cursor: pointer; } button:disabled { cursor: default; }
   h1, h2, h3, label { font-weight: 500; } h1 { text-wrap: balance; } label :is(input, textarea, select) { font-weight: 400; }
   .bare { --tile: var(--background); }
   .bg-tile:not(.bare *) { color: #111; --muted-foreground: #595959; }
   .bg-tile:not(.bare *) > * { color-scheme: light; --background: #fff; --foreground: #111; --muted: #dcdcdc; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  [dir=auto] { text-align: -webkit-match-parent; text-align: match-parent; }
   [hidden] { display: none !important; }
   html.locked { overflow: hidden; }
-  @media (min-width: 1280px) { html.beside #view { padding-right: 28rem; } }
+  @media (min-width: 80rem) { html.beside #view { padding-right: 28rem; } }
 }
 @utility stage { &:not(.bare *) { color-scheme: light; background: var(--tile); color: #111; --background: var(--tile); --foreground: #111; --muted: #dcdcdc; --muted-foreground: #595959; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; } }
 @utility line-drawing { @variant dark { filter: invert(1) hue-rotate(180deg); } }
@@ -72,7 +73,7 @@
 [data-leaving].animate-sheet, [data-leaving] [data-slot=sheet] { animation: to-bottom calc(var(--sheet-time) * var(--thrown)) var(--sheet) forwards !important; }
 [data-leaving].animate-side { animation: to-right var(--sheet-time) var(--sheet) forwards !important; }
 [data-leaving] [data-slot=veil] { animation: fade-away calc(var(--move-time) * var(--thrown)) var(--move) forwards !important; }
-@media (min-width: 640px) { [data-leaving] [data-slot=sheet] { animation: shrink var(--move-time) var(--move) forwards !important; } }
+@media (min-width: 40rem) { [data-leaving] [data-slot=sheet] { animation: shrink var(--move-time) var(--move) forwards !important; } }
 details { interpolate-size: allow-keywords; &::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--move-time) var(--move), opacity .2s, content-visibility var(--move-time) allow-discrete; } &[open]::details-content { height: auto; opacity: 1; } }
 
 ::view-transition { pointer-events: none; }
@@ -103,3 +104,9 @@ html[data-turn=pop] { &::view-transition-old(root) { animation-name: go-away; bo
   ::view-transition-group(*) { animation: none; } ::view-transition-old(sheet):only-child { animation: fade-away .2s both; }
 }
 @keyframes fade-away { to { opacity: 0; } }
+
+@media (forced-colors: active) {
+  [aria-pressed=true], [aria-selected=true], [aria-current]:not([aria-current=false]) { outline: 3px solid Highlight; outline-offset: -3px; }
+  nav.slides-line > [aria-current] { outline-offset: 4px; }
+  :focus-visible { outline: 2px dashed CanvasText; outline-offset: 2px; }
+}

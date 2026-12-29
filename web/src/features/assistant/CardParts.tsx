@@ -10,7 +10,9 @@ export const GarmentTile = ({ item, width = 240 }: { item: Item; width?: number 
 export const NamedTile = ({ item, note }: { item: Item; note: string }) => (
   <>
     <GarmentTile item={item} />
-    <span className="mt-1.5 block truncate text-[13px]">{item.name}</span>
+    <span dir="auto" className="mt-1.5 block truncate text-[13px]">
+      {item.name}
+    </span>
     <span className="block truncate text-[13px] text-muted-foreground">{note}</span>
   </>
 );

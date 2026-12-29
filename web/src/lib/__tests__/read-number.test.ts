@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readNumber, readPrice } from '../read-number.ts';
+import { isNumber, readNumber, readPrice } from '../read-number.ts';
 
 test.each([
   ['12', 12],
@@ -34,3 +34,28 @@ test.each([
 test('a length keeps its three decimals', () => {
   expect(readNumber('12.125')).toBe(12.125);
 });
+
+test.each([
+  '12',
+  '12.',
+  '.5',
+  '1 299,99',
+  "1'299.50",
+  '1,29,900',
+  '€1,299,000',
+  '1.299,00 zł',
+  'CHF 12.50',
+  '39 eur',
+  '12,-',
+  '+7',
+  '180 cm',
+])('%s is a number', text => {
+  expect(isNumber(text)).toBe(true);
+});
+
+test.each(['-5', 'abc', '12 abc', '12abc3', '20-30', '1e3', "5'11", '1.2.3', '12 50', '.'])(
+  '%s is not a number',
+  text => {
+    expect(isNumber(text)).toBe(false);
+  },
+);

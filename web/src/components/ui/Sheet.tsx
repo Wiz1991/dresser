@@ -55,6 +55,7 @@ function keepSheetForExit(element: HTMLElement | null) {
 
 export function Sheet({ title, close, isWide, ...content }: SheetProps) {
   const box = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   if (useContext(SheetInPlace)) {
     return (
@@ -86,7 +87,8 @@ export function Sheet({ title, close, isWide, ...content }: SheetProps) {
             <Drawer.Popup
               ref={box}
               data-slot="sheet"
-              {...(matchMedia('(min-width: 640px)').matches && { 'data-base-ui-swipe-ignore': '' })}
+              {...(matchMedia('(min-width: 40rem)').matches && { 'data-base-ui-swipe-ignore': '' })}
+              finalFocus={() => (opener?.isConnected && opener !== document.body ? opener : true)}
               initialFocus={() => !box.current?.contains(document.activeElement) && box.current}
               className={cn(
                 'relative flex max-h-[min(92dvh,calc(100dvh-3.75rem-env(safe-area-inset-top,0px)))] w-full flex-col overflow-hidden rounded-t-lg border bg-background outline-none',

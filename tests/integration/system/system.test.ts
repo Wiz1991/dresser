@@ -330,3 +330,11 @@ describe('only the owner', () => {
     expect(asStranger.status).toBe(401);
   });
 });
+
+it('a name can be given and taken away', async () => {
+  await dresser.patch('/api/settings', { name: 'Ann' });
+  expect((await dresser.state()).settings.name).toBe('Ann');
+
+  expect((await dresser.patch('/api/settings', { name: null })).status).toBe(200);
+  expect((await dresser.state()).settings.name).toBeFalsy();
+});

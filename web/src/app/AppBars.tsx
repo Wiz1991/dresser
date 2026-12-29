@@ -17,7 +17,7 @@ const link = cva(
       place: {
         top: 'h-16',
         bottom:
-          'flex-1 flex-col justify-center gap-0.5 pt-2 pb-1.5 text-[11px] [&_svg]:transition-[scale] [&_svg]:duration-(--snap-time) [&_svg]:ease-(--snap) active:[&_svg]:scale-85 active:[&_svg]:duration-75',
+          'flex-1 flex-col justify-center gap-[2px] pt-[8px] pb-[6px] text-[11px] [&_svg]:transition-[scale] [&_svg]:duration-(--snap-time) [&_svg]:ease-(--snap) active:[&_svg]:scale-85 active:[&_svg]:duration-75',
       },
     },
   },

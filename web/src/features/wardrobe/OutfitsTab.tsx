@@ -17,7 +17,7 @@ import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { hasAbility } from '../../lib/words.ts';
@@ -102,7 +102,9 @@ function MissingPiece({ look, piece, note }: MissingPieceProps) {
   const isSearching = state.notices.some(notice => notice.key === 'deals:running');
 
   const find = async () => {
-    if (await submitChange('POST', '/api/deals/run', { only: `look-${look.id}-${piece.type}` })) {
+    const hasLeft = watchLeaving();
+    const only = `look-${look.id}-${piece.type}`;
+    if ((await submitChange('POST', '/api/deals/run', { only })) && !hasLeft()) {
       navigate('wardrobe-wanted');
     }
   };
@@ -203,7 +205,9 @@ function OutfitCard({ outfit, items, isOpen, onOpen }: OutfitCardProps) {
           isFaded={item => missing.includes(item)}
         />
       </span>
-      <span className="block truncate text-[15px] font-medium">{outfit.name}</span>
+      <span dir="auto" className="block truncate text-[15px] font-medium">
+        {outfit.name}
+      </span>
       <span className="block truncate text-[13px] text-muted-foreground">
         {describeLook(items, state)}
       </span>

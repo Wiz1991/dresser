@@ -14,6 +14,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { MovingList } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
+import { useBusy } from '../../lib/use-busy.ts';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatTimeOfDay, getWornNote } from '../../lib/words.ts';
 import { LookBody } from '../wardrobe/LookPanel.tsx';
@@ -32,6 +33,7 @@ interface NewOutfitProps {
 
 function NewOutfit({ day, hasOutfit, onAdded }: NewOutfitProps) {
   const { state, submitChange } = useApp();
+  const [isAdding, run] = useBusy();
 
   const addPlan = async (occasion: Occasion) => {
     const at = chooseTimeFor(day, Date.now(), hasOutfit);
@@ -50,7 +52,8 @@ function NewOutfit({ day, hasOutfit, onAdded }: NewOutfitProps) {
         key={occasion}
         variant="outline"
         className="justify-start font-normal"
-        onClick={() => addPlan(occasion)}
+        disabled={isAdding}
+        onClick={() => run(() => addPlan(occasion))}
       >
         <StyleIcon size={20} />
         {OCCASION_INFO[occasion].label}
@@ -99,7 +102,9 @@ function OutfitTabs({ outfits, open, isAdding, onAdd, onShow }: OutfitTabsProps)
             aria-pressed={isShown}
             onClick={() => onShow(outfit.key)}
           >
-            <span className="truncate">{outfit.title}</span>
+            <span dir="auto" className="truncate">
+              {outfit.title}
+            </span>
             {outfit.at !== undefined && (
               <span className="opacity-75">{formatTimeOfDay(outfit.at)}</span>
             )}
@@ -131,7 +136,7 @@ function HiddenPlans({ plans }: { plans: Plan[] }) {
       <MovingList>
         {plans.map(plan => (
           <li key={plan.id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-            <span className="truncate">
+            <span dir="auto" className="truncate">
               {plan.title} {formatTimeOfDay(plan.at)}
             </span>
             <Button

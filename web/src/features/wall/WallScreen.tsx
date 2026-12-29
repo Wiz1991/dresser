@@ -105,13 +105,15 @@ function useNewVersion(isQuiet: () => boolean) {
   }, []);
 }
 
+const TABLET = '(min-width: 40rem) and (min-height: 37.5rem)';
+
 interface Room {
   isFit: boolean;
   isLandscape: boolean;
 }
 
 const measureRoom = (): Room => ({
-  isFit: innerWidth >= 640 && innerHeight >= 600,
+  isFit: matchMedia(TABLET).matches,
   isLandscape: innerWidth > innerHeight,
 });
 

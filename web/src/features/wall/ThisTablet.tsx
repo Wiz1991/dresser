@@ -52,7 +52,9 @@ function WallPeople() {
             }
           }}
         >
-          <span className="truncate">{name}</span>
+          <span dir="auto" className="truncate">
+            {name}
+          </span>
         </Button>
       ))}
     </div>

@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { usePrice } from '../../lib/price.ts';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { getShopLink } from '../../lib/shop-link.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useBusy } from '../../lib/use-busy.ts';
@@ -199,6 +199,8 @@ function BoughtButton(props: OpenedActionProps) {
   const remove = useRemove(props);
 
   const addBought = async () => {
+    const hasLeft = watchLeaving();
+
     if (!(await submitChange('POST', '/api/lookup', { text: opened.url }))) {
       return;
     }
@@ -209,7 +211,9 @@ function BoughtButton(props: OpenedActionProps) {
       close();
     }
 
-    navigate('add');
+    if (!hasLeft()) {
+      navigate('add');
+    }
   };
 
   return (

@@ -17,7 +17,9 @@ function FitOfPiece({ item }: { item: Item }) {
     <>
       <GarmentThumb item={item} className="h-[54px] w-11 p-0.5" />
       <span className="min-w-0">
-        <span className="block truncate text-[15px]">{item.name}</span>
+        <span dir="auto" className="block truncate text-[15px]">
+          {item.name}
+        </span>
         <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
           <VerdictIcon verdict={note.k} />
           {note.text}

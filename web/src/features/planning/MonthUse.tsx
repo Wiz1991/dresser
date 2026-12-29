@@ -37,7 +37,9 @@ const PieceLink = ({ item, children }: { item: Item; children?: ReactNode }) => 
       className="flex min-h-14 press-row items-center gap-3 py-1.5 text-[15px] no-underline"
     >
       <GarmentPile items={[item]} className="h-14 w-14" />
-      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+      <span dir="auto" className="min-w-0 flex-1 truncate">
+        {item.name}
+      </span>
       {children && <span className="text-[13px] text-muted-foreground">{children}</span>}
     </a>
   </li>

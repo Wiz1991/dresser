@@ -82,7 +82,9 @@ const GarmentButton = ({ item, line, mark, isSelected, onPick }: GarmentButtonPr
     <span className="relative mb-1.5 block aspect-[4/5] overflow-hidden bg-tile">
       <GarmentPicture item={item} width={240} alt="" isTile />
     </span>
-    <span className="truncate text-[13px]">{item.name}</span>
+    <span dir="auto" className="truncate text-[13px]">
+      {item.name}
+    </span>
     {line && (
       <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
         {mark && <StateIcon state={mark} />}

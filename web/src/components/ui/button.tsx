@@ -3,16 +3,17 @@ import type { ComponentProps } from 'react';
 import { cn } from '../../lib/cn.ts';
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm cursor-pointer no-underline font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-(--snap-time) ease-(--snap) [-webkit-tap-highlight-color:transparent] outline-none active:scale-[.97] active:duration-75 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm cursor-pointer no-underline font-medium whitespace-nowrap max-[19rem]:max-w-full max-[19rem]:whitespace-normal transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-(--snap-time) ease-(--snap) [-webkit-tap-highlight-color:transparent] outline-none active:scale-[.97] active:duration-75 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default: 'bg-primary text-primary-foreground hover:bg-primary/90 forced-colors:border',
         destructive:
-          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40',
+          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 forced-colors:border',
         outline:
           'border bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+        secondary:
+          'bg-secondary text-secondary-foreground hover:bg-secondary/80 forced-colors:border',
         ghost: 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         link: 'text-primary underline-offset-4 hover:underline',
       },
@@ -20,7 +21,7 @@ const buttonVariants = cva(
         default: 'h-11 px-5 has-[>svg]:px-4 pointer-fine:h-10',
         sm: 'h-11 px-4 pointer-fine:h-9 has-[>svg]:px-3',
         lg: 'h-12 px-6 text-[15px]',
-        icon: 'size-11 active:scale-90 pointer-fine:size-9',
+        icon: 'size-[44px] active:scale-90 pointer-fine:size-[36px]',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

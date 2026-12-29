@@ -12,8 +12,10 @@ import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
 import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
 import { hasAbility } from '../../lib/words.ts';
 import { BodyPhotos } from '../body/BodyPhotos.tsx';
+import { describeBirthYears, isBirthYearOdd } from '../welcome/fit-draft.ts';
 import { ChangeLook } from '../you/ChangeLook.tsx';
 import { YourStyle } from '../you/YourStyle.tsx';
 import { CompareColours } from './CompareColours.tsx';
@@ -110,9 +112,6 @@ const ShapeGroup = ({ title, icon, shapes }: ShapeGroupProps) =>
     </Group>
   );
 
-const FIRST_YEAR = 1920;
-const YOUNGEST = 13;
-
 function AgeSection() {
   const { look, save } = useLook();
 
@@ -120,11 +119,7 @@ function AgeSection() {
     <section>
       <SectionHeading title="Age" />
       <div className="grid grid-cols-2 gap-4">
-        <BirthYear
-          key={look.born}
-          saved={look.born}
-          onSave={born => save({ born: born ?? null })}
-        />
+        <BirthYear saved={look.born} onSave={born => save({ born: born ?? null })} />
         <div className="col-span-full grid justify-items-start gap-1.5 text-sm">
           <span className="font-medium">People think I am</span>
           <SegmentedControl
@@ -145,30 +140,27 @@ function AgeSection() {
 
 interface BirthYearProps {
   saved?: number;
-  onSave: (year?: number) => void;
+  onSave: (year?: number) => Promise<unknown>;
 }
 
 function BirthYear({ saved, onSave }: BirthYearProps) {
-  const [year, setYear] = useState(saved);
-  const lastYear = new Date().getFullYear() - YOUNGEST;
-  const isImpossible = year !== undefined && (year < FIRST_YEAR || year > lastYear);
+  const { text, change, finish } = useUnsavedText(String(saved ?? ''), async typed => {
+    const born = typed ? Number(typed) : undefined;
+    return !isBirthYearOdd(born) && onSave(born);
+  });
 
-  const finish = () => {
-    if (year !== saved && !isImpossible) {
-      onSave(year);
-    }
-  };
+  const year = text ? Number(text) : undefined;
 
   return (
-    <Field label="Birth year" isWrong={isImpossible}>
+    <Field label="Birth year" error={isBirthYearOdd(year) && describeBirthYears()}>
       <NumberInput
         inputMode="numeric"
         value={year}
-        onChange={setYear}
+        onChange={typed => change(String(typed ?? ''))}
         onBlurCapture={finish}
         onKeyDown={event => {
           if (event.key === 'Enter') {
-            finish();
+            event.currentTarget.blur();
           }
         }}
         placeholder="1999"
@@ -256,7 +248,6 @@ function ChangeButton() {
 
 export function FitStyleScreen() {
   const { state } = useApp();
-  const { look } = useLook();
   const { advice, bodyPhotos, items, settings } = state;
   const [openSheet, setOpenSheet] = useState<'compare' | 'rule' | null>(null);
   const advised = useMemo(() => getStyleGuide(getPerson(items, settings)), [items, settings]);
@@ -269,7 +260,7 @@ export function FitStyleScreen() {
         <YourStyle />
         <YourLook />
         <AgeSection />
-        <LikeToWear key={look.note} />
+        <LikeToWear />
       </div>
       <div className="grid gap-12">
         <ColoursSection

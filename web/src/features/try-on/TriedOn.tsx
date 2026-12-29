@@ -42,7 +42,9 @@ export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) 
           <Icon name={tried.state === 'failed' ? 'warn' : 'more'} size={18} />
         )}
       </span>
-      <span className="block truncate text-[13px]">{name}</span>
+      <span dir="auto" className="block truncate text-[13px]">
+        {name}
+      </span>
       <span className="block text-xs text-muted-foreground">{formatFullDate(tried.created)}</span>
       {children}
     </>

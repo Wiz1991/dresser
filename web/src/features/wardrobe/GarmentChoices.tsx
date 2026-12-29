@@ -45,7 +45,9 @@ export function GarmentBox({
         {!onPick && <GarmentFlag item={item} />}
         {onPick && (isTickable || isOn) && <TickMark isOn={isOn} />}
       </span>
-      <span className="block truncate text-sm">{item.name}</span>
+      <span dir="auto" className="block truncate text-sm">
+        {item.name}
+      </span>
       <span
         className={cn(
           'block truncate text-[13px]',

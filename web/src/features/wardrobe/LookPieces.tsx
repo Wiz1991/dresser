@@ -21,7 +21,9 @@ function LookPiece({ item, note, isFaded, hasNoteBelow, onSwap }: LookPieceProps
         <MiniPicture item={item} width={160} isFaded={isFaded} />
       </span>
       <span className="min-w-0 flex-1 text-sm">
-        <span className="block truncate">{item.name}</span>
+        <span dir="auto" className="block truncate">
+          {item.name}
+        </span>
         {hasNoteBelow && note && (
           <span className="block text-[13px] text-muted-foreground">{note}</span>
         )}

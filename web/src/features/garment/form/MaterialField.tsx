@@ -153,20 +153,14 @@ const FibreInputs = ({ row, number, onName, onShare, onRemove }: FibreInputsProp
       value={row.fibre}
       onChange={onName}
     />
-    <span className="relative w-20 shrink-0">
+    <span className="w-20 shrink-0">
       <NumberInput
         aria-label={`Percent of fibre ${number}`}
         placeholder="100"
-        className="pr-7"
+        unit="%"
         value={row.pct}
         onChange={onShare}
       />
-      <span
-        className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
-        aria-hidden="true"
-      >
-        %
-      </span>
     </span>
     {onRemove && (
       <IconButton

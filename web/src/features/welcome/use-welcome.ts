@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Place } from '../../lib/place.ts';
-import { navigate } from '../../lib/route.ts';
+import { navigate, watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { getCurrency } from '../../lib/world.ts';
 import {
@@ -32,6 +32,7 @@ export function useWelcome() {
     });
 
   const leave = async (address = 'today') => {
+    const hasLeft = watchLeaving();
     setBusyWith('leaving');
 
     const isKept =
@@ -43,7 +44,7 @@ export function useWelcome() {
     if (isKept) {
       deleteProgress();
 
-      if (location.hash !== `#${address}`) {
+      if (!hasLeft() && location.hash !== `#${address}`) {
         navigate(address);
       }
     }

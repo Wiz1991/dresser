@@ -2,8 +2,8 @@ import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 const SPOT_ID = 'bar-spot';
-const WIDE = 1024;
-const isLow = () => innerWidth < WIDE;
+const WIDE = '(min-width: 64rem)';
+const isLow = () => !matchMedia(WIDE).matches;
 
 interface TopBarProps {
   children: ReactNode;

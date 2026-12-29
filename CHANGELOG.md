@@ -4,6 +4,17 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving **New outfit** while a row still moved could crash the app, and a piece you tapped there could jump back.
+- What you typed in a note or a list is kept when you press Back or saving fails.
+- Leaving a screen while it saves no longer brings you back to it. Tapping a style twice plans it once.
+- A number or a link that can't be read is refused with words that say so, and so is an impossible length. Your name can be taken away again.
+- With high-contrast colours, switches, chosen tabs, the current day and the keyboard focus can be seen. After a sheet closes, the focus returns to the button that opened it.
+- With very large letters, buttons and settings no longer lie on each other or run off the screen. Very long words no longer widen the page.
+- **Trip** can be reached on narrow phones, all keys for the code fit on a small tablet, and **New outfit** shows more of the clothes on a sideways phone.
+- Arabic and Hebrew names keep their beginning when they are shortened.
+
 ## [0.13.2] - 2026-12-29
 
 ### Fixed
