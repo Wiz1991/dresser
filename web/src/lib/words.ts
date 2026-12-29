@@ -3,13 +3,13 @@ import { capitalise } from '../../../domain/clothes/names.ts';
 import { getDryingText, getLocation, isWorn } from '../../../domain/laundry/availability.ts';
 import { getCareRules, needsDryCleaning } from '../../../domain/laundry/care.ts';
 import { getMaxDryerHeat } from '../../../domain/laundry/dryer.ts';
-import { getDaysBetween } from '../../../domain/time.ts';
+import { getDaysBetween, getLocalDate } from '../../../domain/time.ts';
 import type { Care, Item, Settings, State } from '../../../domain/types.ts';
 
 export { capitalise };
 
 const format = (time: number, options: Intl.DateTimeFormatOptions) =>
-  new Date(time).toLocaleString('en-GB', options);
+  getLocalDate(time).toLocaleString('en-GB', options);
 
 export const getDaysUntil = (time: number) => getDaysBetween(Date.now(), time);
 

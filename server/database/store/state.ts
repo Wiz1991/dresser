@@ -53,10 +53,12 @@ export function buildState(store: Store, role: State['role']): State {
 
   const machine = store.getValue<Machine>('machine');
   const dryer = store.getValue<Machine>('dryer');
+  const zones = store.getZones();
 
   return {
     rev: store.getRevision(),
     now,
+    ...(zones.length > 0 && { zones }),
     role,
     plans: store.getAll('plan').filter(plan => plan.at > now - PLANS_STAY_FOR),
     trips: store.getAll('trip'),

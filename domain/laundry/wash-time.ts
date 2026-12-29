@@ -1,6 +1,6 @@
 import { isSynth, isWipedClean } from '../clothes/cloth.ts';
 import { getTypeInfo } from '../clothes/kinds.ts';
-import { DAY, getDaysBetween, HOUR } from '../time.ts';
+import { DAY, getDaysBetween, getLocalDate, HOUR } from '../time.ts';
 import type { Item, Settings } from '../types.ts';
 import { needsDryCleaning } from './care.ts';
 import { getMaxDryerHeat, getTumbleProgramme } from './dryer.ts';
@@ -37,7 +37,7 @@ export const getTurnaroundHours = (item: Item, dryer?: Dry) =>
   needsDryCleaning(item) ? CLEANER : WASH + getDryHours(item, dryer) * HOUR + HOUR;
 
 export function avoidNight(time: number) {
-  const date = new Date(time);
+  const date = getLocalDate(time);
   const hour = date.getHours();
 
   if (hour < 8) {
@@ -61,7 +61,7 @@ export function getWashStart(
     return;
   }
 
-  const nine = new Date(deadline);
+  const nine = getLocalDate(deadline);
   nine.setHours(9, 0, 0, 0);
 
   for (; nine.getTime() > now; nine.setDate(nine.getDate() - 1)) {

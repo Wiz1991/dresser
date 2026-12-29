@@ -9,6 +9,7 @@ import { addSettingsRoutes } from './settings.routes.ts';
 import { addStateRoutes } from './state.routes.ts';
 import { addTripRoutes } from './trips.routes.ts';
 import { addWearingRoutes } from './wearing.routes.ts';
+import { addZoneRoutes } from './zone.routes.ts';
 
 export const wardrobeRoutes: FeatureModule = context => {
   addStateRoutes(context);
@@ -21,4 +22,5 @@ export const wardrobeRoutes: FeatureModule = context => {
   addTripRoutes(context);
   addSettingsRoutes(context);
   addSampleRoutes(context);
+  addZoneRoutes(context);
 };

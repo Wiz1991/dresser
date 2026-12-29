@@ -1,4 +1,4 @@
-import { DAY } from '../../../domain/time.ts';
+import { DAY, getLocalDate } from '../../../domain/time.ts';
 import type { AppContext } from '../../context.ts';
 import { addNotice } from '../notifications/notifications.ts';
 import { updateDraft } from './intake/drafts.ts';
@@ -48,7 +48,7 @@ export async function markReturned(context: AppContext, order: Order) {
 }
 
 const getDayAndMonth = (at: number) =>
-  new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  getLocalDate(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 function remember(context: AppContext, orderId: string, { at, kind, lines }: Order) {
   const saved = context.store.getValue<SentBackByOrder>('mail:back') ?? {};

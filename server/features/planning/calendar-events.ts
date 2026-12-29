@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import ical, { type VEvent } from 'node-ical';
-import { toDayKey } from '../../../domain/time.ts';
+import { createLocalTime, getDeviceZone } from '../../../domain/time.ts';
 import type { GoogleEvent } from '../session/google.ts';
 
 export interface CalendarEvent {
@@ -32,7 +32,12 @@ const byStart = (one: CalendarEvent, other: CalendarEvent) => one.at - other.at;
 const TOO_OFTEN = /FREQ=(?:SECONDLY|MINUTELY)|BY(?:SECOND|MINUTE)=[^;\s]*,/i;
 type Occurrence = ReturnType<typeof ical.expandRecurringEvent>[number];
 
-export function readCalendar(ics: string, from: number, to: number): CalendarEvent[] {
+export function readCalendar(
+  ics: string,
+  from: number,
+  to: number,
+  zoneOfKeys = getDeviceZone(),
+): CalendarEvent[] {
   const events: CalendarEvent[] = [];
   const timesSeen = new Map<string, number>();
 
@@ -50,7 +55,7 @@ export function readCalendar(ics: string, from: number, to: number): CalendarEve
         continue;
       }
 
-      const key = getOccurrenceKey(event, occurrence, title);
+      const key = getOccurrenceKey(event, occurrence, title, zoneOfKeys);
       const count = (timesSeen.get(key) ?? 0) + 1;
       timesSeen.set(key, count);
 
@@ -84,7 +89,14 @@ function getOccurrences(event: VEvent, from: number, to: number): Occurrence[] {
   }
 }
 
-function getOccurrenceKey(event: VEvent, occurrence: Occurrence, title: string) {
+const getDayIn = (zone: string, time: Date) => time.toLocaleDateString('sv', { timeZone: zone });
+
+function getOccurrenceKey(
+  event: VEvent,
+  occurrence: Occurrence,
+  title: string,
+  zoneOfKeys: string,
+) {
   const uid = event.uid || createHash('sha256').update(title).digest('hex').slice(0, 16);
 
   if (!occurrence.isRecurring) {
@@ -92,11 +104,16 @@ function getOccurrenceKey(event: VEvent, occurrence: Occurrence, title: string) 
   }
 
   const { recurrenceid } = occurrence.event;
-  return `${uid}|${toDayKey(occurrence.isOverride && recurrenceid ? recurrenceid : occurrence.start)}`;
+  const meantFor = occurrence.isOverride && recurrenceid ? recurrenceid : occurrence.start;
+  const hasZone = !occurrence.isFullDay && !!event.start.tz;
+  return `${uid}|${getDayIn(hasZone ? zoneOfKeys : getDeviceZone(), meantFor)}`;
 }
 
 const NOT_AN_EVENT = ['workingLocation', 'focusTime', 'outOfOffice', 'birthday'];
-const startOfDay = (date: string) => new Date(date + 'T00:00').getTime();
+function startOfDay(text: string) {
+  const [year, month, date] = text.split('-').map(Number);
+  return createLocalTime(year, month - 1, date);
+}
 
 export function readGoogle(events: GoogleEvent[]): CalendarEvent[] {
   return events.flatMap(event => readGoogleEvent(event) ?? []).sort(byStart);
@@ -133,18 +150,14 @@ function readGoogleEvent(event: GoogleEvent): CalendarEvent | null {
   };
 }
 
-function getGoogleKey({ id, recurringEventId, originalStartTime }: GoogleEvent, at: number) {
+function getGoogleKey(event: GoogleEvent, at: number) {
+  const { id, recurringEventId, originalStartTime } = event;
+
   if (!recurringEventId) {
     return id;
   }
 
-  return `${recurringEventId}|${toDayKey(getMeantFor(originalStartTime) ?? at)}`;
-}
-
-function getMeantFor(original: GoogleEvent['originalStartTime']): number | Date | undefined {
-  if (original?.date) {
-    return startOfDay(original.date);
-  }
-
-  return original?.dateTime ? new Date(original.dateTime) : undefined;
+  const day = originalStartTime?.date ?? event.start?.date;
+  const time = new Date(originalStartTime?.dateTime ?? at);
+  return `${recurringEventId}|${day ?? getDayIn(getDeviceZone(), time)}`;
 }

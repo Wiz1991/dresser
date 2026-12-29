@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { getLocalDate } from '../../../../domain/time.ts';
 import type { Item } from '../../../../domain/types.ts';
 import { formatPaidPrice, formatPrice } from '../../lib/price.ts';
 import { useApp } from '../../lib/store.tsx';
@@ -25,7 +26,11 @@ function Price({ price, currency }: { price: number; currency: string }) {
 }
 
 const formatBuyingDate = (time: number) =>
-  new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  getLocalDate(time).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
 function getShopName(url: string) {
   try {

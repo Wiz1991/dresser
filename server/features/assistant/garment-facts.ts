@@ -3,7 +3,7 @@ import { describeLook } from '../../../domain/clothes/names.ts';
 import { OCCASION_INFO } from '../../../domain/clothes/occasions.ts';
 import { getLocation } from '../../../domain/laundry/availability.ts';
 import { getStyles } from '../../../domain/outfits/style-match.ts';
-import { HOUR } from '../../../domain/time.ts';
+import { getLocalDate, HOUR } from '../../../domain/time.ts';
 import type { Item, State } from '../../../domain/types.ts';
 
 export const describeItem = (item: Item) => ({
@@ -60,11 +60,11 @@ export function getWeatherToday(state: State) {
     return null;
   }
 
-  const midnight = new Date(state.now).setHours(23, 0, 0, 0);
+  const midnight = getLocalDate(state.now).setHours(23, 0, 0, 0);
   const hours = forecast.hours.filter(hour => hour.at + HOUR > state.now && hour.at <= midnight);
   const wet = hours.filter(hour => hour.rain >= 0.3);
   const temps = [...hours.map(hour => hour.temp), forecast.now.temp];
-  const clock = (time: number) => `${new Date(time).getHours()}:00`;
+  const clock = (time: number) => `${getLocalDate(time).getHours()}:00`;
 
   return {
     place: forecast.place,

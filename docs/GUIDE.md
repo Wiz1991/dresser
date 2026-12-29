@@ -282,6 +282,6 @@ You, Account, **Delete account** deletes everything you have in Komoda, also the
 | "The bucket did not accept the key" | Copy `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` again. For an EU bucket, `S3_ENDPOINT` has `.eu.` in it. |
 | A price is not in your currency | There is no exchange rate for one of the two currencies, or the European Central Bank could not be reached. The price is shown as it was paid. |
 | There is no microphone | Open Komoda over HTTPS. It also needs a service for [speech](#what-ai-adds), or a browser that can listen by itself. |
-| Reminders come at the wrong hour | Set `TZ` in `.env`, for example `TZ=Europe/Amsterdam`. |
+| Reminders come at the wrong hour | Open Komoda once on the device you have with you. It takes the time zone from there. |
 
 Something else? Ask in the [discussions](https://github.com/Wiz1991/dresser/discussions), or look through the [issues](https://github.com/Wiz1991/dresser/issues) and open a new one. Leave out names, addresses, keys and photos of yourself.

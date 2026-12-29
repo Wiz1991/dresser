@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, lt, notLike, sql } from 'drizzle-orm';
 import { AppError } from '../../../domain/app-error.ts';
 import { createChangeId } from '../../../domain/day/change-id.ts';
 import { isLater } from '../../../domain/day/pieces.ts';
-import type { Changed, Machine, Settings, State } from '../../../domain/types.ts';
+import type { Changed, Machine, Settings, State, ZoneChange } from '../../../domain/types.ts';
 import { type Programme } from '../../../domain/types.ts';
 import { getCurrentUserId, PerUser } from '../../current-user.ts';
 import { type Db } from '../db.ts';
@@ -116,7 +116,17 @@ const listTouched = ({ docs, kv: keyValues, log }: Before) => [
 ];
 
 export class Store extends Records {
+  #zones = new PerUser(() => this.getValue<ZoneChange[]>('zones') ?? []);
   #wall = new PerUser(() => ({ rev: -1, pictures: new Set<string>() }));
+
+  getZones(): ZoneChange[] {
+    return this.#zones.value;
+  }
+
+  setZones(zones: ZoneChange[]) {
+    this.setValue('zones', zones);
+    this.#zones.value = zones;
+  }
 
   getSettings(): Settings {
     const { washDay, dries: _stored, ...stored } = this.getValue<StoredSettings>('settings') ?? {};

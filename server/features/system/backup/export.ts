@@ -113,6 +113,7 @@ function getFacts(context: AppContext, media: MediaRow[]) {
     skips: store.getValue('skips'),
     homeAt: store.getValue('homeAt'),
     emptied: store.getValue('emptied'),
+    zones: store.getValue('zones'),
     machine: store.getValue('machine'),
     dryer: store.getValue('dryer'),
     findsStyle: store.getValue(STYLE),

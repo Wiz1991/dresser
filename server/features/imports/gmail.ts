@@ -1,3 +1,4 @@
+import { getLocalDate } from '../../../domain/time.ts';
 import type { AppContext } from '../../context.ts';
 import { disconnectGoogle, fetchGoogle, isConnected } from '../session/google.ts';
 
@@ -18,7 +19,7 @@ export const getGmailAddress = (context: AppContext) =>
   getFromGmail<{ emailAddress: string; messagesTotal?: number }>(context, '/profile');
 
 export function buildGmailQuery(shops: string[], since: number) {
-  const day = new Date(since);
+  const day = getLocalDate(since);
   const senders = shops.map(shop => (/\s/.test(shop) ? `"${shop}"` : shop)).join(' OR ');
   return `from:(${senders}) after:${day.getFullYear()}/${day.getMonth() + 1}/${day.getDate()}`;
 }

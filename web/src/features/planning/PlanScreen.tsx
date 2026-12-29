@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { addDays } from '../../../../domain/time.ts';
+import { addDays, getLocalDate } from '../../../../domain/time.ts';
 import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
@@ -25,7 +25,8 @@ import { findChosenOutfit, formatWeek, isToday } from './week.ts';
 
 const startTrip = () => openAssistant({ text: 'Trip to ' });
 
-const formatMonth = (day: number) => new Date(day).toLocaleDateString('en-GB', { month: 'long' });
+const formatMonth = (day: number) =>
+  getLocalDate(day).toLocaleDateString('en-GB', { month: 'long' });
 
 const LABELS = {
   week: { back: 'Week before', next: 'Next week' },
