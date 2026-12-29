@@ -1,5 +1,5 @@
 import { listOf } from '../../../domain/text.ts';
-import { getDaysBetween } from '../../../domain/time.ts';
+import { getDaysBetween, getLocalDate } from '../../../domain/time.ts';
 import type { Item } from '../../../domain/types.ts';
 
 export const formatDay = (time: number, now: number) => {
@@ -14,7 +14,7 @@ export const formatDay = (time: number, now: number) => {
   const format: Intl.DateTimeFormatOptions =
     days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' };
 
-  return 'on ' + new Date(time).toLocaleDateString('en-GB', format);
+  return 'on ' + getLocalDate(time).toLocaleDateString('en-GB', format);
 };
 
 const PROPER_NAME =

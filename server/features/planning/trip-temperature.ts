@@ -1,5 +1,12 @@
 import { AppError } from '../../../domain/app-error.ts';
-import { DAY, HOUR, toDayKey } from '../../../domain/time.ts';
+import {
+  createLocalTime,
+  DAY,
+  getDaysBetween,
+  getLocalDate,
+  HOUR,
+  toDayKey,
+} from '../../../domain/time.ts';
 import type { Trip } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getLocalTime, isDaytime } from './dates.ts';
@@ -30,7 +37,7 @@ const isRainy = (rainByDay: number[]) =>
   rainByDay.filter(rain => rain >= WET_DAY).length / Math.max(1, rainByDay.length) >= RAINY_SHARE;
 
 const stayKey = ({ lat, lon, from, days }: Stay) =>
-  [roundCoordinate(lat), roundCoordinate(lon), new Date(from).toDateString(), days].join();
+  [roundCoordinate(lat), roundCoordinate(lon), getLocalDate(from).toDateString(), days].join();
 
 const shown = new Map<string, TripWeather>();
 
@@ -58,9 +65,7 @@ const lookUp = async (context: AppContext | null, stay: Stay, now = Date.now()) 
 
 async function getForecastFor(stay: Stay, now: number): Promise<TripWeather | null> {
   const start = Math.max(stay.from, now);
-  const daysAhead = Math.floor(
-    (new Date(start).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY,
-  );
+  const daysAhead = getDaysBetween(now, start);
   const daysGone = Math.max(0, Math.floor((now - stay.from) / DAY));
   const daysLeft = Math.max(1, stay.days - daysGone);
   const daysCovered = Math.min(daysLeft, FORECAST_DAYS - daysAhead);
@@ -97,7 +102,7 @@ async function getUsualFor(
   now: number,
 ): Promise<TripWeather> {
   const { lat, lon, days } = stay;
-  const start = new Date(stay.from);
+  const start = getLocalDate(stay.from);
   const key = `${roundCoordinate(lat)},${roundCoordinate(lon)},${start.getMonth() + 1}-${start.getDate()},${days}`;
   const stored =
     context?.store.getValue<Record<string, TripWeather & { at: number }>>('usual') ?? {};
@@ -145,12 +150,12 @@ async function getUsualFor(
 
 function getSameDatesInPastYears(start: Date, days: number, now: number) {
   const getNoon = (yearsBack: number, dayOffset: number) =>
-    new Date(
+    createLocalTime(
       start.getFullYear() - yearsBack,
       start.getMonth(),
       start.getDate() + dayOffset,
       12,
-    ).getTime();
+    );
 
   const spans: [start: string, end: string][] = [];
 

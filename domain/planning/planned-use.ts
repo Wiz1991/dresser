@@ -2,7 +2,7 @@ import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import { getOutingEnd } from '../day/outings.ts';
 import { type Outfit, type Scored, toWearing } from '../outfits/outfit.ts';
 import type { OutfitSuggestion } from '../outfits/suggest-outfit.ts';
-import { addDays, getDaysBetween } from '../time.ts';
+import { addDays, getDaysBetween, getLocalDate } from '../time.ts';
 import type { Item, Outing, Plan, State, Trip } from '../types.ts';
 import { getPacking } from './packing.ts';
 
@@ -91,7 +91,7 @@ export function countTripsBefore({ state, uses, tripsAhead }: Timeline, at: numb
       id: trip.id,
       title: trip.place,
       at: trip.from,
-      end: new Date(addDays(trip.from, trip.days - 1)).setHours(17, 0, 0, 0),
+      end: getLocalDate(addDays(trip.from, trip.days - 1)).setHours(17, 0, 0, 0),
       ids: toLaundry(state.items.filter(item => taken.has(item.id))),
     });
   }
@@ -100,7 +100,7 @@ export function countTripsBefore({ state, uses, tripsAhead }: Timeline, at: numb
 export function getTripAt(state: State, at: number): { trip: Trip; day: number } | null {
   for (const trip of state.trips) {
     const day = getDaysBetween(trip.from, at);
-    const isAway = day < trip.days - 1 || new Date(at).getHours() < 17;
+    const isAway = day < trip.days - 1 || getLocalDate(at).getHours() < 17;
     if ((trip.state ?? 'planned') !== 'done' && at >= trip.from && day < trip.days && isAway) {
       return { trip, day };
     }

@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- Everybody has their own time zone. Komoda takes it from the phone or laptop you use, so days, reminders, wash times, calendar events and the assistant follow you when you travel. Outfits you wore before stay on the day you wore them. `TZ` on the server only counts until somebody opens the app.
+
 ## [0.13.4] - 2026-12-29
 
 ### Fixed

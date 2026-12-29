@@ -2,7 +2,7 @@ import { type Tool, type ToolSet, tool } from 'ai';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { OCCASIONS } from '../../../domain/clothes/occasions.ts';
-import { DAY } from '../../../domain/time.ts';
+import { createLocalTime, DAY, getLocalDate } from '../../../domain/time.ts';
 import type {
   ChatAsk,
   ChatCard,
@@ -18,7 +18,7 @@ import type { AssistantAction } from './actions/action.ts';
 import type { Conversation } from './conversation/stored-conversation.ts';
 
 const F = (t: number, o: Intl.DateTimeFormatOptions) =>
-  new Date(t).toLocaleDateString('en-GB', o).replace(',', '');
+  getLocalDate(t).toLocaleDateString('en-GB', o).replace(',', '');
 
 export const formatLongDate = (t: number) =>
     F(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
@@ -85,8 +85,8 @@ export const day = z
 export const parseTime = (d: string, text = '08:00') => {
   const [y, m, n] = d.split('-').map(Number);
   const [h, i] = text.split(':').map(Number);
-  const x = new Date(y, m - 1, n, h, i);
-  return x.getMonth() === m - 1 && h < 24 && i < 60 ? x.getTime() : NaN;
+  const time = createLocalTime(y, m - 1, n, h, i);
+  return getLocalDate(time).getMonth() === m - 1 && h < 24 && i < 60 ? time : NaN;
 };
 
 export const getUsableItems = (t: number, now: number, what: string) => {

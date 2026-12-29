@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getStatusAfterWearing } from '../../../../domain/clothes/cloth.ts';
 import { getLocation, isWorn } from '../../../../domain/laundry/availability.ts';
 import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
+import { getLocalDate } from '../../../../domain/time.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPicture } from '../../components/GarmentPicture.tsx';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
@@ -90,7 +91,7 @@ function LaundryHeader({
   isWide: boolean;
   onAdd: () => void;
 }) {
-  const isWashDay = state.settings.washDays.includes(new Date(state.now).getDay());
+  const isWashDay = state.settings.washDays.includes(getLocalDate(state.now).getDay());
 
   return (
     <ScreenHeader>

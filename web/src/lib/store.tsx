@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { followZones, getDeviceZone } from '../../../domain/time.ts';
 import type { Changed, Item, State } from '../../../domain/types.ts';
 import { ServerDown } from '../components/ServerDown.tsx';
 import { api, getPersonHeader, type RequestError } from './api.ts';
@@ -31,6 +32,7 @@ import {
   useOutbox,
   type WaitingChange,
 } from './offline/outbox.ts';
+import { addDeviceZone, isInOtherZone } from './time-zone.ts';
 
 const MINUTE = 60_000;
 const RECONNECT_AFTER = 4000;
@@ -119,7 +121,46 @@ function isOfSomebodyElse(state: State) {
   return !!state.who && !!getPersonHeader() && state.who !== getPersonHeader();
 }
 
+function useOwnZone() {
+  const isInUse = useRef(true);
+  const movedAt = useRef<number | null>(null);
+
+  const settle = () => {
+    isInUse.current = false;
+    movedAt.current = null;
+  };
+
+  const follow = (next: State): State => {
+    const hasMoved = isInUse.current && isInOtherZone(next);
+    if (hasMoved) {
+      movedAt.current ??= Date.now();
+    }
+
+    const placed = hasMoved ? addDeviceZone(next, movedAt.current!) : next;
+    followZones(() => placed.zones ?? []);
+    return placed;
+  };
+
+  const tellServer = (next: State) => {
+    if (!isInUse.current || !isInOtherZone(next)) {
+      settle();
+      return;
+    }
+
+    api('POST', '/api/zone', { zone: getDeviceZone() })
+      .then(settle)
+      .catch(() => {});
+  };
+
+  const markInUse = useCallback(() => {
+    isInUse.current = true;
+  }, []);
+
+  return { follow, tellServer, markInUse };
+}
+
 function useServerState() {
+  const { follow, tellServer, markInUse } = useOwnZone();
   const [state, setState] = useState<State | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [problem, setProblem] = useState('');
@@ -128,8 +169,10 @@ function useServerState() {
 
   const showKept = async () => {
     const stored = await readKeptAnswer<State>('/api/state');
+
     if (stored && !isOfSomebodyElse(stored) && revision.current < 0) {
-      setState(current => current ?? { ...stored, outfits: stored.outfits ?? [], now: Date.now() });
+      const kept = follow({ ...stored, outfits: stored.outfits ?? [], now: Date.now() });
+      setState(current => current ?? kept);
     }
   };
 
@@ -150,13 +193,14 @@ function useServerState() {
       }
 
       revision.current = next.rev;
-      setState({ ...next, outfits: next.outfits ?? [] });
+      setState(follow({ ...next, outfits: next.outfits ?? [] }));
       isAway.current = !!next.stale;
       setIsOffline(isAway.current);
       setProblem('');
 
       if (!next.stale) {
         removeFromOutbox(sentKeys);
+        tellServer(next);
       }
     } catch (error) {
       const { code, message } = error as RequestError;
@@ -198,7 +242,7 @@ function useServerState() {
     showKept();
   }, []);
 
-  return { state, isOffline, setIsOffline, isAway, problem, revision, refresh };
+  return { state, isOffline, setIsOffline, isAway, problem, revision, refresh, markInUse };
 }
 
 function useSending(isOffline: boolean, refresh: () => Promise<void>) {
@@ -222,9 +266,10 @@ interface ServerEvents {
   refresh: () => Promise<void>;
   revision: RefObject<number>;
   setIsOffline: (isOffline: boolean) => void;
+  markInUse: () => void;
 }
 
-function listenToServer({ refresh, revision, setIsOffline }: ServerEvents) {
+function listenToServer({ refresh, revision, setIsOffline }: Omit<ServerEvents, 'markInUse'>) {
   let source: EventSource | null = null;
   let timer = 0;
   let isHeard = false;
@@ -274,7 +319,10 @@ function listenToServer({ refresh, revision, setIsOffline }: ServerEvents) {
   };
 }
 
-function useServerEvents({ refresh, revision, setIsOffline }: ServerEvents, isOffline: boolean) {
+function useServerEvents(
+  { refresh, revision, setIsOffline, markInUse }: ServerEvents,
+  isOffline: boolean,
+) {
   const listening = useRef<ReturnType<typeof listenToServer> | null>(null);
   const wasOffline = useRef(false);
 
@@ -284,16 +332,23 @@ function useServerEvents({ refresh, revision, setIsOffline }: ServerEvents, isOf
     }
   }, [refresh]);
 
+  const openAgain = useCallback(() => {
+    if (!document.hidden) {
+      markInUse();
+      refresh();
+    }
+  }, [refresh, markInUse]);
+
   useEffect(() => {
     refresh();
     listening.current = listenToServer({ refresh, revision, setIsOffline });
-    document.addEventListener('visibilitychange', refreshIfSeen);
+    document.addEventListener('visibilitychange', openAgain);
     window.addEventListener('online', refreshIfSeen);
     window.addEventListener('dresser:fresh', refresh);
 
     return () => {
       listening.current?.stop();
-      document.removeEventListener('visibilitychange', refreshIfSeen);
+      document.removeEventListener('visibilitychange', openAgain);
       window.removeEventListener('online', refreshIfSeen);
       window.removeEventListener('dresser:fresh', refresh);
     };
@@ -318,8 +373,10 @@ interface AppProviderProps {
 }
 
 export function AppProvider({ children, loading }: AppProviderProps) {
-  const { state, isOffline, setIsOffline, isAway, problem, revision, refresh } = useServerState();
-  useServerEvents({ refresh, revision, setIsOffline }, isOffline);
+  const { state, isOffline, setIsOffline, isAway, problem, revision, refresh, markInUse } =
+    useServerState();
+
+  useServerEvents({ refresh, revision, setIsOffline, markInUse }, isOffline);
 
   const { waiting, unsentCount } = useSending(isOffline, refresh);
   const shown = useMemo(() => state && applyChanges(state, waiting), [state, waiting]);
@@ -377,6 +434,8 @@ export function AppProvider({ children, loading }: AppProviderProps) {
 
   const submitChange = useCallback(
     async <T,>(...[method, url, body, text]: Parameters<AppStore['submitChange']>) => {
+      markInUse();
+
       if (text) {
         dismissToast();
       }
@@ -407,7 +466,7 @@ export function AppProvider({ children, loading }: AppProviderProps) {
         return undefined;
       }
     },
-    [send, askPatiently, keep, setIsOffline],
+    [send, askPatiently, keep, setIsOffline, markInUse],
   );
 
   const undo = useCallback(

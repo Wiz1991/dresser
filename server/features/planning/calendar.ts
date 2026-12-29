@@ -1,5 +1,5 @@
 import { findEvent } from '../../../domain/clothes/occasions.ts';
-import { DAY, toDayKey } from '../../../domain/time.ts';
+import { DAY, getLocalDate, toDayKey } from '../../../domain/time.ts';
 import type { Occasion, Plan } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
@@ -38,7 +38,7 @@ export async function syncCalendar(context: AppContext, now = Date.now()) {
   const calendars = getCalendars(context);
   const hasCalendar = calendars.google || calendars.addresses.length > 0;
   const stored = store.getValue<Kept>(KEPT) ?? { plans: {}, trips: {} };
-  const today = new Date(now).setHours(0, 0, 0, 0);
+  const today = getLocalDate(now).setHours(0, 0, 0, 0);
   const fetched = await fetchCalendars(context, calendars, today, now + AHEAD);
   const calendarsNow = getCalendars(context);
 
@@ -145,7 +145,7 @@ function getStart(event: CalendarEvent, occasion: Occasion) {
     return event.at;
   }
 
-  const start = new Date(event.at);
+  const start = getLocalDate(event.at);
   const kind = findEvent(event.title);
   if (kind === 'date' || kind === 'evening') {
     return start.setHours(19, 30, 0, 0);
@@ -293,7 +293,7 @@ async function suggestPacking(
 
     const days = Math.round((event.end - event.at) / DAY);
 
-    const date = new Date(event.at).toLocaleDateString('en-GB', {
+    const date = getLocalDate(event.at).toLocaleDateString('en-GB', {
       weekday: 'short',
       day: 'numeric',
       month: 'short',

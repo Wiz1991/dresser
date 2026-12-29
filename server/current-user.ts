@@ -10,8 +10,10 @@ export const setTestUser = (user?: string) => {
   testUser = user;
 };
 
+export const findCurrentUserId = () => userStorage.getStore() ?? testUser;
+
 export const getCurrentUserId = (): string => {
-  const user = userStorage.getStore() ?? testUser;
+  const user = findCurrentUserId();
   if (!user) {
     throw new Error('Nobody is signed in where data was asked for');
   }
