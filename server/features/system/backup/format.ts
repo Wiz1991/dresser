@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TYPES } from '../../../../domain/clothes/kinds.ts';
 import { LANGUAGES } from '../../../../domain/languages.ts';
 import { LONGEST_MEMORY, MOST_MEMORIES } from '../../assistant/memory.ts';
+import { MOST_ZONES, timeZone } from '../../wardrobe/input.ts';
 import { LIMITS } from './limits.ts';
 import {
   anything,
@@ -124,6 +125,10 @@ export const backupFormat = z.object({
   skips: z.record(z.string().max(200), z.array(time).max(2)).nullish(),
   homeAt: time.nullish(),
   emptied: z.array(text).max(500).nullish(),
+  zones: z
+    .array(z.object({ zone: timeZone, from: time }))
+    .max(MOST_ZONES)
+    .nullish(),
   machine: machineOnFile.nullish(),
   dryer: machineOnFile.nullish(),
   findsStyle: z

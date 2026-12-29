@@ -1,4 +1,4 @@
-import { DAY } from './time.ts';
+import { DAY, getLocalDate } from './time.ts';
 import type {
   Art,
   Care,
@@ -872,7 +872,7 @@ export function createSampleWardrobe(now = Date.now()): {
   settings: Partial<Settings>;
 } {
   const at = (days: number, h: number, m = 0) => {
-    const d = new Date(now + days * DAY);
+    const d = getLocalDate(now + days * DAY);
     d.setHours(h, m, 0, 0);
     return d.getTime();
   };

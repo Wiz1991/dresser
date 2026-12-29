@@ -25,3 +25,16 @@ export const pattern = z.enum(['plain', 'stripe', 'check', 'print', 'colourblock
 export const GARMENT_TYPES = Object.keys(TYPES) as [keyof typeof TYPES];
 export const MOST_PIECES = 5000;
 export const itemIds = (most: number) => z.array(z.string()).max(most);
+
+export const MOST_ZONES = 200;
+
+function isTimeZone(name: string) {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const timeZone = z.string().max(60).refine(isTimeZone, 'That time zone is not known.');

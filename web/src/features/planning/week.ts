@@ -2,7 +2,7 @@ import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isOnTrip } from '../../../../domain/planning/trip-rules.ts';
-import { DAY, getWardrobeDay } from '../../../../domain/time.ts';
+import { addDays, DAY, getLocalDate, getWardrobeNoon } from '../../../../domain/time.ts';
 import type { Item, Occasion, State, Trip } from '../../../../domain/types.ts';
 
 export interface DayOutfit {
@@ -18,26 +18,20 @@ export interface DayOutfit {
   tripId?: string;
 }
 
-const getNoon = (at: number, plus = 0) => {
-  const date = new Date(at);
-  date.setDate(date.getDate() + plus);
-  return date.setHours(12, 0, 0, 0);
-};
-
-const getDayAt = (now: number) => getNoon(new Date(getWardrobeDay(now)).getTime());
+const getNoon = (at: number, plus = 0) => getLocalDate(addDays(at, plus)).setHours(12, 0, 0, 0);
 
 export function getWeekDays(now: number, offset = 0): number[] {
-  const today = getDayAt(now);
+  const today = getWardrobeNoon(now);
   return Array.from({ length: 7 }, (_, index) => getNoon(today, offset * 7 + index));
 }
 
 export const countWeeksTo = (now: number, at: number) =>
-  Math.floor(Math.round((getNoon(at) - getDayAt(now)) / DAY) / 7);
+  Math.floor(Math.round((getNoon(at) - getWardrobeNoon(now)) / DAY) / 7);
 
 export const isSameDay = (one: number, other: number) =>
-  new Date(one).toDateString() === new Date(other).toDateString();
+  getLocalDate(one).toDateString() === getLocalDate(other).toDateString();
 
-export const isToday = (day: number, now: number) => isSameDay(day, getDayAt(now));
+export const isToday = (day: number, now: number) => isSameDay(day, getWardrobeNoon(now));
 
 export const findOffset = (
   days: number[],
@@ -46,7 +40,7 @@ export const findOffset = (
 ) => (days.some(day => isToday(day, now)) ? 0 : countSpans(now, days[0]));
 
 export function formatWeek(days: number[]): string {
-  const [first, last] = [new Date(days[0]), new Date(days[6])];
+  const [first, last] = [getLocalDate(days[0]), getLocalDate(days[6])];
   const month = (date: Date) => date.toLocaleDateString('en-GB', { month: 'short' });
   const start = month(first) === month(last) ? '' : ` ${month(first)}`;
   return `${first.getDate()}${start} to ${last.getDate()} ${month(last)}`;
@@ -174,7 +168,7 @@ export const findChosenOutfit = (outfits: DayOutfit[], key?: string) =>
   outfits.find(outfit => outfit.kind === 'now') ??
   outfits[0];
 
-const getTimeOn = (day: number, hour: number) => new Date(day).setHours(hour, 0, 0, 0);
+const getTimeOn = (day: number, hour: number) => getLocalDate(day).setHours(hour, 0, 0, 0);
 
 export function chooseTimeFor(day: number, now: number, hasOutfit: boolean): number {
   const isAfterMidnight = isToday(day, now) && !isSameDay(day, now);
@@ -187,6 +181,6 @@ export function chooseTimeFor(day: number, now: number, hasOutfit: boolean): num
     return usual;
   }
 
-  const next = new Date(now + 60 * 60_000).setMinutes(0, 0, 0);
+  const next = getLocalDate(now + 60 * 60_000).setMinutes(0, 0, 0);
   return isSameDay(next, day) ? next : getTimeOn(day, 23);
 }

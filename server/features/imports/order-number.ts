@@ -1,4 +1,4 @@
-import { DAY } from '../../../domain/time.ts';
+import { createLocalTime, DAY } from '../../../domain/time.ts';
 
 const NUMBER_AFTER_WORD =
   /(?:order|bestell(?:ung|nummer|-?nr)?|auftrag(?:snummer)?|commande|pedido|ordine|bestelling|beställning|receipt|zamówieni[ea]|paragon|faktur[ay]|beleg|rechnung|invoice|transaction)\s*(?:confirmation|bestätigung)?\s*(?:no|nr|number|nummer|numer|num(?:éro|ero)?|n[°º]|id|ref(?:erence)?|#)?\.?\s*[:#]*\s*#?([A-Z0-9][A-Z0-9-]{4,24})\b/gi;
@@ -47,7 +47,7 @@ const ANY_DATE =
 
 export function parseDate(text: string, now = Date.now()): number | undefined {
   const dayAt = (year: number, month: number, day: number) => {
-    const at = new Date(year < 100 ? 2000 + year : year, month, day, 12).getTime();
+    const at = createLocalTime(year < 100 ? 2000 + year : year, month, day, 12);
     const isReal = month >= 0 && month < 12 && day > 0 && day < 32;
     return isReal && at < now + DAY && at > now - LONGEST_AGO ? at : undefined;
   };

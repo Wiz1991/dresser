@@ -1,4 +1,5 @@
 import { getSlot } from '../clothes/kinds.ts';
+import { getLocalDate } from '../time.ts';
 import type { Item, Look, Settings, Tone } from '../types.ts';
 import { getBodyShape, type Shape } from './shape.ts';
 import { getTone } from './tones.ts';
@@ -30,7 +31,7 @@ const known = new WeakMap<Item[], WeakMap<Settings, Person>>();
 export function getPerson(
   items: Item[],
   settings: Settings,
-  year = new Date().getFullYear(),
+  year = getLocalDate(Date.now()).getFullYear(),
 ): Person {
   let people = known.get(items);
 

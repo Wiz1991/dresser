@@ -6,7 +6,7 @@ import { getCut, getRuleName } from '../../../domain/stylist/rules.ts';
 import { getBodyShape } from '../../../domain/stylist/shape.ts';
 import { getNearestTone, getTone, TONES } from '../../../domain/stylist/tones.ts';
 import { removeSpecialCharacters } from '../../../domain/text.ts';
-import { DAY } from '../../../domain/time.ts';
+import { DAY, getLocalDate } from '../../../domain/time.ts';
 import type { Item, LikedLooks, Look, Occasion, Settings, WearLog } from '../../../domain/types.ts';
 import { quoteUntrustedText } from '../../ai/attachments.ts';
 import type { AppContext } from '../../context.ts';
@@ -106,7 +106,7 @@ function sayAge({ born, seems }: Look, dressFor?: number): string {
     return '';
   }
 
-  const age = new Date().getFullYear() - born;
+  const age = getLocalDate(Date.now()).getFullYear() - born;
   const advice = dressFor ? `. Dress for about ${Math.round(dressFor)}` : '';
   return `Age: ${age}${(seems && SEEMS[seems]) ?? ''}${advice}.`;
 }

@@ -9,7 +9,14 @@ import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { getRunningOut } from '../../../domain/planning/running-out.ts';
 import { getWashTasks, type WashTask } from '../../../domain/planning/wash-tasks.ts';
 import { listOf } from '../../../domain/text.ts';
-import { formatClock, getDaysBetween, HOUR, toDayKey } from '../../../domain/time.ts';
+import {
+  addDays,
+  formatClock,
+  getDaysBetween,
+  getLocalDate,
+  HOUR,
+  toDayKey,
+} from '../../../domain/time.ts';
 import type { Item, State } from '../../../domain/types.ts';
 import type { NewNotice } from '../notifications/notifications.ts';
 
@@ -18,8 +25,7 @@ import { formatDay, formatItems, getItemName, getPronoun } from './reminder-word
 export type Reminder = NewNotice & { push?: boolean };
 
 export const getEveningBefore = (time: number, hour: number) => {
-  const evening = new Date(time);
-  evening.setDate(evening.getDate() - 1);
+  const evening = getLocalDate(addDays(time, -1));
   evening.setHours(Math.max(8, Math.min(21, hour)), 0, 0, 0);
   return evening.getTime();
 };
@@ -92,7 +98,7 @@ function getCleanerReminder(state: State, task: WashTask, items: Item[]): Remind
     return null;
   }
 
-  const isTooLateToday = getDaysBetween(now, deadline) > 0 && new Date(now).getHours() >= 17;
+  const isTooLateToday = getDaysBetween(now, deadline) > 0 && getLocalDate(now).getHours() >= 17;
 
   return {
     ...reminder,
@@ -146,7 +152,7 @@ export function remindOfLastClean(state: State): Reminder[] {
 
   return getRunningOut(state).flatMap(({ id, left, one, many, items }) => {
     const said = state.notices.find(({ key }) => key.startsWith(`last:${id}:`));
-    if (!said && new Date(now).getHours() < Math.min(21, settings.notifyAt)) {
+    if (!said && getLocalDate(now).getHours() < Math.min(21, settings.notifyAt)) {
       return [];
     }
 
@@ -250,7 +256,7 @@ export function remindOfFullBasket(state: State, usualDay?: number | null): Remi
   const { now, settings } = state;
   const hasWashDays = settings.washDays.length > 0;
   const washDays = hasWashDays ? settings.washDays : [usualDay];
-  const today = new Date(now);
+  const today = getLocalDate(now);
   if (!washDays.includes(today.getDay()) || today.getHours() < 9 || today.getHours() >= 20) {
     return [];
   }

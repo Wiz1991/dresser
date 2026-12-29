@@ -12,7 +12,7 @@ This fetches the published image, `ghcr.io/wiz1991/dresser:latest`, and builds n
 
 Open `http://<the server>:8080` and choose a name and a password. Do it right away: whoever opens a new server first owns it. That is enough for a first look. Then set up [HTTPS](#why-https). [Signing in](#signing-in) has the other ways, and how to use the app is in [GUIDE.md](GUIDE.md).
 
-Settings go in a file called `.env` beside `compose.yaml`. All of them are optional. [.env.example](../.env.example) lists all settings with a comment each. Set `TZ` if you are not in the UK, because wash times and reminders use it. After a change in `.env` run `docker compose up -d` again.
+Settings go in a file called `.env` beside `compose.yaml`. All of them are optional. [.env.example](../.env.example) lists all settings with a comment each. Wash times and reminders use the time zone of each person's device. `TZ` is the zone of the server, for the nightly copies. After a change in `.env` run `docker compose up -d` again.
 
 Komoda is young. Try each service after you set it up, keep a [backup](#backups), and [open an issue](https://github.com/Wiz1991/dresser/issues) when something does not work.
 

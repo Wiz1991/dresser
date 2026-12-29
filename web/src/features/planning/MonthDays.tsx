@@ -1,3 +1,4 @@
+import { getLocalDate } from '../../../../domain/time.ts';
 import type { State } from '../../../../domain/types.ts';
 import { OutfitPicture } from '../../components/outfit/OutfitPicture.tsx';
 import { Stage } from '../../components/stage/OutfitStage.tsx';
@@ -40,7 +41,7 @@ function MonthDay({ weekDay: { day, outfits }, state, isShown, onOpen }: MonthDa
         className="grid h-22 w-full press-row grid-rows-[20px_minmax(0,1fr)] place-items-center gap-0.5 pt-1 text-[13px] tabular-nums lg:h-32"
       >
         <span className={cn(isNow && 'rounded-sm bg-foreground px-1.5 text-background')}>
-          {new Date(day).getDate()}
+          {getLocalDate(day).getDate()}
         </span>
         {outfit && (
           <OutfitPicture

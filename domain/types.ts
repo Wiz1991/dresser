@@ -696,9 +696,15 @@ export interface Forecast {
   hours: Hour[];
 }
 
+export interface ZoneChange {
+  zone: string;
+  from: number;
+}
+
 export interface State {
   rev: number;
   now: number;
+  zones?: ZoneChange[];
   role: 'owner' | 'tablet';
   stale?: boolean;
   items: Item[];

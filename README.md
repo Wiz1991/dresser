@@ -69,7 +69,7 @@ Nothing is required. Leave out what you don't need.
 
 | Variable | Default | Description |
 |---|---|---|
-| `TZ` | `Europe/London` | Time zone for wash times and reminders |
+| `TZ` | `Europe/London` | Time zone of the server, for nightly copies and for people who have not opened the app yet |
 | `DRESSER_PORT` | `8080` | Port on the host |
 | `DRESSER_URL` | | Public address, such as `https://wardrobe.example.com`. Needed for Google sign-in behind a proxy |
 | `TRUST_PROXY` | | Set to `1` behind a reverse proxy |

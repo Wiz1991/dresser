@@ -144,7 +144,8 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - `POST /api/piece { id, to, outing? }` is one tap on one piece and works on earlier outfits of the day too. A piece counts as worn once a day however many outfits it was in.
 - `POST /api/wear { ids, occ, planId?, change? }`: a new outfit, or with `change: true` an edit of the one that is on. `POST /api/return` puts away what was not tapped, `POST /api/home { on: false }` takes the home clothes off, `POST /api/wear/cancel` takes the last outfit back.
 - `outfits` holds the saved ones: a name and item ids (`features/wardrobe/outfits.routes.ts`). A deleted piece leaves its outfits, and an outfit with fewer than two pieces goes too. `POST /api/skip { ids }` notes that an outfit was passed over, once a day; `getRestingOutfits()` in `domain/outfits/outfit.ts` leaves out what was skipped on two days within 30, for 30 days. Wearing it clears that.
-- The day turns at 04:00 (`switchTabletPerson()`, looked at every five minutes): what nobody tapped goes where it usually goes, and the home clothes stay on. Backups contain `day`, `again` and `homeAt`.
+- `POST /api/zone { zone }` comes from the browser when the zone of the device is another than the last one in `State.zones` (`useOwnZone()` in `web/src/lib/store.tsx`). `followZones()` tells `domain/time.ts` whose zones count: on the server those of the signed-in person, without any the zone of the server.
+- The day turns at 04:00 (`switchTabletPerson()`, looked at every five minutes): what nobody tapped goes where it usually goes, and the home clothes stay on. Backups contain `day`, `again`, `homeAt` and `zones`.
 
 ### Without a connection
 
