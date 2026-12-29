@@ -22,7 +22,8 @@ export interface SeenStyle {
   corrected?: string;
 }
 
-const getPicture = ({ photos }: Item) => photos.cut ?? photos.flat ?? photos.shop ?? photos.front;
+const getPicture = ({ photos }: Item) =>
+  photos.cut ?? photos.flat ?? photos.shop ?? photos.front ?? photos.back;
 
 export function getMostWorn(items: Item[]): Item[] {
   return items

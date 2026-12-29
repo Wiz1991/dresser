@@ -9,12 +9,17 @@ import { isStorageUnavailable } from '../../storage/storage.ts';
 import { canSearchBy, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
 import { nameDraft } from '../wardrobe/wording.ts';
 import { isEmpty, type LabelRead } from './check-label.ts';
-import { cutGarment } from './cut-garment.ts';
-import { addIdentified, getOwnPhoto, registerDraftCutouts, startCutout } from './draft-cutout.ts';
+import { measureGarment } from './cut-garment.ts';
+import {
+  addIdentified,
+  getOwnPhoto,
+  isMeasured,
+  registerDraftCutouts,
+  startCutout,
+} from './draft-cutout.ts';
 import { addLabel, getLabelPages, hasPages, readLabelPhotos } from './draft-label.ts';
 import { NOT_FOUND, searchProduct } from './draft-product.ts';
 import { mergeFacts } from './merge-facts.ts';
-import { deletePicturesLater } from './unused-pictures.ts';
 
 const changeDraft = (
   { store }: AppContext,
@@ -140,8 +145,8 @@ async function readPhotos(context: AppContext, id: string) {
 
   const photo = getOwnPhoto(draft.item.photos);
 
-  if (photo && !draft.item.photos?.cut) {
-    draft = await cutOut(context, id, photo);
+  if (photo && !isMeasured(draft.item)) {
+    draft = await measureColour(context, id, photo);
   }
   if (!draft) {
     return;
@@ -179,11 +184,11 @@ async function readDraftLabel(context: AppContext, id: string) {
   identifyOrFinish(context, id);
 }
 
-async function cutOut(context: AppContext, id: string, photo: string) {
+async function measureColour(context: AppContext, id: string, photo: string) {
   sayStep(context, id, 'Reading the colour');
-  const { item: found, why } = await cutGarment(context, photo);
+  const { item: found, why } = await measureGarment(context, photo);
 
-  const draft = changeDraft(context, id, now => {
+  return changeDraft(context, id, now => {
     const item = mergeFacts(now.item, found);
 
     return {
@@ -192,11 +197,6 @@ async function cutOut(context: AppContext, id: string, photo: string) {
       ...(why && { notes: [...(now.notes ?? []), why] }),
     };
   });
-  if (!draft) {
-    deletePicturesLater(context, found.photos);
-  }
-
-  return draft;
 }
 
 interface LabelJob extends ById {

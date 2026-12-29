@@ -9,6 +9,7 @@ import { requireUsesLeft } from '../../ai/person-uses.ts';
 import { CANCELLED, getProductModel, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
+import { getWholeCutout } from '../capture/whole-cutout.ts';
 import { liftGarment } from './lift.ts';
 import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
@@ -110,24 +111,26 @@ async function makeFlatLay(context: AppContext, orders: PictureOrders, key: stri
     return;
   }
 
-  const { cut, front, shop } = item.photos;
+  const { cut, front, back, shop } = item.photos;
   if (!cut && !front && shop) {
     return fromShopPictures(context, orders, key, item);
   }
 
-  const photo = cut ?? front;
-  if (!photo) {
+  const ownPhoto = front ?? back;
+  if (!cut && !ownPhoto) {
     throw createNoPhotoError();
   }
 
-  const picture = await context.media.read(photo);
+  orders.step(key, 'Cutting it out');
+  const whole = await getWholeCutout(context, item);
+  const picture = await context.media.read((whole ?? ownPhoto)!);
 
   return fromOwnPhoto(
     context,
     orders,
     key,
     item,
-    cut ? picture : await createTile(picture),
+    whole ? picture : await createTile(picture),
     getProductModel(),
   );
 }
@@ -226,8 +229,8 @@ async function orderFlatLay(context: AppContext, item: Item): Promise<FlatLay> {
   }
 
   requireUsesLeft(context.store, 'pictures');
-  const { cut, front, shop } = item.photos ?? {};
-  if (!cut && !front && !shop) {
+  const { cut, front, back, shop } = item.photos ?? {};
+  if (!cut && !front && !back && !shop) {
     throw createNoPhotoError();
   }
   if (hasShopPicture(item)) {

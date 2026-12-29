@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { type Lab } from '../../../../domain/clothes/lab.ts';
 import { getPalette, toLab } from '../colour-space.ts';
 import { type Flooded, floodBackground } from './flood.ts';
-import { fillPinholes, keepOneGarment } from './garment-pieces.ts';
+import { fillPinholes, keepLargestPiece, keepOneGarment } from './garment-pieces.ts';
 import { getNearestDistance, type Look, mergeMasks } from './merge-masks.ts';
 import { type Infer, MODEL_SIDE } from './model.ts';
 import { findStrayPaper } from './paper.ts';
@@ -181,8 +181,17 @@ interface SmallCopy {
 type Shape = Pick<FoundGarment, 'garment' | 'confident' | 'method' | 'why'>;
 
 const SLOW = 6000;
+const LEAST_SHARE = 0.02;
 
-export async function findGarment(photo: Photo, infer: Infer | null): Promise<FoundGarment> {
+interface Options {
+  isQuick?: boolean;
+}
+
+export async function findGarment(
+  photo: Photo,
+  infer: Infer | null,
+  { isQuick = false }: Options = {},
+): Promise<FoundGarment> {
   const small = await createSmallCopy(photo);
   const { lab, width, height } = small;
   const plain = floodBackground(lab, width, height);
@@ -196,7 +205,7 @@ export async function findGarment(photo: Photo, infer: Infer | null): Promise<Fo
 
   if (infer) {
     const square = await getModelSquare(photo);
-    shape = await lookWithModel(infer, square, small, plain);
+    shape = await lookWithModel(infer, { square, small, plain, isQuick });
   }
 
   const { garment, method } = shape;
@@ -210,6 +219,10 @@ export async function findGarment(photo: Photo, infer: Infer | null): Promise<Fo
   );
 
   const paper = marked ?? (confident ? findStrayPaper(lab, garment, width, height) : undefined);
+
+  if (isQuick) {
+    keepLargestPiece(garment, width, height);
+  }
 
   return {
     garment,
@@ -242,29 +255,30 @@ const toSmallCopy = (square: Float32Array, { width, height }: SmallCopy) =>
 
 const onePhotoAtATime = pLimit(1);
 
-async function lookWithModel(
-  infer: Infer,
-  square: Buffer,
-  small: SmallCopy,
-  plain: Flooded,
-): Promise<Shape> {
-  const [look, ...turned] = await onePhotoAtATime(() => takeLooks(infer, square, small, plain));
+interface Subject {
+  square: Buffer;
+  small: SmallCopy;
+  plain: Flooded;
+  isQuick: boolean;
+}
+
+async function lookWithModel(infer: Infer, subject: Subject): Promise<Shape> {
+  const [look, ...turned] = await onePhotoAtATime(() => takeLooks(infer, subject));
   if (!turned.length) {
     return { garment: Float32Array.from(look), confident: true, method: 'model' };
   }
 
-  return combineLooks([look, ...turned], small, plain);
+  return combineLooks([look, ...turned], subject);
 }
 
 async function takeLooks(
   infer: Infer,
-  square: Buffer,
-  small: SmallCopy,
-  plain: Flooded,
+  { square, small, plain, isQuick }: Subject,
 ): Promise<Look[]> {
   const { likelihood, ms } = await infer(square);
   const look = toSmallCopy(likelihood, small);
-  if (ms >= SLOW || !looksOdd(look, small, plain)) {
+  const isEnough = isQuick ? !isTooSmall(look) : !looksOdd(look, small, plain);
+  if (ms >= SLOW || isEnough) {
     return [look];
   }
 
@@ -278,10 +292,13 @@ async function takeLooks(
   ];
 }
 
+const isTooSmall = (look: Look) => countOn(toMask(look)) < look.length * LEAST_SHARE;
+
 function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded): boolean {
   const shape = toMask(look);
   const area = countOn(shape);
-  if (area < width * height * 0.02) {
+
+  if (isTooSmall(look)) {
     return true;
   }
 
@@ -307,7 +324,8 @@ function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded)
   );
 }
 
-function combineLooks(looks: Look[], { lab, width, height }: SmallCopy, plain: Flooded): Shape {
+function combineLooks(looks: Look[], { small, plain }: Subject): Shape {
+  const { lab, width, height } = small;
   const shapes = looks.map(toMask);
 
   const pairs = [
@@ -342,7 +360,7 @@ function combineLooks(looks: Look[], { lab, width, height }: SmallCopy, plain: F
 }
 
 function judge({ confident, why }: Shape, share: number, sides: number) {
-  if (share < 0.02 || share > 0.95) {
+  if (share < LEAST_SHARE || share > 0.95) {
     return { confident: false, why: EMPTY };
   }
   if (sides > 2) {

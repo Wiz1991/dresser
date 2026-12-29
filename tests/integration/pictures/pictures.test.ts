@@ -213,6 +213,19 @@ test('a faithful product picture is shown at once, and the photo stays and can c
   expect(stored.body.data.photos).toEqual({ ...tee.photos, shown: 'front' });
 });
 
+test('a photo is cut out when its product picture is ordered, and that cut-out is kept', async () => {
+  const tee = await add('tee');
+  const { front } = tee.photos;
+  r.store.change(() => r.store.save('item', { ...tee, photos: { front } }));
+
+  await flat(tee);
+  const { cut } = r.store.get('item', tee.id)!.photos;
+  expect((await sharp(await r.media.read(cut!)).metadata()).hasAlpha).toBe(true);
+
+  await flat(tee);
+  expect(r.store.get('item', tee.id)!.photos.cut).toBe(cut);
+});
+
 test('one picture is ordered, and the photo goes along in the request itself', async () => {
   await flat(await add('tee'));
 
@@ -652,6 +665,16 @@ test('one garment goes to a try-on model, and the result says what changed besid
   expect(r.store.get('tryon', t.id)).toBeUndefined();
   await call('POST', '/api/undo/' + d.body.undo);
   expect(r.store.get('tryon', t.id)!.keep).toBe(true);
+});
+
+test('a garment that was not cut out yet is cut out for its try-on', async () => {
+  await me();
+  const tee = await add('tee');
+  const { front } = tee.photos;
+  r.store.change(() => r.store.save('item', { ...tee, photos: { front } }));
+
+  expect(await wear([tee.id])).toMatchObject({ state: 'ready' });
+  expect(r.store.get('item', tee.id)!.photos).toMatchObject({ front, cut: expect.any(String) });
 });
 
 test('an outfit goes in layers, inside out, with the calculated fit in words', async () => {

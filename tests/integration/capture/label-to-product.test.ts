@@ -198,7 +198,7 @@ describe('the picture of a garment with a label', () => {
     ai.answers.find = { matches: [aMatch(SHIRT)] };
     const photos = await withFront();
     expect(photos.shop).toBeUndefined();
-    expect(photos.cut).toBeTruthy();
+    expect(photos.front).toBeTruthy();
   });
 });
 
