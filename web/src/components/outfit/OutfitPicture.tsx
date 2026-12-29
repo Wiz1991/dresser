@@ -30,7 +30,7 @@ function Piece({ placed, width, isFaded, isChosen, onPick }: PieceProps) {
       isAlone
       isEager
       className={cn(
-        'size-full object-contain transition-opacity duration-300',
+        'pointer-events-none size-full object-contain transition-opacity duration-300',
         isStanding ? 'object-bottom' : 'object-top',
         isDrawn && (isStanding ? 'origin-bottom scale-150' : 'origin-top scale-118'),
         isFaded && 'opacity-35',

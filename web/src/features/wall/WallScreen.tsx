@@ -228,8 +228,8 @@ export function WallScreen() {
           aria-label="What to wear"
           className={clsx(
             'stage flex min-w-0 flex-1 flex-col gap-4',
-            isFit && 'min-h-0',
-            isBeside ? '-my-8 -ml-8 py-7 pr-6 pl-8' : '-mx-8 px-8 py-4',
+            isFit ? 'min-h-0' : '-mx-4 px-4 sm:-mx-6 sm:px-6',
+            isBeside ? '-my-8 -ml-8 py-7 pr-6 pl-8' : ['py-4', isFit && '-mx-8 px-8'],
           )}
         >
           <WallMain wall={wall} isFit={isFit} onDarken={night.darken} />

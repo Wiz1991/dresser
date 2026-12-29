@@ -69,6 +69,8 @@ const PieceName = (piece: StagePiece) =>
 
 export const PieceNames = ({ pieces, onAdd }: PieceNamesProps) => (
   <div
+    role="group"
+    aria-label="Pieces"
     className={cn(
       'grid gap-x-4 gap-y-1 leading-5',
       pieces.some(({ action }) => action) ? 'sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3',

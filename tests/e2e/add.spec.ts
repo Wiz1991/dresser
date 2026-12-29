@@ -372,7 +372,7 @@ test.describe('several pieces in one photo', () => {
 
     await mainView(page)
       .locator('input[type=file]')
-      .first()
+      .last()
       .setInputFiles(await asFile('clothes', garment()));
 
     await expect(mainView(page)).toContainText(`2 ${ADDING.found}`);

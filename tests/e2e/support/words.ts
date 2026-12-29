@@ -16,6 +16,7 @@ export const WORDS = {
   updateReady: /update ready/i,
 
   whatToWear: 'What to wear',
+  pieces: 'Pieces',
   home: 'Home',
   goingOut: 'Going out',
   style: 'Style',

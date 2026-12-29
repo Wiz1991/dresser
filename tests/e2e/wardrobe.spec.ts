@@ -78,7 +78,10 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
   const sizes = await garments(page)
     .locator('.bg-tile')
     .evaluateAll(boxes =>
-      boxes.map(box => `${(box as HTMLElement).offsetWidth}x${(box as HTMLElement).offsetHeight}`),
+      boxes.map(box => {
+        const { width, height } = box.getBoundingClientRect();
+        return `${width.toFixed(1)}x${height.toFixed(1)}`;
+      }),
     );
 
   expect([...new Set(sizes)]).toHaveLength(1);
