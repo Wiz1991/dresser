@@ -1,8 +1,14 @@
 import { formatDryTime } from '../../../../domain/laundry/availability.ts';
 import { getOutfitReason, getStylingTips } from '../../../../domain/outfits/advice.ts';
 import { getOutfitName, getPieces } from '../../../../domain/outfits/outfit.ts';
-import type { Item } from '../../../../domain/types.ts';
-import { AddTile, OutfitGrid, OutfitTile } from '../../components/stage/OutfitTiles.tsx';
+import type { Item, State } from '../../../../domain/types.ts';
+import { LaundryButton } from '../../components/LaundryButton.tsx';
+import {
+  PieceNames,
+  Stage,
+  StagePicture,
+  type StagePiece,
+} from '../../components/stage/OutfitStage.tsx';
 import { StageMessage } from '../../components/stage/StageMessage.tsx';
 import { StageTabs } from '../../components/stage/StageTabs.tsx';
 import { StyleSelect } from '../../components/stage/StyleSelect.tsx';
@@ -11,11 +17,13 @@ import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { describeGarment } from '../../lib/garment.ts';
 import { Reveal } from '../../lib/motion/moving.tsx';
+import { openTryOn } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
-import { getStatusText, getWornNote } from '../../lib/words.ts';
+import { getStatusText, getWornNote, hasAbility } from '../../lib/words.ts';
+import { SaveOutfitButton } from '../wardrobe/SaveOutfitButton.tsx';
 import { explainNothing } from './no-outfit-message.ts';
-import { type Suggestion } from './suggestion.ts';
-import type { Today, View } from './use-today.ts';
+import type { Suggestion } from './suggestion.ts';
+import type { Today } from './use-today.ts';
 
 function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
   const { state } = useApp();
@@ -45,141 +53,156 @@ function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
   );
 }
 
-type ClothesProps = { today: Today };
+const NoHomeClothes = ({ onChoose }: { onChoose: () => void }) => (
+  <StageMessage text="What do you wear at home?" drawing="hangers">
+    <Button size="sm" onClick={onChoose}>
+      <Icon name="wardrobe" />
+      Choose
+    </Button>
+  </StageMessage>
+);
 
-export function TodayClothes({ today }: ClothesProps) {
-  const { stage, close } = today;
-  const Clothes = CLOTHES[today.view];
-
-  return (
-    <section aria-label="What to wear" className="min-w-0">
-      <StageTabs
-        stage={stage}
-        onChoose={tab => {
-          close();
-          showTab(stage, tab);
-        }}
-      />
-      <Reveal className="mt-3 lg:mt-4">
-        <div key={stage.tab === 'home' ? 'home' : stage.chosen.key}>
-          {stage.tab === 'out' && (
-            <div className="mb-3 flex">
-              <StyleSelect stage={stage} onChoose={close} />
-            </div>
-          )}
-          <Clothes today={today} />
-        </div>
-      </Reveal>
-    </section>
-  );
-}
-
-function WornClothes({ today }: ClothesProps) {
-  const { state } = useApp();
+function listWornPieces(today: Today, state: State): StagePiece[] {
   const { did } = today.outside!;
 
-  return (
-    <OutfitGrid>
-      {today.worn.map((item, index) => {
-        const isDealtWith = !!did[item.id];
+  return today.worn.map(item => {
+    const isDealtWith = !!did[item.id];
 
-        return (
-          <OutfitTile
-            key={item.id}
-            item={item}
-            count={today.worn.length}
-            index={index}
-            isFaded={isDealtWith}
-            note={isDealtWith ? describeGarment(item, state) : getWornNote(item, state)}
-            isOpen={today.isChanging(item)}
-            onOpen={isDealtWith ? undefined : () => today.openSwap(item)}
-          />
-        );
-      })}
-    </OutfitGrid>
-  );
+    return {
+      item,
+      isFaded: isDealtWith,
+      note: isDealtWith ? describeGarment(item, state) : getWornNote(item, state),
+      onOpen: isDealtWith ? undefined : () => today.openSwap(item),
+    };
+  });
 }
 
-function HomeClothes({ today }: ClothesProps) {
-  const { state } = useApp();
+function listHomePieces(today: Today, state: State): StagePiece[] {
   const { items, on } = today.atHome;
-
-  if (!items.length) {
-    return (
-      <StageMessage text="What do you wear at home?" drawing="hangers">
-        <Button size="sm" onClick={today.openHomeClothes}>
-          <Icon name="wardrobe" />
-          Choose
-        </Button>
-      </StageMessage>
-    );
-  }
-
   const isOff = (item: Item) => !today.outside && (!on?.ids.includes(item.id) || !!on.did[item.id]);
 
-  return (
-    <OutfitGrid>
-      {items.map((item, index) => (
-        <OutfitTile
-          key={item.id}
-          item={item}
-          count={items.length}
-          index={index}
-          isFaded={isOff(item)}
-          note={isOff(item) ? describeGarment(item, state) : getWornNote(item, state)}
-          isOpen={today.isChanging(item)}
-          onOpen={() => today.openHomePiece(item)}
-        />
-      ))}
-      <AddTile onOpen={() => today.openHomePiece()} />
-    </OutfitGrid>
-  );
+  return items.map(item => ({
+    item,
+    isFaded: isOff(item),
+    note: isOff(item) ? describeGarment(item, state) : getWornNote(item, state),
+    onOpen: () => today.openHomePiece(item),
+    action: !isOff(item) && !today.outside && !today.isChanging(item) && (
+      <LaundryButton item={item} outing={on?.id} />
+    ),
+  }));
 }
 
-function SuggestedClothes({ today }: ClothesProps) {
-  const { state } = useApp();
-  const { outfit, suggestion } = today;
-  if (!outfit) {
-    return <NothingToWear suggestion={suggestion} />;
-  }
+function listSuggestedPieces({ outfit, suggestion, openSwap }: Today, state: State): StagePiece[] {
+  const { needs } = suggestion;
 
-  const { needs, context } = suggestion;
-  const items = getPieces(outfit);
-  const tips = [getOutfitReason(outfit, context), getStylingTips(outfit, context)[0]].filter(
-    tip => !!tip,
+  return getPieces(outfit ?? {}).map(item => ({
+    item,
+    isFaded: needs.includes(item),
+    note: needs.includes(item) ? getStatusText(item, state.settings) : getWornNote(item, state),
+    onOpen: () => openSwap(item),
+  }));
+}
+
+const LISTS = { worn: listWornPieces, home: listHomePieces, suggestion: listSuggestedPieces };
+
+export function useTodayPieces(today: Today): StagePiece[] {
+  const { state } = useApp();
+
+  return LISTS[today.view](today, state).map(piece => ({
+    ...piece,
+    isOpen: today.isChanging(piece.item),
+  }));
+}
+
+interface ClothesProps {
+  today: Today;
+  pieces: StagePiece[];
+}
+
+const Nothing = ({ today }: { today: Today }) =>
+  today.view === 'home' ? (
+    <NoHomeClothes onChoose={today.openHomeClothes} />
+  ) : (
+    <NothingToWear suggestion={today.suggestion} />
   );
 
+function StageTools({ today, pieces }: ClothesProps) {
+  const { state } = useApp();
+  const { stage, close, atHome, outside } = today;
+  const items = pieces.map(({ item }) => item);
+  const isOnNow = today.view === 'home' && !!atHome.on && !outside;
+
   return (
-    <div role="region" aria-label={getOutfitName(outfit)}>
-      <OutfitGrid>
-        {items.map((item, index) => (
-          <OutfitTile
-            key={item.id}
-            item={item}
-            count={items.length}
-            index={index}
-            isFaded={needs.includes(item)}
-            note={
-              needs.includes(item) ? getStatusText(item, state.settings) : getWornNote(item, state)
-            }
-            isOpen={today.isChanging(item)}
-            onOpen={() => today.openSwap(item)}
-          />
-        ))}
-      </OutfitGrid>
-      {tips.length > 0 && (
-        <div className="mt-3 grid gap-1 text-sm text-muted-foreground">
-          {tips.map(tip => (
-            <p key={tip}>{tip}</p>
-          ))}
-        </div>
+    <div className="flex min-h-11 items-center gap-1">
+      {stage.tab === 'out' && <StyleSelect stage={stage} onChoose={close} />}
+      {isOnNow && <span className="text-[15px] font-medium">On now</span>}
+      <span className="flex-1" />
+      {hasAbility(state, 'tryon') && items.length > 0 && (
+        <Button variant="ghost" className="px-3" href={openTryOn(items)}>
+          <Icon name="person" size={18} />
+          Try on
+        </Button>
       )}
+      <SaveOutfitButton key={items.map(item => item.id).join()} items={items} isIcon />
     </div>
   );
 }
 
-const CLOTHES: Record<View, (props: ClothesProps) => React.ReactNode> = {
-  worn: WornClothes,
-  home: HomeClothes,
-  suggestion: SuggestedClothes,
-};
+export function TodayStage({ today, pieces }: ClothesProps) {
+  const { stage, close } = today;
+
+  return (
+    <section aria-label="What to wear" className="min-w-0">
+      <Stage className="-mt-3 pt-2 pb-3 lg:mt-0 lg:px-5 lg:pt-3">
+        <StageTabs
+          stage={stage}
+          onChoose={tab => {
+            close();
+            showTab(stage, tab);
+          }}
+        />
+        <Reveal className="mt-1">
+          <div key={stage.tab === 'home' ? 'home' : stage.chosen.key}>
+            <StageTools today={today} pieces={pieces} />
+            {pieces.length > 0 ? <StagePicture pieces={pieces} /> : <Nothing today={today} />}
+          </div>
+        </Reveal>
+      </Stage>
+    </section>
+  );
+}
+
+function StylingTips({ today: { outfit, suggestion } }: { today: Today }) {
+  if (!outfit) {
+    return null;
+  }
+
+  const { context } = suggestion;
+  const tips = [getOutfitReason(outfit, context), getStylingTips(outfit, context)[0]];
+
+  return (
+    <div className="mt-2 grid gap-1 text-sm text-muted-foreground empty:hidden">
+      {tips
+        .filter(tip => !!tip)
+        .map(tip => (
+          <p key={tip}>{tip}</p>
+        ))}
+    </div>
+  );
+}
+
+export function PieceList({ today, pieces }: ClothesProps) {
+  if (!pieces.length) {
+    return null;
+  }
+
+  return (
+    <div role="region" aria-label={today.outfit ? getOutfitName(today.outfit) : 'Pieces'}>
+      <PieceNames
+        pieces={pieces}
+        onAdd={today.view === 'home' ? () => today.openHomePiece() : undefined}
+      />
+      <StylingTips today={today} />
+    </div>
+  );
+}

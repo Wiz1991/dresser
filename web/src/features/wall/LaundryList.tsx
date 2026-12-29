@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { getDryingText } from '../../../../domain/laundry/availability.ts';
 import { formatSetting, getDryingSteps } from '../../../../domain/laundry/wash-words.ts';
 import type { Item, State } from '../../../../domain/types.ts';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Sheet } from '../../components/ui/Sheet.tsx';
@@ -12,7 +13,6 @@ import { type Load, type Run, startLoad } from '../laundry/loads.ts';
 import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { getStartIcon, getStartWord } from '../planning/load-words.ts';
 import { AfterWash } from './AfterWash.tsx';
-import { LaundryPictures } from './LaundryPictures.tsx';
 import { SettingLines } from './SettingLines.tsx';
 import type { Wall } from './use-wall.ts';
 import { describeReadyTime, useWallLaundry } from './use-wall-laundry.ts';
@@ -78,7 +78,7 @@ const LaundryRow = ({ name, label, items, onOpen, action, children }: LaundryRow
       </span>
       {children}
     </button>
-    <LaundryPictures items={items} className="h-22 w-18" />
+    <GarmentPile items={items} width={240} className="h-22 w-60" />
     {action}
   </li>
 );

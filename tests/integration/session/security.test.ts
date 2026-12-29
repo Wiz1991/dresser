@@ -75,6 +75,7 @@ const FOR_TABLETS = [
   'GET /api/events',
   'GET /media/:id',
   'GET /media/:id/tile',
+  'GET /media/:id/alone',
   'POST /api/undo/:token',
   'POST /api/undo/change/:key',
   'POST /api/wear',
@@ -137,7 +138,14 @@ describe('every route', () => {
     }
 
     expect(reached.filter(route => !FOR_TABLETS.includes(route))).toEqual([]);
-    const notTried = ['GET /api/events', 'GET /media/:id', 'GET /media/:id/tile'];
+
+    const notTried = [
+      'GET /api/events',
+      'GET /media/:id',
+      'GET /media/:id/tile',
+      'GET /media/:id/alone',
+    ];
+
     const missing = FOR_TABLETS.filter(
       route => !reached.includes(route) && !notTried.includes(route),
     );
@@ -454,6 +462,7 @@ describe('a tablet', () => {
       expect((await owner.get(url)).status).toBe(200);
       expect((await stranger.get(url)).status).toBe(401);
       expect((await tablet.get(`${url}/tile`)).status).toBe(403);
+      expect((await tablet.get(`${url}/alone`)).status).toBe(403);
     },
   );
 

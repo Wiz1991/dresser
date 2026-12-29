@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef } from 'react';
-import type { Item, State } from '../../../../domain/types.ts';
-import { GarmentThumb } from '../../components/GarmentThumb.tsx';
+import type { State } from '../../../../domain/types.ts';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -108,25 +108,6 @@ function EntryStatus({ entry, state, isLong }: EntryStatusProps) {
   return <LoadDeadline load={entry.wash} by={due?.by} reason={isLong ? due?.for : undefined} />;
 }
 
-const Pictures = ({ items, max, className }: { items: Item[]; max: number; className: string }) => (
-  <span className="flex min-w-0 gap-1">
-    {items.slice(0, max).map(item => (
-      <GarmentThumb
-        key={item.id}
-        item={item}
-        width={240}
-        className={cn('p-1', className)}
-        title={item.name}
-      />
-    ))}
-    {items.length > max && (
-      <span className="grid w-7 shrink-0 place-items-center text-[13px] text-muted-foreground">
-        +{items.length - max}
-      </span>
-    )}
-  </span>
-);
-
 interface RowProps {
   entry: LaundryEntry;
   isOpen: boolean;
@@ -148,7 +129,7 @@ const WideRow = ({ entry, isOpen, status, onOpen }: RowProps & { onOpen: () => v
         <span className="block truncate text-[15px] font-medium">{entry.name}</span>
         <span className="block text-sm text-muted-foreground">{describeSetting(entry.wash)}</span>
       </span>
-      <Pictures items={entry.items} max={4} className="h-[78px] w-16" />
+      <GarmentPile items={entry.items} max={4} width={240} className="h-20 w-full max-w-72" />
       <span className="max-w-32 text-right">{status}</span>
     </button>
   </li>
@@ -187,7 +168,7 @@ function PhoneRow({
             isOpen && 'pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 opacity-0',
           )}
         >
-          <Pictures items={entry.items} max={3} className="h-14 w-11 p-0.5!" />
+          <GarmentPile items={entry.items} className="h-16 w-26" />
         </span>
       </button>
       <Reveal isText>{children && <div className="pb-5">{children}</div>}</Reveal>

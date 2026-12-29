@@ -6,6 +6,7 @@ import { formatTimeOfDay } from '../../lib/words.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { summariseWeather } from '../weather/forecast.ts';
 import { LaundryBlock } from './LaundryBlock.tsx';
+import { NextPlan } from './NextPlan.tsx';
 import { MINUTE } from './use-minute.ts';
 import { useNight } from './use-night.ts';
 import { useWall } from './use-wall.ts';
@@ -189,7 +190,7 @@ function useTopOffset() {
 
 export function WallScreen() {
   const wall = useWall();
-  const { state, view, open } = wall;
+  const { state, view, open, suggestion } = wall;
   const { isFit, isLandscape } = useRoom();
   const { box, offset } = useTopOffset();
   const night = useNight({ now: state.now, minute: wall.minute, startOver: wall.startOver });
@@ -216,21 +217,27 @@ export function WallScreen() {
       <div
         className={clsx(
           'flex p-4 sm:p-6',
-          isBeside ? 'h-full gap-8' : ['flex-col gap-5', isFit ? 'h-full' : 'min-h-dvh'],
-          night.isLate && '[&_img]:brightness-75 [&_.bg-tile]:bg-neutral-400',
+          isBeside ? 'h-full gap-7' : ['flex-col gap-5', isFit ? 'h-full' : 'min-h-dvh'],
+          night.isLate &&
+            '[&_img]:brightness-75 [&_.bg-tile]:bg-neutral-400 [&_.stage]:[--background:var(--color-neutral-400)] [&_.stage]:bg-neutral-400',
         )}
         style={isFit ? getPixelShift(state.now) : undefined}
       >
         {!isBeside && header}
         <section
           aria-label="What to wear"
-          className={clsx('flex min-w-0 flex-1 flex-col gap-4', isFit && 'min-h-0')}
+          className={clsx(
+            'stage flex min-w-0 flex-1 flex-col gap-4',
+            isFit ? 'min-h-0' : '-mx-4 px-4 sm:-mx-6 sm:px-6',
+            isBeside ? '-my-8 -ml-8 py-7 pr-6 pl-8' : ['py-4', isFit && '-mx-8 px-8'],
+          )}
         >
           <WallMain wall={wall} isFit={isFit} onDarken={night.darken} />
         </section>
         {isBeside ? (
           <aside className="flex w-[316px] shrink-0 flex-col justify-between gap-4">
             {header}
+            {view.mode !== 'away' && <NextPlan coming={suggestion.coming} />}
             {laundry}
           </aside>
         ) : (

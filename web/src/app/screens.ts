@@ -9,6 +9,7 @@ export const SCREENS: Record<string, LoadedLater<ScreenProps>> = {
   today: loadLater(() => import('../features/today/TodayScreen.tsx'), 'TodayScreen'),
   wall: loadLater(() => import('../features/wall/WallScreen.tsx'), 'WallScreen'),
   wardrobe: loadLater(() => import('../features/wardrobe/WardrobeScreen.tsx'), 'WardrobeScreen'),
+  make: loadLater(() => import('../features/new-outfit/NewOutfitScreen.tsx'), 'NewOutfitScreen'),
   item: loadLater(() => import('../features/garment/GarmentScreen.tsx'), 'GarmentScreen'),
   add: loadLater(() => import('../features/add/AddScreen.tsx'), 'AddScreen'),
   laundry: loadLater(() => import('../features/laundry/LaundryScreen.tsx'), 'LaundryScreen'),

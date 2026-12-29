@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { formatTumbleDry } from '../../../../domain/laundry/wash-words.ts';
 import type { Item, State } from '../../../../domain/types.ts';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
@@ -9,7 +10,6 @@ import { formatSoon } from '../../lib/words.ts';
 import { type Load, type Run, startLoad } from '../laundry/loads.ts';
 import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { getStartIcon, getStartWord, keepTimesTogether } from '../planning/load-words.ts';
-import { LaundryPictures } from './LaundryPictures.tsx';
 import { SettingLines } from './SettingLines.tsx';
 import type { Wall } from './use-wall.ts';
 import { describeReadyTime, useWallLaundry } from './use-wall-laundry.ts';
@@ -140,7 +140,7 @@ const WashRow = ({ isBeside, title, items, action, children }: WashRowProps) => 
       <span className={clsx('text-base sm:text-[22px] sm:leading-[30px]', MUTED)}>{title}</span>
       {children}
     </p>
-    <LaundryPictures items={items} className="h-28 w-[102px]" />
+    <GarmentPile items={items} width={240} className={isBeside ? 'h-28 w-full' : 'h-28 w-60'} />
     <Button
       variant="outline"
       className={chooseButton(isBeside)}
@@ -183,6 +183,6 @@ function FinishedRun({ run, isBeside }: { run: Run; isBeside: boolean }) {
 const DryingGroup = ({ title, items }: { title: string; items: Item[] }) => (
   <div className="min-w-0 text-base sm:text-[22px] sm:leading-7">
     <p className="mb-1.5">{keepTimesTogether(title)}</p>
-    <LaundryPictures items={items} className="h-[88px] w-[72px]" />
+    <GarmentPile items={items} width={240} className="h-24 w-60 max-w-full" />
   </div>
 );

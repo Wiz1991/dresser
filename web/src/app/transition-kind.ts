@@ -8,6 +8,7 @@ const ABOUT_PAGES = ['size', 'style', 'photos'];
 
 const PARENTS: Record<string, string> = {
   item: 'wardrobe',
+  make: 'wardrobe',
   add: 'wardrobe',
   trip: 'plan',
   laundry: 'laundry',

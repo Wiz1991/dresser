@@ -105,3 +105,49 @@ test('save what is worn today', async ({ page, dresser }) => {
 
   expect(saved.ids.toSorted()).toEqual(wearing.ids.toSorted());
 });
+
+test('make a new outfit from the rows: lock the trousers, shuffle, and wear it', async ({
+  page,
+  dresser,
+}) => {
+  const NEW = WORDS.newOutfit;
+  const rowOf = (name: string) =>
+    page.getByRole('list', { name: NEW.clothes }).getByRole('listitem', { name, exact: true });
+  const shownIn = (name: string) => rowOf(name).locator('button[aria-pressed=true]').first();
+  const findName = (name: string) => shownIn(name).getAttribute('aria-label');
+
+  await openScreen(page, 'wardrobe-outfits');
+  await page.getByRole('link', { name: NEW.make }).click();
+  await expect(page.getByRole('heading', { name: NEW.make })).toBeVisible();
+
+  await test.step('another pair of trousers with a tap', async () => {
+    const before = await findName(NEW.trousers);
+    const other = rowOf(NEW.trousers).locator('ul button[aria-pressed=false]').first();
+    const chosen = (await other.getAttribute('aria-label'))!;
+
+    await other.click();
+    await expect(shownIn(NEW.trousers)).toHaveAttribute('aria-label', chosen);
+    expect(chosen).not.toBe(before);
+  });
+
+  await test.step('they stay when the rest is shuffled', async () => {
+    const trousers = (await findName(NEW.trousers))!;
+    const lock = button(page, NEW.keepTrousers);
+
+    await lock.click();
+    await expect(lock).toHaveAttribute('aria-pressed', 'true');
+    await button(page, NEW.shuffle).click();
+    await expect(shownIn(NEW.trousers)).toHaveAttribute('aria-label', trousers);
+  });
+
+  await test.step('wear it', async () => {
+    const trousers = await findName(NEW.trousers);
+
+    await button(page, WORDS.wearThis).click();
+    const { items, wearing } = await dresser.untilState(state => !!state.wearing);
+    const worn = items.filter(({ id }) => wearing!.ids.includes(id));
+
+    expect(worn.map(({ name }) => name)).toContain(trousers);
+    await expect(page).toHaveURL(/#today/);
+  });
+});

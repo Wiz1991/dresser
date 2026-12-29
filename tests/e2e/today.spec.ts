@@ -30,7 +30,8 @@ const STYLES = Object.keys(WORDS.styles) as StyleName[];
 const { sweatpants, oldTee } = CLOTHES;
 
 const openToday = (page: Page) => openScreen(page, 'today');
-const namesOnStage = (page: Page) => namesOfPieces(stage(page));
+const piecesOf = (page: Page) => page.getByRole('group', { name: WORDS.pieces, exact: true });
+const namesOnStage = (page: Page) => namesOfPieces(piecesOf(page));
 
 async function expectAtHome(page: Page, names: string[]) {
   await expect(stageTab(page, 'home')).toHaveAttribute('aria-pressed', 'true');
@@ -190,7 +191,7 @@ test('coming home asks once: what is changed there counts, the rest is sorted by
   await test.step('outside there is nothing to sort', async () => {
     expect(asked.length).toBeGreaterThanOrEqual(2);
     expect(hung.length).toBeGreaterThan(0);
-    const laundry = exactButton(stage(page), WORDS.toLaundry);
+    const laundry = exactButton(piecesOf(page), WORDS.toLaundry);
     await expect(laundry, 'no buttons under the pieces outside').toHaveCount(0);
   });
 
@@ -557,7 +558,7 @@ test('the clothes for at home are chosen once, and are on again after going out 
   });
 
   await test.step('one more', async () => {
-    await exactButton(stage(page), WORDS.add).click();
+    await exactButton(piecesOf(page), WORDS.add).click();
     await expect(page.getByRole('dialog', { name: WORDS.add })).toBeVisible();
     await choose(CABLE_JUMPER);
     await expectAtHome(page, [CHINOS, OLD_TEE, CABLE_JUMPER]);

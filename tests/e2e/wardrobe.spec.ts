@@ -75,13 +75,14 @@ test('every picture has a box of the same size, whatever its shape', async ({ pa
       .toBeGreaterThan(0);
   }
 
-  const sizes = await garments(page)
+  const boxes = await garments(page)
     .locator('.bg-tile')
-    .evaluateAll(boxes =>
-      boxes.map(box => `${(box as HTMLElement).offsetWidth}x${(box as HTMLElement).offsetHeight}`),
-    );
+    .evaluateAll(all => all.map(box => box.getBoundingClientRect().toJSON() as DOMRect));
 
-  expect([...new Set(sizes)]).toHaveLength(1);
+  for (const { width, height } of boxes) {
+    expect(Math.abs(width - boxes[0].width)).toBeLessThan(1);
+    expect(Math.abs(height - boxes[0].height)).toBeLessThan(1);
+  }
 });
 
 test('kinds, filters and sorting', async ({ page, dresser }) => {
@@ -98,6 +99,15 @@ test('kinds, filters and sorting', async ({ page, dresser }) => {
     await expect(shoes).toHaveAttribute('aria-pressed', 'true');
     await expect(garments(page)).toHaveCount(3);
     await exactButton(kinds, WORDS.all).click();
+  });
+
+  await test.step('only what is clean', async () => {
+    const clean = items.filter(item => item.status === 'ready');
+    const onlyClean = button(page.getByRole('group', { name: 'Groups' }), WARDROBE.onlyClean);
+    await onlyClean.click();
+    await expect(garments(page)).toHaveCount(clean.length);
+    await onlyClean.click();
+    await expect(garments(page)).toHaveCount(items.length);
   });
 
   await test.step('one status', async () => {

@@ -1,7 +1,6 @@
 import { getWeatherAt } from '../../../../domain/planning/weather.ts';
 import type { State } from '../../../../domain/types.ts';
-import { type Item } from '../../../../domain/types.ts';
-import { GarmentThumb } from '../../components/GarmentThumb.tsx';
+import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -9,25 +8,8 @@ import { getOutfitNote } from './outfit-note.ts';
 import type { WeekDay } from './use-week.ts';
 import { type DayOutfit, isToday } from './week.ts';
 
-const MOST_PICTURES = 5;
-
-const OutfitPicture = ({ item, className }: { item: Item; className: string }) => (
-  <GarmentThumb
-    item={item}
-    width={240}
-    className={cn('p-1 [&_.photo]:object-contain!', className)}
-  />
-);
-
-function getPictureLayout(outfitCount: number) {
-  if (outfitCount < 2) {
-    return { columns: '', height: 'h-[102px]' };
-  }
-
-  return outfitCount < 3
-    ? { columns: 'grid-cols-2', height: 'h-[76px]' }
-    : { columns: 'grid-cols-3', height: 'h-12' };
-}
+const PICTURE_HEIGHTS = ['h-44', 'h-44', 'h-36'];
+const SMALLEST_HEIGHT = 'h-28';
 
 interface ColumnOutfitProps {
   outfit: DayOutfit;
@@ -39,7 +21,7 @@ interface ColumnOutfitProps {
 
 function ColumnOutfit({ outfit, outfitCount, state, isOpen, onOpen }: ColumnOutfitProps) {
   const note = getOutfitNote(outfit, state);
-  const { columns, height } = getPictureLayout(outfitCount);
+  const height = PICTURE_HEIGHTS[outfitCount] ?? SMALLEST_HEIGHT;
 
   return (
     <button
@@ -64,11 +46,9 @@ function ColumnOutfit({ outfit, outfitCount, state, isOpen, onOpen }: ColumnOutf
       >
         {note.text}
       </span>
-      <span className={cn('grid gap-1', columns)}>
-        {outfit.items.slice(0, MOST_PICTURES).map(item => (
-          <OutfitPicture key={item.id} item={item} className={height} />
-        ))}
-      </span>
+      {outfit.items.length > 0 && (
+        <OutfitThumb items={outfit.items} className={cn('w-full', height)} />
+      )}
     </button>
   );
 }
@@ -79,27 +59,30 @@ function RowOutfit({ outfit, state, onOpen }: RowOutfitProps) {
   const note = getOutfitNote(outfit, state);
 
   return (
-    <button type="button" onClick={onOpen} className="block w-full press-row text-left">
-      <span className="mb-1.5 flex items-baseline justify-between gap-3">
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full press-row items-start justify-between gap-3 text-left"
+    >
+      <span className="min-w-0">
         <span
-          className={cn('truncate text-[15px]', outfit.kind === 'past' && 'text-muted-foreground')}
+          className={cn(
+            'block truncate text-[15px]',
+            outfit.kind === 'past' && 'text-muted-foreground',
+          )}
         >
           {outfit.title}
         </span>
         <span
           className={cn(
-            'shrink-0 text-[13px]',
+            'block text-[13px]',
             note.isUrgent ? 'text-destructive' : 'text-muted-foreground',
           )}
         >
           {note.text}
         </span>
       </span>
-      <span className="flex gap-1">
-        {outfit.items.slice(0, MOST_PICTURES).map(item => (
-          <OutfitPicture key={item.id} item={item} className="h-[50px] w-[42px] p-0.5!" />
-        ))}
-      </span>
+      {outfit.items.length > 0 && <OutfitThumb items={outfit.items} className="h-22 w-18" />}
     </button>
   );
 }
@@ -222,7 +205,7 @@ function DayColumn({ weekDay, state, onOpen, isShown, chosen }: DayColumnProps) 
             type="button"
             aria-label={`Plan ${formatWeekDate(day)}`}
             onClick={() => onOpen('')}
-            className="mt-[46px] grid h-[102px] place-items-center border border-dashed text-muted-foreground hover:text-foreground"
+            className="mt-[46px] grid h-44 place-items-center border border-dashed text-muted-foreground hover:text-foreground"
           >
             <Icon name="plus" />
           </button>

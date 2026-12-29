@@ -3,6 +3,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext, Req } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
 import { type Served, sendFile } from '../../storage/serve.ts';
+import { makeLoneGarment } from '../pictures/lone-garment.ts';
 import { makeTile } from '../pictures/tile-picture.ts';
 
 const TILE_WIDTH = 480;
@@ -40,7 +41,15 @@ export function addPictureRoutes({ app, store, media }: AppContext) {
     const { id } = request.params;
 
     return send(request, reply, id, () =>
-      media.showTile(id, Number(request.query.w) || TILE_WIDTH, makeTile),
+      media.showAs('tile', id, Number(request.query.w) || TILE_WIDTH, makeTile),
+    );
+  });
+
+  app.get<Asked>('/media/:id/alone', ALSO_TABLETS, async (request, reply) => {
+    const { id } = request.params;
+
+    return send(request, reply, id, () =>
+      media.showAs('alone', id, Number(request.query.w) || TILE_WIDTH, makeLoneGarment),
     );
   });
 

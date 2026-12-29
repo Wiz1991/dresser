@@ -3,27 +3,11 @@ import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import { getMatches, getMatchLabel, type Match } from '../../../../domain/outfits/goes-with.ts';
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Item } from '../../../../domain/types.ts';
+import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { useApp } from '../../lib/store.tsx';
 import type { Look } from './looks.ts';
-import { MiniPicture } from './MiniPicture.tsx';
 
-const MOST_PICTURES = 5;
-
-const MatchText = ({ match }: { match: Match }) => (
-  <span className="text-[13px] leading-[18px]">
-    <span className="block text-sm group-hover:underline underline-offset-4">
-      {OCCASION_INFO[match.style].label}
-    </span>
-    <span className="block text-muted-foreground">
-      {match.timesWorn ? `Worn ${match.timesWorn}×` : 'New'}
-    </span>
-    {match.inLaundry.length > 0 && (
-      <span className="block text-muted-foreground">{match.inLaundry.length} in laundry</span>
-    )}
-  </span>
-);
-
-function MatchRow({ match, onOpen }: { match: Match; onOpen: (look: Look) => void }) {
+function MatchCard({ match, onOpen }: { match: Match; onOpen: (look: Look) => void }) {
   const items = getPieces(match.outfit);
 
   return (
@@ -32,16 +16,22 @@ function MatchRow({ match, onOpen }: { match: Match; onOpen: (look: Look) => voi
         type="button"
         aria-label={getMatchLabel(match)}
         onClick={() => onOpen({ items, occ: match.style })}
-        className="group flex min-h-16 w-full items-center justify-between gap-3 py-1 text-left"
+        className="group block w-full press-picture text-left text-[13px] leading-[18px]"
       >
-        <MatchText match={match} />
-        <span className="flex shrink-0 gap-1">
-          {items.slice(0, MOST_PICTURES).map(item => (
-            <span key={item.id} className="block h-13 w-10 bg-tile p-0.5 has-[.photo]:p-0 lg:w-11">
-              <MiniPicture item={item} width={160} isFaded={match.inLaundry.includes(item.id)} />
-            </span>
-          ))}
+        <OutfitThumb
+          items={items}
+          isFaded={item => match.inLaundry.includes(item.id)}
+          className="mb-1.5 h-30 w-full"
+        />
+        <span className="block group-hover:underline underline-offset-4">
+          {OCCASION_INFO[match.style].label}
         </span>
+        <span className="block text-muted-foreground">
+          {match.timesWorn ? `Worn ${match.timesWorn}×` : 'New'}
+        </span>
+        {match.inLaundry.length > 0 && (
+          <span className="block text-muted-foreground">{match.inLaundry.length} in laundry</span>
+        )}
       </button>
     </li>
   );
@@ -66,10 +56,10 @@ export function GoesWith({ item, onOpen }: GoesWithProps) {
 
   return (
     <section aria-label="Goes with" className="border-t pt-4">
-      <h2 className="mb-1 text-sm font-medium">Goes with</h2>
-      <ul>
+      <h2 className="mb-2 text-sm font-medium">Goes with</h2>
+      <ul className="grid grid-cols-4 gap-2">
         {matches.map(match => (
-          <MatchRow key={match.ids.join()} match={match} onOpen={onOpen} />
+          <MatchCard key={match.ids.join()} match={match} onOpen={onOpen} />
         ))}
       </ul>
     </section>

@@ -16,6 +16,7 @@ export const WORDS = {
   updateReady: /update ready/i,
 
   whatToWear: 'What to wear',
+  pieces: 'Pieces',
   home: 'Home',
   goingOut: 'Going out',
   style: 'Style',
@@ -59,6 +60,15 @@ export const WORDS = {
     inLaundry: 'Laundry',
     sort: 'Sort',
     mostWorn: 'Most worn',
+    onlyClean: 'Clean',
+  },
+  newOutfit: {
+    make: 'New outfit',
+    clothes: 'Clothes',
+    cleanOnly: 'Clean only',
+    shuffle: 'Shuffle',
+    trousers: 'Trousers',
+    keepTrousers: 'Keep trousers',
   },
   item: {
     ownPhotos: 'Your photos',
@@ -120,6 +130,8 @@ export const WORDS = {
     time: 'Time',
     change: 'Change',
     wornAgain: 'Worn again',
+    month: 'Month',
+    wornMost: 'Worn most',
   },
   trip: {
     packingList: 'Packing list',
@@ -165,6 +177,8 @@ export const WORDS = {
     findOrders: 'Find orders',
     receiptText: 'Text',
     read: 'Read',
+    takePhoto: 'Take photo',
+    found: 'pieces found',
   },
   productPicture: {
     make: 'Make product picture',

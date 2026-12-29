@@ -32,7 +32,9 @@ export const FILE_ENDINGS: Record<string, string> = {
 };
 
 const WIDTHS = [160, 320, 480, 640, 960, 1280, 1920];
-const TILE = 'tile-';
+const LOOKS = ['tile', 'alone'] as const;
+
+type PictureLook = (typeof LOOKS)[number];
 const MAX_SIDE = 4000;
 const TRY_AGAIN_AFTER = 10_000;
 const MB = 2 ** 20;
@@ -199,14 +201,14 @@ export class Media {
     return enough && enough < row.w ? this.#showSmaller(row, enough) : this.#showOriginal(row);
   }
 
-  showTile(id: string, width: number, frame: Resize): Served {
+  showAs(look: PictureLook, id: string, width: number, resize: Resize): Served {
     const row = this.getRow(id);
     if (!row) {
       throw isGone();
     }
 
     const enough = WIDTHS.find(each => each >= width) ?? WIDTHS.at(-1)!;
-    return this.#showSmaller(row, enough, TILE, frame);
+    return this.#showSmaller(row, enough, `${look}-`, resize);
   }
 
   #showOriginal(row: MediaRow): Served {
@@ -300,7 +302,7 @@ export class Media {
 
     const sizeKeys = [
       ...WIDTHS.filter(width => width < row.w).map(width => this.#sizeKey(id, width)),
-      ...WIDTHS.map(width => this.#sizeKey(id, width, TILE)),
+      ...LOOKS.flatMap(look => WIDTHS.map(width => this.#sizeKey(id, width, `${look}-`))),
     ];
 
     await Promise.allSettled(sizeKeys.map(key => this.#making.get(key)));

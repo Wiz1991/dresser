@@ -3,6 +3,7 @@ import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { type Plan, type Slot } from '../../../../domain/types.ts';
+import { LargeOutfit } from '../../components/outfit/OutfitPicture.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { Input } from '../../components/ui/input.tsx';
@@ -251,6 +252,7 @@ export function PlannedOutfit({ outfit, planned, onSwap, onLeave }: PlannedOutfi
 
   return (
     <>
+      <LargeOutfit items={items} isFaded={item => gone.has(item.id)} />
       <div className="grid gap-2">
         <PlanTime plan={plan} />
         {plan.place && <p className="text-sm text-muted-foreground">{plan.place}</p>}

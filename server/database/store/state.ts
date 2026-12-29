@@ -19,7 +19,7 @@ import type { Store } from './store.ts';
 import { isNoticeForTablet, toTabletItem, toTabletSettings } from './tablet-view.ts';
 
 const PLANS_STAY_FOR = 2 * DAY;
-const LOG_REACHES_BACK = 60 * DAY;
+const LOG_REACHES_BACK = 62 * DAY;
 
 type OwnersLists = Pick<
   State,

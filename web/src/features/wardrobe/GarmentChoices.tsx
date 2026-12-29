@@ -8,6 +8,7 @@ import { Sheet, SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getGarmentLink } from '../../lib/garment.ts';
 import { useApp } from '../../lib/store.tsx';
+import { useWide } from '../../lib/use-is-wide.ts';
 import { TickMark } from './TickMark.tsx';
 
 export const DIALOG_GRID = 'grid grid-cols-2 gap-x-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-4';
@@ -98,7 +99,23 @@ export function PieceSheet({
   close,
 }: PieceSheetProps) {
   const { state } = useApp();
-  const grid = useContext(SheetInPlace) ? 'grid grid-cols-3 gap-x-2 gap-y-4' : DIALOG_GRID;
+  const isInPlace = useContext(SheetInPlace);
+  const isStrip = !useWide() && isInPlace;
+  const grid = isInPlace ? 'grid grid-cols-3 gap-x-2 gap-y-4' : DIALOG_GRID;
+
+  const readyBoxes = ready.map(item => (
+    <GarmentBox
+      key={item.id}
+      item={item}
+      isOn={item.id === current?.id}
+      line={describe(item)}
+      onPick={() => onPick(item)}
+    />
+  ));
+
+  const unavailableBoxes = unavailable.map(item => (
+    <GarmentBox key={item.id} item={item} line={describeUnavailable(item)} />
+  ));
 
   return (
     <Sheet title={title} close={close} isWide>
@@ -118,27 +135,17 @@ export function PieceSheet({
         </div>
       )}
       {!ready.length && !unavailable.length && <EmptyState title="Nothing here" drawing="empty" />}
-      {ready.length > 0 && (
-        <div className={grid}>
-          {ready.map(item => (
-            <GarmentBox
-              key={item.id}
-              item={item}
-              isOn={item.id === current?.id}
-              line={describe(item)}
-              onPick={() => onPick(item)}
-            />
-          ))}
+      {isStrip && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] *:w-26 *:shrink-0">
+          {readyBoxes}
+          {unavailableBoxes}
         </div>
       )}
-      {unavailable.length > 0 && (
+      {!isStrip && ready.length > 0 && <div className={grid}>{readyBoxes}</div>}
+      {!isStrip && unavailable.length > 0 && (
         <section>
           <h3 className="mb-3 text-sm font-medium">Not available</h3>
-          <div className={grid}>
-            {unavailable.map(item => (
-              <GarmentBox key={item.id} item={item} line={describeUnavailable(item)} />
-            ))}
-          </div>
+          <div className={grid}>{unavailableBoxes}</div>
         </section>
       )}
     </Sheet>

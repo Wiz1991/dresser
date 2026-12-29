@@ -363,3 +363,24 @@ test('a photo of a receipt is not read without a key, and it says what to do', a
   await openFirstReview(page);
   await expect(mainView(page)).toContainText(/paste the text/i);
 });
+
+test.describe('several pieces in one photo', () => {
+  test.use({ keys: true });
+
+  test('are found, and the ones that are ticked are added', async ({ page }) => {
+    await openScreen(page, 'add-several');
+
+    await mainView(page)
+      .locator('input[type=file]')
+      .last()
+      .setInputFiles(await asFile('clothes', garment()));
+
+    await expect(mainView(page)).toContainText(`2 ${ADDING.found}`);
+    await page.getByRole('checkbox', { name: 'Selvedge jeans' }).click();
+    await exactButton(page, `${WORDS.add} 1`).click();
+
+    await expect(page).toHaveURL(/#add/);
+    await expect(toReview(page)).toBeVisible({ timeout: 60_000 });
+    await expect(toReview(page).getByRole('listitem')).toHaveCount(1);
+  });
+});

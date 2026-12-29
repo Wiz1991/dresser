@@ -6,6 +6,7 @@ import { getAvailabilityAt } from '../../../../domain/planning/timeline.ts';
 import { getOutfitContext, getWeatherAt } from '../../../../domain/planning/weather.ts';
 import type { Item, Plan } from '../../../../domain/types.ts';
 import { type Occasion } from '../../../../domain/types.ts';
+import { LargeOutfit } from '../../components/outfit/OutfitPicture.tsx';
 import { SidePanel } from '../../components/SidePanel.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
@@ -154,6 +155,7 @@ function OutfitElsewhere({ outfit }: { outfit: DayOutfit }) {
 
   return (
     <>
+      <LargeOutfit items={outfit.items} />
       <Button
         variant="outline"
         href={isTrip ? `#trip-${encodeURIComponent(outfit.tripId!)}` : '#today'}

@@ -8,7 +8,7 @@ import type { Run } from './loads.ts';
 import { PieceButton, PieceLine } from './PieceLine.tsx';
 import { describeRun } from './run-text.ts';
 import { useLaundryActions } from './use-laundry-actions.ts';
-import { DryerFacts, MachineFacts, OtherFacts } from './WashFacts.tsx';
+import { DryerFacts, OtherFacts, WashStage } from './WashFacts.tsx';
 import { describeCare, describeDrying } from './wash-text.ts';
 
 interface RunDetailsProps {
@@ -23,11 +23,12 @@ export function RunDetails({ run, state, onEmptied, onDone }: RunDetailsProps) {
 
   return (
     <div className="grid gap-4">
-      <p className="text-[28px] leading-9 font-medium tabular-nums">{describeRun(run, state)}</p>
-      <RunButtons run={run} onEmptied={onEmptied} onDone={onDone} />
+      <WashStage wash={run.w} items={run.items} hasSetting={isWashing}>
+        <p className="text-[28px] leading-9 font-medium tabular-nums">{describeRun(run, state)}</p>
+        <RunButtons run={run} onEmptied={onEmptied} onDone={onDone} />
+      </WashStage>
       <div>
-        <dl className="divide-y border-t">
-          {isWashing && <MachineFacts wash={run.w} />}
+        <dl className="divide-y">
           <DryerFacts wash={run.w} />
           {isWashing && <OtherFacts wash={run.w} />}
         </dl>

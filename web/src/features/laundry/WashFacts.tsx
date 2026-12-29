@@ -7,6 +7,9 @@ import {
   getSetting,
 } from '../../../../domain/laundry/wash-words.ts';
 import type { Wash } from '../../../../domain/laundry/washes.ts';
+import type { Item } from '../../../../domain/types.ts';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
+import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { cn } from '../../lib/cn.ts';
 import { useApp } from '../../lib/store.tsx';
 import { keepTimesTogether } from '../planning/load-words.ts';
@@ -34,35 +37,73 @@ export const Fact = ({ name, isSmall, isUrgent, children }: FactProps) => (
   </div>
 );
 
-export function MachineFacts({ wash }: { wash: Wash }) {
+type MachineFact = [name: string, value: ReactNode];
+
+function listMachineFacts(wash: Wash): MachineFact[] {
   if (wash.k === 'clean' || wash.k === 'wipe') {
-    return null;
+    return [];
   }
 
-  return wash.set ? <SettingFacts setting={wash.set} /> : <LabelFacts wash={wash} />;
+  return wash.set ? listSettingFacts(wash.set) : listLabelFacts(wash);
 }
 
-const SettingFacts = ({ setting: { programme, temp, spin } }: { setting: Setting }) => (
-  <>
-    <Fact name="Programme">{programme.name}</Fact>
-    <Fact name="Temperature">{formatTemperature(temp)}</Fact>
-    {spin !== undefined && <Fact name="Spin">{spin ? `${spin} rpm` : 'Off'}</Fact>}
-    {programme.minutes && <Fact name="Time">{formatMinutes(programme.minutes)}</Fact>}
-  </>
+function listSettingFacts({ programme, temp, spin }: Setting): MachineFact[] {
+  return [
+    ['Programme', programme.name],
+    ['Temperature', formatTemperature(temp)],
+    ...(spin === undefined ? [] : [['Spin', spin ? `${spin} rpm` : 'Off'] as MachineFact]),
+    ...(programme.minutes ? [['Time', formatMinutes(programme.minutes)] as MachineFact] : []),
+  ];
+}
+
+function listLabelFacts(wash: Wash): MachineFact[] {
+  const isByHand = !!wash.none || wash.k === 'hand';
+  const temperature = formatTemperature(wash.temp ?? 30);
+
+  return [
+    ['Wash', isByHand ? 'By hand' : formatSetting(wash).split(' · ')[0]],
+    ['Temperature', isByHand ? `Up to ${temperature}` : temperature],
+    ...(!isByHand && wash.spin ? [['Spin', `Up to ${wash.spin} rpm`] as MachineFact] : []),
+  ];
+}
+
+const StageFact = ({ fact: [name, value], isMain }: { fact: MachineFact; isMain?: boolean }) => (
+  <div className={cn('flex flex-col-reverse', isMain && 'basis-full')}>
+    <dt className="text-[13px] text-muted-foreground">{name}</dt>
+    <dd
+      className={cn(
+        'font-medium tracking-tight tabular-nums [overflow-wrap:anywhere]',
+        isMain ? 'text-4xl leading-tight' : 'text-xl leading-7',
+      )}
+    >
+      {value}
+    </dd>
+  </div>
 );
 
-function LabelFacts({ wash }: { wash: Wash }) {
-  const isByHand = !!wash.none || wash.k === 'hand';
+interface WashStageProps {
+  wash: Wash;
+  items: Item[];
+  hasSetting?: boolean;
+  children?: ReactNode;
+}
+
+export function WashStage({ wash, items, hasSetting = true, children }: WashStageProps) {
+  const [main, ...others] = hasSetting ? listMachineFacts(wash) : [];
 
   return (
-    <>
-      <Fact name="Wash">{isByHand ? 'By hand' : formatSetting(wash).split(' · ')[0]}</Fact>
-      <Fact name="Temperature">
-        {isByHand && 'Up to '}
-        {formatTemperature(wash.temp ?? 30)}
-      </Fact>
-      {!isByHand && wash.spin && <Fact name="Spin">Up to {wash.spin} rpm</Fact>}
-    </>
+    <Stage className="grid gap-4 py-4 lg:px-4">
+      <GarmentPile items={items} max={4} width={320} isBare className="mx-auto h-40 w-full" />
+      {main && (
+        <dl className="flex flex-wrap gap-x-7 gap-y-2.5">
+          <StageFact fact={main} isMain />
+          {others.map(fact => (
+            <StageFact key={fact[0]} fact={fact} />
+          ))}
+        </dl>
+      )}
+      {children}
+    </Stage>
   );
 }
 

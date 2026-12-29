@@ -134,7 +134,8 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     it('is framed for a product box once, and that goes with it', async () => {
       const { storage, media, picture, key } = await startWithPicture();
       const frame = (original: Buffer, width: number) => sharp(original).resize(width).toBuffer();
-      const look = () => runAsUser(OWNER, () => media.showTile(picture.id, 300, frame).load());
+      const look = () =>
+        runAsUser(OWNER, () => media.showAs('tile', picture.id, 300, frame).load());
       const tileKey = `u/${OWNER}/sized/${picture.id}-tile-320.webp`;
 
       await look();

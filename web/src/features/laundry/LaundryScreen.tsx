@@ -8,6 +8,7 @@ import { LaundryButton } from '../../components/LaundryButton.tsx';
 import { Page } from '../../components/Page.tsx';
 import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
+import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
@@ -116,11 +117,13 @@ function WornItems({ items, describe }: { items: Item[]; describe: (item: Item) 
   return (
     <section aria-label="Worn, not in the laundry">
       <h2 className="mb-3 text-base font-medium">Worn, not in the laundry</h2>
-      <MovingList className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
-        {shown.map(item => (
-          <WornItem key={item.id} item={item} note={describe(item)} />
-        ))}
-      </MovingList>
+      <Stage className="py-4">
+        <MovingList className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+          {shown.map(item => (
+            <WornItem key={item.id} item={item} note={describe(item)} />
+          ))}
+        </MovingList>
+      </Stage>
       {items.length > FEW && !showsAll && (
         <Button variant="outline" className="mt-5" onClick={() => setShowsAll(true)}>
           Show all

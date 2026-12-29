@@ -4,6 +4,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- **New outfit** in Wardrobe, **Outfits**: a row for each kind of clothes to swipe through. Lock what you want to keep, shuffle the rest, then wear or save it.
+- **Month** in Plan: what you wore and what is planned, on one page, with the pieces you wore most and the ones you didn't wear.
+- **Several** under Add: one photo of clothes lying side by side becomes one piece each. It needs an AI key.
+- Wardrobe has buttons for clean clothes, clothes not worn lately, and each of your own tags.
+
+### Changed
+
+- New look on every screen: an outfit is one picture, with the clothes lying together as you would wear them, on Today, Outfits, Plan, Laundry and the wall tablet. Clothes no longer sit in grey boxes of their own.
+- Wardrobe shows clothes sorted by kind.
+- What to set on the washing machine is the largest text of a wash.
+
 ## [0.12.1] - 2026-12-28
 
 ### Changed

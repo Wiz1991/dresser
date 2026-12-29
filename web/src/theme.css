@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@custom-variant dark { @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *) { @slot; } } &:where([data-theme=dark] *) { @slot; } }
+@custom-variant dark { @media (prefers-color-scheme: dark) { &:where(:root:not([data-theme=light]) *):not(:where(.stage, .stage *)) { @slot; } } &:where([data-theme=dark] *):not(:where(.stage, .stage *)) { @slot; } }
+@property --tile { syntax: '<color>'; inherits: true; initial-value: #f4f4f4; }
 @theme inline {
   --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-card-foreground: var(--foreground); --color-popover: var(--card); --color-popover-foreground: var(--foreground);
@@ -29,6 +30,7 @@
   html.locked { overflow: hidden; }
   @media (min-width: 1280px) { html.beside #view { padding-right: 28rem; } }
 }
+@utility stage { color-scheme: light; background: var(--tile); color: #111; --background: var(--tile); --foreground: #111; --muted: #dcdcdc; --muted-foreground: #595959; --border: #cfcfcf; --input: #8c8c8c; --ring: #111; }
 @utility hit { position: relative; &::after { content: ''; position: absolute; inset: -11px -15px; } }
 @utility hit-x { position: relative; &::after { content: ''; position: absolute; inset: 0 -15px; } }
 @utility tab-ring { &:focus-visible { outline: none; } &:focus-visible::before { content: ''; position: absolute; inset: 6px -6px; outline: 2px solid var(--ring); } &:first-child:focus-visible::before { left: 0; right: -8px; } }

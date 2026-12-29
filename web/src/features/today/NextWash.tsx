@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo } from 'react';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import type { Item } from '../../../../domain/types.ts';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
@@ -50,7 +51,7 @@ export function NextWash({ coming }: { coming: Planned[] }) {
             {row.lines}
           </a>
         }
-        items={row.items}
+        picture={<GarmentPile items={row.items} className="h-20 w-21" max={2} />}
       >
         <Button variant="outline" aria-label={`${row.action}, ${row.name}`} onClick={row.onAction}>
           <Icon name={row.icon} />

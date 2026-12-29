@@ -17,6 +17,7 @@ export const TABS: Tab[] = [
 
 const PARENT_TABS: Record<string, Tab['name']> = {
   item: 'wardrobe',
+  make: 'wardrobe',
   add: 'wardrobe',
   trip: 'plan',
 };

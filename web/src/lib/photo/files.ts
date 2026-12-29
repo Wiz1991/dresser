@@ -1,3 +1,4 @@
+import type { FoundPiece } from '../../../../domain/photos/found-piece.ts';
 import { checkPhoto, type Look } from './check.ts';
 import type { Px } from './pixels.ts';
 import type { ShotKind } from './shot.ts';
@@ -107,6 +108,20 @@ const MAX_UPLOAD_BYTES = 24e6;
 
 export const makeSmallCopy = async (file: Blob, longSide = 1400) =>
   saveAsJpeg(drawPicture(await openPicture(file), longSide), 0.88);
+
+export async function cropPicture(file: Blob, box: FoundPiece['box']): Promise<Blob> {
+  const image = await openPicture(file);
+  const { naturalWidth, naturalHeight } = image;
+
+  const canvas = drawPicture(image, 3000, {
+    x: box.x * naturalWidth,
+    y: box.y * naturalHeight,
+    w: box.width * naturalWidth,
+    h: box.height * naturalHeight,
+  });
+
+  return saveAsJpeg(canvas, 0.93);
+}
 
 export async function prepareUpload(file: Blob): Promise<Blob> {
   if (ACCEPTED_TYPES.includes(file.type) && file.size < MAX_UPLOAD_BYTES) {

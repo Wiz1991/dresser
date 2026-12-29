@@ -6,12 +6,15 @@ import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isTripOver } from '../../../../domain/planning/trip-rules.ts';
 import { type Item, type Outing, type Trip } from '../../../../domain/types.ts';
 import { Drawing } from '../../components/Drawing.tsx';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
+import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
 import { Page } from '../../components/Page.tsx';
+import type { StagePiece } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { SheetInPlace } from '../../components/ui/Sheet.tsx';
 import { cn } from '../../lib/cn.ts';
-import { MovingList } from '../../lib/motion/moving.tsx';
+import { MovingList, Reveal } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
@@ -23,9 +26,9 @@ import { ChooseTown, WeatherNow } from '../weather/WeatherNow.tsx';
 import { BackHomeSheet } from './BackHomeSheet.tsx';
 import { NEXT_NAME, NextLinkName, NextRow } from './NextRow.tsx';
 import { NextWash } from './NextWash.tsx';
-import { hasOutfitButtons, hasPieces, OutfitButtons, OutfitTools } from './OutfitButtons.tsx';
+import { hasOutfitButtons, OutfitButtons } from './OutfitButtons.tsx';
 import { showWhatIsOn } from './suggestion-session.ts';
-import { TodayClothes } from './TodayClothes.tsx';
+import { PieceList, TodayStage, useTodayPieces } from './TodayClothes.tsx';
 import { listToPutAway } from './use-sorting.ts';
 import { type OpenPanel, type Today, useToday } from './use-today.ts';
 
@@ -85,7 +88,10 @@ function LeftTrip() {
 
   return (
     <li className="py-4">
-      <NextRow words={words} items={packed}>
+      <NextRow
+        words={words}
+        picture={packed.length > 0 && <GarmentPile items={packed} className="h-20 w-21" max={2} />}
+      >
         {isTripOver(trip, state.now) && (
           <Button variant="outline" onClick={() => finishTrip(submitChange, trip, packed)}>
             <Icon name="house" />
@@ -127,7 +133,10 @@ function NextEvent({ href, name, when, items }: NextEventProps) {
   return (
     <li>
       <a href={href} className="group block py-4 no-underline">
-        <NextRow words={words} items={items} />
+        <NextRow
+          words={words}
+          picture={items.length > 0 && <OutfitThumb items={items} className="h-22 w-18" />}
+        />
       </a>
     </li>
   );
@@ -164,7 +173,7 @@ function OutfitToPutAway({ outing, onOpen }: { outing: Outing; onOpen: () => voi
 
   return (
     <li className="py-4">
-      <NextRow words={words} items={items}>
+      <NextRow words={words} picture={<OutfitThumb items={items} className="h-22 w-18" />}>
         <Button variant="outline" onClick={onOpen}>
           <Icon name="ok" />
           Put away
@@ -264,20 +273,30 @@ export function TodayScreen({ id }: { id: string }) {
 
 function TodayPage() {
   const today = useToday();
+  const pieces = useTodayPieces(today);
   const isWide = useWide();
+  const Columns = isWide ? TwoColumns : OneColumn;
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pt-3 pb-3 lg:px-8 lg:pt-5 lg:pb-16">
       <h1 className="sr-only">Today</h1>
-      {isWide ? <TwoColumns today={today} /> : <OneColumn today={today} />}
+      <Columns today={today} pieces={pieces} />
       {today.isChoosingHomeClothes && <HomeClothesSheet close={today.close} />}
     </div>
   );
 }
 
-const TwoColumns = ({ today }: { today: Today }) => (
+interface ColumnsProps {
+  today: Today;
+  pieces: StagePiece[];
+}
+
+const TwoColumns = ({ today, pieces }: ColumnsProps) => (
   <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-10">
-    <TodayClothes today={today} />
+    <div className="grid gap-4">
+      <TodayStage today={today} pieces={pieces} />
+      <PieceList today={today} pieces={pieces} />
+    </div>
     <div className="grid gap-4">
       {today.panel ? (
         <SheetInPlace value={true}>
@@ -290,7 +309,6 @@ const TwoColumns = ({ today }: { today: Today }) => (
               <OutfitButtons today={today} />
             </div>
           )}
-          {hasPieces(today) && <OutfitTools today={today} />}
           <div>
             <TodayWeather isWide />
             <NextList today={today} isWide />
@@ -301,28 +319,37 @@ const TwoColumns = ({ today }: { today: Today }) => (
   </div>
 );
 
-const OneColumn = ({ today }: { today: Today }) => (
-  <>
-    <div className="mb-4 empty:hidden">
-      <TodayWeather />
-    </div>
-    <TodayClothes today={today} />
-    {hasPieces(today) && (
-      <div className="mt-4 grid">
-        <OutfitTools today={today} />
+function OneColumn({ today, pieces }: ColumnsProps) {
+  const { panel } = today;
+  const isPicking = !!panel && panel.kind !== 'back-home';
+
+  return (
+    <>
+      <div className="mb-6 empty:hidden">
+        <TodayWeather />
       </div>
-    )}
-    <div className="mt-6">
-      <NextList today={today} />
-    </div>
-    {hasOutfitButtons(today) && (
-      <Dock>
-        <OutfitButtons today={today} />
-      </Dock>
-    )}
-    {today.panel && <TodayPanel panel={today.panel} today={today} />}
-  </>
-);
+      <TodayStage today={today} pieces={pieces} />
+      <Reveal className="mt-3">
+        {isPicking ? (
+          <SheetInPlace value={true}>
+            <TodayPanel panel={panel} today={today} />
+          </SheetInPlace>
+        ) : (
+          <PieceList today={today} pieces={pieces} />
+        )}
+      </Reveal>
+      <div className="mt-5">
+        <NextList today={today} />
+      </div>
+      {hasOutfitButtons(today) && (
+        <Dock>
+          <OutfitButtons today={today} />
+        </Dock>
+      )}
+      {panel?.kind === 'back-home' && <TodayPanel panel={panel} today={today} />}
+    </>
+  );
+}
 
 const Dock = ({ children }: { children: ReactNode }) => (
   <div

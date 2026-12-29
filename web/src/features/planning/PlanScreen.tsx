@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { DAY } from '../../../../domain/time.ts';
 import type { State, Trip } from '../../../../domain/types.ts';
 import { Page } from '../../components/Page.tsx';
@@ -5,12 +6,15 @@ import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
 import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
+import { Chip } from '../../components/ui/SegmentedControl.tsx';
 import { MovingList, Passing } from '../../lib/motion/moving.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { openAssistant } from '../assistant/assistant-store.ts';
 import { describeTripEnd } from './current-trip.ts';
 import { DayPanel } from './DayPanel.tsx';
+import { MonthDays } from './MonthDays.tsx';
+import { MonthUse } from './MonthUse.tsx';
 import { describeWashBy, formatDateSpan, isDueSoon } from './plan-words.ts';
 import { getSuitcase } from './suitcase.ts';
 import { useWeek, type Week } from './use-week.ts';
@@ -19,11 +23,29 @@ import { findChosenOutfit, formatWeek, isToday } from './week.ts';
 
 const startTrip = () => openAssistant({ text: 'Trip to ' });
 
+const formatMonth = (day: number) => new Date(day).toLocaleDateString('en-GB', { month: 'long' });
+
+const LABELS = {
+  week: { back: 'Week before', next: 'Next week' },
+  month: { back: 'Month before', next: 'Next month' },
+};
+
+const SpanSwitch = ({ week }: { week: Week }) => (
+  <div role="group" aria-label="Show" className="flex gap-1.5 pb-3">
+    <Chip isOn={week.span === 'week'} onClick={() => week.show('week')}>
+      Week
+    </Chip>
+    <Chip isOn={week.span === 'month'} onClick={() => week.show('month')}>
+      Month
+    </Chip>
+  </div>
+);
+
 const WeekArrows = ({ week }: { week: Week }) => (
   <>
     <IconButton
       icon="back"
-      label="Week before"
+      label={LABELS[week.span].back}
       className="-ml-3 shrink-0"
       disabled={!week.canGoBack}
       onClick={() => week.moveBy(-1)}
@@ -32,11 +54,13 @@ const WeekArrows = ({ week }: { week: Week }) => (
       className="min-w-32 shrink-0 text-center text-base font-medium tabular-nums"
       aria-live="polite"
     >
-      {formatWeek(week.days.map(({ day }) => day))}
+      {week.span === 'week'
+        ? formatWeek(week.days.map(({ day }) => day))
+        : formatMonth(week.days[0].day)}
     </h1>
     <IconButton
       icon="next"
-      label="Next week"
+      label={LABELS[week.span].next}
       className="mr-auto shrink-0"
       disabled={!week.canGoOn}
       onClick={() => week.moveBy(1)}
@@ -96,12 +120,12 @@ const getEnd = (trip: Trip) => trip.from + trip.days * DAY;
 const isOver = (trip: Trip, now: number) =>
   trip.state === 'done' || (trip.state !== 'away' && getEnd(trip) <= now);
 
-function listTrips(trips: Trip[], { days, state, isPastWeek }: Week) {
-  const [first, last] = [days[0].day, days[6].day];
+function listTrips(trips: Trip[], { days, state, isPast }: Week) {
+  const [first, last] = [days[0].day, days.at(-1)!.day];
   const isInWeek = (trip: Trip) => trip.from <= last && getEnd(trip) > first;
 
   return trips
-    .filter(trip => (isPastWeek ? isInWeek(trip) : !isOver(trip, state.now)))
+    .filter(trip => (isPast ? isInWeek(trip) : !isOver(trip, state.now)))
     .sort((one, other) => one.from - other.from);
 }
 
@@ -126,6 +150,7 @@ export function PlanScreen({ id }: { id: string }) {
   const { state, days, open, setOpen } = week;
   const shown = findShownDay(days, state, open?.day, isWide);
   const chosen = shown && findChosenOutfit(shown.outfits, open?.key);
+  const dayTimes = useMemo(() => days.map(({ day }) => day), [days]);
   const trips = listTrips(saved.trips, week);
 
   return (
@@ -133,19 +158,30 @@ export function PlanScreen({ id }: { id: string }) {
       <div className={isWide ? TWO_COLUMNS : ''}>
         <WeekHeader week={week} />
         <div className="min-w-0">
-          <h2 className="sr-only">Week</h2>
-          <div className="overflow-x-clip">
-            <Passing position={week.offset}>
-              <WeekDays
-                days={days}
-                state={state}
-                isWide={isWide}
-                shownDay={shown?.day}
-                chosen={chosen}
-                onOpen={(day, key) => setOpen({ day, key })}
-              />
+          <h2 className="sr-only">{week.span === 'week' ? 'Week' : 'Month'}</h2>
+          <SpanSwitch week={week} />
+          <div className="-mx-4 overflow-x-clip px-4 lg:mx-0 lg:px-0">
+            <Passing key={week.span} position={week.offset}>
+              {week.span === 'week' ? (
+                <WeekDays
+                  days={days}
+                  state={state}
+                  isWide={isWide}
+                  shownDay={shown?.day}
+                  chosen={chosen}
+                  onOpen={(day, key) => setOpen({ day, key })}
+                />
+              ) : (
+                <MonthDays
+                  days={days}
+                  state={state}
+                  shownDay={shown?.day}
+                  onOpen={day => setOpen({ day, key: '' })}
+                />
+              )}
             </Passing>
           </div>
+          {week.span === 'month' && <MonthUse state={state} days={dayTimes} />}
           {trips.length > 0 && <TripLinks trips={trips} state={state} />}
         </div>
         {shown && (
