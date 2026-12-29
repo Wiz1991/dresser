@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-29
+
 ### Added
 
 - **New outfit** in Wardrobe, **Outfits**: a row for each kind of clothes to swipe through. Lock what you want to keep, shuffle the rest, then wear or save it.
@@ -488,6 +490,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.13.0]: https://github.com/Wiz1991/dresser/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/Wiz1991/dresser/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Wiz1991/dresser/compare/v0.11.5...v0.12.0
 [0.11.5]: https://github.com/Wiz1991/dresser/compare/v0.11.4...v0.11.5
