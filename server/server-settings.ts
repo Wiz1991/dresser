@@ -50,6 +50,7 @@ export function getPersonLimit(limit: keyof typeof LIMITS): number | null {
 
 export function checkServerSettings() {
   const unknown = getSwitchedOff().filter(name => !(SWITCHES as readonly string[]).includes(name));
+
   if (unknown.length) {
     throw new Error(
       `SWITCHED_OFF does not know ${unknown.join(', ')}. It takes ${SWITCHES.join(', ')}.`,

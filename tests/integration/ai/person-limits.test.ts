@@ -141,6 +141,7 @@ describe('a trial', () => {
       tryon: false,
       hear: false,
     });
+
     await expect(ask(ben, A_SEARCH)).rejects.toThrow('This is not part of your account.');
     expect(ai.calls).toHaveLength(0);
   });
