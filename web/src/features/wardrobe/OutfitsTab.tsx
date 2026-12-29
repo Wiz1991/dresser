@@ -231,6 +231,7 @@ export function OutfitsTab() {
   const isWide = useWide();
   const [openId, setOpenId] = useState('');
   const looks = board?.looks ?? [];
+
   if (!outfits.length && !looks.length) {
     return canMakeOutfit(state.items) ? (
       <NoOutfits />
