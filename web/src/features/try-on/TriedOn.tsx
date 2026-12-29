@@ -26,7 +26,7 @@ export function TriedOn({ tried, isChosen, className, children }: TriedOnProps) 
     <>
       <span
         className={cn(
-          'mb-1.5 grid place-items-center overflow-hidden bg-tile text-neutral-600',
+          'mb-1.5 grid place-items-center overflow-hidden bg-tile text-muted-foreground',
           className,
           isChosen && 'outline-2 outline-offset-2 outline-foreground',
         )}

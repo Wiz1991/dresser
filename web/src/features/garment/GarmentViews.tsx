@@ -11,7 +11,7 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { cn } from '../../lib/cn.ts';
 import { drawGarment, getMediaUrl } from '../../lib/garment.ts';
 import { getPictureName } from '../../lib/motion/shared-picture.ts';
-import type { GarmentView } from './garment-views.ts';
+import { type GarmentView, getViewUrl } from './garment-views.ts';
 import type { GarmentPictures } from './use-garment-views.ts';
 import { getLabelPhotos, type PhotoKind, usePhotoUpload } from './use-photo-upload.ts';
 
@@ -38,9 +38,9 @@ export function PictureZoom(props: PictureZoomProps) {
       open={isOpen}
       close={onClose}
       index={index}
-      slides={views.map(({ id, name }) => ({
-        src: getMediaUrl(id, 1920),
-        alt: `${garmentName}, ${name.toLowerCase()}`,
+      slides={views.map(view => ({
+        src: getViewUrl(view, 1920),
+        alt: `${garmentName}, ${view.name.toLowerCase()}`,
       }))}
       on={{
         view: shown => onStep(shown.index),
@@ -108,7 +108,7 @@ function AddPhotosSheet({ item, onPick, onPickMore, onDeleteLabel, close }: AddP
               key={kind}
               className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 py-3"
             >
-              <span className="grid h-16 w-14 place-items-center overflow-hidden bg-tile text-neutral-500">
+              <span className="grid h-16 w-14 place-items-center overflow-hidden bg-tile text-muted-foreground">
                 {photo ? (
                   <img className="size-full object-cover" src={getMediaUrl(photo, 160)} alt="" />
                 ) : (
@@ -189,7 +189,7 @@ export function GarmentViews({ item, pictures }: GarmentViewsProps) {
         <div {...getPictureName(item.id)} className={FRAME}>
           <img
             src={drawGarment(item)}
-            className="size-full object-contain p-[9%] max-md:p-4"
+            className="garment size-full object-contain p-[9%] max-md:p-4"
             alt={item.name}
           />
         </div>
@@ -247,7 +247,7 @@ const PictureTrack = ({ item, pictures, onOpen }: PictureTrackProps) => (
     {pictures.views.length > 1 && (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute right-3 bottom-3 bg-white px-1.5 py-0.5 text-xs text-neutral-900 tabular-nums md:hidden"
+        className="pointer-events-none absolute right-3 bottom-3 bg-background px-1.5 py-0.5 text-xs text-foreground tabular-nums md:hidden"
       >
         {pictures.index + 1}/{pictures.views.length}
       </span>
@@ -264,19 +264,19 @@ interface LargePictureProps {
 const LargePicture = ({ view, garmentName, isEager }: LargePictureProps) => (
   <>
     <img
-      src={getMediaUrl(view.id, 960)}
+      src={getViewUrl(view, 960)}
       className={cn(
         'size-full',
-        view.hasBackground
+        view.isOwn
           ? 'object-cover max-md:object-contain'
-          : 'object-contain p-[7%] max-md:p-4',
+          : 'garment object-contain p-[7%] max-md:p-4',
       )}
       alt={`${garmentName}, ${view.name.toLowerCase()}`}
       loading={isEager ? 'eager' : 'lazy'}
       draggable={false}
     />
     {view.kind === 'flat' && (
-      <span className="absolute bottom-3 left-3 bg-white px-1.5 py-0.5 text-xs text-neutral-900">
+      <span className="absolute bottom-3 left-3 bg-background px-1.5 py-0.5 text-xs text-foreground">
         AI image
       </span>
     )}

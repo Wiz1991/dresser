@@ -136,7 +136,7 @@ const HowToMeasure = ({ drawing }: { drawing: string }) => (
   <div className="mt-5 border-t">
     <Folded title="How to measure" className="sm:grid-cols-2">
       <div
-        className="grid place-items-center bg-tile py-3 [&>svg]:h-auto [&>svg]:max-h-[420px] [&>svg]:w-full"
+        className="grid place-items-center bg-tile py-3 [&>svg]:line-drawing [&>svg]:h-auto [&>svg]:max-h-[420px] [&>svg]:w-full"
         dangerouslySetInnerHTML={{ __html: drawing }}
       />
       <ol className="grid content-start gap-2.5">

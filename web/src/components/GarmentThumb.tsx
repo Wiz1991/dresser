@@ -17,10 +17,7 @@ export const GarmentThumb = ({
   isFaded,
   title,
 }: GarmentThumbProps) => (
-  <span
-    className={cn('block shrink-0 bg-tile', className, 'has-[.photo]:p-0', isFaded && 'opacity-40')}
-    title={title}
-  >
+  <span className={cn('block shrink-0 bg-tile', className, isFaded && 'opacity-40')} title={title}>
     <GarmentPicture item={item} width={width} alt="" className="size-full object-contain" />
   </span>
 );

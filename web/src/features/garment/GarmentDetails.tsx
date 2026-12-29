@@ -113,7 +113,7 @@ function SimilarGarments({ item }: { item: Item }) {
               href={getGarmentLink(twin)}
               aria-label={twin.name}
               title={twin.name}
-              className="block h-20 w-17 bg-tile p-1 has-[.photo]:p-0"
+              className="block h-20 w-17 bg-tile p-1"
             >
               <GarmentPicture item={twin} width={240} alt="" className="size-full object-contain" />
             </a>

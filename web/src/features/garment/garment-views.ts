@@ -1,14 +1,16 @@
 import type { Item, ItemPhotos } from '../../../../domain/types.ts';
-import { findShownPhoto } from '../../lib/garment.ts';
+import { findShownPhoto, getAloneUrl, getMediaUrl } from '../../lib/garment.ts';
 
 export interface GarmentView {
   kind: string;
   id: string;
   name: string;
   isOwn: boolean;
-  hasBackground: boolean;
   shownAs?: ItemPhotos['shown'];
 }
+
+export const getViewUrl = ({ id, isOwn }: GarmentView, width: number) =>
+  isOwn ? getMediaUrl(id, width) : getAloneUrl(id, width);
 
 const nameNext = (name: string, index: number) => (index ? `${name} ${index + 1}` : name);
 
@@ -21,7 +23,7 @@ export function listViews(
   const ofPerson = more.filter(id => !shopPictures.includes(id));
   const labels = [photos.label, ...(photos.labelMore ?? [])];
 
-  const views: (Omit<GarmentView, 'id' | 'hasBackground'> & { id?: string })[] = [
+  const views: (Omit<GarmentView, 'id'> & { id?: string })[] = [
     { kind: 'flat', id: photos.flat, name: 'Product picture', isOwn: false, shownAs: 'flat' },
     { kind: 'shop', id: photos.shop, name: 'Shop', isOwn: false, shownAs: 'shop' },
     ...ofShop.map((id, index) => ({
@@ -47,9 +49,7 @@ export function listViews(
     })),
   ];
 
-  return views
-    .map(view => ({ ...view, hasBackground: view.kind !== 'flat' }))
-    .filter((view): view is GarmentView => !!view.id);
+  return views.filter((view): view is GarmentView => !!view.id);
 }
 
 export function splitViews(item: Pick<Item, 'photos'>, shopPictures?: string[]) {

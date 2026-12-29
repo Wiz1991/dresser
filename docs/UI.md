@@ -1,6 +1,6 @@
 # How the screens look and read
 
-Komoda should feel like a regular clothing store: white, black, clothes on one light surface, a dark theme, few words, quick controls. How the code is put together is in [ARCHITECTURE.md](ARCHITECTURE.md).
+Komoda should feel like a regular clothing store: white, black, clothes on one plain surface, a dark theme that is dark everywhere, few words, quick controls. How the code is put together is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Sources: Uniqlo, Everlane and Arket product pages; Apple HIG (Writing, Buttons); Vercel Web Interface Guidelines; Shopify content guidelines.
 
@@ -14,7 +14,7 @@ Sources: Uniqlo, Everlane and Arket product pages; Apple HIG (Writing, Buttons);
 7. Numbers are digits. Dates: "Today", "Tomorrow", "Thu 24 Dec". Times: "14:00". Units after a space: "12 °C" is written "12°".
 8. Sentence case. No full stop on labels, statuses and single-line notes. No exclamation marks.
 9. Help text only under a field whose format is not obvious, and only one line. Prefer an example as the placeholder.
-10. Empty: a drawing of the komoda, a title of up to four words and one button. Never a blank page.
+10. Empty: a drawing of the komoda, a title of up to four words and one button. Never a blank page. Without clothes, Today and Wardrobe show `<FirstOutfit>` instead: the outlines of an outfit to fill in, the next piece to add, and every way to add it.
 11. Errors say what to do: "Add a sharper photo".
 12. Detail that some people want (why this outfit, where a fact came from) goes in a closed `<Folded>` or an info popover, never in the way.
 
@@ -23,7 +23,7 @@ Words: Wear, Keep (worn, but fine to wear again, and all coats and shoes), Laund
 ## Layout
 1. One primary (black) button per view, normal size. Everything else is outline, ghost or an icon. Never full width on a laptop.
 2. Buttons are 36 px high with a mouse, 44 px on touch (`Button` does this). Never bigger, except on the wall tablet.
-3. Clothes lie together on one light surface, without boxes around each: `<Stage>` (`components/stage/OutfitStage.tsx`), which stays light in the dark theme and reaches both edges of a phone. `<GarmentPicture isAlone>` shows a piece on it: the product picture without its white, a photo as it is. Below it name (14 px) and one muted line, only when it says something. Controls stand on the page itself, not on the light surface. What changes the outfit as a whole may stand on it.
+3. Clothes lie together on one surface, without boxes around each: `<Stage>` (`components/stage/OutfitStage.tsx`), light grey in the light theme and dark grey in the dark one. Nothing in the dark theme has a white or light background. It reaches both edges of a phone. `<GarmentPicture>` shows a piece on it: the product picture without its white, a photo as it is, with a thin light edge in the dark theme so that black clothes stay visible. A plain `<img>` of a garment gets the class `garment` for that edge, and a drawing of black lines gets `line-drawing`. Below it name (14 px) and one muted line, only when it says something. Controls stand on the page itself, not on that surface. What changes the outfit as a whole may stand on it.
    A single garment that opens something, in a row or a list, is a small box on `bg-tile`.
 4. Group with space and one hairline. No cards in cards, no coloured panels, no shadows except dialogs and menus.
 5. One size of heading per level: page 24 px medium, section 16 px medium. Text 14 to 15 px. Muted text for the second line only.
@@ -58,7 +58,7 @@ Something moves to show where it comes from, where it goes and what a finger has
 ## Build it like this
 Finished examples to copy from: `features/wardrobe/WardrobeScreen.tsx`, `features/garment/GarmentScreen.tsx`, `features/planning/PlanScreen.tsx`. Look at them running before starting.
 - Page frame: `<Page>` from `components/Page.tsx`, then `h1` `text-2xl font-medium` with the one screen action to its right. Sections: `<SectionHeading title note>buttons</SectionHeading>`, 48 px apart (`grid gap-12`).
-- Clothes: `<ClothesGrid>` + `<ClothesCard>` (big), `<GarmentPile>` (small, in rows). An outfit is always one picture, never boxes side by side: `<OutfitPicture>` (`components/outfit`), `<LargeOutfit>` on a page of its own, and `<OutfitStage>` on Today, where a tap on a piece or its name changes it. Where each piece lies is in `place-outfit.ts`: coat left, jumper over what is under it, trousers below, shoes standing. The note at a name only says what matters (`getWornNote`), never "Clean". Coming home is asked once, in `<BackHomeSheet>` (`<ComingHome>` on the tablet), not with buttons under each piece. In Wardrobe a tap opens `<PiecePanel>`, an outfit opens `<LookPanel>`. Do not make another card for a garment. A small box with a padding also gets `has-[.photo]:p-0`, so that a photo fills it, and a box that is not 4:5 gets `[&_.photo]:object-contain!`, so that nothing of the garment is cut off. Plan opens `<DayPanel>`, one tab for each outfit of the day. The month (`<MonthDays>`) is the same week in small.
+- Clothes: `<ClothesGrid>` + `<ClothesCard>` (big), `<GarmentPile>` (small, in rows). An outfit is always one picture, never boxes side by side: `<OutfitPicture>` (`components/outfit`), `<LargeOutfit>` on a page of its own, and `<OutfitStage>` on Today, where a tap on a piece or its name changes it. Where each piece lies is in `place-outfit.ts`: coat left, jumper over what is under it, trousers below, shoes standing. The note at a name only says what matters (`getWornNote`), never "Clean". Coming home is asked once, in `<BackHomeSheet>` (`<ComingHome>` on the tablet), not with buttons under each piece. In Wardrobe a tap opens `<PiecePanel>`, an outfit opens `<LookPanel>`. Do not make another card for a garment. Plan opens `<DayPanel>`, one tab for each outfit of the day. The month (`<MonthDays>`) is the same week in small.
 - List and detail: `TWO_COLUMNS` and `SIDE_COLUMN` from `components/SidePanel.tsx` put a second column of 380 px beside a list from 1024 px, and `<SidePanel>` in it is a sheet on a phone. What a screen has at the top goes in `<TopBar>` (`components/TopBar.tsx`), which is the bar of the app itself on a phone.
 - Lists: `ul` `divide-y border-y`, rows `flex items-center gap-4 py-3`, text `text-sm`, second line `text-[13px] text-muted-foreground`, action on the right as `<Button variant="outline" size="sm">`.
 - Choices: more than three options → `Select`. Two or three → `SegmentedControl` from `components/ui`. What to wear → `<StageTabs>`, Home and Going out, with one place below them, and `<StyleSelect>` on the outfit for its style or plan (`components/stage`), on Today and on the tablet. Going out always shows an outfit first and lets people change the style after. Filters → an outline button that shows a row of `Chip`s in place. Rare actions → `…` menu. Details → open sections with a heading; an `Accordion` only for what few people want.

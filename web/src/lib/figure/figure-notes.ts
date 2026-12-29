@@ -57,9 +57,9 @@ export function drawRuler(marks: Landmarks, page: Page, unit: Unit): string {
     .filter(step => step * spacing < marks.height - 6)
     .map(step => {
       const y = step * spacing;
-      const tick = `<path d="M${format(-page.half + 1)} ${page.toScreen(y)}h4" stroke="#111" stroke-opacity=".45" stroke-width=".4"/>`;
+      const tick = `<path d="M${format(-page.half + 1)} ${page.toScreen(y)}h4" stroke="currentColor" stroke-opacity=".45" stroke-width=".4"/>`;
       const name = { x: -page.half + 6, y: y - 1.5, text: nameOf(step), size: 4.4 };
-      return tick + drawText({ ...name, colour: '#6b6b6b' }, page);
+      return tick + drawText({ ...name, colour: 'var(--muted-foreground)' }, page);
     })
     .join('');
 }
@@ -106,11 +106,11 @@ function spreadNotes(notes: Note[]) {
 
 function drawNote({ row, target, y }: Note, page: Page, unit: Unit): string {
   const isBad = row.k === 'tight' || row.k === 'loose';
-  const colour = isBad ? '#c81e1e' : '#111';
+  const colour = isBad ? 'var(--destructive)' : 'currentColor';
   const [targetX, targetY] = target;
   const textX = page.notesX + 1.6;
   const pointer = `<path d="M${format(targetX)} ${page.toScreen(targetY)}L${format(page.notesX - 1.5)} ${page.toScreen(y)}h1.8" fill="none" stroke="${colour}" stroke-width=".5"/>`;
-  const dot = `<circle cx="${format(targetX)}" cy="${page.toScreen(targetY)}" r="1.5" fill="${colour}" stroke="#fff" stroke-width=".5"/>`;
+  const dot = `<circle cx="${format(targetX)}" cy="${page.toScreen(targetY)}" r="1.5" fill="${colour}" stroke="var(--tile)" stroke-width=".5"/>`;
   const part = { x: textX, y: y + 0.5, text: row.part, size: 4.7, colour, weight: 600 };
   const difference = formatDifference(row.diff, unit);
 

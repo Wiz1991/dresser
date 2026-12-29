@@ -100,7 +100,7 @@ const TileFace = ({ item, isFit, isFaded, note, footer }: TileFaceProps) => (
         alt=""
         isEager
         className={clsx(
-          'absolute inset-0 size-full object-contain p-2.5 transition-opacity [&.photo]:object-contain!',
+          'absolute inset-0 size-full object-contain p-2.5 transition-opacity',
           isFaded && 'opacity-40',
         )}
       />

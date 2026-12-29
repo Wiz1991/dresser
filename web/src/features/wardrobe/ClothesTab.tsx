@@ -6,7 +6,6 @@ import { SIDE_COLUMN } from '../../components/SidePanel.tsx';
 import { Stage } from '../../components/stage/OutfitStage.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { EmptyState } from '../../components/ui/EmptyState.tsx';
-import { Icon } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { getColourFamily } from '../../lib/colour.ts';
 import { MovingGrid, Reveal } from '../../lib/motion/moving.tsx';
@@ -25,6 +24,7 @@ import {
   listSearchWords,
   sortClothes,
 } from './clothes-view.ts';
+import { FirstOutfit } from './FirstOutfit.tsx';
 import { KIND_NAMES, KIND_ORDER } from './kinds.ts';
 import { findNotReady } from './looks.ts';
 import { PiecePanel } from './PiecePanel.tsx';
@@ -144,7 +144,7 @@ const ClothesCard = memo(function ClothesCard({
           alt=""
           isEager={isEager}
           isTile
-          className={cn('transition-opacity duration-300', isFaded && 'opacity-40')}
+          className={cn('transition-opacity duration-300', isFaded && 'opacity-55')}
         />
         {isPicking && <TickMark isOn={isOn} />}
       </span>
@@ -242,15 +242,6 @@ function ClothesGrid({ items, view, isWide, isPicking, isOn, onTap }: ClothesGri
   );
 }
 
-const NoClothes = () => (
-  <EmptyState title="No clothes yet" drawing="empty">
-    <Button href="#add">
-      <Icon name="plus" />
-      Add clothes
-    </Button>
-  </EmptyState>
-);
-
 interface ClothesTabProps {
   view: ClothesView;
   change: (changes: Partial<ClothesView>) => void;
@@ -272,7 +263,7 @@ export function ClothesTab({ view, change, isSearching }: ClothesTabProps) {
   );
 
   if (!items.length) {
-    return <NoClothes />;
+    return <FirstOutfit className="-mt-4 lg:mt-4" />;
   }
 
   const openItem = items.find(item => item.id === openId) ?? (isWide ? shown[0] : undefined);

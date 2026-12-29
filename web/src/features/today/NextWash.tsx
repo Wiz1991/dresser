@@ -1,10 +1,11 @@
 import { type ReactNode, useMemo } from 'react';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import type { Item } from '../../../../domain/types.ts';
+import type { Item, State } from '../../../../domain/types.ts';
 import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { useApp } from '../../lib/store.tsx';
+import { formatCount } from '../../lib/words.ts';
 import { isInMachine } from '../laundry/laundry-entries.ts';
 import {
   findDeadlines,
@@ -19,7 +20,7 @@ import { useLaundryActions } from '../laundry/use-laundry-actions.ts';
 import { LoadDeadline } from '../planning/LoadDeadline.tsx';
 import { LoadSettings } from '../planning/LoadSettings.tsx';
 import { getStartIcon, getStartWord } from '../planning/load-words.ts';
-import { NextLinkName, NextRow } from './NextRow.tsx';
+import { NextLinkName, NextRow, QuietRow } from './NextRow.tsx';
 
 export function NextWash({ coming }: { coming: Planned[] }) {
   const { state } = useApp();
@@ -39,7 +40,7 @@ export function NextWash({ coming }: { coming: Planned[] }) {
     run: inMachine ?? runs[0],
   });
   if (!row) {
-    return null;
+    return <QuietRow href="#laundry" name="Laundry" line={describeQuietLaundry(state)} />;
   }
 
   return (
@@ -60,6 +61,11 @@ export function NextWash({ coming }: { coming: Planned[] }) {
       </NextRow>
     </li>
   );
+}
+
+function describeQuietLaundry({ items }: State) {
+  const waiting = items.filter(({ status }) => status === 'basket').length;
+  return waiting ? `${formatCount(waiting, 'piece')}, no rush` : 'Nothing to wash';
 }
 
 const isAtCleaner = (run: Run) => run.w.k === 'clean';

@@ -1,5 +1,5 @@
 import type { Item, State } from '../../../../domain/types.ts';
-import { findShownPhoto, getMediaUrl, getTileUrl, hasBackground } from '../garment.ts';
+import { findShownPhoto, getAloneUrl, getMediaUrl } from '../garment.ts';
 
 const CACHE = 'dresser-media';
 const WIDTH = 480;
@@ -22,9 +22,7 @@ export function listPicturesToKeep({ items, tryons }: Pick<State, 'items' | 'try
   const triedOn = tryons.map(tried => tried.media).filter(isPhotoId);
 
   const urls = [
-    ...shown.map(photo =>
-      hasBackground(photo) ? getTileUrl(photo.id, WIDTH) : getMediaUrl(photo.id, WIDTH),
-    ),
+    ...shown.map(({ id }) => getAloneUrl(id, WIDTH)),
     ...shown.map(({ id }) => getMediaUrl(id, WIDTH)),
     ...labels.map(id => getMediaUrl(id, LABEL_WIDTH)),
     ...items.flatMap(listOtherPhotos).map(id => getMediaUrl(id, WIDTH)),

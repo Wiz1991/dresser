@@ -59,7 +59,7 @@ function MeasureDiagram({ type, measures, active, onPick }: MeasureDiagramProps)
 
   return (
     <svg
-      className="block w-full bg-tile"
+      className="block w-full bg-[#f4f4f4] line-drawing"
       viewBox="0 0 300 300"
       role="img"
       aria-label={`Where to measure ${getKindName({ type })}`}

@@ -5,6 +5,7 @@ import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
 import { openSignedInDevice } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';
+import { findFaults } from './support/faults.ts';
 import {
   backHome,
   changeButton,
@@ -688,6 +689,38 @@ test.describe('nothing chosen for at home', () => {
       await expect(sheet).toBeHidden();
       await expectAtHome(page, [TEE.name, TROUSERS.name]);
       expect((await dresser.state()).settings.homeSet).toHaveLength(2);
+    });
+  });
+});
+
+test.describe('the first clothes', () => {
+  test.use({ begin: 'empty' });
+
+  test('fill in an outfit, one piece after the other', async ({ page, dresser }) => {
+    const first = page.getByRole('region', { name: 'First outfit' });
+    await dresser.call('PATCH', '/api/settings', { onboarded: true });
+
+    await test.step('Today and Wardrobe say what to begin with', async () => {
+      for (const screen of ['wardrobe-outfits', 'wardrobe', 'today']) {
+        await openScreen(page, screen);
+        await expect(first.getByRole('heading')).toContainText('wearing now');
+        await expect(first.getByRole('link', { name: 'Shop link' })).toBeVisible();
+      }
+    });
+
+    await test.step('a top is there, trousers are next', async () => {
+      await dresser.call('POST', '/api/items', { type: 'tee', name: 'Plain tee', hex: '#111111' });
+      await page.reload();
+      await expect(first.getByRole('link', { name: 'Plain tee' })).toBeVisible();
+      await expect(first.getByRole('link', { name: 'Add trousers or a skirt' })).toBeVisible();
+      expect(await findFaults(page, 'first outfit')).toEqual([]);
+    });
+
+    await test.step('with trousers the outfit is ready', async () => {
+      await dresser.call('POST', '/api/items', { type: 'jeans', name: 'Jeans', hex: '#26304f' });
+      await page.reload();
+      await expect(stage(page)).toBeVisible();
+      await expect(first).toHaveCount(0);
     });
   });
 });

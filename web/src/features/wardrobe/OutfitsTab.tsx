@@ -22,6 +22,8 @@ import { navigate } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { hasAbility } from '../../lib/words.ts';
+import { FirstOutfit } from './FirstOutfit.tsx';
+import { canMakeOutfit } from './first-outfit.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
@@ -230,7 +232,7 @@ export function OutfitsTab() {
   const [openId, setOpenId] = useState('');
   const looks = board?.looks ?? [];
   if (!outfits.length && !looks.length) {
-    return <NoOutfits />;
+    return canMakeOutfit(state.items) ? <NoOutfits /> : <FirstOutfit className="-mt-4 lg:mt-4" />;
   }
 
   const getItems = (outfit: SavedOutfit) => outfit.ids.flatMap(id => getItem(id) ?? []);
