@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- The AI costs less. The assistant pays for its long instructions once and not again with every message you send within five minutes. With a key from Claude, order emails, size charts, calendar titles and descriptions of your clothes go to the smaller Claude Haiku, and to Sonnet when Haiku’s answer can’t be used.
+
 ## [0.19.2] - 2026-12-30
 
 ### Fixed
