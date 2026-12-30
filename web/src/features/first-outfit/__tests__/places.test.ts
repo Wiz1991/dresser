@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createSampleWardrobe } from '../../../../../domain/sample.ts';
 import type { GarmentType } from '../../../../../domain/types.ts';
-import { canMakeOutfit, fillPlaces, findFirst, findNextPlace, listFirstOutfit } from '../places.ts';
+import {
+  canMakeOutfit,
+  describePlace,
+  fillPlaces,
+  findFirst,
+  findNextPlace,
+  listFirstOutfit,
+} from '../places.ts';
 
 const { items } = createSampleWardrobe(new Date(2026, 11, 29, 10).getTime());
 const aPiece = (type: GarmentType) => ({ ...items[0], id: type, type });
@@ -25,6 +32,16 @@ describe('the first outfit', () => {
     expect(findNext(['jeans'])).toBe('upper');
     expect(findNext(['dress'])).toBe('shoes');
     expect(findNext(['tee', 'jeans', 'boot'])).toBeUndefined();
+  });
+
+  it('announces only what is still missing', () => {
+    const describe = (types: GarmentType[]) =>
+      describePlace('upper', fillPlaces(types.map(aPiece), [])).line;
+
+    expect(describe([])).toBe('Lay it flat and take a photo. Trousers and shoes come next.');
+    expect(describe(['sneaker'])).toBe('Lay it flat and take a photo. Trousers come next.');
+    expect(describe(['jeans'])).toBe('Lay it flat and take a photo. Shoes come next.');
+    expect(describe(['jeans', 'boot'])).toBe('Lay it flat and take a photo.');
   });
 
   it('takes photos in the order it asked for them, until they are read', () => {
