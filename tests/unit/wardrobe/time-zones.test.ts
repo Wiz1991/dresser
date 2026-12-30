@@ -6,6 +6,7 @@ import {
   formatClock,
   getDayEnd,
   getDaysBetween,
+  getDeviceZone,
   getWardrobeDay,
   getWardrobeNoon,
   HOUR,
@@ -33,6 +34,14 @@ afterEach(() => {
   }
 
   followZones(() => []);
+});
+
+describe('a device that does not know its zone', () => {
+  it.each(['', 'Belgrade'])('counts as UTC with TZ=%j', zone => {
+    process.env.TZ = zone;
+
+    expect(getDeviceZone()).toBe('UTC');
+  });
 });
 
 describe('somebody far from the server', () => {

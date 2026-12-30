@@ -4,7 +4,12 @@ import type { ZoneChange } from './types.ts';
 export const HOUR = 36e5;
 export const DAY = 864e5;
 
-export const getDeviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+const NO_ZONE = 'Etc/Unknown';
+
+export function getDeviceZone(): string {
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  return !timeZone || timeZone === NO_ZONE ? 'UTC' : timeZone;
+}
 
 let getZones: () => ZoneChange[] = () => [];
 let deviceZone = '';
