@@ -18,6 +18,8 @@ const LIVE_ONLY = {
   IMAGE_PROVIDER: bindings.text('openrouter'),
   VOICE_PROVIDER: bindings.text('openrouter'),
   ZARA_PICTURES: bindings.text('1'),
+  TERMS_URL: bindings.text('https://getkomoda.com/terms'),
+  PRIVACY_URL: bindings.text('https://getkomoda.com/privacy'),
   DRESSER_URL: bindings.text(`https://${ADDRESS}`),
   OWNER_EMAIL: bindings.secret(),
   ALLOWED_EMAILS: bindings.secret(),
