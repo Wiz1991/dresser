@@ -120,6 +120,16 @@ Every one of these protects against paying twice.
 - A plan from a calendar is hidden, not deleted, or it would come back with the next look at the calendar.
 - Shops are not asked at a fixed minute, so that they are not all asked at once.
 
+## Cloudflare
+
+- One Worker is one folder with its own configuration, because Cloudflare gives everything a build uploads the name of the Worker it is connected to. One script for all four would put one Worker over another.
+- Cloudflare forbids code made from text, which Fastify's router does for speed. `build/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
+- The headers of the screens are a file (`dist/_headers`), because Cloudflare sends the screens without asking the server.
+- `cloudflare/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
+- Cloudflare watches `package.json` alone. Watching `cloudflare/` too would send a merge out before its version is made.
+- `npm run setup` makes an empty `dist`, because `cf deploy` looks for that folder before it builds the screens.
+- One Durable Object for everybody, although Cloudflare advises one for each subject: the server expects one database, and a second one that is always on costs more than the plan includes.
+
 ## Safari and iPhones
 
 - Never `opacity` on a single shape of a drawing: Safari paints it through a layer of its own, which doubles the cost. `addOpacity` in `web/src/lib/art/colour.ts` puts it into the colour.

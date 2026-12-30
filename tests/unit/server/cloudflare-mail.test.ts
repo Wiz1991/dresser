@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { deliver, setMail } from '../../../cloudflare/mail.ts';
+import { deliver, setMail } from '../../../cloudflare/stand-ins/deliver.ts';
 
 const MAIL = { to: 'ben@example.com', subject: 'Hello', text: 'Hello', html: '<p>Hello</p>' };
 const FROM = { address: 'hello@komoda.test', name: 'Komoda' };

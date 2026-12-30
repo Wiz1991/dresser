@@ -1,6 +1,6 @@
-import { setVoice } from './ask-voice.ts';
-import { type MailBinding, setMail } from './mail.ts';
-import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
+import { askBinding, askServer, setImages } from '../pictures/cloudflare-images.ts';
+import { type MailBinding, setMail } from '../stand-ins/deliver.ts';
+import { setVoice } from '../voice/ask-voice.ts';
 
 export interface Env {
   KOMODA: DurableObjectNamespace;

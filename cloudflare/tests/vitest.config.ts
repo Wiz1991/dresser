@@ -27,7 +27,7 @@ export default mergeConfig(
     ],
     test: {
       server: { deps: { inline: [/jsquash/, /\.wasm/] } },
-      setupFiles: [join(root, 'cloudflare/try/fake-images.ts')],
+      setupFiles: [join(root, 'cloudflare/tests/fake-images.ts')],
     },
   }),
 );

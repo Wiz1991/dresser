@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../domain/app-error.ts';
 import { cleanMessage } from '../../server/analytics/private-details.ts';
-import { pack, packInParts, unpack } from '../wire.ts';
+import { pack, packInParts, unpack } from '../bindings/wire.ts';
 import type { Work } from './work.ts';
 
 export const HANDS = 8;

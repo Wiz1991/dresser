@@ -1,6 +1,6 @@
 import pino from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consoleLog } from '../../../cloudflare/console-log.ts';
+import { consoleLog } from '../../../cloudflare/app/console-log.ts';
 import { LOG } from '../../../server/log.ts';
 
 const PRIVATE = /ann@example|red dress|secret-code/;

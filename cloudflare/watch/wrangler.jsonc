@@ -1,7 +1,0 @@
-{
-  "name": "komoda-watch-try",
-  "main": "worker.ts",
-  "compatibility_date": "2026-12-01",
-  "vars": { "ADDRESS": "http://127.0.0.1:8080/healthz" },
-  "triggers": { "crons": ["*/5 * * * *"] }
-}

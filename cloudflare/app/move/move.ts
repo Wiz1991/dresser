@@ -1,25 +1,40 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import Database from 'better-sqlite3';
 
-const Database = createRequire(new URL('../package.json', import.meta.url))('better-sqlite3');
+interface StoredFile {
+  key: string;
+  sum?: string;
+}
+
+type Counts = Record<string, number>;
+
 const [way, ...rest] = process.argv.slice(2);
 const isGate = ['open', 'close', 'restore'].includes(way);
-const [folder, address] = isGate ? [null, rest[0]] : rest;
-const { MOVE_KEY, TRY_KEY = '' } = process.env;
+const [folder, address] = isGate ? ['', rest[0]] : rest;
+const { MOVE_KEY = '', TRY_KEY = '' } = process.env;
 const AT_ONCE = 6;
 const SHORTCUT = 'Komoda.shortcut';
 
 if ((!isGate && !['there', 'back'].includes(way)) || !address || !MOVE_KEY) {
-  console.log('MOVE_KEY=… node move.mjs there|back <data folder> <address>');
-  console.log('MOVE_KEY=… node move.mjs open|close <address>');
-  console.log('MOVE_KEY=… node move.mjs restore <address> <2026-12-30T18:00:00Z, or a point>');
+  console.log('MOVE_KEY=… node move.ts there|back <data folder> <address>');
+  console.log('MOVE_KEY=… node move.ts open|close <address>');
+  console.log('MOVE_KEY=… node move.ts restore <address> <2026-12-30T18:00:00Z, or a point>');
   process.exit(1);
 }
 
-async function ask(path, method = 'GET', body) {
+async function ask(path: string, method = 'GET', body?: BodyInit) {
   for (let attempt = 1; ; attempt++) {
     try {
       const answer = await fetch(`${address}/_move/${path}`, {
@@ -43,37 +58,45 @@ async function ask(path, method = 'GET', body) {
   }
 }
 
-async function forEach(all, work) {
+async function forEach<T>(all: T[], work: (one: T) => Promise<void>) {
   const left = [...all];
+
   const take = async () => {
     while (left.length) {
-      await work(left.shift());
+      await work(left.shift() as T);
     }
   };
 
   await Promise.all(Array.from({ length: AT_ONCE }, take));
 }
 
-const createSum = data => createHash('md5').update(data).digest('hex');
+const createSum = (data: Buffer) => createHash('md5').update(data).digest('hex');
 
-function listHere() {
+function listHere(): StoredFile[] {
   return ['u', 'removed', 'deleted']
     .filter(name => existsSync(join(folder, name)))
-    .flatMap(name => readdirSync(join(folder, name), { recursive: true }).map(path => `${name}/${path}`))
+    .flatMap(name =>
+      readdirSync(join(folder, name), { recursive: true, encoding: 'utf8' }).map(
+        path => `${name}/${path}`,
+      ),
+    )
     .filter(key => statSync(join(folder, key)).isFile())
     .map(key => ({ key, sum: createSum(readFileSync(join(folder, key))) }));
 }
 
-const listThere = async () => (await ask('files')).json();
+const listThere = async (): Promise<StoredFile[]> => (await ask('files')).json();
 
-function countRows(database) {
+function countRows(database: Database.Database): Counts {
   const tables = database
     .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")
     .pluck()
-    .all();
+    .all() as string[];
 
   return Object.fromEntries(
-    tables.map(name => [name, database.prepare(`select count(*) from "${name}"`).pluck().get()]),
+    tables.map(name => [
+      name,
+      Number(database.prepare(`select count(*) from "${name}"`).pluck().get()),
+    ]),
   );
 }
 
@@ -93,7 +116,9 @@ async function moveThere() {
     }
   });
 
-  console.log(`files: ${here.length} here, ${missing.length} sent, ${(bytesSent / 1e6).toFixed(1)} MB`);
+  console.log(
+    `files: ${here.length} here, ${missing.length} sent, ${(bytesSent / 1e6).toFixed(1)} MB`,
+  );
 
   const shortcut = join(folder, SHORTCUT);
 
@@ -125,7 +150,7 @@ async function moveThere() {
   console.log('Everything is there. Nothing was changed here.');
 }
 
-function check(expected, counts) {
+function check(expected: Counts, counts: Counts) {
   const wrong = Object.entries(expected).filter(([name, count]) => (counts[name] ?? 0) !== count);
 
   if (wrong.length) {
@@ -133,7 +158,10 @@ function check(expected, counts) {
   }
 
   const rows = Object.values(expected).reduce((sum, count) => sum + count, 0);
-  console.log(`database: ${rows} rows in ${Object.keys(expected).length} tables, the same on both sides`);
+
+  console.log(
+    `database: ${rows} rows in ${Object.keys(expected).length} tables, the same on both sides`,
+  );
 }
 
 async function moveBack() {
@@ -160,11 +188,11 @@ async function moveBack() {
   const file = join(folder, 'dresser.db');
   writeFileSync(file, Buffer.from(await (await ask('database')).arrayBuffer()));
   const database = new Database(file, { readonly: true });
-  const [{ integrity_check: result }] = database.pragma('integrity_check');
+  const result = database.pragma('integrity_check', { simple: true });
   console.log(`files: ${there.length}, database: ${result}`);
 }
 
-async function setOpen(isOpen) {
+async function setOpen(isOpen: boolean) {
   await ask('open', isOpen ? 'PUT' : 'DELETE');
 
   for (let look = 0; look < 40; look++) {
@@ -172,7 +200,10 @@ async function setOpen(isOpen) {
     const answer = await ask('open').catch(() => null);
 
     if (answer && (await answer.json()).isOpen === isOpen) {
-      console.log(isOpen ? 'Open: alerts and mail run here now.' : 'Closed: nothing runs by itself here.');
+      console.log(
+        isOpen ? 'Open: alerts and mail run here now.' : 'Closed: nothing runs by itself here.',
+      );
+
       return;
     }
   }
@@ -191,5 +222,11 @@ async function restore() {
   console.log(`The database is back at ${to}. To undo that, restore ${undo}`);
 }
 
-const WAYS = { restore, there: moveThere, back: moveBack, open: () => setOpen(true), close: () => setOpen(false) };
+const WAYS: Record<string, () => Promise<void>> = {
+  restore,
+  there: moveThere,
+  back: moveBack,
+  open: () => setOpen(true),
+  close: () => setOpen(false),
+};
 await WAYS[way]();

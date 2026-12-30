@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { askHand, HANDS, setHands, takeTask } from '../../../cloudflare/hands/ask-hand.ts';
-import { whenThereIsRoom } from '../../../cloudflare/room.ts';
+import { whenThereIsRoom } from '../../../cloudflare/app/room.ts';
 import { AppError } from '../../../domain/app-error.ts';
 
 vi.mock('../../../cloudflare/hands/work.ts', () => ({

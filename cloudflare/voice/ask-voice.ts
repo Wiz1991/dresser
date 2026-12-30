@@ -1,4 +1,4 @@
-import { pack, unpack } from './wire.ts';
+import { pack, unpack } from '../bindings/wire.ts';
 
 type Send = (question?: BodyInit) => Promise<Response>;
 

@@ -11,7 +11,8 @@ import webpReader from '@jsquash/webp/codec/dec/webp_dec.wasm';
 import webpWriter from '@jsquash/webp/codec/enc/webp_enc_simd.wasm';
 import decodeWebp, { init as startWebpReader } from '@jsquash/webp/decode.js';
 import encodeWebp, { init as startWebpWriter } from '@jsquash/webp/encode.js';
-import { flatten, type Pixels, toColour } from './pixels.ts';
+import { flatten, toColour } from './colours.ts';
+import type { Pixels } from './pixels.ts';
 
 class Picture {
   colorSpace = 'srgb';
