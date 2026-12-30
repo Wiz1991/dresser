@@ -213,6 +213,7 @@ async function listParts(context: AppContext, name: string, pictures: Buffer[]):
   try {
     const { parts } = await askAI(context, {
       what: 'judge',
+      job: 'look',
       images: pictures,
       schema: PartsAnswer,
       text: buildPartsPrompt(name),
