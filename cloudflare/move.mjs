@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -10,6 +10,7 @@ const isGate = ['open', 'close'].includes(way);
 const [folder, address] = isGate ? [null, rest[0]] : rest;
 const { MOVE_KEY, TRY_KEY = '' } = process.env;
 const AT_ONCE = 6;
+const SHORTCUT = 'Komoda.shortcut';
 
 if ((!isGate && !['there', 'back'].includes(way)) || !address || !MOVE_KEY) {
   console.log('MOVE_KEY=… node move.mjs there|back <data folder> <address>');
@@ -98,6 +99,13 @@ async function moveThere() {
   });
 
   console.log(`files: ${here.length} here, ${missing.length} sent, ${(bytesSent / 1e6).toFixed(1)} MB`);
+
+  const shortcut = join(folder, SHORTCUT);
+
+  if (existsSync(shortcut)) {
+    await ask(`file?key=${SHORTCUT}`, 'PUT', readFileSync(shortcut));
+    console.log('the Shortcut for iPhones: sent');
+  }
 
   const temporary = mkdtempSync(join(tmpdir(), 'komoda-move-'));
 

@@ -11,13 +11,14 @@ import { holdUntilOpen } from './hold.ts';
 import { isMove, mayMove, move } from './move-in.ts';
 import { used as pictures } from './pictures/cloudflare-images.ts';
 import { type Env, prepare } from './prepare.ts';
-import { setBucket } from './r2-files.ts';
+import { readBucketSettings, setBucket } from './r2-files.ts';
 import { whenThereIsRoom } from './room.ts';
 import { used } from './stand-ins/better-sqlite3.ts';
 import { setStorage } from './storage.ts';
 import { nameVisitor } from './visitor.ts';
 
 const IS_OPEN = 'isOpen';
+const SHORTCUT = 'Komoda.shortcut';
 
 let nextPort = 8080;
 
@@ -43,6 +44,7 @@ export class Komoda extends DurableObject<Env> {
     writeFileSync('/tmp/models/supertonic/vector_estimator.onnx', '');
 
     await readyDatabaseFiles();
+    await placeShortcut();
 
     this.isOpen = !!this.env.TRY || !!(await this.ctx.storage.get(IS_OPEN));
     holdUntilOpen(this.isOpen);
@@ -167,6 +169,14 @@ function findHands({ HANDS, HANDS_AT }: Env) {
         body: task,
       }))
   );
+}
+
+async function placeShortcut() {
+  const shortcut = await readBucketSettings().get(SHORTCUT);
+
+  if (shortcut) {
+    writeFileSync(join('/tmp/data', SHORTCUT), shortcut);
+  }
 }
 
 const closed = () => new Response('Not open', { status: 403 });
