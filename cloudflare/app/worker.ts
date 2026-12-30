@@ -2,20 +2,19 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { DurableObject } from 'cloudflare:workers';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AppContext } from '../server/context.ts';
+import type { AppContext } from '../../server/context.ts';
+import { type Env, prepare } from '../bindings/prepare.ts';
+import { setHands } from '../hands/ask-hand.ts';
+import { answerFirst } from '../pictures/give-way.ts';
 import { consoleLog } from './console-log.ts';
-import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
-import { forgetFilesInDatabase } from './files-in-database.ts';
-import { answerFirst } from './give-way.ts';
-import { setHands } from './hands/ask-hand.ts';
 import { holdUntilOpen } from './hold.ts';
-import { isMove, mayMove, move } from './move-in.ts';
-import { used as pictures } from './pictures/cloudflare-images.ts';
-import { type Env, prepare } from './prepare.ts';
-import { readBucketSettings, setBucket } from './r2-files.ts';
+import { isMove, mayMove, move } from './move/move-in.ts';
 import { whenThereIsRoom } from './room.ts';
-import { used } from './stand-ins/better-sqlite3.ts';
-import { setStorage } from './storage.ts';
+import { readyDatabaseFiles } from './storage/database-file.ts';
+import { forgetFilesInDatabase } from './storage/files-in-database.ts';
+import { readBucketSettings, setBucket } from './storage/r2-files.ts';
+import { setStorage } from './storage/storage.ts';
+import { TEST_ROUTES } from './test-routes.ts';
 import { nameVisitor } from './visitor.ts';
 
 const IS_OPEN = 'isOpen';
@@ -54,7 +53,7 @@ export class Komoda extends DurableObject<Env> {
       forgetFilesInDatabase();
     }
 
-    const { buildApp } = await import('../server/app.ts');
+    const { buildApp } = await import('../../server/app.ts');
     this.context = await buildApp({ logTo: consoleLog });
 
     const { app, jobs } = this.context;
@@ -71,70 +70,13 @@ export class Komoda extends DurableObject<Env> {
       return mayMove(request, this.env) ? this.#move(request, url) : closed();
     }
 
-    if (this.env.TRY && url.pathname === '/_busy') {
-      const until = Number(url.searchParams.get('rounds'));
-      let sum = 0;
-
-      for (let round = 0; round < until; round++) {
-        sum = (sum * 31 + round) % 1000003;
-      }
-
-      return Response.json({ sum });
-    }
-
-    if (this.env.TRY && url.pathname === '/_stop') {
-      this.ctx.abort('stopped for a test');
-    }
-
-    if (this.env.TRY && url.pathname === '/_database') {
-      return request.method === 'PUT'
-        ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
-        : new Response(makeDatabaseFile() as BodyInit);
-    }
-
-    if (this.env.TRY && url.pathname === '/_picture') {
-      const { steps, output } = JSON.parse(url.searchParams.get('do')!);
-      let picture = this.env.IMAGES!.input(request.body!);
-
-      for (const step of steps) {
-        picture = picture.transform(step);
-      }
-
-      return (await picture.output(output)).response();
-    }
-
-    if (this.env.TRY && url.pathname === '/_file') {
-      writeFileSync(join('/tmp/data', url.searchParams.get('name')!), await request.text());
-
-      return new Response();
-    }
-
-    if (this.env.TRY && url.pathname === '/_sql') {
-      const { text, values } = (await request.json()) as { text: string; values: unknown[] };
-
-      return Response.json(this.ctx.storage.sql.exec(text, ...values).toArray());
-    }
-
-    if (this.env.TRY && url.pathname === '/_sign-in') {
-      const { isAllowed } = await import('../server/features/session/addresses.ts');
-
-      if (!isAllowed(url.searchParams.get('email')!)) {
-        return new Response('not on the list', { status: 403 });
-      }
-
-      const { createOneTimeToken } = await import('../server/features/session/auth.ts');
-      const token = await createOneTimeToken(this.context!.auth, url.searchParams.get('email')!);
-
-      return new Response(
-        `http://localhost/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`,
-      );
-    }
-
-    if (this.env.TRY && url.pathname === '/_used') {
-      return Response.json({
-        ...used,
-        ...pictures,
-        databaseBytes: this.ctx.storage.sql.databaseSize,
+    if (this.env.TRY && TEST_ROUTES[url.pathname]) {
+      return TEST_ROUTES[url.pathname]({
+        request,
+        url,
+        env: this.env,
+        ctx: this.ctx,
+        app: this.context!,
       });
     }
 

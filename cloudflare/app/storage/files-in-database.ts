@@ -7,7 +7,7 @@ import {
   type Files,
   type Span,
   type StoredFile,
-} from '../server/storage/storage.ts';
+} from '../../../server/storage/storage.ts';
 import { getStorage } from './storage.ts';
 
 const PIECE = 1_900_000;

@@ -7,7 +7,7 @@ import {
   type Files,
   getContentType,
   type Span,
-} from '../server/storage/storage.ts';
+} from '../../../server/storage/storage.ts';
 import { filesInDatabase } from './files-in-database.ts';
 
 let bucket: R2Bucket | undefined;

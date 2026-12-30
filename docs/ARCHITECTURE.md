@@ -214,10 +214,31 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 ### Counting and errors
 
 - `server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
-- `server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `cloudflare/console-log.ts` hands the lines to Workers Logs with their level, and `cloudflare/watch` opens `/healthz` every five minutes and logs `komoda: up` or `komoda: down`.
+- `server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `cloudflare/app/console-log.ts` hands the lines to Workers Logs with their level, and `cloudflare/watch` opens `/healthz` every five minutes and logs `komoda: up` or `komoda: down`.
 - Every AI call is recorded by `server/ai/record-use.ts`, also a failed one, as the log line `ai` and as `$ai_generation`. `feature` is the `what` of the question, `task` the request or job it belongs to, and calls of one task share a trace.
 - The browser loads `web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there.
 - Never put anything a person typed or owns into an event.
+
+### On Cloudflare
+
+The same server runs in Docker and at Cloudflare. `cloudflare/` holds what is different there, with one folder for each Worker.
+
+| Folder | What it is |
+| --- | --- |
+| `app/` | Worker `komoda`: the server with its database in one Durable Object, and the screens as static files. `storage/` is the database and the photos, `move/` brings data in and out |
+| `hands/` | Worker `komoda-hands`: heavy picture work. `ask-hand.ts` is how the app asks for it |
+| `voice/` | Worker `komoda-voice`: the reading voice in a container. `ask-voice.ts` is how the app asks for it |
+| `watch/` | Worker `komoda-watch`: looks every five minutes whether Komoda answers |
+| `bindings/` | What the Workers are connected to, and the format they talk in |
+| `pictures/` | `sharp` without native code |
+| `stand-ins/` | What takes the place of packages that cannot run there |
+| `build/` | Bundles the server and puts the stand-ins in. `swaps.ts` lists them all |
+| `tests/` | Runs the tests of Komoda against the Workers on a computer |
+| `home/` | Passes an old address on to the new one |
+
+- Each Worker has a `cloudflare.config.ts` and goes out with `npx cf deploy` in its folder, after `npm run setup` in `cloudflare/`. That also builds it.
+- `cloudflare/tests/app.json` and `hands.json` are for tests only. They have no real sign-in, so they stay out of the folders of the Workers.
+- A new file of the server that needs a native package needs a stand-in in `cloudflare/build/swaps.ts`.
 
 ### Pictures from shops
 

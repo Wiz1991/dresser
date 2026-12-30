@@ -9,7 +9,7 @@ const at = name => join(HOME, name);
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const start = name => {
   const d = at(name); const log = fs.openSync(join(d, 'log'), 'a');
-  const c = spawn(process.execPath, [join(__dirname, 'run.mjs'), join(d, 'conf.json')], { detached: true, stdio: ['ignore', log, log] });
+  const c = spawn(process.execPath, [join(__dirname, 'run.ts'), join(d, 'conf.json')], { detached: true, stdio: ['ignore', log, log] });
   fs.writeFileSync(join(d, 'pid'), String(c.pid)); c.unref();
 };
 const stop = async name => { const f = join(at(name), 'pid'); if (!fs.existsSync(f)) return; const pid = +fs.readFileSync(f); try { process.kill(pid, 'SIGTERM'); } catch {} for (let i = 0; i < 100 && alive(pid); i++) await new Promise(r => setTimeout(r, 50)); try { process.kill(-pid, 'SIGKILL'); } catch {} };

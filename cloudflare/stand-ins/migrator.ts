@@ -1,5 +1,5 @@
 import migrations from 'komoda:migrations';
-import { getStorage } from '../storage.ts';
+import { getStorage } from '../app/storage/storage.ts';
 
 export function migrate() {
   const storage = getStorage();

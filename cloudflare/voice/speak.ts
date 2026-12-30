@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { Ask, Reply } from '../../server/features/assistant/reading-voice/helper-process.ts';
 import { loadReadingVoice } from '../../server/features/assistant/reading-voice/model.ts';
-import { pack, unpack } from '../wire.ts';
+import { pack, unpack } from '../bindings/wire.ts';
 
 const say = await loadReadingVoice();
 let line: Promise<unknown> = Promise.resolve();

@@ -1,6 +1,6 @@
-import type { Files } from '../server/storage/storage.ts';
-import { bringIn, makeDatabaseFile } from './database-file.ts';
-import { readBucketSettings } from './r2-files.ts';
+import type { Files } from '../../../server/storage/storage.ts';
+import { bringIn, makeDatabaseFile } from '../storage/database-file.ts';
+import { readBucketSettings } from '../storage/r2-files.ts';
 
 const PATH = '/_move/';
 const FOLDERS = ['u/', 'removed/', 'deleted/'];

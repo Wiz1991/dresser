@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "release": "node release.mjs",
+    "setup": "npm ci --prefix .. --ignore-scripts --no-audit --no-fund && npm ci --ignore-scripts --no-audit --no-fund",
+    "build": "node build/build.ts",
     "pretypes": "test -d node_modules || npm ci --ignore-scripts --no-audit --no-fund",
     "types": "tsc -p ."
   },
@@ -17,5 +17,11 @@
     "esbuild": "^0.28.0",
     "sql.js": "^1.17.0",
     "wrangler": "^4.177.0"
-  }
+  },
+  "workspaces": [
+    "app",
+    "hands",
+    "voice",
+    "watch"
+  ]
 }

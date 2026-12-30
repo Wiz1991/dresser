@@ -11,7 +11,7 @@ COPY --from=komoda /app/node_modules/onnxruntime-common ./node_modules/onnxrunti
 COPY --from=komoda /app/package.json ./package.json
 COPY --from=komoda /app/server/paths.ts ./server/paths.ts
 COPY --from=komoda /app/server/features/assistant/reading-voice ./server/features/assistant/reading-voice
-COPY wire.ts ./cloudflare/wire.ts
+COPY bindings/wire.ts ./cloudflare/bindings/wire.ts
 COPY voice/speak.ts ./cloudflare/voice/speak.ts
 USER node
 EXPOSE 8080

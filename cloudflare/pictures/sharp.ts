@@ -1,7 +1,7 @@
-import { giveWay } from '../give-way.ts';
 import { drawBoxes } from './boxes.ts';
 import { askImages } from './cloudflare-images.ts';
 import { canDecode, decode, type Encoding, encode } from './codecs.ts';
+import { giveWay } from './give-way.ts';
 import { type Header, readHeader } from './header.ts';
 import {
   type Blend,

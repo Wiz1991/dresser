@@ -1,4 +1,4 @@
-import type { Env } from '../prepare.ts';
+import type { Env } from '../bindings/prepare.ts';
 
 export { Hand } from './hand.ts';
 

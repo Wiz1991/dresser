@@ -1,7 +1,8 @@
 {
   "name": "komoda-hands-try",
   "main": "out/worker.js",
-  "no_bundle": true, "find_additional_modules": true,
+  "no_bundle": true,
+  "find_additional_modules": true,
   "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],

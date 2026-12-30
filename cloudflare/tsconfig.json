@@ -3,14 +3,6 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": [
-    "*.ts",
-    "*.d.ts",
-    "hands/*.ts",
-    "home/*.ts",
-    "pictures/*.ts",
-    "stand-ins/*.ts",
-    "voice/*.ts",
-    "watch/*.ts"
-  ]
+  "include": ["**/*.ts"],
+  "exclude": ["**/node_modules", "**/out", "**/.cloudflare"]
 }

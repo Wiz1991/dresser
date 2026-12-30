@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Database as Memory } from 'sql.js';
-import { makeDatabaseFile, openDatabaseFile } from '../database-file.ts';
-import { countStoredBytes } from '../files-in-database.ts';
-import { getStorage } from '../storage.ts';
+import { makeDatabaseFile, openDatabaseFile } from '../app/storage/database-file.ts';
+import { countStoredBytes } from '../app/storage/files-in-database.ts';
+import { getStorage } from '../app/storage/storage.ts';
 
 type Row = Record<string, unknown>;
 

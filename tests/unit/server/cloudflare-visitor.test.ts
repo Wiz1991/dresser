@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nameVisitor } from '../../../cloudflare/visitor.ts';
+import { nameVisitor } from '../../../cloudflare/app/visitor.ts';
 
 const HOME = { FORWARD_KEY: 'right' };
 

@@ -1,4 +1,4 @@
-import { Jobs } from '../server/jobs/jobs.ts';
+import { Jobs } from '../../server/jobs/jobs.ts';
 
 const { schedule } = Jobs.prototype;
 

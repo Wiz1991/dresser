@@ -1,5 +1,5 @@
 import { AppError } from '../../domain/app-error.ts';
-import { giveWay } from '../give-way.ts';
+import { giveWay } from './give-way.ts';
 
 export type AskImages = (
   file: Uint8Array,

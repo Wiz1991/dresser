@@ -25,8 +25,7 @@ compose.override.yaml
 .vscode
 
 # The bundle for Cloudflare
-/cloudflare/out
-/cloudflare/hands/out
+/cloudflare/*/out
 .wrangler
 .cloudflare
-/cloudflare/worker-startup.cpuprofile
+/cloudflare/**/worker-startup.cpuprofile

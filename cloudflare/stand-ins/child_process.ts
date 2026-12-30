@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { askVoice, wakeVoice } from '../ask-voice.ts';
 import { askHand } from '../hands/ask-hand.ts';
+import { askVoice, wakeVoice } from '../voice/ask-voice.ts';
 
 type Helper = (question: any) => Promise<unknown>;
 
