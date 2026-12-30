@@ -6,6 +6,7 @@ import { askAI } from '../../ai/ask.ts';
 import { quoteUntrustedText } from '../../ai/attachments.ts';
 import { hasAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
+import { runInChildProcess } from '../../jobs/child-process.ts';
 import {
   type Field,
   getMeasureField,
@@ -382,13 +383,13 @@ export async function readSizeChart(
   isHtml = false,
   department: Department = 'any',
 ): Promise<Chart> {
-  const byRules = readChart(source, type, size, isHtml, department);
+  const byRules = await runInChildProcess('chart', source, type, size, isHtml, department);
   const allowed = getFieldsFor(type);
   if (byRules.kind !== 'none' || !hasAI(context) || !allowed.size) {
     return byRules;
   }
 
-  const text = isHtml ? getPageText(source) : source;
+  const text = isHtml ? await runInChildProcess('text', source) : source;
   if (!/\d{2}/.test(text) || !mentionsMeasure(text)) {
     return byRules;
   }

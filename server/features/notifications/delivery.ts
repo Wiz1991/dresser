@@ -2,6 +2,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import type { Notice } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { decodeUrl } from '../../http/decode-url.ts';
+import { sendTo } from '../../http/safe-fetch.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
 import { getAppUrl, getSubscriptions, sendToPhones } from './phones.ts';
 
@@ -30,7 +31,7 @@ async function sendToTopic(
   const authorization = getAuthorization(address);
 
   try {
-    const response = await fetch(server, {
+    const response = await sendTo(new URL(server), {
       method: 'POST',
       redirect: 'manual',
       signal: AbortSignal.timeout(10_000),

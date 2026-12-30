@@ -3,6 +3,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import type { Machine } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getCurrentUserId, runAsUser } from '../../current-user.ts';
+import { isSwitchedOff } from '../../server-settings.ts';
 import { getMachine, getManualFile, type MachineKind, saveMachine } from './machine.ts';
 import { getMachineKind, SLOW_ROUTE } from './machine-query.ts';
 
@@ -58,6 +59,10 @@ function getMachinesOfOthers(
   context: AppContext,
   which: MachineKind,
 ): { owner: string; machine: Machine }[] {
+  if (isSwitchedOff('shared-machines')) {
+    return [];
+  }
+
   const seen = new Set<string>();
 
   return context.people

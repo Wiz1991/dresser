@@ -6,11 +6,12 @@ import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import statics from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
+import pLimit from 'p-limit';
 import { ZodError, type z } from 'zod';
 import { AppError } from '../domain/app-error.ts';
 import { followZones } from '../domain/time.ts';
 import type { AppContext, FeatureModule } from './context.ts';
-import { findCurrentUserId, runAsUser } from './current-user.ts';
+import { findCurrentUserId, PerUser, runAsUser } from './current-user.ts';
 import { DATA, openDb } from './database/db.ts';
 import { getAuthSecret, Secrets } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
@@ -19,6 +20,7 @@ import { makeAuth } from './features/session/auth.ts';
 import { deleteAgain } from './features/session/delete-again.ts';
 import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
+import { getNetwork } from './http/network-address.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { getWebDir } from './paths.ts';
 import { checkServerSettings } from './server-settings.ts';
@@ -134,10 +136,32 @@ async function addPlugins(app: AppContext['app']) {
     max: 600,
     timeWindow: '1 minute',
     allowList: request => request.method === 'GET' && !isApi(request),
-    keyGenerator: request => `${request.me ?? ''} ${request.ip}`,
+    keyGenerator: request => `${request.me ?? ''} ${getNetwork(request.ip)}`,
   });
 
   await app.register(multipart, { limits: { fileSize: 30 * MEGABYTE, files: 12, fields: 20 } });
+  limitUploadsAtOnce(app);
+}
+
+const UPLOADS_AT_ONCE = 3;
+
+function limitUploadsAtOnce(app: AppContext['app']) {
+  const uploads = new PerUser(() => pLimit(UPLOADS_AT_ONCE));
+
+  app.addHook('preHandler', async (request, reply) => {
+    if (!request.me || !request.isMultipart()) {
+      return;
+    }
+
+    const isDone = new Promise(done => reply.raw.once('close', done));
+
+    await new Promise<void>(start => {
+      void uploads.value(() => {
+        start();
+        return isDone;
+      });
+    });
+  });
 }
 
 const isApi = (request: FastifyRequest) =>

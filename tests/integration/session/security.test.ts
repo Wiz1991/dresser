@@ -324,6 +324,27 @@ describe('the cookies', () => {
   });
 });
 
+describe('the library that signs people in', () => {
+  it.each([
+    ['GET', 'get-session'],
+    ['GET', 'list-sessions'],
+    ['GET', 'list-accounts'],
+    ['POST', 'update-user'],
+    ['POST', 'change-email'],
+    ['POST', 'delete-user'],
+    ['POST', 'unlink-account'],
+    ['POST', 'get-access-token'],
+  ])('answers only what the app needs: %s %s', async (method, path) => {
+    const answer = await owner.request(
+      method,
+      `/api/auth/${path}`,
+      method === 'POST' ? {} : undefined,
+    );
+
+    expect(answer.status).toBe(404);
+  });
+});
+
 describe('guessing the code of a tablet', () => {
   const WRONG = '000000';
 
@@ -344,6 +365,14 @@ describe('guessing the code of a tablet', () => {
     }));
 
     expect(statuses.slice(-2)).toEqual([429, 429]);
+  });
+
+  it('is limited for a whole network of IPv6 addresses', async () => {
+    const statuses = await guess(12, attempt => ({ ip: `2001:db8:1:2::${attempt + 1}` }));
+    const ofSomebodyElse = await guess(1, () => ({ ip: '2001:db8:1:3::1' }));
+
+    expect(statuses.slice(-2)).toEqual([429, 429]);
+    expect(ofSomebodyElse).toEqual([403]);
   });
 
   it('is limited for each visitor behind a proxy, which adds the true address at the end', async () => {

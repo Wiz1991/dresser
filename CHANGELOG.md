@@ -4,6 +4,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- `SWITCHED_OFF` takes `shared-machines`, for servers where people don't share a home: nobody is offered the washing machine of somebody else. With open sign-up that is always off.
+
+### Changed
+
+- Only the owner can enter a mail or ntfy server on the home network. Others can use public ones. With `SIGN_IN=none` everybody still can.
+- Copies of the database from before a restore: at most two for each person, still for 30 days.
+
+### Security
+
+- Web pages, uploads and sign-ins are handled more strictly, so that one person can't slow Komoda down for the others. An update is recommended for every server with more than one person.
+
 ## [0.17.1] - 2026-12-30
 
 ### Changed

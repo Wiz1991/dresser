@@ -1,17 +1,23 @@
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DAY } from '../../../domain/time.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { deleteUnfinishedSignUps } from '../../../server/features/session/sign-up.routes.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
 import { startGoogle } from '../../fakes/google.ts';
+import { MACHINE } from '../../fakes/machine.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
+import { routes } from '../../fixtures/routes.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';
+
+vi.mock('fastify', async load =>
+  (await import('../../fixtures/routes.ts')).recordRoutes(await load()),
+);
 
 const BEN = 'ben@example.com';
 const EVE = 'eve@example.com';
@@ -32,6 +38,7 @@ const start = async (env: Record<string, string | undefined>) => {
   google = startGoogle([
     { sub: '2', email: BEN, name: 'Ben' },
     { sub: '3', email: EVE, name: 'Eve' },
+    { sub: '4', email: 'kay@example.com', name: 'Not Kay', verified: false },
   ]);
 
   household = await startHousehold();
@@ -50,6 +57,11 @@ const signUp = async (email: string) => {
   expect(agreed.status, agreed.text).toBe(200);
   return browser;
 };
+
+const NEEDS_NO_AGREEMENT =
+  /^(?:GET \/api\/session|GET \/healthz|GET \/api\/shortcut\/.*|(?:GET|POST) \/api\/auth\/.*|POST \/api\/logout|POST \/api\/tablets\/pair|\S+ \/api\/agreement|\S+ \/api\/share\/:key|\S+ \/\*|\S+ \*)$/;
+
+const getClosedRoutes = () => [...routes].filter(route => !NEEDS_NO_AGREEMENT.test(route));
 
 const getId = async (browser: Browser) => (await browser.open('GET', '/api/session')).body.who;
 
@@ -106,6 +118,49 @@ describe('a server with open sign-up', () => {
 
     expect((await browser.open('POST', '/api/agreement', YES)).status).toBe(200);
     expect((await browser.state()).me).toMatchObject({ email: BEN, bodyConsent: 'needed' });
+  });
+
+  it('opens no other address before that', async () => {
+    const { browser } = await comeIn(BEN);
+    const answers: string[] = [];
+
+    for (const route of getClosedRoutes()) {
+      const [method, url] = route.split(' ') as [Parameters<Browser['open']>[0], string];
+      const body = method === 'GET' ? undefined : {};
+      const answer = await browser.open(method, url.replace(/:\w+/g, 'x'), body);
+      answers.push(`${answer.body?.code} ${route}`);
+    }
+
+    expect(answers.length).toBeGreaterThan(50);
+    expect(answers.filter(answer => !answer.startsWith('must_agree'))).toEqual([]);
+  });
+
+  it('lets nobody in whose address Google has not checked', async () => {
+    const { browser, answer } = await comeIn('kay@example.com');
+
+    expect(answer.sentTo).toContain('error=');
+    expect(browser.isSignedIn).toBe(false);
+  });
+
+  it('keeps out somebody who was removed and changed their address at Google', async () => {
+    const browser = await signUp(BEN);
+    await owner.delete(`/api/people/${await getId(browser)}`);
+    google.close();
+    google = startGoogle([{ sub: '2', email: 'new.ben@example.com', name: 'Ben' }]);
+
+    const { browser: again } = await comeIn('new.ben@example.com');
+
+    expect(again.isSignedIn).toBe(false);
+  });
+
+  it('offers nobody the washing machine of a stranger', async () => {
+    const browser = await signUp(BEN);
+    const { store } = household.server;
+    runAsUser(owner.id, () => store.change(() => store.setValue('machine', MACHINE)));
+
+    const offered = await browser.open('GET', '/api/machine/home');
+
+    expect(offered.body.data).toEqual([]);
   });
 
   it('forgets somebody who cancels', async () => {

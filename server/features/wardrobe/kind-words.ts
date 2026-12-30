@@ -205,7 +205,10 @@ export const findType = (name: string): GarmentType | null => {
 
 export const isUntracked = (name: string) => getKind(name) === 'unkept';
 
-function getKind(name: string): Kind | null {
+const LONGEST_NAME = 2000;
+
+function getKind(words: string): Kind | null {
+  const name = words.slice(0, LONGEST_NAME);
   const polish = findPolishKind(name);
 
   if (polish) {

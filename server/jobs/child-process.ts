@@ -1,11 +1,15 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import { AppError } from '../../domain/app-error.ts';
 import { getDeviceZone, getZoneAt } from '../../domain/time.ts';
+import { findCurrentUserId } from '../current-user.ts';
 
 type Orders = typeof import('../features/imports/orders.ts');
 type OrderModel = typeof import('../features/imports/order-model.ts');
 type Product = typeof import('../features/imports/product/parse-product.ts');
 type SizeChart = typeof import('../features/imports/size-chart.ts');
+type PageText = typeof import('../features/imports/product/page-text.ts');
+type GuideLinks = typeof import('../features/imports/guide-links.ts');
+type ManualLinks = typeof import('../features/laundry/manual-links.ts');
 type Calendar = typeof import('../features/planning/calendar-events.ts');
 
 const READERS = {
@@ -17,6 +21,14 @@ const READERS = {
     (await import('../features/imports/product/parse-product.ts')).readPage(...args),
   chart: async (...args: Parameters<SizeChart['readChart']>) =>
     (await import('../features/imports/size-chart.ts')).readChart(...args),
+  text: async (...args: Parameters<PageText['getPageText']>) =>
+    (await import('../features/imports/product/page-text.ts')).getPageText(...args),
+  guides: async (...args: Parameters<GuideLinks['findGuideLinks']>) =>
+    (await import('../features/imports/guide-links.ts')).findGuideLinks(...args),
+  departments: async (...args: Parameters<GuideLinks['listDepartmentNames']>) =>
+    (await import('../features/imports/guide-links.ts')).listDepartmentNames(...args),
+  manuals: async (...args: Parameters<ManualLinks['findManualLinks']>) =>
+    (await import('../features/laundry/manual-links.ts')).findManualLinks(...args),
   calendar: async (...args: Parameters<Calendar['readCalendar']>) =>
     (await import('../features/planning/calendar-events.ts')).readCalendar(...args),
   pages: async (pdf: Uint8Array): Promise<string[]> => {
@@ -51,6 +63,11 @@ interface Question {
   args: unknown[];
 }
 
+interface Turn {
+  person: string;
+  take: () => Promise<void>;
+}
+
 interface Reply {
   value?: unknown;
   failed?: boolean;
@@ -63,19 +80,52 @@ const MARK = 'dresser:apart';
 
 let reader: ChildProcess | null = null;
 let idleTimer: NodeJS.Timeout | undefined;
-let line: Promise<unknown> = Promise.resolve();
+let isBusy = false;
+let turn = 0;
+const waiting: Turn[] = [];
+const lastTurnOf = new Map<string, number>();
 
 export function runInChildProcess<K extends keyof Readers>(
   what: K,
   ...args: Parameters<Readers[K]>
 ): Promise<Awaited<ReturnType<Readers[K]>>> {
   const zone = getZoneAt(Date.now());
-  const answer = line.then(() => ask({ what, zone, args }));
-  line = answer.catch(() => {});
+
+  const answer = new Promise((resolve, reject) => {
+    waiting.push({
+      person: findCurrentUserId() ?? '',
+      take: () => ask({ what, zone, args }).then(resolve, reject),
+    });
+  });
+
+  void takeTurns();
   return answer as Promise<Awaited<ReturnType<Readers[K]>>>;
 }
 
-function ask(question: Question): Promise<unknown> {
+async function takeTurns() {
+  if (isBusy) {
+    return;
+  }
+
+  isBusy = true;
+
+  while (waiting.length) {
+    const next = getNextTurn();
+    waiting.splice(waiting.indexOf(next), 1);
+    lastTurnOf.set(next.person, ++turn);
+    await next.take();
+  }
+
+  lastTurnOf.clear();
+  isBusy = false;
+}
+
+function getNextTurn() {
+  const lastTurn = ({ person }: Turn) => lastTurnOf.get(person) ?? 0;
+  return waiting.reduce((first, other) => (lastTurn(other) < lastTurn(first) ? other : first));
+}
+
+async function ask(question: Question): Promise<unknown> {
   clearTimeout(idleTimer);
   reader ??= startReader();
   const asked = reader;

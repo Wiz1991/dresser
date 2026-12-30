@@ -70,7 +70,7 @@ test('somebody who signs up says their age, agrees, and decides about photos and
     await openScreen(page, 'you-account');
     await page.getByRole('button', { name: `Remove ${BEN}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(page.getByText('Removed people')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Removed people' })).toBeVisible();
     await ben.reload();
     await expect(ben.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });

@@ -150,10 +150,19 @@ test('one browser, two people: nothing of the one before is left', async ({
   });
 });
 
+async function stayInWindow(page: Page) {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = async () => {};
+  });
+
+  await page.reload();
+}
+
 test('a tablet for two shows one wall at a time', async ({ dresser, browser }, testInfo) => {
   const bensCookie = await letBenIn(dresser);
   await dresser.call('PATCH', '/api/settings', { name: 'Ann' });
   const tablet = await openSignedOutDevice(browser, dresser, testInfo, WALL_SCREEN);
+  await stayInWindow(tablet);
   const people = tablet.getByRole('group', { name: WORDS.tablet.people });
   const annsWall = tablet.getByText(/, Ann$/);
   const bensWall = tablet.getByText(/, Ben$/);

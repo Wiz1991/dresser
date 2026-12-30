@@ -71,7 +71,9 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
         if (isSecondMailbox && way !== 'google') {
           return;
         }
-        if (!isSecondMailbox && (way !== 'google' || !mayEnter(db, String(user.email ?? '')))) {
+
+        const isWelcome = user.emailVerified !== false && mayEnter(db, String(user.email ?? ''));
+        if (!isSecondMailbox && (way !== 'google' || !isWelcome)) {
           return NOT_LISTED;
         }
 

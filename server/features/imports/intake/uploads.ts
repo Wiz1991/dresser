@@ -18,6 +18,7 @@ export async function saveUpload(
   name: string,
   type: Upload['type'],
 ): Promise<Upload> {
+  context.media.requireRoom(data.length);
   const upload = { name, path: createId('f') + (type === 'pdf' ? '.pdf' : '.eml'), type };
   await context.media.files.put(getInboxPath(context, upload), data);
   return upload;

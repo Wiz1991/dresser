@@ -18,6 +18,7 @@ beforeEach(async () => {
     { sub: '200', email: 'ben@example.com', name: 'Ben' },
     { sub: '300', email: 'eve@example.com', name: 'Eve' },
     { sub: '600', email: 'no.such.person.0@gmail.com', name: 'Kim Lee' },
+    { sub: '800', email: 'zoe@example.com', name: 'Not Zoe', verified: false },
     { sub: '700', email: 'nosuchperson0@example.com', name: 'Kay' },
   ]);
 
@@ -104,6 +105,16 @@ describe('the list of addresses', () => {
     const { me, settings } = await ben.state();
     expect(me).toMatchObject({ name: 'Ben', admin: false });
     expect(settings.name).toBe('Ben');
+  });
+
+  it('sends back an address on it that Google has not checked', async () => {
+    withEnv({ ALLOWED_EMAILS: 'zoe@example.com' });
+    const browser = aBrowser();
+
+    const back = await browser.signIn('zoe@example.com');
+
+    expect(back.sentTo).toContain('error=');
+    expect(browser.isSignedIn).toBe(false);
   });
 
   it('shuts out somebody who was taken off it at once', async () => {

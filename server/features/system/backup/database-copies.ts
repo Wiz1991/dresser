@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import Database from 'better-sqlite3';
 import { DAY, toDayKey } from '../../../../domain/time.ts';
 import type { AppContext } from '../../../context.ts';
-import { OWNER, runAsUser } from '../../../current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '../../../current-user.ts';
+import { createId } from '../../../database/store/id.ts';
 import { removeOldUpdateCopies } from '../../../database/update-copies.ts';
 import { getUpdateCopyDays } from '../../../server-settings.ts';
 import { isCopy } from '../../../storage/find-misplaced.ts';
@@ -17,6 +19,7 @@ const NIGHTLY = 'dresser-';
 const BEFORE_RESTORE = 'before-restore-';
 const NIGHTS_KEPT = 7;
 const DAYS_KEPT_AFTER_RESTORE = 30;
+const KEPT_FOR_EACH_PERSON = 2;
 const EARLIEST_HOUR = 3;
 
 export async function copyDatabase({ store, media }: AppContext, name: string): Promise<string> {
@@ -34,6 +37,21 @@ export async function copyDatabase({ store, media }: AppContext, name: string): 
   });
 
   return name;
+}
+
+export async function copyBeforeRestore(context: AppContext) {
+  const person = createHash('sha256').update(getCurrentUserId()).digest('hex').slice(0, 8);
+  const random = createId().replace(/[-_]/g, 'x').slice(0, 5);
+  const isTheirs = (name: string) =>
+    name.startsWith(BEFORE_RESTORE) && name.includes(`-${person}-`);
+
+  const theirs = (await getCopies(context)).filter(copy => isTheirs(copy.name));
+
+  for (const { name } of theirs.slice(KEPT_FOR_EACH_PERSON - 1)) {
+    await removeCopyFromBeforeRestore(context, name);
+  }
+
+  return copyDatabase(context, `${BEFORE_RESTORE}${toDayKey()}-${person}-${random}.db`);
 }
 
 export async function getCopies({ media }: AppContext) {

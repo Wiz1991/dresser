@@ -3,7 +3,7 @@ import { getCurrentUserId, OWNER } from './current-user.ts';
 import { hasGoogle } from './features/session/google.ts';
 import { getSignInWay } from './features/session/sign-in-way.ts';
 
-const SWITCHES = ['gmail', 'google-calendar', 'pinterest'] as const;
+const SWITCHES = ['gmail', 'google-calendar', 'pinterest', 'shared-machines'] as const;
 type Switch = (typeof SWITCHES)[number];
 
 const LIMITS = {
@@ -26,7 +26,8 @@ const getSwitchedOff = () =>
     .split(/[\s,]+/)
     .filter(Boolean);
 
-export const isSwitchedOff = (name: Switch) => getSwitchedOff().includes(name);
+export const isSwitchedOff = (name: Switch) =>
+  getSwitchedOff().includes(name) || (name === 'shared-machines' && isSignUpOpen());
 
 const PERSON_AI = ['', 'monthly', 'trial', 'none'];
 
