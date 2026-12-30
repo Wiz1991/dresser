@@ -95,7 +95,7 @@ export function ChangeLook({ close }: { close: () => void }) {
         <div className="flex justify-between gap-2">
           {face ? (
             <Button variant="outline" size="sm" onClick={() => setIsTapping(true)}>
-              Tap in photo
+              Pick from photo
             </Button>
           ) : (
             <span />

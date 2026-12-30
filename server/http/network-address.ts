@@ -64,10 +64,14 @@ export const isLocalName = (name: string) =>
   LOCAL_NAME.test(name.replace(/\.$/, '')) || !name.includes('.');
 
 const createNotFoundError = (host: string) =>
-  new AppError(502, 'unreachable', `${host} could not be found.`);
+  new AppError(502, 'unreachable', `Couldn’t find ${host}.`);
 
 const isPrivate = () =>
-  new AppError(400, 'private_url', 'That address is on a private network, so it was not opened.');
+  new AppError(
+    400,
+    'private_url',
+    'This address is on a private network, so Komoda didn’t open it.',
+  );
 
 interface Address {
   address: string;

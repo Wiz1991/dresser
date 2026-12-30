@@ -1,5 +1,5 @@
 export const NOTHING_HEARD = 'Nothing heard';
-export const MICROPHONE_BLOCKED = 'Microphone is blocked. Allow it in the settings of the browser.';
+export const MICROPHONE_BLOCKED = 'The microphone is blocked. Allow it in your browser’s settings.';
 export const NO_MICROPHONE = 'No microphone found';
 
 export type EndListening = (isCancelled?: boolean) => void;

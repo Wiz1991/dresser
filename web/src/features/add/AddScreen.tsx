@@ -183,7 +183,7 @@ function useShared(isOpen: boolean, receive: (files: File[]) => void) {
         setLink(found);
       } else {
         if (shared) {
-          showToast('No link or photo in that', { bad: true });
+          showToast('No link or photo found', { bad: true });
         }
 
         navigate('add');

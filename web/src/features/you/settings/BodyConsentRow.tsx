@@ -20,14 +20,17 @@ export function BodyConsentRow() {
 
   return (
     <>
-      <SettingRow title="How you look" note="You let Komoda keep photos of you and your colours">
-        <SettingButton label="Take back and delete" onClick={() => setIsOpen(true)}>
-          Take back
+      <SettingRow
+        title="Photos and colours"
+        note="You let Komoda keep photos of you and your skin, hair and eye colour"
+      >
+        <SettingButton label="Withdraw and delete" onClick={() => setIsOpen(true)}>
+          Withdraw
         </SettingButton>
       </SettingRow>
       {isOpen && (
         <Sheet
-          title="Delete how you look?"
+          title="Delete your photos and colours?"
           close={() => setIsOpen(false)}
           onDo={takeBack}
           action="Delete"
@@ -35,7 +38,7 @@ export function BodyConsentRow() {
         >
           <p className="text-sm">
             Deletes the photos of you, everything you tried on, your skin, hair and eye colour, and
-            the style advice made with them. This cannot be undone.
+            the style advice made with them. This can’t be undone.
           </p>
         </Sheet>
       )}

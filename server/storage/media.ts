@@ -56,7 +56,7 @@ const COLUMNS = {
   created: media.created,
 };
 
-const isGone = () => new AppError(404, 'not_found', 'That picture is gone.');
+const isGone = () => new AppError(404, 'not_found', 'This picture no longer exists.');
 const ignore = () => {};
 
 function getPictureCache() {
@@ -115,7 +115,7 @@ export class Media {
       throw new AppError(
         403,
         'no_room',
-        `There is no room for this in your ${most} MB for pictures. Delete some clothes or pictures first.`,
+        `Your ${most} MB for pictures is full. Delete some clothes or pictures first.`,
       );
     }
   }

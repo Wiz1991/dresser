@@ -152,7 +152,7 @@ export function useTripActions(view: TripView) {
       if (isCopied) {
         showToast('Copied');
       } else {
-        showToast('Copying blocked, use Print', { bad: true });
+        showToast('Couldn’t copy. Use Print', { bad: true });
       }
     },
     remove: async () => {

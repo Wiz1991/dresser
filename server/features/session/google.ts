@@ -73,7 +73,7 @@ async function fetchWithToken(part: Part, url: string, token?: string): Promise<
     throw new AppError(
       502,
       `${part}_down`,
-      `${NAMES[part].service} did not answer. It will be tried again.`,
+      `${NAMES[part].service} didn’t answer. Komoda will try again.`,
     );
   }
 }
@@ -97,19 +97,24 @@ function createRefusalError(part: Part, status: number, text: string): AppError 
   }
 
   if (status === 404) {
-    return new AppError(404, 'gone', 'That is not there any more.');
+    return new AppError(404, 'gone', 'This no longer exists.');
   }
   if (status === 429 || status >= 500 || /rateLimitExceeded/i.test(text)) {
-    return new AppError(502, `${part}_down`, `${service} is busy. It will be tried again.`);
+    return new AppError(502, `${part}_down`, `${service} is busy. Komoda will try again.`);
   }
 
-  return new AppError(502, `${part}_search`, `${service} did not accept the question.`);
+  return new AppError(502, `${part}_search`, `${service} didn’t accept the request.`);
 }
 
 export async function fetchGoogle<T>(context: AppContext, part: Part, url: string): Promise<T> {
   const account = isConnected(context, part) && getAccountWith(context.store.db, part);
+
   if (!account) {
-    throw new AppError(409, `no_${part}`, `Connect ${NAMES[part].service} in Settings first.`);
+    throw new AppError(
+      409,
+      `no_${part}`,
+      `Connect ${NAMES[part].service} in You, Connections first.`,
+    );
   }
 
   const { api } = context.auth;

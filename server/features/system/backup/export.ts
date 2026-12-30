@@ -57,7 +57,7 @@ export function toCsv(items: Item[]): string {
   return BYTE_ORDER_MARK + lines.join('\r\n') + '\r\n';
 }
 
-const README = `This is a Komoda backup. Restore it from Settings, Data.
+const README = `This is a Komoda backup. Restore it in You, Data.
 dresser.json holds every fact, items.csv opens in a spreadsheet, pictures/ holds the originals.
 Keys, passwords and private addresses are not included.
 `;

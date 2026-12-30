@@ -47,7 +47,7 @@ function FailedNote({ draft, item, onAgain, isBusy }: FailedNoteProps) {
         <span className="mt-0.5">
           <StateIcon state="bad" />
         </span>
-        {draft.error ?? 'Could not be read'}
+        {draft.error ?? 'Couldn’t read this'}
       </p>
       {isFromShop && (
         <Textarea

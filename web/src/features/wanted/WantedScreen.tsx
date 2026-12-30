@@ -65,7 +65,7 @@ function SavedFind({ deal, isOn, onOpen }: SavedFindProps) {
       }
     >
       <span className="block">{deal.shop}</span>
-      {!deal.verified && <span className="block">Price in shop</span>}
+      {!deal.verified && <span className="block">See price in shop</span>}
       {deal.inStock === false && (
         <span className="block text-destructive">
           {deal.size ? `Size ${deal.size} sold out` : 'Sold out'}

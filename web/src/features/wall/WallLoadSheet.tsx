@@ -270,7 +270,7 @@ function SelectStep({ wash }: { wash: Wash }) {
       {alternative && (
         <p className="text-base text-muted-foreground">Or {getSetting(alternative).join(', ')}</p>
       )}
-      {wash.check && <LoadWarning>Check in the manual</LoadWarning>}
+      {wash.check && <LoadWarning>Check the manual</LoadWarning>}
     </LoadStep>
   );
 }

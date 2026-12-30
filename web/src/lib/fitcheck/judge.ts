@@ -23,7 +23,7 @@ export interface Judged {
 
 const PENALTY = { ok: 0, warn: 100, bad: 200 };
 const UNKNOWN_PENALTY = 1e6;
-const REFERENCE_TEXT = { ok: 'Fits', warn: 'Nearly the same', bad: 'Does not fit' };
+const REFERENCE_TEXT = { ok: 'Fits', warn: 'Nearly the same', bad: 'Doesn’t fit' };
 
 export function judgeFit(piece: Piece, body: Body, reference?: Reference): Judged {
   const bodyFit = checkFit(piece, body);

@@ -77,14 +77,14 @@ function TryOnPicture({ tried, name }: { tried: TryOn; name: string }) {
       </>
     );
 
-    return <Message title={title} text="About 1 minute. You can leave." />;
+    return <Message title={title} text="Takes about 1 minute. You can leave this page." />;
   }
 
   const title = (
     <>
       <Icon name="warn" />
       <p className="mt-2 text-[15px] font-medium" role="alert">
-        No picture this time
+        No picture was made
       </p>
     </>
   );

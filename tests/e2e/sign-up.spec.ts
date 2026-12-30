@@ -50,8 +50,8 @@ test('somebody who signs up says their age, agrees, and decides about photos and
     await ben.getByRole('button', { name: 'Change', exact: true }).click();
     const skin = ben.getByRole('group', { name: 'Skin' }).getByRole('button').first();
     await skin.click();
-    await expect(ben.getByRole('dialog')).toContainText('Keep how you look?');
-    await ben.getByRole('button', { name: 'Yes, keep it' }).click();
+    await expect(ben.getByRole('dialog')).toContainText('Keep your photos and colours?');
+    await ben.getByRole('button', { name: 'Yes, keep them' }).click();
     await expect(skin).toHaveAttribute('aria-pressed', 'true');
     await ben.getByRole('button', { name: 'Done' }).click();
   });
@@ -59,9 +59,9 @@ test('somebody who signs up says their age, agrees, and decides about photos and
   await test.step('the yes can be taken back', async () => {
     await openScreen(ben, 'you-account');
     await expect(ben.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
-    await ben.getByRole('button', { name: 'Take back and delete' }).click();
+    await ben.getByRole('button', { name: 'Withdraw and delete' }).click();
     await ben.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(ben.getByRole('button', { name: 'Take back and delete' })).toBeHidden();
+    await expect(ben.getByRole('button', { name: 'Withdraw and delete' })).toBeHidden();
     const { settings } = await dresser.call('GET', '/api/state', undefined, cookie);
     expect(settings.look.skin).toBeUndefined();
   });

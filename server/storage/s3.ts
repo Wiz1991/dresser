@@ -239,7 +239,7 @@ export class S3 implements Files {
       return because(`There is no bucket called ${this.settings.bucket}`);
     }
     if (code === 'RequestTimeTooSkewed') {
-      return because('The clock of this server is wrong');
+      return because('The server’s clock is wrong');
     }
 
     const { Region } = error as { Region?: string };
@@ -247,7 +247,7 @@ export class S3 implements Files {
       return because(`The bucket is in another region. Set S3_REGION=${Region}`);
     }
     if (status === 401 || WRONG_KEY.includes(code) || /credential/i.test(error.message)) {
-      return because('The bucket did not accept the key');
+      return because('The bucket didn’t accept the key');
     }
 
     return because(
@@ -258,5 +258,5 @@ export class S3 implements Files {
   }
 }
 
-const NO_ANSWER = 'The bucket does not answer. Try again later';
+const NO_ANSWER = 'The bucket doesn’t answer. Try again later';
 const WRONG_KEY = ['InvalidAccessKeyId', 'SignatureDoesNotMatch', 'AuthorizationHeaderMalformed'];

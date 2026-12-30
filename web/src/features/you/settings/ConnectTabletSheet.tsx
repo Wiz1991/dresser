@@ -70,8 +70,7 @@ export function ConnectTabletSheet({ url, close }: ConnectTabletSheetProps) {
     <Sheet title="Connect a tablet" close={close}>
       {!address && (
         <p className="text-sm">
-          Other devices cannot open localhost. Set DRESSER_URL on the server to the address they
-          use.
+          Other devices can’t open localhost. Set DRESSER_URL on the server to the address they use.
         </p>
       )}
       {isValid && (
@@ -95,7 +94,7 @@ function CodeToScan({ content }: { content: string }) {
 
   return (
     <>
-      <p className="text-sm">Scan this with the tablet's camera.</p>
+      <p className="text-sm">Scan this with the tablet’s camera.</p>
       <div
         className="mx-auto w-52 bg-white [&>svg]:h-auto [&>svg]:w-full"
         role="img"

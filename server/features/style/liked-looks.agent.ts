@@ -71,7 +71,7 @@ const getSheet = (pictures: Buffer[]) =>
     throw new AppError(
       415,
       'bad_image',
-      'One of the files is not a picture this app can read. JPEG, PNG and WebP work.',
+      'Komoda can’t open one of the files. Use JPEG, PNG or WebP pictures.',
     );
   });
 

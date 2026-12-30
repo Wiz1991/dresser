@@ -44,7 +44,7 @@ export async function saveTrip(context: AppContext, change: TripChange): Promise
   const { store } = context;
   const before = change.id ? store.getOrFail('trip', change.id) : null;
   if (before?.state === 'done') {
-    throw new AppError(409, 'done', 'That trip is over.');
+    throw new AppError(409, 'done', 'This trip is over.');
   }
 
   const stay = stayAfter(before, change);

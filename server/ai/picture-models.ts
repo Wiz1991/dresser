@@ -136,7 +136,7 @@ export async function createPicture(
 
   if (before) {
     save({ state: 'failed' });
-    throw getLostPictures('The server stopped just as this picture was ordered.');
+    throw getLostPictures('The server restarted while this picture was being made.');
   }
 
   if (!hasPictureService()) {
@@ -189,7 +189,7 @@ async function draw(model: Model, shot: Shot): Promise<Buffer> {
 }
 
 const getLostPictures = (what: string) =>
-  isFinal(502, 'images_lost', `${what} It was not ordered again. Try again when you like.`);
+  isFinal(502, 'images_lost', `${what} Try again if you still want it.`);
 
 const wasNeverSent = (error: unknown) => {
   const { cause, code } = error as { cause?: { code?: string }; code?: string };
@@ -211,12 +211,12 @@ function explain(context: AppContext, model: Model, error: unknown): Error {
 
   if (!refused && wasNeverSent(error)) {
     context.log.warn(about, 'pictures: OpenRouter could not be reached');
-    return new Retry('Pictures are not available right now. Trying again soon.', 30_000);
+    return new Retry('Pictures aren’t available right now. Trying again soon.', 30_000);
   }
 
   if (!refused || refused.status < 300 || GAVE_UP.includes(refused.status)) {
     context.log.warn(about, 'a picture was ordered and lost');
-    return getLostPictures('The line broke while the picture was being made.');
+    return getLostPictures('The connection broke while the picture was being made.');
   }
 
   if (/moderation|safety|content.?policy/i.test(refused.text)) {
@@ -225,7 +225,7 @@ function explain(context: AppContext, model: Model, error: unknown): Error {
     return isFinal(
       422,
       'images_refused',
-      'This picture was turned down. The rules for photos of people are strict. Another photo may work.',
+      'The AI service refused this picture. Its rules for photos of people are strict. Try another photo.',
     );
   }
 
@@ -243,7 +243,11 @@ function explain(context: AppContext, model: Model, error: unknown): Error {
 
   return refused.status === 429 || refused.status >= 500
     ? new Retry('Busy. Trying again soon.', 30_000)
-    : isFinal(422, 'images_input', 'These pictures could not be used. Try a different photo.');
+    : isFinal(
+        422,
+        'images_input',
+        'The AI service couldn’t use these pictures. Try a different photo.',
+      );
 }
 
 const isEmpty = (error: unknown) =>

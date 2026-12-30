@@ -352,7 +352,7 @@ export class Store extends Records {
 
   undoSentChange(key: string) {
     if (!isChangeKey(key)) {
-      throw new AppError(404, 'missing', 'There is no such change.');
+      throw new AppError(404, 'missing', 'This change no longer exists.');
     }
 
     return this.change(() => {
@@ -371,12 +371,12 @@ export class Store extends Records {
       .where(and(isThisOne, gt(undo.at, Date.now() - UNDO_FOR)))
       .get();
     if (!stored) {
-      throw new AppError(410, 'too_late', 'That can no longer be undone.');
+      throw new AppError(410, 'too_late', 'This can’t be undone any more.');
     }
 
     const before: Before = JSON.parse(stored.data);
     if (this.#isChangedSince(token, before)) {
-      throw new AppError(409, 'changed_since', 'Not undone, it was changed again since.');
+      throw new AppError(409, 'changed_since', 'Not undone. It has been changed again since.');
     }
 
     return this.change(() => {

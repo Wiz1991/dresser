@@ -16,7 +16,7 @@ const REASONS: [Refusal, string][] = [
   ['colour', 'Colour'],
   ['fit', 'Fit'],
   ['price', 'Price'],
-  ['have', 'Have one'],
+  ['have', 'Already own'],
 ];
 
 export const canTryFindOn = (state: State, { image, item }: Deal) =>

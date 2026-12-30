@@ -388,7 +388,7 @@ Everybody has a wardrobe, photos, plans, notifications, connections and backups 
 
 **[AI services](#ai-services)** are used by everybody. Nobody sees or enters a key in the app. What everybody uses is paid with the same keys, so [set a limit on them](#what-ai-may-cost), and [one for each person](#limits-for-each-person) when you don't know everybody.
 
-**A tablet** on the wall shows Today and the laundry in large. On the tablet itself: sign in, then You, Tablet, **This device**. From another device: You, Tablet, **Another device**, and scan the code with the tablet. One tablet can show several people: tap its clock, then **Add person**, and type the code from the other person's You, Tablet.
+**A tablet** on the wall shows Today and the laundry in large type. On the tablet itself: sign in, then You, Tablet, **This device**. From another device: You, Tablet, **Another device**, and scan the code with the tablet. One tablet can show several people: tap its clock, then **Add person**, and type the code from the other person's You, Tablet.
 
 **Another address for you.** Change `OWNER_EMAIL` and run `docker compose up -d`. The wardrobe belongs to the new address, and the old one is signed out.
 
@@ -429,7 +429,7 @@ PRIVACY_URL=https://example.com/privacy
 ```
 
 - Whoever signs in with a Google account that is not on your list first says that they are 18 or older and agrees to the terms. Until then they get nothing else, and what is unfinished after a day is deleted. When they agreed is kept with the account.
-- They are asked once more before Komoda keeps photos of them or their skin, hair and eye colour. You, Account, **Take back** deletes those again. You and the people in `ALLOWED_EMAILS` are asked neither.
+- They are asked once more before Komoda keeps photos of them or their skin, hair and eye colour. You, Account, **Withdraw** deletes those again. You and the people in `ALLOWED_EMAILS` are asked neither.
 - You see them in You, Account, **Signed up**, and can remove them there. They stay out until you delete their data; then they could sign up again.
 - `SIGN_UP=closed`, or nothing, stops new people. Those who signed up stay.
 - Set [limits](#limits-for-each-person) too, or strangers use your AI keys and your disk without end.

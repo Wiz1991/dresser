@@ -88,7 +88,7 @@ export class LocalPeople {
     this.getOrFail(userId);
 
     if (userId === OWNER) {
-      throw new AppError(400, 'owner', 'The owner of this server cannot be removed.');
+      throw new AppError(400, 'owner', 'The owner of this server can’t be removed.');
     }
 
     const { db, store } = this.people;
@@ -128,7 +128,7 @@ export class LocalPeople {
   getOrFail(userId: string) {
     const user = this.#find(userId);
     if (!user || !hasAccess(this.people.db, user)) {
-      throw new AppError(404, 'not_found', 'That person is not here.');
+      throw new AppError(404, 'not_found', 'This person no longer has an account here.');
     }
 
     return user;

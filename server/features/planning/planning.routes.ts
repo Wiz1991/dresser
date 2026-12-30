@@ -30,7 +30,7 @@ async function refreshWeather(context: AppContext) {
   }
 
   if (!place) {
-    return setIntegrationStatus(context, 'weather', 'off', 'Choose where you live in Settings.');
+    return setIntegrationStatus(context, 'weather', 'off', 'Choose your town in You, Connections.');
   }
 
   try {

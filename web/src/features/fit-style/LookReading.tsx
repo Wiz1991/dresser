@@ -47,7 +47,7 @@ function LookFound() {
   }
 
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm" aria-label="What is known">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm" aria-label="From your photos">
       {parts.map(({ label, words, hex }) => (
         <div key={label} className={hex ? 'relative pl-11' : undefined}>
           <dt className="text-[13px] text-muted-foreground">{label}</dt>
@@ -72,13 +72,13 @@ function describeReading(hasFace: boolean, hasFront: boolean) {
   if (hasFace && hasFront) {
     return {
       parts: 'skin, hair, eyes and build',
-      sent: 'Your selfie and full-length photo go',
+      sent: 'Your face and front photos go',
     };
   }
 
   return hasFace
-    ? { parts: 'skin, hair and eyes', sent: 'Your selfie goes' }
-    : { parts: 'build', sent: 'Your full-length photo goes' };
+    ? { parts: 'skin, hair and eyes', sent: 'Your face photo goes' }
+    : { parts: 'build', sent: 'Your front photo goes' };
 }
 
 function useReadPhotos() {
@@ -94,7 +94,7 @@ function useReadPhotos() {
       'POST',
       '/api/style/read',
       undefined,
-      'Read',
+      'Done',
     );
 
     setProblem(answer?.data?.problem ?? '');
@@ -125,7 +125,7 @@ export function LookReading() {
           {problem}
         </p>
       )}
-      {canRead && isReading && <Spinner label="Reading your photos" />}
+      {canRead && isReading && <Spinner label="Scanning your photos" />}
       {canRead && !isReading && (
         <div className="grid justify-items-start gap-2">
           <Button
@@ -134,18 +134,18 @@ export function LookReading() {
             disabled={!service}
             onClick={read}
           >
-            {isKnown ? 'Read again' : 'Read my photos'}
+            {isKnown ? 'Scan again' : 'Scan my photos'}
           </Button>
           {service && (
             <Hint>
-              Finds your {parts}. {sent} to {service} for this.
+              Finds your {parts}. {sent} to {service}.
             </Hint>
           )}
         </div>
       )}
-      {hasReader && !hasFace && !look.skin && <Hint>Add a selfie to find your colours</Hint>}
+      {hasReader && !hasFace && !look.skin && <Hint>Add a face photo to find your colours</Hint>}
       {hasReader && hasFace && !hasFront && !look.build && (
-        <Hint>Add a full-length photo to find your build</Hint>
+        <Hint>Add a front photo to find your build</Hint>
       )}
     </div>
   );

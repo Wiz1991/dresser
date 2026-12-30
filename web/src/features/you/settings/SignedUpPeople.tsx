@@ -68,8 +68,8 @@ function RemoveSheet({ person, close }: { person: SignedUpPerson; close: () => v
       isDestructive
     >
       <p className="text-sm">
-        They can no longer open Komoda. What they have here stays until you delete it under Removed
-        people. After that they could sign up again.
+        They can’t open Komoda any more. Their wardrobe is kept under Removed people until you
+        delete it. After that, they can sign up again.
       </p>
     </Sheet>
   );

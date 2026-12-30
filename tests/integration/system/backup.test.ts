@@ -465,20 +465,20 @@ describe('a zip that is not a good backup', () => {
   };
 
   const BAD_ZIPS: [string, RegExp, (good: TakenApart) => Buffer | Promise<Buffer>][] = [
-    ['is not a zip', /not a zip/, () => Buffer.from('hello')],
-    ['is cut short', /not a zip|damaged/, ({ zip }) => zip.subarray(0, zip.length - 300)],
-    ['has a path that climbs out', /changed by something else|did not put there/, climbingOut],
+    ['is not a zip', /isn’t a zip/, () => Buffer.from('hello')],
+    ['is cut short', /isn’t a zip|damaged/, ({ zip }) => zip.subarray(0, zip.length - 300)],
+    ['has a path that climbs out', /changed by something else|didn’t put there/, climbingOut],
     [
       'holds files of a stranger',
-      /did not put there/,
+      /didn’t put there/,
       ({ json }) => getZip(['dresser.json', json], ['run.sh', 'x']),
     ],
     [
       'holds two folders',
-      /did not put there/,
+      /didn’t put there/,
       ({ json }) => getZip(['one/dresser.json', json], ['two/dresser.json', json]),
     ],
-    ['has no data', /not a Komoda backup/, () => getZip(['items.csv', 'x'])],
+    ['has no data', /no dresser.json/, () => getZip(['items.csv', 'x'])],
     [
       'is a bomb',
       /far too large/,
@@ -491,7 +491,7 @@ describe('a zip that is not a good backup', () => {
         getZip(['dresser.json', json], ['pictures/mabcdefgh.png', Buffer.alloc(20 * MB)]),
     ],
     ['has a flipped byte', /damaged/, withFlippedByte],
-    ['has data that is not JSON', /cannot be read/, () => getZip(['dresser.json', '{"format":'])],
+    ['has data that is not JSON', /can’t be read/, () => getZip(['dresser.json', '{"format":'])],
     [
       'is from a newer version',
       /newer version/,
@@ -502,7 +502,7 @@ describe('a zip that is not a good backup', () => {
     ],
     [
       'has a link that is a script',
-      /clothes in this backup do not look right/,
+      /clothes in this backup don’t look right/,
       good =>
         withData(good, data => {
           data.docs.item[0].url = 'javascript:alert(1)';
@@ -510,7 +510,7 @@ describe('a zip that is not a good backup', () => {
     ],
     [
       'has a trip that is nowhere on earth',
-      /in this backup do not look right/,
+      /in this backup don’t look right/,
       good =>
         withData(good, data => {
           data.docs.trip = [
@@ -532,7 +532,7 @@ describe('a zip that is not a good backup', () => {
     ],
     [
       'has a picture that its data does not know',
-      /does not mention/,
+      /doesn’t mention/,
       ({ json, pictureName, picture }) =>
         getZip(
           ['dresser.json', json],

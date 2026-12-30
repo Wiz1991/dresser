@@ -11,8 +11,8 @@ import {
 
 export const SHOT_WORDS: Record<ShotKind, { name: string; tip: string }> = {
   front: { name: 'Front', tip: 'Flat on a plain sheet, in daylight' },
-  texture: { name: 'Fabric', tip: 'One hand away, light from the side' },
-  label: { name: 'Label', tip: 'Every part of it, flat and sharp' },
+  texture: { name: 'Fabric', tip: 'Hold the phone a hand’s width away' },
+  label: { name: 'Label', tip: 'The whole label, flat and sharp' },
   back: { name: 'Back', tip: 'Optional' },
 };
 
@@ -64,7 +64,7 @@ export const describeAdvice = (advice?: Advice) => (advice ? DESCRIPTIONS[advice
 
 export const describePhoto = (photo: QueuedPhoto) =>
   photo.state === 'failed'
-    ? removeFullStop(photo.error ?? 'Photo could not be opened')
+    ? removeFullStop(photo.error ?? 'Can’t open this photo')
     : describeAdvice(findAdvice(photo.check));
 
 export const needsDecision = (photo?: QueuedPhoto) =>

@@ -64,7 +64,7 @@ export function PictureZoom(props: PictureZoomProps) {
               {children}
               <p aria-live="polite" className="rounded-full bg-black/60 px-3 py-1.5">
                 {view.name}
-                {view.kind === 'flat' && ', AI image'}
+                {view.kind === 'flat' && ', AI picture'}
                 {hasMore && ` ${index + 1} of ${views.length}`}
               </p>
             </div>
@@ -75,10 +75,10 @@ export function PictureZoom(props: PictureZoomProps) {
 }
 
 const PHOTOS: { kind: PhotoKind; name: string; tip: string }[] = [
-  { kind: 'front', name: 'Front', tip: 'Whole garment, flat or on a hanger' },
+  { kind: 'front', name: 'Front', tip: 'The whole item, flat or on a hanger' },
   { kind: 'back', name: 'Back', tip: 'Turned over' },
   { kind: 'texture', name: 'Close-up', tip: 'Fabric, sharp' },
-  { kind: 'label', name: 'Label', tip: 'Every part of it, text readable' },
+  { kind: 'label', name: 'Label', tip: 'The whole label, flat and sharp' },
 ];
 
 interface AddPhotosSheetProps {
@@ -195,7 +195,7 @@ export function GarmentViews({ item, pictures }: GarmentViewsProps) {
         </div>
       )}
       {(step || item.photos.worn === 'busy') && (
-        <Spinner label={step || 'Extracting the clothing'} />
+        <Spinner label={step || 'Making the product picture'} />
       )}
       <PictureZoom
         views={views}
@@ -277,7 +277,7 @@ const LargePicture = ({ view, garmentName, isEager }: LargePictureProps) => (
     />
     {view.kind === 'flat' && (
       <span className="absolute bottom-3 left-3 bg-background px-1.5 py-0.5 text-xs text-foreground">
-        AI image
+        AI picture
       </span>
     )}
   </>

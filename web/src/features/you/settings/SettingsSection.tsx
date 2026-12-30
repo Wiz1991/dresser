@@ -75,7 +75,7 @@ function ShareSheet({ close }: { close: () => void }) {
     <Sheet title="iPhone share menu" close={close}>
       {isInUse && (
         <SettingRows>
-          <SettingRow title="New address" note="The one in use stops working">
+          <SettingRow title="New address" note="The old one stops working">
             <SettingButton label="Make a new address" onClick={make}>
               Make
             </SettingButton>
@@ -98,14 +98,14 @@ function SetupSteps({ address }: { address: string }) {
 
   const copy = async () => {
     const isCopied = await copyText(address);
-    showToast(isCopied ? 'Copied' : 'Could not copy', { bad: !isCopied });
+    showToast(isCopied ? 'Copied' : 'Couldn’t copy', { bad: !isCopied });
   };
 
   return (
     <>
       {!isIos() && <SheetNote>Open this page on your iPhone.</SheetNote>}
       <ol className="divide-y border-y">
-        <Step title="1. Copy the address" note="Like a password, and it can only add">
+        <Step title="1. Copy the address" note="Keep it private. It can only add things">
           <Button size="sm" onClick={copy}>
             Copy
           </Button>
@@ -151,17 +151,17 @@ function TabletSettings({ onOpen }: { onOpen: (sheet: SettingsSheetName) => void
 
   return (
     <SettingRows>
-      <SettingRow title="Tablet view" note="Today and laundry in large">
+      <SettingRow title="Tablet view" note="Today and laundry for a tablet on the wall">
         <Button variant="outline" size="sm" href="#wall" aria-label="Preview the tablet view">
           Preview
         </Button>
       </SettingRow>
-      <SettingRow title="This device" note="Turns it into the tablet">
+      <SettingRow title="This device" note="Shows only the tablet view here">
         <SettingButton label="Use this device as the tablet" onClick={() => onOpen('here')}>
           Use
         </SettingButton>
       </SettingRow>
-      <SettingRow title="Another device" note="Scan a code with it">
+      <SettingRow title="Another device" note="Scan a code to connect it">
         <SettingButton label="Connect another device" onClick={() => onOpen('tablet')}>
           Connect
         </SettingButton>
@@ -188,8 +188,11 @@ function UseAsTabletSheet({ close }: { close: () => void }) {
   const turnIntoTablet = async () => {
     await sendOutbox(() => {});
     const unsent = countUnsent();
+
     if (unsent) {
-      throw new Error(`${formatCount(unsent, 'change')} not sent. Try again with a connection.`);
+      throw new Error(
+        `${formatCount(unsent, 'change')} not sent. Connect to the server and try again.`,
+      );
     }
 
     const stay = startSignOut();
@@ -210,7 +213,7 @@ function UseAsTabletSheet({ close }: { close: () => void }) {
   return (
     <Sheet title="Use as tablet" close={close} onDo={turnIntoTablet} action="Use as tablet">
       <p className="text-sm">
-        This device will only show today's outfit and the laundry. To leave, tap the clock.
+        This device will only show today’s outfit and the laundry. To leave, tap the clock.
       </p>
       <TabletNameField value={name} onChange={setName} placeholder="Bathroom" />
     </Sheet>

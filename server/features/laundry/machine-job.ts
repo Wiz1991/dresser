@@ -23,13 +23,13 @@ async function fetchManual(url: string, model: string): Promise<{ pdf: Buffer; u
   const o = { max: BIG, timeout: 60_000, accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' };
   const first = await safeFetch(url, o);
   if (first.status >= 400) {
-    throw new AppError(502, 'gone', 'That manual is not there any more');
+    throw new AppError(502, 'gone', 'This manual no longer exists');
   }
   if (isPdf(first.body)) {
     return { pdf: first.body, url: first.url };
   }
   if (!/html/i.test(first.type)) {
-    throw new AppError(415, 'no_pdf', 'That address is not a PDF');
+    throw new AppError(415, 'no_pdf', 'This link isn’t a PDF');
   }
 
   const page = first.body.toString('utf8');
@@ -180,7 +180,7 @@ async function getManual(reading: Reading): Promise<Manual> {
 
   const pdf = await context.media.files.get(getNewManualFile(context, which));
   if (!pdf) {
-    throw new AppError(404, 'no_manual', 'The manual is gone. Send it again');
+    throw new AppError(404, 'no_manual', 'The manual is gone. Add it again');
   }
 
   return { pdf, title, isOther: (await namesModel(pdf, known.model)) === 'no' };
@@ -239,7 +239,5 @@ function getMissingReason(found: number, problem: string): string {
     return 'No manual found';
   }
 
-  return problem === 'other'
-    ? 'No manual for exactly this model'
-    : 'The manual could not be downloaded';
+  return problem === 'other' ? 'No manual for exactly this model' : 'Couldn’t download the manual';
 }

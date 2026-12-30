@@ -185,7 +185,7 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
     throw new AppError(
       413,
       'too_big',
-      'That file is larger than this server accepts. Nothing was changed.',
+      'This file is larger than this server accepts. Nothing was changed.',
     );
   }
 
@@ -196,5 +196,5 @@ const createNoSpaceError = () =>
   new AppError(
     507,
     'no_space',
-    'There is not enough free space on the server for this file. Nothing was changed.',
+    'There isn’t enough free space on the server for this file. Nothing was changed.',
   );

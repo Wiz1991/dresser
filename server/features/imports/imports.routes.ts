@@ -90,7 +90,7 @@ function draftJobs(context: AppContext) {
     markDraftFailed(
       context,
       draftId,
-      isForPeople ? error : 'This could not be finished. Try again.',
+      isForPeople ? error : 'This couldn’t be finished. Try again.',
     );
   };
 

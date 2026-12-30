@@ -186,7 +186,7 @@ test('a piece to replace is on the list until it is taken off', async ({ page, d
   await savedList(page).getByRole('button', { name }).click();
   await expect(page).toHaveURL(new RegExp(`#item-${navyJumper}$`));
 
-  await chooseFromMenu(page, WORDS.more, 'Do not replace');
+  await chooseFromMenu(page, WORDS.more, 'Don’t replace');
   await expect.poll(isMarked).toBe(false);
 
   await undo(page);

@@ -81,7 +81,7 @@ export const NameField = ({ draft, change }: FieldProps) => (
 );
 
 export const UseField = ({ draft, change }: FieldProps) => (
-  <Field label="Does">
+  <Field label="Use">
     <ChoiceSelect
       value={draft.use}
       onChange={use => change({ use: use as Programme['use'] })}
@@ -91,7 +91,7 @@ export const UseField = ({ draft, change }: FieldProps) => (
 );
 
 export const FabricsField = ({ draft, change }: FieldProps) => (
-  <ChipGroup label="For" isUnsure={draft.unsure.includes('fabrics')}>
+  <ChipGroup label="Fabrics" isUnsure={draft.unsure.includes('fabrics')}>
     {(Object.keys(FABRIC_NAMES) as Fabric[]).map(fabric => (
       <Chip
         key={fabric}
@@ -156,7 +156,7 @@ export const TemperaturesField = ({ draft, change }: FieldProps) => (
 );
 
 export const SpinField = ({ draft, change, machine }: FieldProps & { machine: Machine }) => (
-  <Field label="Top spin" isUnsure={draft.unsure.includes('spin')}>
+  <Field label="Max spin" isUnsure={draft.unsure.includes('spin')}>
     <ChoiceSelect
       value={draft.spin === undefined ? '' : String(draft.spin)}
       onChange={spin => change({ spin: Number(spin) })}
@@ -167,7 +167,7 @@ export const SpinField = ({ draft, change, machine }: FieldProps & { machine: Ma
 );
 
 export const LoadField = ({ draft, change }: FieldProps) => (
-  <Field label="Load, kg" isUnsure={draft.unsure.includes('kg')}>
+  <Field label="Max load, kg" isUnsure={draft.unsure.includes('kg')}>
     <NumberInput
       value={draft.kg}
       onChange={kg => change({ kg: kg || undefined })}

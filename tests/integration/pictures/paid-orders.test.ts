@@ -141,7 +141,7 @@ test('the server stops while a picture is drawn: it is not ordered again', async
 
   expect(x.context.store.get('tryon', id)).toMatchObject({
     state: 'failed',
-    error: expect.stringMatching(/not ordered again/),
+    error: expect.stringMatching(/Try again if you still want it/),
   });
 
   expect(x.f.orders).toHaveLength(orders);

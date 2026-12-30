@@ -70,7 +70,7 @@ export function handleReadings(context: AppContext) {
             updateMachine(context, which, {
               state: 'failed',
               step: undefined,
-              error: isSentence(reason) ? reason : 'The manual could not be read',
+              error: isSentence(reason) ? reason : 'Couldn’t read the manual',
             });
           }
 

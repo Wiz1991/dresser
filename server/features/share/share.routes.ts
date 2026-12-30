@@ -69,7 +69,7 @@ export const shareRoutes: FeatureModule = context => {
 function addLink(context: AppContext, { text, to }: z.infer<typeof SharedText>) {
   const link = findLink(text);
   if (!link) {
-    throw new AppError(422, 'no_link', 'There is no link to a product in this.');
+    throw new AppError(422, 'no_link', 'No product link found.');
   }
 
   if (to === 'want') {
@@ -86,7 +86,7 @@ async function addPhoto(context: AppContext, request: Req) {
   const file = await request.file({ limits: { files: 1 } });
   const picture = await file?.toBuffer();
   if (!picture?.length) {
-    throw new AppError(400, 'no_file', 'There is no photo in this.');
+    throw new AppError(400, 'no_file', 'No photo found.');
   }
 
   const { id } = await context.media.save(picture, 'front');

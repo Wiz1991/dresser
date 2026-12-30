@@ -32,15 +32,18 @@ export async function preparePicture(input: Buffer, max: number): Promise<Prepar
     };
   } catch {
     throw createBadImageError(
-      'That picture is damaged or in a format this server cannot open. Try a JPEG.',
+      'This picture is damaged, or its format isn’t supported. Try a JPEG.',
     );
   }
 }
 
 async function checkPicture(input: Buffer) {
   const { format, hasAlpha } = await readMetadata(input);
+
   if (!FORMATS.includes(format ?? '')) {
-    throw createBadImageError('That kind of picture is not supported. JPEG, PNG and WebP work.');
+    throw createBadImageError(
+      'This kind of picture isn’t supported. Use a JPEG, PNG or WebP picture.',
+    );
   }
 
   return !!hasAlpha && !(await sharp(input).stats()).isOpaque;
@@ -50,8 +53,6 @@ async function readMetadata(input: Buffer) {
   try {
     return await sharp(input, LIMITS).metadata();
   } catch {
-    throw createBadImageError(
-      'That file is not a picture this app can read. JPEG, PNG and WebP work.',
-    );
+    throw createBadImageError('Komoda can’t open this file. Use a JPEG, PNG or WebP picture.');
   }
 }

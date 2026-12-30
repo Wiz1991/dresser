@@ -31,7 +31,7 @@ export const getItemName = (item: Item) => {
 
 export const formatItems = (items: Item[]) =>
   items.length > 2
-    ? `${items.length} things`
+    ? `${items.length} items`
     : listOf(items.map(item => 'the ' + getItemName(item)));
 
 export const getPronoun = (items: Item[]) =>

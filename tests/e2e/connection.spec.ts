@@ -70,7 +70,7 @@ test('a first visit that gets no answer says so', async ({ page, problems }) => 
 
   await page.goto('/');
 
-  await expect(page.getByText("Komoda can't be reached")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText('Can’t connect to Komoda')).toBeVisible({ timeout: 25_000 });
 });
 
 test('a photo the server refuses stays, and can be sent again', async ({

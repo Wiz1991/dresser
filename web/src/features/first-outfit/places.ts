@@ -51,8 +51,8 @@ export const findNextPlace = (filled: Filled<NewPiece>) => PLACES.find(place => 
 export const ASKING: Record<FirstPlace, { title: string; line: string }> = {
   upper: {
     title: 'Start with a top',
-    line: 'Lay it flat and take a photo. With trousers it makes your first outfit.',
+    line: 'Lay it flat and take a photo. Trousers and shoes come next.',
   },
-  bottom: { title: 'Now trousers or a skirt', line: 'One photo, laid flat.' },
-  shoes: { title: 'Now shoes', line: 'The last piece. You can also leave them out.' },
+  bottom: { title: 'Now trousers or a skirt', line: 'Lay them flat and take a photo.' },
+  shoes: { title: 'Now shoes', line: 'The last item. You can skip it.' },
 };

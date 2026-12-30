@@ -285,7 +285,7 @@ async function dress(context: AppContext, orders: PictureOrders, key: string, po
   }
 
   const model = pickModel(context, items, tryOn);
-  orders.step(key, items.length > 1 ? 'Dressing you in the whole outfit' : 'Putting it on');
+  orders.step(key, items.length > 1 ? 'Trying on the outfit' : 'Trying it on');
   const { image: person, ratio } = await framePhoto(await media.read(tryOn.photo));
 
   const garments = await Promise.all(

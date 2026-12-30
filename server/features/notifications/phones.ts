@@ -50,11 +50,7 @@ export function addSubscription(
   origin?: string,
 ) {
   if (!isPublicPushAddress(new URL(endpoint))) {
-    throw new AppError(
-      400,
-      'bad_push',
-      'This browser gave an address that notifications cannot be sent to.',
-    );
+    throw new AppError(400, 'bad_push', 'Alerts can’t be sent to this browser.');
   }
 
   const others = getSubscriptions(context).filter(phone => phone.endpoint !== endpoint);
@@ -132,7 +128,7 @@ export async function sendToPhones(
 
         problem = status
           ? `The push service answered ${status}.`
-          : 'The push service could not be reached.';
+          : 'Couldn’t reach the push service.';
       }
     }),
   );

@@ -37,7 +37,7 @@ export function addDeleteRoutes(context: AppContext) {
       const userId = getCurrentUserId();
 
       if (getSignInWay() === 'password' && !(await local.checkPassword(userId, password))) {
-        throw new AppError(403, 'wrong_password', 'The password is not right.');
+        throw new AppError(403, 'wrong_password', 'Wrong password.');
       }
 
       await deletePerson(context, userId);
@@ -71,7 +71,7 @@ export function addDeleteRoutes(context: AppContext) {
     const { id } = request.params;
     const person = people.getAll().find(user => user.id === id);
     if (!person) {
-      throw new AppError(404, 'not_found', 'That person is not here.');
+      throw new AppError(404, 'not_found', 'This person no longer has an account here.');
     }
     if (hasAccess(people.db, person)) {
       throw new AppError(409, 'has_access', 'Remove this person first.');

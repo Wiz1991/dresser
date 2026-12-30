@@ -60,7 +60,7 @@ function ConnectMail() {
   return (
     <EmptyState title="Find clothes in your order emails" drawing="parcels">
       {isReady === false ? (
-        <p className="text-sm text-muted-foreground">Gmail is not set up on this server</p>
+        <p className="text-sm text-muted-foreground">Gmail isn’t set up on this server</p>
       ) : (
         <ConnectGoogle
           part="mail"
@@ -81,7 +81,7 @@ const MailProblem = ({ mailbox }: { mailbox: Integration }) => (
   <div className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm" role="alert">
     <p className="flex flex-1 gap-2">
       <Icon name="warn" size={18} stroke="var(--destructive)" />
-      {mailbox.detail ?? 'Mailbox did not answer'}
+      {mailbox.detail ?? 'The mailbox didn’t answer'}
     </p>
     <ConnectGoogle part="mail" isAgain variant="outline" />
   </div>

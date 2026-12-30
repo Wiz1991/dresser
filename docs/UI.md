@@ -15,8 +15,13 @@ Sources: Uniqlo, Everlane and Arket product pages; Apple HIG (Writing, Buttons);
 8. Sentence case. No full stop on labels, statuses and single-line notes. No exclamation marks.
 9. Help text only under a field whose format is not obvious, and only one line. Prefer an example as the placeholder.
 10. Empty: a drawing of the komoda, a title of up to four words and one button. Never a blank page. Without clothes, Today and Wardrobe show `<FirstOutfit>` instead: the outlines of an outfit to fill in, the next piece to photograph, and a link to the other ways to add.
-11. Errors say what to do: "Add a sharper photo".
+11. Errors say what went wrong, if it is not plain, and what to do: "Add a sharper photo", "Couldn’t read this. Fill it in yourself." Never start with "That" and always say who can’t: "This server can’t read photos", not "Photos cannot be read here".
 12. Detail that some people want (why this outfit, where a fact came from) goes in a closed `<Folded>` or an info popover, never in the way.
+13. Short, but whole: a sentence keeps its subject and its verb. "Takes about 1 minute. You can leave this page.", not "About 1 minute. You can leave."
+14. In sentences: can’t, doesn’t, isn’t, with the curly apostrophe.
+15. Say where a setting is by the names on the screen: "You, Connections", never "Settings".
+
+One word for one thing: **item** for one garment (never piece, garment or thing), **photo** for what somebody took, **picture** for what comes from a shop or was made (**AI picture**), **alert** (never notification), **suggestions** (never finds), **scan** (what Komoda does with a label or photos of the person), **material** (never composition).
 
 Words: Wear, Keep (worn, but fine to wear again, and all coats and shoes), Laundry (goes in the basket), Start wash, Emptied (the machine), Clean, Home (the clothes for at home), Wear this, Different outfit, Back home, Take off, Put away, Change (one piece of what is on or shown), Swap (the same in a plan), Shuffle (the rows of a new outfit), New outfit, Try on, Wanted, Look up (something from a shop), Suggestions (clothes Komoda found in shops), Price alert, Replace, Bought it, Trip, Plan, Add, Edit, Change (a plan, by talking), Delete, Save, Cancel, Done, Undo.
 

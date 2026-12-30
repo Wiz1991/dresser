@@ -54,7 +54,7 @@ function CheckManual({ wash }: { wash: Wash }) {
     </Button>
   );
 
-  return <Warning button={link}>Check in the manual</Warning>;
+  return <Warning button={link}>Check the manual</Warning>;
 }
 
 const listNames = (items: Item[]) => items.map(item => item.name).join(', ');
@@ -180,7 +180,7 @@ export function LoadDetails({ load, due, worn, machineFreeAt, onDone }: LoadDeta
           {!isWiped && <StartTimeField startTime={startTime} />}
         </dl>
         <WashWarnings wash={wash} pieceCount={items.length} onLeaveOut={leaveOut} />
-        <MovingList aria-label="Pieces">
+        <MovingList aria-label="Items">
           {load.items.map(item => (
             <LoadPiece
               key={item.id}
@@ -309,13 +309,13 @@ function WornThatFit({ items }: { items: Item[] }) {
         onClick={() => setIsOpen(!isOpen)}
         className="flex min-h-12 w-full press-row items-center gap-2 text-left text-[15px]"
       >
-        Worn, fits in
+        Worn, can go in too
         <span className="mr-auto text-muted-foreground">{items.length}</span>
         <Icon name={isOpen ? 'minus' : 'plus'} size={18} />
       </button>
       <Reveal>
         {isOpen && (
-          <MovingList aria-label="Worn, fits in">
+          <MovingList aria-label="Worn, can go in too">
             {items.map(item => (
               <PieceLine key={item.id} item={item} note={item.colour}>
                 <PieceButton

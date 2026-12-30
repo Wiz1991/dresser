@@ -131,21 +131,21 @@ function refuseWhatIsNotAllowed(request: Req) {
     return;
   }
   if (!isReading(request) && request.headers['x-dresser'] !== '1') {
-    throw new AppError(403, 'bad_origin', 'That request did not come from this app.');
+    throw new AppError(403, 'bad_origin', 'This request didn’t come from Komoda.');
   }
   if (config.open) {
     return;
   }
   if (!request.me) {
-    throw new AppError(401, 'signed_out', 'Please sign in.');
+    throw new AppError(401, 'signed_out', 'Sign in first.');
   }
   if (request.role === 'tablet' && !config.tablet) {
-    throw new AppError(403, 'owner_only', 'Do that on your phone or laptop.');
+    throw new AppError(403, 'owner_only', 'This only works on your phone or laptop.');
   }
 
   const pageOf = request.headers['x-dresser-who'];
   if (pageOf && pageOf !== request.me && !isReading(request)) {
-    throw new AppError(409, 'other_person', 'Somebody else is signed in here now.');
+    throw new AppError(409, 'other_person', 'Somebody else is now signed in on this device.');
   }
 }
 
@@ -285,7 +285,7 @@ function addGoogleRoutes({ app, auth, store }: AppContext) {
     const { part } = z.object({ part: z.enum(['mail', 'calendar']) }).parse(request.params);
 
     if (!isOffered(part)) {
-      throw new AppError(409, 'no_google', 'Google is not set up on this server');
+      throw new AppError(409, 'no_google', 'Google isn’t set up on this server');
     }
 
     const headers = getHeaders(request);
@@ -309,7 +309,7 @@ function addGoogleRoutes({ app, auth, store }: AppContext) {
     );
     const link = (await answer.json().catch(() => null)) as { url?: string } | null;
     if (!answer.ok || !link?.url) {
-      throw new AppError(502, 'google', 'Google did not answer. Try again.');
+      throw new AppError(502, 'google', 'Google didn’t answer. Try again.');
     }
 
     reply.header('set-cookie', getSessionCookies(request, answer.headers));
@@ -358,7 +358,7 @@ function addTabletRoutes(context: AppContext) {
     const { person } = z.object({ person: z.string().max(60) }).parse(request.body);
 
     if (!request.wall) {
-      throw new AppError(400, 'not_tablet', 'Only a paired tablet can do that.');
+      throw new AppError(400, 'not_tablet', 'Only a connected tablet can do this.');
     }
 
     tablets.show(request.wall, person);

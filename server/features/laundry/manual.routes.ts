@@ -12,7 +12,7 @@ import { startReading } from './machine-readings.ts';
 
 const Address = z.object({ url: z.string().max(2000), title: z.string().max(200).optional() });
 const UPLOAD_LIMITS = { fileSize: 60 * 1024 * 1024, files: 12 };
-const createNoManualError = () => new AppError(404, 'not_found', 'There is no manual');
+const createNoManualError = () => new AppError(404, 'not_found', 'No manual yet');
 
 export function manualRoutes(context: AppContext) {
   const { app, media } = context;

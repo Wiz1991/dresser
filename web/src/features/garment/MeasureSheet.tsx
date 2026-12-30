@@ -183,7 +183,7 @@ export function MeasureSheet({ item, close }: { item: Item; close: () => void })
             active={active}
             onPick={measure => document.getElementById(getFieldId(measure))?.focus()}
           />
-          <p className="text-[13px] text-muted-foreground">Lay flat, do not stretch</p>
+          <p className="text-[13px] text-muted-foreground">Lay it flat, don’t stretch it</p>
         </div>
         <div className="grid gap-5">
           <Shortcuts item={item} form={form} />

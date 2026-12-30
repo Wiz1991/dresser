@@ -37,4 +37,4 @@ function isTimeZone(name: string) {
   }
 }
 
-export const timeZone = z.string().max(60).refine(isTimeZone, 'That time zone is not known.');
+export const timeZone = z.string().max(60).refine(isTimeZone, 'This time zone isn’t known.');

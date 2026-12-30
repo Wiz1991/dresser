@@ -37,7 +37,7 @@ export function addLaundryRoutes({ app, store }: AppContext) {
 
     return store.change(
       () => setBasket(store, day, { ...change, ids: withoutMoved(change.ids) }),
-      change.on ? 'In the wash basket' : 'Out of the basket',
+      change.on ? 'In laundry' : 'Out of laundry',
     );
   });
 

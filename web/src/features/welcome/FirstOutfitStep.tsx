@@ -64,7 +64,7 @@ function SavingPieces({ welcome }: { welcome: Welcome }) {
   return (
     <div className="grid min-h-[60vh] place-content-center">
       <h1 className="sr-only">Your first outfit</h1>
-      <Spinner label="Putting it together" />
+      <Spinner label="Making your outfit" />
     </div>
   );
 }

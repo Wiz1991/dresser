@@ -74,7 +74,7 @@ function WearLookPanel({ look, close }: { look: SavedLook; close: () => void }) 
 
 function MissingPieces({ look, missing }: { look: SavedLook; missing: LookMatch[] }) {
   return (
-    <section aria-label="Not in your clean clothes">
+    <section aria-label="Missing">
       <h3 className="mb-2 text-sm font-medium">Missing</h3>
       <ul className="divide-y border-y">
         {missing.map(({ wanted: requested, inLaundry }) => (

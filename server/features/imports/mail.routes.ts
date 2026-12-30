@@ -12,7 +12,7 @@ const LoginBody = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9.-]{3,200}$/, 'That is not the name of a mail server.')
+    .regex(/^[a-z0-9.-]{3,200}$/, 'Enter a mail server, like imap.example.com.')
     .optional(),
   port: z.number().int().min(1).max(65535).optional(),
   user: z.string().trim().min(3).max(200),
@@ -31,7 +31,7 @@ export function mailRoutes(context: AppContext) {
     const { months } = ScanBody.parse(request.body ?? {});
 
     if (!hasMail(context)) {
-      throw new AppError(409, 'no_mail', 'Connect a mailbox in Settings first.');
+      throw new AppError(409, 'no_mail', 'Connect a mailbox in You, Connections first.');
     }
 
     const busy = jobs.getOpenJobs('mail.scan').some(job => job.state === 'running');

@@ -96,7 +96,7 @@ function RunPieces({ run }: { run: Run }) {
   const canPutAwayOne = !isInMachine(run) && wash.k !== 'clean' && items.length > 1;
 
   return (
-    <MovingList aria-label="Pieces">
+    <MovingList aria-label="Items">
       {items.map(item => (
         <PieceLine
           key={item.id}

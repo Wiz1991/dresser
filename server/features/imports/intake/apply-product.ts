@@ -76,9 +76,7 @@ async function applyFacts(context: AppContext, draft: Draft, product: Product, h
   const notes = [...(doubts.notes ?? [])];
 
   if (product.how === 'search') {
-    notes.push(
-      `${product.shop} does not let this server in, so these facts come from a web search.`,
-    );
+    notes.push(`${product.shop} blocks this server, so these details come from a web search.`);
   }
 
   const fit = await getFitFromPage(html, item);

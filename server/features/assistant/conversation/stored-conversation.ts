@@ -92,5 +92,5 @@ export function findCard<Type extends keyof CardData>(
     }
   }
 
-  throw new AppError(404, 'not_found', 'That is not here any more.');
+  throw new AppError(404, 'not_found', 'This no longer exists.');
 }

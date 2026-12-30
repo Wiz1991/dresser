@@ -13,7 +13,7 @@ const TRIES = 8;
 
 export async function deletePerson(context: AppContext, userId: string) {
   if (userId === OWNER) {
-    throw new AppError(400, 'owner', 'The owner of this server cannot be deleted.');
+    throw new AppError(400, 'owner', 'The owner of this server can’t be deleted.');
   }
 
   await runAsUser(userId, () => revokeAllOfGoogle(context));
@@ -41,7 +41,7 @@ export function deleteEmptyPerson(context: AppContext, userId: string) {
 function deleteRows({ store: { db } }: AppContext, userId: string) {
   const user = db.select({ email: users.email }).from(users).where(eq(users.id, userId)).get();
   if (!user) {
-    throw new AppError(404, 'not_found', 'That person is not here.');
+    throw new AppError(404, 'not_found', 'This person no longer has an account here.');
   }
 
   const mentions = (text: string) =>

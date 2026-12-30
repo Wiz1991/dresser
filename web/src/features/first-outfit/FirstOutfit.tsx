@@ -203,8 +203,8 @@ function describeStep(next: FirstPlace | undefined, isReading: boolean, isEnough
   }
 
   return isEnough
-    ? { title: 'That’s an outfit', line: 'Check the names, then look at it.' }
-    : { title: 'Almost there', line: 'One piece still needs an answer.' };
+    ? { title: 'That’s an outfit', line: 'Check the names, then see your outfit.' }
+    : { title: 'Almost done', line: 'Answer the question below.' };
 }
 
 interface FirstOutfitProps {

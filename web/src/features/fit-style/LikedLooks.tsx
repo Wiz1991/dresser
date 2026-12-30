@@ -33,7 +33,7 @@ const TasteWords = ({ words, onYou }: { words: string; onYou: string[] }) => (
 );
 
 const PICTURES_SHOWN = 5;
-const PROBLEMS = { gone: 'Not public any more', away: 'Could not be read' };
+const PROBLEMS = { gone: 'No longer public', away: 'Couldn’t be read' };
 
 function FollowedBoard() {
   const { board, settings } = useApp().state;
@@ -83,7 +83,7 @@ function FollowForm() {
             inputMode="url"
             autoComplete="off"
             value={link}
-            placeholder="Link of a public board"
+            placeholder="Link to a public board"
             maxLength={600}
             onChange={event => setLink(event.target.value)}
           />
@@ -101,7 +101,7 @@ function describeBoard({ looks, checked, problem }: LookBoard) {
     ? PROBLEMS[problem]
     : checked && `checked ${formatFullDate(checked).toLowerCase()}`;
 
-  return [looks.length ? formatCount(looks.length, 'look') : 'No clothes on it', state]
+  return [looks.length ? formatCount(looks.length, 'look') : 'No clothes found', state]
     .filter(Boolean)
     .join(', ');
 }
@@ -225,7 +225,7 @@ export function LikedLooks() {
       {liked && <LikedStyle liked={liked} />}
       {canRead && service && (
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Up to {MOST_PICTURES} at a time. {service} reads them once, Komoda doesn’t keep them.
+          Up to {MOST_PICTURES} at a time. They go to {service} and aren’t saved.
         </p>
       )}
       {(board || canFollow) && (

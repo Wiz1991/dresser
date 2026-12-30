@@ -396,7 +396,7 @@ test('a picture nobody could compare is only offered, and not drawn again', asyn
       checks: expect.arrayContaining([
         expect.objectContaining({
           ok: false,
-          note: expect.stringMatching(/^Could not be compared/),
+          note: expect.stringMatching(/^Couldn’t compare it/),
         }),
       ]),
     },
@@ -466,7 +466,7 @@ test('an order that broke off half way is not sent twice', async () => {
   f.odd.push('cut');
   const flatLay = await flat(await add('tee'));
   expect(flatLay.state).toBe('failed');
-  expect(flatLay.error).toMatch(/not ordered again/);
+  expect(flatLay.error).toMatch(/Try again if you still want it/);
   expect(flatLay.error).not.toMatch(/openrouter|pay/i);
   expect(f.orders).toHaveLength(1);
 });
@@ -490,17 +490,22 @@ test('an order from before 0.9.0 that still waits is given up, and not paid for 
   await r.jobs.waitUntilIdle();
 
   const given = r.store.get('flatlay', 'f1');
-  expect(given).toMatchObject({ state: 'failed', error: expect.stringMatching(/not ordered/) });
+
+  expect(given).toMatchObject({
+    state: 'failed',
+    error: expect.stringMatching(/Try again if you still want it/),
+  });
+
   expect(f.orders).toHaveLength(0);
 });
 
 test.each<[string, Odd, RegExp]>([
-  ['the picture is turned down', 'content', /was turned down/],
-  ['no credit is left', { status: 402 }, /^The AI credit or limit of this server is used up\.$/],
+  ['the picture is turned down', 'content', /refused this picture/],
+  ['no credit is left', { status: 402 }, /^This server has used up its AI credit or limit\.$/],
   ['the model is gone', { status: 404 }, /^Not available right now\.$/],
   ['the request is not taken', { status: 400 }, /Try a different photo/],
   ['the answer is empty', 'empty', /^No picture came back/],
-  ['the gateway gave up', { status: 504 }, /not ordered again/],
+  ['the gateway gave up', { status: 504 }, /Try again if you still want it/],
 ])('it is explained when %s', async (_, odd, said) => {
   f.odd.push(odd);
 

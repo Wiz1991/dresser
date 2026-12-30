@@ -240,7 +240,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
       await runAsUser(OWNER, async () => {
         const ownSmall = await media.getPicture(ofOwner.id, 160).load();
         await ownSmall.open();
-        expect(() => media.getPicture(ofAnn.id, 160)).toThrow('gone');
+        expect(() => media.getPicture(ofAnn.id, 160)).toThrow('no longer exists');
         await expect(media.read(ofAnn.id)).rejects.toMatchObject({ status: 404 });
         expect(await media.exists(ofAnn.id)).toBe(false);
       });

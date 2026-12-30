@@ -29,14 +29,20 @@ async function scanMail(context: AppContext, { months }: { months?: number } = {
   const login = context.secrets.json<MailLogin>('mail');
   const usesGmail = hasGmail(context);
   if (!login && !usesGmail) {
-    throw new AppError(409, 'no_mail', 'Connect a mailbox in Settings first.');
+    throw new AppError(409, 'no_mail', 'Connect a mailbox in You, Connections first.');
   }
 
   const scan: Scan = { read: 0, added: 0, back: 0, shops: [] };
   const shops = shopsToLookFor(context);
 
   if (!shops.length) {
-    setIntegrationStatus(context, 'mail', 'on', 'No shops to look for. Add some in Settings.');
+    setIntegrationStatus(
+      context,
+      'mail',
+      'on',
+      'No shops to search for. Add some in You, Connections.',
+    );
+
     return scan;
   }
 
@@ -173,7 +179,7 @@ export async function runScan(
       'error',
       error instanceof AppError
         ? error.message
-        : 'Something went wrong while reading the mailbox. It will be tried again.',
+        : 'Something went wrong while reading the mailbox. Komoda will try again.',
     );
 
     if (!(error instanceof AppError)) {
@@ -194,7 +200,7 @@ const tellAbout = (context: AppContext, { added, shops }: Scan, push: boolean) =
       key: `mail:${toDayKey(Date.now())}`,
       kind: 'mail',
       title: `${added} ${getThingsWord(added)} from your order emails`,
-      body: `From ${shops.join(', ')}. Have a look and add ${added === 1 ? 'it' : 'them'}.`,
+      body: `From ${shops.join(', ')}. Check and add ${added === 1 ? 'it' : 'them'}.`,
       link: '#add',
     },
     { push },

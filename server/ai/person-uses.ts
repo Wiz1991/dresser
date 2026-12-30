@@ -3,15 +3,15 @@ import type { Store } from '../database/store/store.ts';
 import { getPersonLimit, isTrial, USES, type Use } from '../server-settings.ts';
 
 const USED_UP: Record<Use, string> = {
-  messages: 'You have used all your messages for this month. There are new ones on the 1st.',
-  readings: 'You have used all your AI reading for this month. It starts again on the 1st.',
-  searches: 'You have used all your shop searches for this month. There are new ones on the 1st.',
+  messages: 'You have used all your messages for this month. You get more on the 1st.',
+  readings: 'You have used all your AI reading for this month. You get more on the 1st.',
+  searches: 'You have used all your shop searches for this month. You get more on the 1st.',
   recordings: 'You have used all your voice messages for this month. Type it instead.',
-  pictures: 'You have used all your AI pictures for this month. There are new ones on the 1st.',
+  pictures: 'You have used all your AI pictures for this month. You get more on the 1st.',
 };
 
 const TRIAL_OVER = 'Your AI trial is used up.';
-const NOT_INCLUDED = 'This is not part of your account.';
+const NOT_INCLUDED = 'This isn’t part of your account.';
 export const USED_UP_BY_PERSON = [...Object.values(USED_UP), TRIAL_OVER, NOT_INCLUDED];
 
 const STORED = 'uses';

@@ -17,7 +17,7 @@ interface WashStart {
   minutes?: number;
 }
 
-const emptyLoad = () => new AppError(409, 'empty', 'There is nothing in that load.');
+const emptyLoad = () => new AppError(409, 'empty', 'This load is empty.');
 
 export function setBasket(store: DayStore, day: Day, { ids, on }: { ids: string[]; on: boolean }) {
   const home = day.today().findLast(outing => outing.home && !outing.end);

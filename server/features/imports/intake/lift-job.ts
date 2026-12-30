@@ -17,7 +17,7 @@ interface LiftJob {
   searched?: boolean;
 }
 
-const NOT_ALONE = 'No good picture of the clothing alone could be made, so this is the shop photo.';
+const NOT_ALONE = 'Couldn’t make a good picture of the item alone, so this is the shop photo.';
 const MOST_VIEWS = 4;
 
 const ordersKey = (shop: string) => 'lift:' + shop;

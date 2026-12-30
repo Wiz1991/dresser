@@ -112,7 +112,7 @@ describe('What somebody else owns', () => {
     ]);
 
     for (const refused of [bensTrip, bensPlan, deletion]) {
-      expect(refused).toEqual({ error: 'That is not here any more.' });
+      expect(refused).toEqual({ error: 'This no longer exists.' });
     }
 
     expect(JSON.stringify([allPlans, clothes])).not.toContain('ensecret');
@@ -216,7 +216,7 @@ it('Nonsense from the model becomes an answer it can learn from', async () => {
 
   expect(told).toEqual([
     'The trip ends before it starts.',
-    'No town called Nowhereville was found.',
+    'Couldn’t find a town called Nowhereville.',
     'from is not a date.',
     'A new event needs title and date.',
     expect.stringMatching(/invalid/i),
@@ -227,7 +227,7 @@ it('Nonsense from the model becomes an answer it can learn from', async () => {
 });
 
 describe('When the credit or the limit of the key is used up', () => {
-  const USED_UP = 'The AI credit or limit of this server is used up.';
+  const USED_UP = 'This server has used up its AI credit or limit.';
   const EMPTY = { status: 402 };
 
   beforeEach(useModel);
@@ -297,7 +297,7 @@ describe('A model that says nothing', () => {
     const reply = await say('Put the shirt in the laundry');
 
     expect(reply.text).toBe('');
-    expect(reply.error).toBe('No answer to that. Try other words.');
+    expect(reply.error).toBe('No answer. Try asking in other words.');
   });
 
   it('is said to be done when something was', async () => {

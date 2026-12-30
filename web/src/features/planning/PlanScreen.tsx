@@ -178,7 +178,7 @@ const NothingToPlan = () => (
     <h1 className="sr-only">Plan</h1>
     <EmptyState title="No clothes yet" drawing="hangers">
       <p className="max-w-xs text-[15px] text-muted-foreground">
-        With a few pieces added, you can choose outfits for the week and pack for trips here.
+        Add clothes to plan outfits for the week and pack for trips.
       </p>
       <Button href="#add">
         <Icon name="plus" />

@@ -99,7 +99,7 @@ export class Disk implements Files {
       await rm(partial, { force: true });
 
       if (isDiskFull(error)) {
-        throw new StorageUnavailable('The disk of the server is full', getCode(error));
+        throw new StorageUnavailable('The server’s disk is full', getCode(error));
       }
 
       throw error;

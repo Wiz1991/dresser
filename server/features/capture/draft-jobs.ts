@@ -60,7 +60,7 @@ const finishDraft = (context: AppContext, id: string, note?: string) =>
 const failDraft = (context: AppContext, id: string) =>
   changeDraft(context, id, draft =>
     draft.state === 'working'
-      ? { state: 'failed', step: undefined, error: 'Photos could not be read' }
+      ? { state: 'failed', step: undefined, error: 'Couldn’t read the photos' }
       : { step: undefined },
   );
 
@@ -76,7 +76,7 @@ function identifyOrFinish(context: AppContext, id: string) {
 }
 
 export const RETAKE_LABEL = 'Retake the label, flat and close';
-export const NO_LABEL_READER = 'Labels are not read here. Enter fibres and care by hand.';
+export const NO_LABEL_READER = 'This server can’t read labels. Enter material and care yourself.';
 
 interface ById {
   id: string;

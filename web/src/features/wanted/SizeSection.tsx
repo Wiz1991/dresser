@@ -130,8 +130,8 @@ const OtherSizes = ({ check }: { check: ShopCheckState }) => (
 );
 
 const GUIDE_NAMES = {
-  men: "Men's size guide",
-  women: "Women's size guide",
+  men: 'Men’s size guide',
+  women: 'Women’s size guide',
   any: 'Size guide',
 };
 

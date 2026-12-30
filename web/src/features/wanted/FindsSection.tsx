@@ -85,7 +85,7 @@ function ShopList({ list }: { list: ReturnType<typeof useShopList> }) {
     <div className="grid gap-2">
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <Field label="Shops first">
+          <Field label="Preferred shops">
             <Input
               value={list.typed}
               maxLength={LONGEST_NAME}
@@ -155,7 +155,7 @@ export function FindsSection() {
       )}
       {search.isSearching && (
         <div className="mb-5 bg-card p-4">
-          <Spinner label="Searching shops. Takes a few minutes, you can leave." />
+          <Spinner label="Searching shops. This takes a few minutes. You can leave this page." />
         </div>
       )}
       {outcome && !search.isSearching && (

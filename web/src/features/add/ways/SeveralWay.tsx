@@ -147,7 +147,7 @@ export function SeveralWay({ say }: { say: Say }) {
       {photo.pieces ? (
         <>
           <h2 className="text-base font-medium" role="status">
-            {formatCount(photo.pieces.length, 'piece')} found
+            {formatCount(photo.pieces.length, 'item')} found
           </h2>
           <ul className="divide-y">
             {photo.pieces.map((piece, index) => (
@@ -172,7 +172,7 @@ export function SeveralWay({ say }: { say: Say }) {
           </ul>
           <div className="flex gap-2">
             <FileButton variant="outline" onFiles={look}>
-              Other photo
+              Change photo
             </FileButton>
             <Button className="flex-1" disabled={!chosen.length} onClick={add}>
               <Icon name="plus" />

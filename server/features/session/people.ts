@@ -110,7 +110,7 @@ export class People {
 
     if (this.db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
       throw new Error(
-        'OWNER_EMAIL belongs to somebody who already has a wardrobe of their own here. Take that address off the list first, or use another one.',
+        'OWNER_EMAIL belongs to somebody who already has a wardrobe of their own here. Take this address off the list first, or use another one.',
       );
     }
 

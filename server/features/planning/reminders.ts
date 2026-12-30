@@ -65,7 +65,7 @@ function packingFor(state: State, trip: Trip): Reminder | null {
     return null;
   }
 
-  const things = left === list.length ? `${left} things` : `${left} of ${list.length} things left`;
+  const things = left === list.length ? `${left} items` : `${left} of ${list.length} items left`;
   const weather =
     trip.temp === undefined ? '' : `, ${Math.round(trip.temp)}° and ${trip.rain ? 'rain' : 'dry'}`;
 
@@ -100,10 +100,10 @@ function getComingBackFrom(state: State, trip: Trip): Reminder | null {
 
 function describeStillPacked(left: number) {
   if (!left) {
-    return 'Nothing is packed any more. Finish the trip to close it.';
+    return 'Nothing is left to unpack. Finish the trip to close it.';
   }
 
-  const pieces = left === 1 ? 'One piece is' : `${left} pieces are`;
+  const pieces = left === 1 ? 'One item is' : `${left} items are`;
   return `${pieces} still packed. Finish the trip and they can be washed and worn again.`;
 }
 

@@ -167,7 +167,7 @@ function ShotStatus({ garment, shot }: ShotProps) {
     <p className="text-sm">
       {name}
       <span className="ml-2 text-muted-foreground">
-        {isKeptOnly ? 'Kept as a photo. This server does not read it' : tip}
+        {isKeptOnly ? 'Kept as a photo. Enter material and care yourself' : tip}
       </span>
     </p>
   );

@@ -47,7 +47,7 @@ export function parseWebUrl(raw: string): URL {
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new AppError(400, 'bad_url', 'That is not a web address.');
+    throw new AppError(400, 'bad_url', 'This isn’t a web address.');
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -101,10 +101,10 @@ export async function safeFetch(address: string, options: FetchOptions = {}): Pr
       throw new AppError(504, 'timeout', `${url.host} took too long to answer.`);
     }
 
-    throw new AppError(502, 'unreachable', `${url.host} could not be reached.`);
+    throw new AppError(502, 'unreachable', `Couldn’t reach ${url.host}.`);
   }
 
-  throw new AppError(502, 'unreachable', `${url.host} kept sending us somewhere else.`);
+  throw new AppError(502, 'unreachable', `${url.host} redirected too many times.`);
 }
 
 function getBasicAuth(url: URL) {
@@ -179,7 +179,7 @@ async function readBody(body: Readable, max: number, announced: number) {
 
   if (bytes > max) {
     body.destroy();
-    throw new AppError(413, 'too_big', 'That page or picture is too big to read.');
+    throw new AppError(413, 'too_big', 'This page or picture is too big to read.');
   }
 
   return Buffer.concat(chunks);

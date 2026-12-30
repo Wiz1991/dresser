@@ -44,7 +44,7 @@ function useStudioPhoto() {
     chosen,
     choices: orders.filter(({ state: at, media }) => at === 'ready' && media !== chosen?.id),
     working: orders.find(order => order.state === 'working'),
-    error: latest?.state === 'failed' ? (latest.error ?? 'No picture this time') : '',
+    error: latest?.state === 'failed' ? (latest.error ?? 'No picture was made') : '',
     missing: findMissing(state),
     isBusy,
     pose,
@@ -76,7 +76,7 @@ export function StudioPhoto() {
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-[15px] text-muted-foreground">
-        You as a model in a studio, made from your photos. Try-ons start from it.
+        An AI picture of you in a studio, used for try-ons from the front.
       </p>
       {(hasAny || working) && (
         <ul className="grid grid-cols-2 gap-x-2 gap-y-5 sm:grid-cols-4">
@@ -133,7 +133,7 @@ export function StudioPhoto() {
           {hasAny ? 'Make another' : 'Make studio photo'}
         </Button>
         <p className="text-[13px] text-muted-foreground">
-          {missing || `Sends your photos${service ? ` to ${service}` : ''}. About 1 minute`}
+          {missing || `Sends your photos${service ? ` to ${service}` : ''}. Takes about 1 minute`}
         </p>
       </div>
       {consentSheet}

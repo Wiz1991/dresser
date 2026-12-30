@@ -126,7 +126,7 @@ export function WatchStatus({ watch }: { watch: Watch }) {
   if (isBroken(watch) || watch.error) {
     return (
       <span className="block text-destructive">
-        {isBroken(watch) ? 'Price not readable' : 'Not read today'}
+        {isBroken(watch) ? 'Couldn’t read the price' : 'Not checked today'}
       </span>
     );
   }

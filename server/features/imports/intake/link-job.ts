@@ -59,7 +59,7 @@ async function readPageText(context: AppContext, draftId: string, text: string, 
     return markDraftFailed(
       context,
       draftId,
-      'No product was found in that text. Copy the part of the page with the name, price and composition.',
+      'No product found in this text. Copy the part of the page with the name, price and material.',
     );
   }
 
@@ -186,7 +186,7 @@ async function readLabelLink(context: AppContext, draftId: string, link: Product
   markDraftFailed(
     context,
     draftId,
-    'This code leads to no product. Take a photo of the whole label instead.',
+    'No product found for this code. Take a photo of the whole label instead.',
   );
 }
 
@@ -204,8 +204,8 @@ async function lookUpWords(context: AppContext, draftId: string, text: string) {
       context,
       draftId,
       code
-        ? `${code.shop ?? 'The shop'} could not be asked about ${code.code} directly. Paste the link of the product page.`
-        : 'Searching by name is not set up here. Paste the link of the product page.',
+        ? `Couldn’t look up ${code.code} at ${code.shop ?? 'the shop'}. Paste the link to the product page.`
+        : 'This server can’t search by name. Paste the link to the product page.',
     );
   }
 
@@ -216,8 +216,8 @@ async function lookUpWords(context: AppContext, draftId: string, text: string) {
       context,
       draftId,
       code
-        ? `Nothing was found for ${code.code}. It may no longer be sold. Take a photo of it instead.`
-        : 'Nothing was found. Add the shop or the colour, or paste a link.',
+        ? `Nothing found for ${code.code}. It may no longer be sold. Take a photo of it instead.`
+        : 'Nothing found. Add the shop or the colour, or paste a link.',
     );
   }
 

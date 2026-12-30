@@ -54,7 +54,7 @@ async function sendToTopic(
     setIntegrationStatus(context, 'ntfy', 'on');
     return true;
   } catch {
-    setIntegrationStatus(context, 'ntfy', 'error', 'ntfy could not be reached.');
+    setIntegrationStatus(context, 'ntfy', 'error', 'Couldn’t reach ntfy.');
     return false;
   }
 }
@@ -131,11 +131,7 @@ export async function sendMessage(context: AppContext, message: Message, ttl = 1
 
 export async function sendTestMessage(context: AppContext) {
   if (!canReachPerson(context)) {
-    throw new AppError(
-      409,
-      'no_push',
-      'No phone is set up for notifications yet. Turn them on first.',
-    );
+    throw new AppError(409, 'no_push', 'Turn on alerts on a device first.');
   }
 
   const { sent, gone } = await sendMessage(
@@ -143,7 +139,7 @@ export async function sendTestMessage(context: AppContext) {
     {
       key: 'test',
       kind: 'setup',
-      title: 'Notifications work',
+      title: 'Alerts work',
       body: 'This is how Komoda will remind you.',
       link: '#today',
     },
@@ -158,7 +154,7 @@ export async function sendTestMessage(context: AppContext) {
 
 function getReasonNothingWasSent({ store }: AppContext, isPhoneGone: boolean) {
   if (isPhoneGone) {
-    return 'That phone is no longer registered. Turn notifications off and on again.';
+    return 'This device no longer gets alerts. Turn alerts off and on again.';
   }
 
   const push = store.get('integration', 'push');
@@ -166,5 +162,5 @@ function getReasonNothingWasSent({ store }: AppContext, isPhoneGone: boolean) {
     return push.detail!;
   }
 
-  return store.get('integration', 'ntfy')?.detail ?? 'The notification could not be sent.';
+  return store.get('integration', 'ntfy')?.detail ?? 'Couldn’t send the alert.';
 }

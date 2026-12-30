@@ -375,13 +375,13 @@ describe('a form that is not right', () => {
   it('says which limit was passed, in words for people', async () => {
     expect(await change({ price: -1 })).toEqual({
       status: 400,
-      error: 'That is too little. The least is 0.',
+      error: 'Too low. The minimum is 0.',
     });
 
-    expect((await change({ name: 'x'.repeat(5000) })).error).toMatch(
-      /^That is too long\. The most/,
-    );
+    expect((await change({ name: 'x'.repeat(5000) })).error).toMatch(/^Too long\. The maximum/);
 
-    expect((await change({ name: 5 })).error).toBe('Something in that form is not right.');
+    expect((await change({ name: 5 })).error).toBe(
+      'Something you entered isn’t valid. Check it and try again.',
+    );
   });
 });

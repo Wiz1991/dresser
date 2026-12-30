@@ -129,7 +129,7 @@ async function* createConversation(
         progress.hasBegun = true;
 
         if (part.finishReason === 'content-filter' && !hasSpoken) {
-          throw new AppError(422, 'unreadable', 'No answer to that. Try other words.');
+          throw new AppError(422, 'unreadable', 'No answer. Try asking in other words.');
         }
       } else if (part.type === 'abort' && !signal.aborted) {
         throw new DOMException('late', 'TimeoutError');

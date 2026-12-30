@@ -27,7 +27,7 @@ function readLink(text: string) {
 }
 
 const findLinkProblem = (text: string) =>
-  readLink(text) === null ? 'That is not a web address' : undefined;
+  readLink(text) === null ? 'Enter a web address' : undefined;
 
 interface OtherFieldsProps {
   form: GarmentFormState;
@@ -46,7 +46,7 @@ export const OtherFields = ({ form, hasOwnPage }: OtherFieldsProps) => (
         placeholder={describeLook({ ...form.item, look: undefined })}
       />
     </Field>
-    <Field label="You call it" className="col-span-full">
+    <Field label="Nickname" className="col-span-full">
       <TextInput
         value={(form.item.calls ?? []).join(', ')}
         onChange={text => form.change({ calls: readList(text, MOST_NAMES, LONGEST_NAME) })}

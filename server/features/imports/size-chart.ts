@@ -44,14 +44,14 @@ const GARMENT_WORDS =
 const BODY_CHART: Chart = {
   fit: {},
   kind: 'body',
-  note: 'This chart says which body each size is for, not what the garment measures, so it was not used. Look for "garment" or "product measurements", or measure it lying flat.',
+  note: 'This chart says which body each size is for, not the measurements of the item, so it wasn’t used. Look for "garment" or "product measurements", or measure the item lying flat.',
 };
 
 const createNoChartAnswer = (note: string): Chart => ({ fit: {}, kind: 'none', note });
 const createNoSizeAnswer = (size: string) => createNoChartAnswer(`The chart has no size ${size}.`);
 
 const getShopNote = (size: string, unit: Unit) =>
-  `The shop's own measurements of size ${size}${unit === 'in' ? ', turned from inches into centimetres' : ''}.`;
+  `The shop’s own measurements of size ${size}${unit === 'in' ? ', turned from inches into centimetres' : ''}.`;
 
 const UPPER_BODY: Field[] = ['chest', 'shoulder', 'length', 'sleeve', 'hem'];
 
@@ -189,7 +189,7 @@ function judge(cells: Cell[], around: string, { type, size, allowed }: Wanted): 
 
   return Object.keys(fit).length
     ? { fit, kind: 'garment', note: getShopNote(size, unit) }
-    : createNoChartAnswer('No measurement in this chart fits this kind of garment.');
+    : createNoChartAnswer('This chart has no measurements for this kind of clothing.');
 }
 
 function readBodySizes(cells: Cell[], around: string, type: GarmentType) {
@@ -307,7 +307,7 @@ export function readChart(
     (!bodyChart && readSentence(text, isHtml, wanted)) ||
     bodyChart ||
     charts[0] ||
-    createNoChartAnswer('No size chart was found here.')
+    createNoChartAnswer('No size chart found here.')
   );
 }
 
@@ -340,7 +340,7 @@ function readSentence(text: string, isHtml: boolean, wanted: Wanted): Chart | nu
   if (chart.kind === 'garment' && !namedSize) {
     return {
       ...chart,
-      note: `Measurements from the shop. It does not say which size they are for, so check them against ${size}.`,
+      note: `Measurements from the shop. It doesn’t say which size they are for, so check them against ${size}.`,
     };
   }
 

@@ -171,7 +171,7 @@ test('without a key the programmes are typed in, and the way back leads to the l
   await test.step('and one that dries, for the same machine', async () => {
     await button(main, 'Add programme').click();
     await form.getByLabel('Name').fill('Low Dry');
-    await chooseFromList(page, 'Does', 'Dry');
+    await chooseFromList(page, 'Use', 'Dry');
     await press('Cotton', 'Low');
     await form.getByLabel('Minutes').fill('70');
     await press(WORDS.save);

@@ -174,7 +174,7 @@ describe('an account that is empty', () => {
 
     await expect(run('think')).rejects.toMatchObject({
       code: 'ai_used_up',
-      message: 'The AI credit or limit of this server is used up.',
+      message: 'This server has used up its AI credit or limit.',
     });
   });
 

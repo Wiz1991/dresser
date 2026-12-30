@@ -73,8 +73,9 @@ export async function runReceipt(
     context,
     draftId,
     reading.hasLines
-      ? 'Everything on it is already here.'
-      : reading.problem || 'No clothes were found on it. Try a sharper picture, or paste the text.',
+      ? 'You already have everything on this receipt.'
+      : reading.problem ||
+          'No clothes found on this receipt. Try a sharper picture, or paste the text.',
   );
 }
 
@@ -103,7 +104,7 @@ const RETURN_POLICY = /\b(?:days|tage|jours|policy|without)\b/i;
 const isTakenBack = (kind: OrderKind) => kind === 'return' || kind === 'cancel';
 
 function refuseReturn(reading: Reading) {
-  reading.problem = 'That is a return, so nothing was added.';
+  reading.problem = 'This is a return, so nothing was added.';
 }
 
 async function readWords(reading: Reading, text: string, scan?: Buffer) {
@@ -181,7 +182,7 @@ async function readMail(reading: Reading, source: Buffer) {
   const order: Order = await readOrderFromMessage(reading.dresser, mail);
 
   if (isTakenBack(order.kind)) {
-    reading.problem = 'That email is about a return, so nothing was added.';
+    reading.problem = 'This email is about a return, so nothing was added.';
     return;
   }
 
@@ -203,7 +204,7 @@ async function readPdf(reading: Reading, pdf: Buffer) {
     await readWords(reading, '', pdf);
   } else {
     reading.problem =
-      'That PDF is a scan without text, which cannot be read here. Paste the text instead.';
+      'This PDF is a scan without text, which this server can’t read. Paste the text instead.';
   }
 }
 
@@ -211,7 +212,7 @@ async function readPictures(reading: Reading, media: string[]) {
   const { dresser: context } = reading;
 
   if (!hasAI(context)) {
-    reading.problem ||= 'Pictures cannot be read here. Paste the text of the receipt instead.';
+    reading.problem ||= 'This server can’t read pictures. Paste the text of the receipt instead.';
 
     return;
   }

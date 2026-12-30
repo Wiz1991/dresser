@@ -85,7 +85,7 @@ const MOST_PHOTOS = 3;
 
 const getLabelKey = ({ id, media }: LabelJob) => `label:${id}:${media}`;
 const getCutoutKey = (id: string) => 'cutout:' + id;
-const isGone = () => new AppError(404, 'not_found', 'That is not here any more.');
+const isGone = () => new AppError(404, 'not_found', 'This no longer exists.');
 
 export function itemPhotoRoutes(context: AppContext) {
   const { app, store, jobs } = context;

@@ -275,7 +275,7 @@ export function remindOfFullBasket(state: State, usualDay?: number | null): Remi
       key: `basket:${toDayKey(now)}`,
       kind: 'wash',
       title: `${LOADS[kind].name} make a full load`,
-      body: `${count} things in the basket, and today is ${hasWashDays ? 'a' : 'your usual'} wash day.`,
+      body: `${count} items in the laundry, and today is ${hasWashDays ? 'a' : 'your usual'} wash day.`,
       link: '#laundry',
       push: true,
     },

@@ -17,7 +17,10 @@ import { rememberSignUp } from './sign-up.ts';
 
 const DAY_SECONDS = 86400;
 const LINK_SECONDS = 600;
-const NOT_LISTED = { error: 'not_allowed', errorDescription: 'This address is not on the list.' };
+const NOT_LISTED = {
+  error: 'not_allowed',
+  errorDescription: 'This email address isn’t on the list. Ask the server’s owner to add it.',
+};
 
 interface AuthOptions {
   db: Db;
@@ -163,7 +166,7 @@ function refuseUnlisted(db: Db, userId: string) {
 
   if (!user || !hasAccess(db, user)) {
     throw new APIError('FORBIDDEN', {
-      message: 'This address is not on the list.',
+      message: 'This email address isn’t on the list. Ask the server’s owner to add it.',
       code: 'not_allowed',
     });
   }

@@ -46,7 +46,7 @@ function checkFace(
   }
 
   if (alike < OTHER_FACE) {
-    const note = 'The face is not yours any more. Do not judge the look by it.';
+    const note = 'The face no longer looks like yours. Look only at the clothes.';
     return { name: 'Face', ok: false, note };
   }
 
@@ -303,7 +303,7 @@ function checkBody(pictureHeight: number, { box: before }: Person, { box: after 
   }
 
   if (feetMoved >= 0.04) {
-    const note = 'You stand in another place than in your photo.';
+    const note = 'You are standing in a different place than in your photo.';
     return { name: 'Body', ok: false, note };
   }
 

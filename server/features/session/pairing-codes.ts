@@ -26,7 +26,7 @@ export class PairingCodes {
 
     if (!found || found.until < Date.now()) {
       this.#countWrongTry();
-      throw new AppError(403, 'bad_code', 'That code is wrong or has run out. Make a new one.');
+      throw new AppError(403, 'bad_code', 'This code is wrong or has expired. Make a new one.');
     }
 
     this.#codes.delete(code);

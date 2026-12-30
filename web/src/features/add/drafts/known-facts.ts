@@ -9,7 +9,7 @@ const SOURCE_NAMES: [Source, string][] = [
   ['receipt', 'From the receipt'],
   ['photo', 'From the photo'],
   ['you', 'From you'],
-  ['guess', 'A guess'],
+  ['guess', 'Estimated'],
 ];
 
 const PATTERN_WORDS = {
@@ -60,7 +60,7 @@ function listFacts(item: Partial<Item>): Fact[] {
       usualSource: 'order',
     },
     { field: 'code', text: item.code && `code ${item.code}`, usualSource: 'label' },
-    { field: 'fit', text: hasFit && 'its measurements', usualSource: 'shop' },
+    { field: 'fit', text: hasFit && 'measurements', usualSource: 'shop' },
   ];
 }
 

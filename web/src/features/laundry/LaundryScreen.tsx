@@ -79,7 +79,7 @@ function describeLoads(loads: Laundry['loads']) {
   }
 
   const pieces = loads.reduce((count, load) => count + load.w.items.length, 0);
-  return `${countOf(pieces, 'piece', 'pieces')}, ${countOf(loads.length, 'wash', 'washes')}`;
+  return `${countOf(pieces, 'item', 'items')}, ${countOf(loads.length, 'load', 'loads')}`;
 }
 
 function LaundryHeader({
@@ -327,8 +327,8 @@ function NothingToWash({ state }: { state: State }) {
     >
       <p className="max-w-xs text-[15px] text-muted-foreground">
         {hasClothes
-          ? 'Clothes you send to the laundry are sorted into loads here.'
-          : 'Worn clothes are sorted into loads here, with a programme for each.'}
+          ? 'Clothes in the laundry are sorted into loads here.'
+          : 'Clothes in the laundry are sorted into loads here, each with a programme.'}
       </p>
       {!hasClothes && (
         <Button href="#add">

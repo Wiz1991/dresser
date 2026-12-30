@@ -177,10 +177,10 @@ describe('a page that stays closed', () => {
     expect(await getWatch(id)).toMatchObject({
       state: 'broken',
       fails: 5,
-      error: 'The shop does not let Komoda read this page.',
+      error: 'The shop doesn’t let Komoda read this page.',
     });
 
-    expect(await search.notices()).toEqual(['A price can no longer be followed']);
+    expect(await search.notices()).toEqual(['Price alert stopped']);
   });
 
   it('can be tried again', async () => {

@@ -67,7 +67,7 @@ function ReceiptForm() {
       {files.length > 0 && <PaperList files={files} />}
       <div className="grid gap-1.5">
         <label htmlFor="add-receipt-text" className="block text-sm font-normal">
-          Text
+          Or paste the text
         </label>
         <Textarea
           id="add-receipt-text"
@@ -79,7 +79,7 @@ function ReceiptForm() {
         />
       </div>
       <Button className="justify-self-start" disabled={isSending || isEmpty} onClick={send}>
-        {isSending ? 'Uploading' : 'Read'}
+        {isSending ? 'Uploading' : 'Find clothes'}
       </Button>
     </div>
   );

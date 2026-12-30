@@ -48,7 +48,7 @@ describe('connecting a mailbox', () => {
     const reply = await connect({ pass: 'nope' });
 
     expect(reply.status).toBe(409);
-    expect(reply.body.error).toContain('did not accept');
+    expect(reply.body.error).toContain('didn’t accept');
     expect(reply.body.error).not.toContain('nope');
     expect((await dresser.get('/api/mail')).body.data).toEqual({ set: false });
   });
@@ -380,7 +380,7 @@ describe('a mailbox that stops answering', () => {
 
     const state = await mailState();
     expect(state).toMatchObject({ state: 'error' });
-    expect(state!.detail).toContain('did not answer');
+    expect(state!.detail).toContain('didn’t answer');
     const job = database().prepare("select state from jobs where id='mail.scan'").get();
     expect(job).toMatchObject({ state: 'queued' });
   });

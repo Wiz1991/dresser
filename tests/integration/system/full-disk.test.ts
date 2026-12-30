@@ -59,7 +59,7 @@ it('says that the disk is full, and saves all of a change or nothing', async () 
 
   for (const { status, body } of refused) {
     expect(status).toBe(507);
-    expect(body.error).toMatch(/disk of the server is full. Nothing was saved/);
+    expect(body.error).toMatch(/server’s disk is full. Nothing was saved/);
   }
 
   const tagged = (await dresser.state()).items.map(item => item.tags.filter(tag => tag[39]));

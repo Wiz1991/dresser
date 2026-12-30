@@ -8,7 +8,7 @@ const itemIds = z.array(z.string()).max(12);
 
 const savedOutfit = z.object({
   name: z.string().trim().min(1, 'Give it a name.').max(60),
-  ids: itemIds.min(2, 'An outfit needs two pieces.'),
+  ids: itemIds.min(2, 'An outfit needs two items.'),
 });
 
 type ById = { Params: { id: string } };

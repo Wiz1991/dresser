@@ -12,7 +12,7 @@ interface MeasuredGarment {
   why?: string;
 }
 
-const NOT_INSTALLED = 'Background removal is not installed';
+const NOT_INSTALLED = 'Background removal isn’t installed';
 let isLogged = false;
 
 export function reportNotInstalled({ log }: AppContext) {

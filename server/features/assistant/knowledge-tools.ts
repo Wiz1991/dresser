@@ -148,7 +148,7 @@ const getGarmentDetails = (turn: Turn) =>
       const now = getCurrentState(turn);
       const items = now.items.filter(item => ids.includes(item.id));
       if (!items.length) {
-        throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
+        throw new AppError(404, 'not_found', 'This isn’t in the wardrobe.');
       }
 
       return { garments: items.map(item => describeWhole(now, item)) };

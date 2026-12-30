@@ -278,7 +278,7 @@ test('when nothing can be heard, the screen says so', async ({ page }) => {
 
   await startTalking(page);
 
-  await expect(sidebar(page).getByRole('alert')).toContainText('could not be read out', {
+  await expect(sidebar(page).getByRole('alert')).toContainText('Couldn’t play the answer', {
     timeout: 25_000,
   });
 

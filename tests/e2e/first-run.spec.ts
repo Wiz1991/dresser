@@ -137,7 +137,7 @@ test.describe('a new server', () => {
 
       await page.goto('/?error=not_allowed');
 
-      await expect(page.getByRole('alert')).toContainText(/not on the list/i);
+      await expect(page.getByRole('alert')).toContainText(/isn’t on the list/i);
       await expect(page).toHaveURL(`${dresser.url}/`);
     });
 
@@ -187,7 +187,7 @@ test.describe('a server without Google', () => {
       await page.getByLabel(NAME, { exact: true }).fill('ann');
       await page.getByLabel(PASSWORD).fill('something else');
       await exactButton(page, 'Sign in').click();
-      await expect(page.getByRole('alert')).toContainText('not right');
+      await expect(page.getByRole('alert')).toContainText('rong');
       await page.getByLabel(PASSWORD).fill('long enough');
       await exactButton(page, 'Sign in').click();
       await expect(mainView(page)).toBeVisible();
@@ -231,7 +231,7 @@ test.describe('a server without Google', () => {
         const sheet = page.getByRole('dialog');
         await sheet.getByLabel(PASSWORD).fill('a wrong one');
         await exactButton(sheet, 'Delete').click();
-        await expect(sheet.getByRole('alert')).toContainText('not right');
+        await expect(sheet.getByRole('alert')).toContainText('rong');
         await sheet.getByLabel(PASSWORD).fill(ben.password);
         expect(await findFaults(page, 'delete account')).toEqual([]);
         await exactButton(sheet, 'Delete').click();
@@ -239,7 +239,7 @@ test.describe('a server without Google', () => {
 
       await test.step('and cannot come back', async () => {
         await signIn();
-        await expect(page.getByRole('alert')).toContainText('not right');
+        await expect(page.getByRole('alert')).toContainText('rong');
       });
     });
   });

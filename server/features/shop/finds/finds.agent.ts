@@ -227,7 +227,7 @@ export async function showSearching(context: AppContext) {
   await addNotice(context, {
     key: RUNNING,
     kind: 'job',
-    title: 'Looking through the shops',
+    title: 'Searching shops',
     body: 'This takes a few minutes. You can leave this page.',
     link: LINK,
   });
@@ -235,14 +235,14 @@ export async function showSearching(context: AppContext) {
 
 export async function tellFailure(context: AppContext, reason: string) {
   removeNotice(context, RUNNING);
-  await tell(context, 'The search did not finish', reason);
+  await tell(context, 'The search stopped early', reason);
 }
 
 async function tellResult(context: AppContext, deals: Deal[]) {
   if (!deals.length) {
     return tell(
       context,
-      'No finds this time',
+      'No new suggestions',
       'Nothing new in your size that goes with your clothes.',
     );
   }
@@ -257,7 +257,7 @@ async function tellResult(context: AppContext, deals: Deal[]) {
     {
       key: `deals:${toDayKey(now)}`,
       kind: 'deal',
-      title: deals.length === 1 ? 'One new find' : `${deals.length} new finds`,
+      title: deals.length === 1 ? '1 new suggestion' : `${deals.length} new suggestions`,
       body: `${listOf(names)}.`,
       link: LINK,
       due: now + 7 * DAY,
@@ -329,7 +329,7 @@ async function lookThroughShops(
 
 function explainFailure(error: unknown) {
   if (error instanceof AppError && error.code === 'unreadable') {
-    return new AppError(error.status, error.code, 'The search gave no usable answer. Try again.');
+    return new AppError(error.status, error.code, 'The search found nothing usable. Try again.');
   }
 
   return error;
@@ -359,10 +359,10 @@ export async function findClothes(
 
     await tell(
       context,
-      'Nothing to look for',
+      'Nothing to search for',
       only
-        ? 'This piece is no longer missing.'
-        : 'Your style rules leave nothing over. Allow more under You.',
+        ? 'This item is no longer missing.'
+        : 'Your likes and dislikes rule everything out. Change them in You, Style.',
     );
 
     return 0;

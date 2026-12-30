@@ -65,7 +65,7 @@ test('what cannot be read is refused in words, and the old value stays', async (
     await exactButton(editForm(page), WORDS.more).click();
     await link.fill('https://ex.com/a b');
     await link.blur();
-    await expect(editForm(page).getByRole('alert')).toHaveText('That is not a web address');
+    await expect(editForm(page).getByRole('alert')).toHaveText('Enter a web address');
     await link.fill('arket.com/jumper');
   });
 

@@ -126,7 +126,7 @@ function turnFor({ dresser: context, conversation, question, stream, writer }: M
   };
 }
 
-const NO_ANSWER = 'No answer to that. Try other words.';
+const NO_ANSWER = 'No answer. Try asking in other words.';
 
 function sayWhatWasMade({ store }: AppContext, { message }: ReplyWriter): string {
   if (!message.parts.length) {
@@ -153,7 +153,7 @@ function sayError(error: unknown): string {
 }
 
 const NewMessage = z.object({
-  text: z.string().trim().max(2000, 'That is too long for one message.').optional(),
+  text: z.string().trim().max(2000, 'This message is too long.').optional(),
   id: z
     .string()
     .regex(/^[\w-]{1,60}$/)
@@ -293,7 +293,7 @@ export const assistantRoutes: FeatureModule = context => {
 function addMessage(store: Store, { messages }: Conversation, sent: NewMessage): ChatMessage {
   const { text, id: sentId, about, again } = sent;
   if (about && !(['trip', 'plan', 'item'] as const).some(kind => store.get(kind, about))) {
-    throw new AppError(404, 'not_found', 'That is not here any more.');
+    throw new AppError(404, 'not_found', 'This no longer exists.');
   }
 
   if (again) {

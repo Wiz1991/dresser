@@ -46,7 +46,7 @@ export const STATUS_FILTERS: [StatusFilter, string][] = [
   ['home', 'At home'],
   ['away', 'Away'],
   ['unworn', 'Not worn in 6 months'],
-  ['nofit', 'Does not fit'],
+  ['nofit', 'Doesn’t fit'],
 ];
 
 export const SORT_ORDERS: [SortOrder, string][] = [

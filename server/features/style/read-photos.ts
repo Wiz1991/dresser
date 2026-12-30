@@ -21,7 +21,7 @@ const getPhoto = (context: AppContext, kind: BodyPhoto['kind']) =>
 async function openPhoto(context: AppContext, photo: BodyPhoto): Promise<Buffer> {
   const picture = await readPicture(context, photo.id);
   if (!picture) {
-    throw new AppError(422, 'bad_photo', 'One of your photos cannot be opened. Take it again.');
+    throw new AppError(422, 'bad_photo', 'One of your photos can’t be opened. Take it again.');
   }
 
   return picture;
@@ -105,7 +105,7 @@ export async function readPhotos(context: AppContext) {
   const selfie = getPhoto(context, 'face');
   const front = getPhoto(context, 'front');
   if (!selfie && !front) {
-    throw new AppError(409, 'no_photo', 'Take a selfie and a photo of your front first.');
+    throw new AppError(409, 'no_photo', 'Add a face photo and a front photo first.');
   }
 
   return readThese(context, selfie, front);

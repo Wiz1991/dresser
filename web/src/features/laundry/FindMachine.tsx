@@ -242,7 +242,7 @@ const ModelFields = ({ of, brand, setBrand, model, setModel }: ModelFieldsProps)
         autoComplete="off"
       />
     </Field>
-    <Field label="Model" hint="On the inside of the door">
+    <Field label="Model" hint="On a sticker inside the door">
       <Input
         value={model}
         onChange={event => setModel(event.target.value)}

@@ -98,7 +98,7 @@ export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormPro
         </FileButton>
         <FileButton onFiles={sendFiles} isMultiple variant="outline">
           <Icon name="camera" size={18} />
-          Photos of pages
+          Photograph pages
         </FileButton>
       </div>
       <SheetFooter>
@@ -108,7 +108,7 @@ export function ManualForm({ of, machine, onDone, onChangeModel }: ManualFormPro
               Change model
             </Button>
             <Button variant="outline" onClick={() => submitChange('PATCH', getMachineUrl(of), {})}>
-              Enter by hand
+              Enter yourself
             </Button>
           </>
         ) : (
@@ -140,10 +140,12 @@ const ModelChoices = ({
         </Button>
       ))}
     </div>
-    <p className="text-[13px] text-muted-foreground">The number is on a sticker inside the door</p>
+    <p className="text-[13px] text-muted-foreground">
+      The model number is on a sticker inside the door
+    </p>
     <Button className="justify-self-start" variant="outline" onClick={onPhoto}>
       <Icon name="camera" size={18} />
-      Photo of the sticker
+      Take photo
     </Button>
   </div>
 );

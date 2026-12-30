@@ -238,7 +238,7 @@ function DraftStatus({ draft, item, owned }: DraftStatusProps) {
     return <StatusLine tone="text-warn">{describeDoubts(doubts)}</StatusLine>;
   }
   if (item.photos?.worn === 'busy') {
-    return <StatusLine tone="text-muted-foreground">Extracting</StatusLine>;
+    return <StatusLine tone="text-muted-foreground">Making the picture</StatusLine>;
   }
 
   return null;

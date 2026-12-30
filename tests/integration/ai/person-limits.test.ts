@@ -105,7 +105,7 @@ describe('a limit for a month', () => {
     setClock(NOW);
     await ask(ben);
     await ask(ben);
-    await expect(ask(ben)).rejects.toThrow('It starts again on the 1st.');
+    await expect(ask(ben)).rejects.toThrow('You get more on the 1st.');
     expect(getCan(ben)).toMatchObject({ read: true, chat: true });
 
     setClock(NOW + 15 * 864e5);
@@ -143,7 +143,7 @@ describe('a trial', () => {
       hear: false,
     });
 
-    await expect(ask(ben, A_SEARCH)).rejects.toThrow('This is not part of your account.');
+    await expect(ask(ben, A_SEARCH)).rejects.toThrow('This isn’t part of your account.');
     expect(ai.calls).toHaveLength(0);
   });
 });
@@ -155,7 +155,7 @@ describe('no AI', () => {
 
     expect(getCan(ben)).toMatchObject({ read: false, chat: false, assistant: false });
     expect(getCan(owner)).toMatchObject({ read: true, chat: true, assistant: true });
-    await expect(ask(ben)).rejects.toThrow('This is not part of your account.');
+    await expect(ask(ben)).rejects.toThrow('This isn’t part of your account.');
   });
 });
 

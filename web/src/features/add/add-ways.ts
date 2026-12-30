@@ -12,7 +12,7 @@ export interface Way {
 export const PHOTOS: Way = { id: 'photos', icon: 'camera', name: 'Photos' };
 
 export const OTHER_WAYS: Way[] = [
-  { id: 'several', icon: 'worn', name: 'Several pieces', shortName: 'Several' },
+  { id: 'several', icon: 'worn', name: 'Several items', shortName: 'Several' },
   { id: 'barcode', icon: 'code', name: 'Barcode' },
   { id: 'link', icon: 'link', name: 'Shop link' },
   { id: 'receipt', icon: 'receipt', name: 'Receipt' },

@@ -45,7 +45,7 @@ describe('a search for clothes', () => {
 
     expect(find.why).toMatch(/^Goes with your /);
     expect(search.dresser.server.media.getRow(find.image!)).toBeTruthy();
-    expect(await search.notices()).toEqual(['One new find']);
+    expect(await search.notices()).toEqual(['1 new suggestion']);
   });
 
   it('marks a find as not confirmed when the shop does not let its page be read', async () => {
@@ -76,7 +76,7 @@ describe('a search for clothes', () => {
 
     expect(search.shop.hits).toContain('/p/trousers');
     expect(await search.finds()).toEqual([]);
-    expect(await search.notices()).toEqual(['No finds this time']);
+    expect(await search.notices()).toEqual(['No new suggestions']);
   });
 
   it('leaves out an address that leads to no product', async () => {
@@ -199,7 +199,7 @@ describe('a search for clothes', () => {
 
     await search.find();
 
-    expect(await search.notices()).toEqual(['The search did not finish']);
+    expect(await search.notices()).toEqual(['The search stopped early']);
   });
 
   it('says why it failed in words about the search, not about a picture', async () => {
@@ -221,7 +221,7 @@ describe('a search for clothes', () => {
     const find = await oneFind();
 
     expect(find.title).toBe('Tapered wool trousers');
-    expect(await search.notices()).toEqual(['One new find']);
+    expect(await search.notices()).toEqual(['1 new suggestion']);
   });
 
   it('says so when every idea is ruled out', async () => {
@@ -231,7 +231,7 @@ describe('a search for clothes', () => {
 
     await search.find();
 
-    expect(await search.notices()).toEqual(['Nothing to look for']);
+    expect(await search.notices()).toEqual(['Nothing to search for']);
     expect(search.ai.calls).toEqual([]);
   });
 
@@ -241,7 +241,7 @@ describe('a search for clothes', () => {
 
     await search.dresser.post('/api/deals/run');
 
-    expect(await search.notices()).toEqual(['Looking through the shops']);
+    expect(await search.notices()).toEqual(['Searching shops']);
     await search.dresser.jobsDone();
   });
 
@@ -260,7 +260,7 @@ describe('a search for clothes', () => {
       { timeout: 15_000 },
     );
 
-    expect(await search.notices()).toEqual(['Looking through the shops']);
+    expect(await search.notices()).toEqual(['Searching shops']);
   }, 20_000);
 
   it('is not there without a service that can search', async () => {

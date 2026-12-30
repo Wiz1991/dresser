@@ -74,7 +74,7 @@ async function testCalendars(context: AppContext): Promise<Result> {
       return getFailure(
         error instanceof AppError
           ? error.message
-          : 'The calendar did not answer. Check the address.',
+          : 'The calendar didn’t answer. Check its address.',
       );
     }
   }
@@ -98,7 +98,7 @@ async function countEvents(address: string): Promise<number> {
 
   if (!/BEGIN:VCALENDAR/.test(text)) {
     throw createNotACalendarError(
-      'That address is a web page, not a calendar. Copy the one that ends in .ics.',
+      'This address is a web page, not a calendar. Copy the one that ends in .ics.',
     );
   }
 
@@ -110,14 +110,14 @@ const createNotACalendarError = (sentence: string) => new AppError(400, 'bad_cal
 async function testWeather({ store }: AppContext): Promise<Result> {
   const { place } = store.getSettings();
   if (!place) {
-    return isOff('Say where you live first.');
+    return isOff('Choose your town first.');
   }
 
   const temperature = await getTemperature(place).catch(() => undefined);
 
   return typeof temperature === 'number'
     ? on(`${Math.round(temperature)}° in ${place.name} now.`)
-    : getFailure('The weather service did not answer. Komoda tries again by itself.');
+    : getFailure('The weather service didn’t answer. Komoda tries again by itself.');
 }
 
 async function testPush(context: AppContext): Promise<Result> {
@@ -127,7 +127,7 @@ async function testPush(context: AppContext): Promise<Result> {
   } catch (error) {
     return error instanceof AppError && error.status < 500
       ? isOff(error.message)
-      : getFailure('The alert could not be sent. Turn alerts off and on again on this device.');
+      : getFailure('Couldn’t send the alert. Turn alerts off and on again on this device.');
   }
 }
 
@@ -158,7 +158,7 @@ async function testNtfy({ store }: AppContext): Promise<Result> {
     await response.body?.cancel();
     return ntfyAnswered(response);
   } catch {
-    return getFailure('That ntfy address did not answer. Check it and try again.');
+    return getFailure('This ntfy address didn’t answer. Check it and try again.');
   }
 }
 
@@ -173,7 +173,7 @@ function ntfyAnswered({ ok, status }: { ok: boolean; status: number }): Result {
 
   if (status === 401 || status === 403) {
     return getFailure(
-      'That ntfy topic needs a sign-in. Put it in the address: https://user:password@server/topic.',
+      'This ntfy topic needs a sign-in. Put it in the address: https://user:password@server/topic.',
     );
   }
 

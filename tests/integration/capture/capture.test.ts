@@ -301,7 +301,7 @@ describe('the colour of a garment', () => {
 });
 
 describe('a label', () => {
-  const NOT_READ = 'Labels are not read here. Enter fibres and care by hand.';
+  const NOT_READ = 'This server can’t read labels. Enter material and care yourself.';
 
   it('needs a photo', async () => {
     const { id } = await addItem({ photos: { front: await savePicture() } });

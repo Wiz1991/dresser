@@ -41,6 +41,6 @@ export function getRefusalReason(request: Req): string | undefined {
     return 'This Komoda has no sign-in, so it only opens on the home network.';
   }
   if (![request.host, request.headers.host ?? ''].every(isOwnName)) {
-    return 'This Komoda has no sign-in and does not know this address. Set DRESSER_URL on the server to it.';
+    return 'This Komoda has no sign-in and doesn’t know this address. Set DRESSER_URL on the server to it.';
   }
 }

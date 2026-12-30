@@ -69,11 +69,7 @@ async function removeUnused({ store, media }: AppContext, now: number) {
 const Kind = z.enum(['front', 'threequarter', 'side', 'back', 'face']);
 
 const createUnreadableError = () =>
-  new AppError(
-    415,
-    'bad_image',
-    'That file is not a picture this app can read. JPEG, PNG and WebP work.',
-  );
+  new AppError(415, 'bad_image', 'Komoda can’t open this file. Use a JPEG, PNG or WebP picture.');
 
 function bodyPhotos(context: AppContext) {
   const { app, store, media } = context;

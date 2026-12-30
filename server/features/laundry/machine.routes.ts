@@ -102,7 +102,7 @@ export const machineRoutes: FeatureModule = context => {
 
   app.post('/api/machine/photo', SLOW_ROUTE, async request => {
     if (!hasAI(context)) {
-      throw new AppError(409, 'no_ai', 'Photos cannot be read here. Type the model.');
+      throw new AppError(409, 'no_ai', 'This server can’t read photos. Type the model.');
     }
 
     const photos: Buffer[] = [];

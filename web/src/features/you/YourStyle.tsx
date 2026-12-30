@@ -43,7 +43,7 @@ const StyleWords = ({ style, onEdit }: { style: Style; onEdit: () => void }) => 
       <span className="text-[13px] text-muted-foreground">{describeSource(style)}</span>
       <Button variant="outline" size="sm" onClick={onEdit}>
         <Icon name="edit" size={16} />
-        {style ? 'Correct' : 'Describe it'}
+        {style ? 'Edit' : 'Describe'}
       </Button>
     </div>
   </>
@@ -51,12 +51,12 @@ const StyleWords = ({ style, onEdit }: { style: Style; onEdit: () => void }) => 
 
 function describeSource(style: Style) {
   if (!style) {
-    return 'Read from your photos at the first search for clothes';
+    return 'Written from your clothes at the first search';
   }
 
   return style.isCorrected
     ? 'In your words'
-    : `From the pictures of ${formatCount(style.pieces, 'piece')} you wear most`;
+    : `From the ${formatCount(style.pieces, 'item')} you wear most`;
 }
 
 function EditStyle({ style, close }: { style: Style; close: () => void }) {
@@ -94,7 +94,7 @@ function EditStyle({ style, close }: { style: Style; close: () => void }) {
         </Button>
         {style?.isCorrected && (
           <Button variant="ghost" size="sm" onClick={() => save(null)}>
-            Read from my photos
+            Write it from my clothes
           </Button>
         )}
       </div>
@@ -109,7 +109,7 @@ function LearnedDislikes({ lessons }: { lessons: FindsInfo['lessons'] }) {
 
   return (
     <div className="mt-5">
-      <h3 className="mb-2 text-sm font-medium">Fewer finds with</h3>
+      <h3 className="mb-2 text-sm font-medium">Fewer suggestions with</h3>
       <ul className="flex flex-wrap gap-2">
         {lessons.map(({ key, words }) => (
           <li

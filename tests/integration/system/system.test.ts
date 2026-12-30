@@ -313,7 +313,7 @@ describe('trying a connection', () => {
     const result = await testConnection('mail');
 
     expect(result.state).toBe('error');
-    expect(result.detail).toContain('did not accept');
+    expect(result.detail).toContain('didn’t accept');
     const secrets = (await dresser.get('/api/secrets')).body;
     expect(JSON.stringify(secrets)).not.toContain('nope-nope');
   });

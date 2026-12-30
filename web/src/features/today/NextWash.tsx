@@ -65,7 +65,7 @@ export function NextWash({ coming }: { coming: Planned[] }) {
 
 function describeQuietLaundry({ items }: State) {
   const waiting = items.filter(({ status }) => status === 'basket').length;
-  return waiting ? `${formatCount(waiting, 'piece')}, no rush` : 'Nothing to wash';
+  return waiting ? `${formatCount(waiting, 'item')} to wash, no rush` : 'Nothing to wash';
 }
 
 const isAtCleaner = (run: Run) => run.w.k === 'clean';

@@ -129,7 +129,7 @@ test.describe('with a photo and a key', () => {
       await page.reload();
 
       const notice = page.getByText(
-        /^Finds your skin, hair, eyes and build\. Your selfie and full-length photo go to /,
+        /^Finds your skin, hair, eyes and build\. Your face and front photos go to /,
       );
 
       await expect(notice, 'who gets them is said before').toBeVisible();
@@ -138,7 +138,7 @@ test.describe('with a photo and a key', () => {
     await test.step('one press reads them', async () => {
       await button(page, LOOK.readMyPhotos).click();
 
-      const known = page.getByLabel('What is known');
+      const known = page.getByLabel('From your photos');
       await expect(known.getByText('Green')).toBeVisible();
 
       await expect(
@@ -172,7 +172,7 @@ test.describe('with a photo and a key', () => {
     });
 
     await test.step('get advice', async () => {
-      const notice = page.getByText(/^Your selfie and full-length photo go to/);
+      const notice = page.getByText(/^Your face and front photos go to/);
       await expect(notice, 'the service is named before the photo is sent').toBeVisible();
       await button(page, LOOK.getAdvice).click();
       const advice = await dresser.until(state => state.advice, 40_000);
@@ -195,7 +195,7 @@ test.describe('with a photo and a key', () => {
     await openScreen(page, 'you-style');
     const looks = page.getByRole('region', { name: 'Looks you like' });
     const removeOvershirts = button(page, 'Remove overshirts');
-    await expect(looks.getByText(/reads them once/), 'who reads them is said before').toBeVisible();
+    await expect(looks.getByText(/They go to Anthropic/), 'who reads them is said before').toBeVisible();
 
     await looks
       .locator('input[type=file]')

@@ -33,8 +33,8 @@ function Remembered() {
   }
 
   return (
-    <section aria-label="Remembered">
-      <SectionHeading title="Remembered" />
+    <section aria-label="Assistant memory">
+      <SectionHeading title="Assistant memory" />
       <MovingList className="divide-y border-y">
         {memories.map(memory => (
           <li key={memory.id} className="flex min-h-12 items-center gap-4 text-sm">
@@ -106,7 +106,7 @@ export function DataSettings({ server, onOpen }: DataSettingsProps) {
         )}
         {pictures && typeof storageMb === 'number' && (
           <SettingRow
-            title="Space for pictures"
+            title="Picture storage"
             note={`${formatBytes(pictures.bytes)} of ${storageMb} MB`}
           />
         )}

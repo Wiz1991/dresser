@@ -17,7 +17,10 @@ export type Message = UIMessage<
 >;
 
 const OFFLINE = { error: 'No connection. Check the network and try again.', code: 'offline' };
-const SERVER_FAILED = { error: 'That did not work. Try again in a moment.', code: 'server' };
+const SERVER_FAILED = {
+  error: 'The assistant didn’t answer. Try again in a moment.',
+  code: 'server',
+};
 
 async function reachServer(...request: Parameters<typeof fetch>) {
   try {

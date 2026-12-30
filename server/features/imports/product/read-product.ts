@@ -174,21 +174,20 @@ function decodePage(body: Buffer, type: string) {
 
 function getMissedPage(shop: string, url: string, status: number, isWall: boolean): MissedPage {
   if (status >= 500 && !isWall) {
-    return { state: 'down', message: `${shop} is not answering right now.`, url };
+    return { state: 'down', message: `${shop} isn’t answering right now.`, url };
   }
 
   if (status >= 400 || isWall) {
     return {
       state: 'blocked',
-      message: `${shop} does not let this server read its pages. The link is kept. Open the page yourself, copy its text and paste it here, or send a screenshot.`,
+      message: `${shop} blocks this server. The link is kept. Open the page yourself, then copy its text and paste it here, or add a screenshot.`,
       url,
     };
   }
 
   return {
     state: 'other',
-    message:
-      'No single product was found on that page. Open the product itself and share that link.',
+    message: 'No single product found on this page. Open the product itself and share that link.',
     url,
   };
 }

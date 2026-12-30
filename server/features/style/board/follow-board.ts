@@ -75,7 +75,7 @@ export function readBoardNow(context: AppContext) {
     throw new AppError(404, 'no_board', 'No board is followed.');
   }
   if (jobs.getOpenJobs(READ).length) {
-    throw new AppError(409, 'busy', 'Komoda is already on it.');
+    throw new AppError(409, 'busy', 'Komoda is already reading this board.');
   }
 
   const changed = store.change(() => storeBoard(store, { ...board, reading: true }));
@@ -86,7 +86,7 @@ export function readBoardNow(context: AppContext) {
 export async function getPictureOfLook({ store }: AppContext, id: string) {
   const pin = getStoredBoard(store)?.pins.find(one => one.id === id);
   if (!pin) {
-    throw new AppError(404, 'not_found', 'This look is not here any more.');
+    throw new AppError(404, 'not_found', 'This look no longer exists.');
   }
 
   return fetchPinPicture(pin.image);

@@ -39,7 +39,7 @@ const styleRule = z
   })
   .refine(
     rule => rule.slot || rule.type || rule.tone || rule.cut || rule.pattern,
-    'Say what this is about',
+    'Choose what you like or dislike',
   );
 
 const look = z
