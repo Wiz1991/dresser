@@ -89,7 +89,7 @@ export class Komoda extends DurableObject<Env> {
     if (this.env.TRY && url.pathname === '/_database') {
       return request.method === 'PUT'
         ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
-        : new Response(makeDatabaseFile());
+        : new Response(makeDatabaseFile() as BodyInit);
     }
 
     if (this.env.TRY && url.pathname === '/_picture') {
@@ -110,7 +110,7 @@ export class Komoda extends DurableObject<Env> {
     }
 
     if (this.env.TRY && url.pathname === '/_sql') {
-      const { text, values } = await request.json<{ text: string; values: unknown[] }>();
+      const { text, values } = (await request.json()) as { text: string; values: unknown[] };
 
       return Response.json(this.ctx.storage.sql.exec(text, ...values).toArray());
     }

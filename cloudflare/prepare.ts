@@ -1,10 +1,8 @@
-import type { Hand } from './hands/hand.ts';
 import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
-import type { Komoda } from './worker.ts';
 
 export interface Env {
-  KOMODA: DurableObjectNamespace<Komoda>;
-  HANDS?: DurableObjectNamespace<Hand>;
+  KOMODA: DurableObjectNamespace;
+  HANDS?: DurableObjectNamespace;
   HANDS_AT?: string;
   PICTURES?: R2Bucket;
   IMAGES?: ImagesBinding;
