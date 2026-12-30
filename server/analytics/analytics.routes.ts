@@ -12,6 +12,7 @@ export async function addAnalyticsRoutes({ app, analytics, log }: AppContext) {
 
   await app.register(async scope => {
     scope.removeAllContentTypeParsers();
+
     scope.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, done) =>
       done(null, body),
     );

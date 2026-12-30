@@ -60,6 +60,7 @@ describe('counting what people do', () => {
       action: 'garment typed in',
       code: 'invalid',
     });
+
     expect(posthog.named('$exception')).toEqual([]);
   });
 
@@ -143,12 +144,14 @@ describe('what the AI costs', () => {
 
   async function start(answer: unknown) {
     ai = await startFakeAI({ advice: answer });
+
     withEnv({
       ...ai.env,
       AI_PROVIDER: 'openrouter',
       AI_MODEL: undefined,
       OPENROUTER_API_KEY: 'fake',
     });
+
     dresser = await startDresser();
   }
 
@@ -158,6 +161,7 @@ describe('what the AI costs', () => {
     await dresser.server.analytics.stop();
 
     const [{ properties }] = posthog.named('$ai_generation');
+
     expect(properties).toMatchObject({
       feature: 'advice',
       $ai_provider: 'openrouter',
@@ -169,6 +173,7 @@ describe('what the AI costs', () => {
       $ai_output_tokens: expect.any(Number),
       $ai_latency: expect.any(Number),
     });
+
     expect(JSON.stringify(posthog.requests)).not.toMatch(/secret question|private answer|Say one/);
   });
 
@@ -191,9 +196,11 @@ describe('what the AI costs', () => {
 
     const book = { calls: () => [], save: () => {}, alive: () => true };
     const shot: Shot = { what: 'flatlay', prompt: 'secret', images: [await aPhoto()], ratio: 1 };
+
     await createPicture(dresser.server, getProductModel(), shot, book, 'one').finally(
       pictures.close,
     );
+
     await dresser.server.analytics.stop();
 
     expect(posthog.named('$ai_generation')[0].properties).toMatchObject({
@@ -216,9 +223,11 @@ describe('somebody who deletes their account', () => {
     dresser = await startDresser();
 
     expect(posthog.named('account deleted')[0].distinct_id).toBe('server');
+
     const after = posthog.events.slice(
       posthog.events.findIndex(e => e.event === 'account deleted'),
     );
+
     expect(JSON.stringify(after)).not.toContain(ben.id);
   });
 });
