@@ -46,7 +46,9 @@ test('somebody signs up with an email address, and later forgets the password', 
 }, testInfo) => {
   test.slow();
   const email = `ben-${testInfo.project.name}-${Date.now()}@example.com`;
-  const page = await openSignedOutDevice(browser, dresser, testInfo);
+  const page = await openSignedOutDevice(browser, dresser, testInfo, {
+    serviceWorkers: 'block',
+  });
 
   await page
     .context()
