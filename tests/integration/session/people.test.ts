@@ -192,6 +192,27 @@ describe('work in the background', () => {
     expect(runAsUser(ben.id, () => store.getValue('done for'))).toBe('b');
   });
 
+  it('waits for somebody who was removed, and goes on when they are back', async () => {
+    const { jobs } = household.server;
+    const done: string[] = [];
+
+    jobs.on('test.read', async ({ name }: { name: string }) => {
+      done.push(name);
+    });
+
+    withEnv({ ALLOWED_EMAILS: '' });
+    runAsUser(ben.id, () => jobs.add('test.read', { name: 'b' }));
+    runAsUser(ann.id, () => jobs.add('test.read', { name: 'a' }));
+    jobs.start();
+    await expect.poll(() => done).toContain('a');
+    await sleep(50);
+    expect(done).toEqual(['a']);
+
+    withEnv({ ALLOWED_EMAILS: ben.email });
+    runAsUser(ann.id, () => jobs.add('test.read', { name: 'a' }));
+    await expect.poll(() => done).toContain('b');
+  });
+
   it('comes round to everybody, also behind somebody with hundreds of photos', async () => {
     const cleo = await household.letIn('cleo@example.com');
     const { jobs } = household.server;

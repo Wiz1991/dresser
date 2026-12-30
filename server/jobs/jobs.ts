@@ -308,12 +308,29 @@ export class Jobs {
       .where(and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now())))
       .as('lines');
 
-    return db
+    const next = db
       .select()
       .from(lines)
       .where(lte(lines.place, SHARED_AT_ONCE))
       .orderBy(asc(lines.runAt), asc(lines.created))
       .all();
+
+    return this.#withoutRemovedPeople(next);
+  }
+
+  #withoutRemovedPeople(waiting: Job[]): Job[] {
+    const { db } = this.store;
+    const userIds = [...new Set(waiting.map(({ userId }) => userId))];
+
+    const withAccess = db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(inArray(users.id, userIds))
+      .all()
+      .filter(user => hasAccess(db, user))
+      .map(({ id }) => id);
+
+    return waiting.filter(({ userId }) => withAccess.includes(userId));
   }
 
   #startShared(waiting: Job[]) {
