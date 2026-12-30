@@ -90,6 +90,7 @@ async function* createConversation(
     model: languageModel,
     reasoning,
     providerOptions,
+    keepInstructions,
   } = connectModel(model, {
     job: 'think',
     hasManySteps: true,
@@ -102,7 +103,11 @@ async function* createConversation(
     model: languageModel,
     reasoning,
     providerOptions,
-    instructions: `${RULES}\n\n${system}`,
+    instructions: {
+      role: 'system',
+      content: `${RULES}\n\n${system}`,
+      providerOptions: keepInstructions,
+    },
     messages,
     tools,
     maxOutputTokens: 6000,

@@ -75,7 +75,7 @@ const chat = async (tools: ToolSet = {}, first?: ReturnType<typeof uses>) => {
 describe('Anthropic with OpenRouter behind it', () => {
   it.each<[Job, string]>([
     ['label', 'anthropic:claude-haiku-5-5'],
-    ['look', 'anthropic:claude-sonnet-5-6'],
+    ['look', 'anthropic:claude-haiku-5-5'],
     ['find', 'anthropic:claude-sonnet-5-6'],
     ['think', 'anthropic:claude-sonnet-5-6'],
     ['search', 'openrouter:google/gemini-3.5-flash-lite'],

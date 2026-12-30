@@ -14,6 +14,7 @@ import {
 import {
   type Chosen,
   canDo,
+  getLargerModel,
   getModelChoices,
   getModelKey,
   type Job,
@@ -28,6 +29,7 @@ export interface ModelRequest<T> {
   system?: string;
   text: string;
   images?: Buffer[];
+  longestSide?: number;
   pdfs?: Buffer[];
   schema: ZodType<T>;
   effort?: Effort;
@@ -82,7 +84,7 @@ async function askModels<T>(
 
   for (const model of models) {
     try {
-      return await askModel(context, question, model, progress);
+      return await askSmallerFirst(context, question, model, progress);
     } catch (error) {
       const fail = toAppError(context, error, model, need.images);
       if (!canTryNextService(context, question.what, fail, model, models)) {
@@ -92,6 +94,24 @@ async function askModels<T>(
   }
 
   throw new AppError(409, 'no_ai', NOT_HERE);
+}
+
+async function askSmallerFirst<T>(
+  context: AppContext,
+  question: ModelRequest<T>,
+  model: Chosen,
+  progress: Progress,
+): Promise<T> {
+  try {
+    return await askModel(context, question, model, progress);
+  } catch (error) {
+    const larger = question.web ? undefined : getLargerModel(model, question.job);
+    if (!larger || (error as Partial<AppError>).code !== 'unreadable') {
+      throw error;
+    }
+
+    return askModel(context, question, larger, progress);
+  }
 }
 
 async function askModel<T>(
@@ -108,7 +128,7 @@ async function askModel<T>(
     throw createUnsupportedError(context, model, 'pdf');
   }
 
-  const files = await prepareFiles(images, canOpen ? question.pdfs : []);
+  const files = await prepareFiles(images, canOpen ? question.pdfs : [], question.longestSide);
   const format = await getFormat(schema);
   const inWords = `Answer with one JSON value and nothing else. It must fit this JSON Schema: ${JSON.stringify(format.schema)}`;
   let isHeld = model.can.schema && !refusesSchemas.has(getModelKey(model));

@@ -286,5 +286,6 @@ describe('What an answer costs', () => {
 
     const [first, second] = ai.calls;
     expect(second.system).toBe(first.system);
+    expect(second.body.tools).toEqual(first.body.tools);
   });
 });

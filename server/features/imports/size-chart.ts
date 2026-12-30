@@ -397,6 +397,7 @@ export async function readSizeChart(
   try {
     const answer = await askAI(context, {
       what: 'sizechart',
+      job: 'words',
       schema: ChartAnswer,
       system: INSTRUCTIONS,
       text: `Garment: ${TYPES[type].label}.${describeDepartment(department)} Size: ${size}.\n${quoteUntrustedText('chart', text.slice(0, 20_000))}`,

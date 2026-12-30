@@ -266,6 +266,17 @@ describe.each(SERVICES)('a question to %s', service => {
     const sent = await sharp(pictureIn(call.body)).metadata();
     expect(sent).toMatchObject({ width: 1568, format: 'jpeg' });
   });
+
+  it('sends a single picture larger, unless less is enough', async () => {
+    const images = [await aPicture(4000)];
+    answerWith(A_SHIRT);
+
+    await ask({ ...aQuestion, images });
+    await ask({ ...aQuestion, images, longestSide: 1568 });
+
+    const sizes = fake.calls.map(({ body }) => sharp(pictureIn(body)).metadata());
+    expect((await Promise.all(sizes)).map(({ width }) => width)).toEqual([2200, 1568]);
+  });
 });
 
 describe('an answer with something around it', () => {

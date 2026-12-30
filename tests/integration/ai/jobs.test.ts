@@ -42,7 +42,9 @@ describe('the model for a job', () => {
     ['openrouter', 'search', 'google/gemini-3.5-flash-lite'],
     ['openrouter', 'think', 'anthropic/claude-sonnet-5.6'],
     ['anthropic', 'label', 'claude-haiku-5-5'],
-    ['anthropic', 'look', 'claude-sonnet-5-6'],
+    ['anthropic', 'look', 'claude-haiku-5-5'],
+    ['anthropic', 'words', 'claude-haiku-5-5'],
+    ['anthropic', 'think', 'claude-sonnet-5-6'],
     ['gemini', 'label', 'gemini-helium'],
     ['gemini', 'look', 'gemini-3.5-flash-lite'],
     ['gemini', 'find', 'gemini-3.5-flash-lite'],
@@ -82,6 +84,54 @@ describe('the model for a job', () => {
   });
 });
 
+describe('an answer of the smaller model that cannot be used', () => {
+  const ask = (job?: Job, isWeb = false) =>
+    askAI(dresser.server, {
+      what: 'some-job',
+      job,
+      text: 'Hello',
+      schema: z.object({ name: z.string() }),
+      ...(isWeb && { web: { maxUses: 1 } }),
+    });
+
+  const askedModels = () => service.sentTo('some-job').map(call => call.model);
+  const SMALL = 'claude-haiku-5-5';
+  const LARGE = 'claude-sonnet-5-6';
+
+  it('is asked of the larger one', async () => {
+    await start('anthropic');
+    service.script('some-job', { say: 'no' }, { say: 'no' }, answers({ name: 'Shirt' }));
+
+    expect(await ask('words')).toEqual({ name: 'Shirt' });
+    expect(askedModels()).toEqual([SMALL, SMALL, LARGE]);
+  });
+
+  it('is given up when the larger one cannot either', async () => {
+    await start('anthropic');
+    service.script('some-job', { say: 'no' });
+
+    await expect(ask('words')).rejects.toMatchObject({ code: 'unreadable' });
+    expect(askedModels()).toEqual([SMALL, SMALL, LARGE, LARGE]);
+  });
+
+  it('is not asked again for a search', async () => {
+    await start('openrouter');
+    service.script('some-job', { say: 'no' });
+
+    await expect(ask('search', true)).rejects.toMatchObject({ code: 'unreadable' });
+    expect(new Set(askedModels())).toEqual(new Set(['google/gemini-3.5-flash-lite']));
+  });
+
+  it('is not asked again with a model of your own', async () => {
+    await start('anthropic');
+    withEnv({ AI_PROVIDER: 'anthropic', AI_MODEL: SMALL });
+    service.script('some-job', { say: 'no' });
+
+    await expect(ask('words')).rejects.toMatchObject({ code: 'unreadable' });
+    expect(askedModels()).toEqual([SMALL, SMALL]);
+  });
+});
+
 it('asks Claude 5.5 for every field, as newer ones', async () => {
   await start('anthropic');
 
@@ -118,10 +168,25 @@ describe('a run of several steps on Claude', () => {
     },
   );
 
+  it('keeps the instructions for the next conversation on anthropic', async () => {
+    await start('anthropic');
+
+    expect((await conversation()).system.at(-1).cache_control).toEqual(CACHED);
+  });
+
+  it('keeps the instructions for the next conversation on openrouter', async () => {
+    await start('openrouter');
+
+    const [instructions] = (await conversation()).messages;
+
+    expect(instructions.role).toBe('system');
+    expect(instructions.content.at(-1).cache_control).toEqual(CACHED);
+  });
+
   it('does not ask that of another maker behind OpenRouter', async () => {
     await start('openrouter');
     withEnv({ AI_PROVIDER: 'openrouter', AI_MODEL: 'openai/gpt-6-luna' });
 
-    expect((await conversation()).cache_control).toBeUndefined();
+    expect(JSON.stringify(await conversation())).not.toContain('cache_control');
   });
 });

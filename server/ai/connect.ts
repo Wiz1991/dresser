@@ -31,6 +31,7 @@ interface Connection {
   providerOptions?: ProviderMetadata;
   reasoning?: Effort;
   words?: string;
+  keepInstructions?: ProviderMetadata;
 }
 
 export function connectModel({ from, model }: Chosen, question: Question): Connection {
@@ -64,6 +65,7 @@ export function connectModel({ from, model }: Chosen, question: Question): Conne
             ...(hasManySteps && { cacheControl: { type: 'ephemeral' } }),
           },
         },
+        keepInstructions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
       };
     }
     case 'openai': {
@@ -124,6 +126,7 @@ export function connectModel({ from, model }: Chosen, question: Question): Conne
         ...(hasManySteps &&
           model.startsWith('anthropic/') && {
             providerOptions: { openrouter: { cache_control: { type: 'ephemeral' } } },
+            keepInstructions: { openrouter: { cacheControl: { type: 'ephemeral' } } },
           }),
       };
     }
