@@ -54,12 +54,11 @@ async function readWhileBusy() {
   return { id, goOn };
 }
 
-const measured = ({ colour, hex, pattern, src, photos }: Partial<Item>) => ({
+const measured = ({ colour, hex, pattern, src }: Partial<Item>) => ({
   colour,
   hex,
   pattern,
   source: src?.colour,
-  hasCut: !!photos?.cut,
 });
 
 describe('a garment whose cut-out has to wait', () => {
@@ -67,12 +66,11 @@ describe('a garment whose cut-out has to wait', () => {
     const { id, goOn } = await readWhileBusy();
     const early = getDraft(id)!.item;
     expect(early).toMatchObject({ type: 'tee', name: 'Plain tee', colour: 'Navy' });
-    expect(early.photos?.cut).toBeUndefined();
+    expect(early.hex).toBe('#101a80');
 
     goOn();
     await dresser.jobsDone();
     const late = measured(getDraft(id)!.item);
-    expect(late.hasCut).toBe(true);
     expect(late.hex).not.toBe('#101a80');
 
     const other = await photograph();
@@ -89,7 +87,7 @@ describe('a garment whose cut-out has to wait', () => {
     await dresser.jobsDone();
 
     const item = dresser.server.store.getOrFail('item', accepted.body.data.id);
-    expect(measured(item)).toMatchObject({ colour: 'Navy', hasCut: true });
+    expect(measured(item)).toMatchObject({ colour: 'Navy' });
     expect(item.hex).not.toBe('#101a80');
   });
 
@@ -104,7 +102,6 @@ describe('a garment whose cut-out has to wait', () => {
       colour: 'Red',
       hex: '#c02020',
       source: 'you',
-      hasCut: true,
     });
   });
 

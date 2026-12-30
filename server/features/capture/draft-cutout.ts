@@ -1,10 +1,9 @@
 import type { Draft, Item, ItemPhotos } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
-import { cutGarment } from './cut-garment.ts';
+import { measureGarment } from './cut-garment.ts';
 import { mergeFacts } from './merge-facts.ts';
 import { drawIfNeeded } from './order-product-picture.ts';
 import { chooseShade } from './shade.ts';
-import { deletePicturesLater } from './unused-pictures.ts';
 
 interface CutoutJob {
   draft: string;
@@ -12,6 +11,9 @@ interface CutoutJob {
 }
 
 export const getOwnPhoto = ({ front, back }: ItemPhotos = {}) => front ?? back;
+
+export const isMeasured = ({ src }: Partial<Item>) =>
+  src?.colour === 'photo' || src?.colour === 'guess';
 
 export function startCutout({ jobs }: AppContext, draft: string, photo: string) {
   jobs.add('draft.cutout', { draft, photo }, { key: 'cutout:' + draft });
@@ -45,39 +47,32 @@ async function cutLater(context: AppContext, { draft: draftId, photo }: CutoutJo
     return;
   }
 
-  const { item: cutout, why } = await cutGarment(context, photo);
+  const { item: measured, why } = await measureGarment(context, photo);
 
-  const isUsed = store.change(() => {
+  store.change(() => {
     const draft = store.get('draft', draftId);
 
     if (draft && getOwnPhoto(draft.item.photos) === photo) {
       store.save('draft', {
         ...draft,
-        ...addCutout(draft, cutout),
+        ...addMeasured(draft, measured),
         ...(why && { notes: [...new Set([...(draft.notes ?? []), why])] }),
       });
 
-      return true;
+      return;
     }
 
     const kept = findKept(context, photo);
-    if (!kept || kept.photos.cut) {
-      return false;
+    if (kept) {
+      store.save('item', { ...withMeasured(kept, measured), updated: Date.now() });
     }
-
-    store.save('item', { ...withCutout(kept, cutout), updated: Date.now() });
-    return true;
-  }).data;
-
-  if (!isUsed) {
-    deletePicturesLater(context, cutout.photos);
-  }
+  });
 
   drawKept(context, photo);
 }
 
-function addCutout({ item: before, unsure }: Draft, cutout: Partial<Item>) {
-  const item = withCutout(before, cutout);
+function addMeasured({ item: before, unsure }: Draft, measured: Partial<Item>) {
+  const item = withMeasured(before, measured);
   const others = unsure.filter(fact => fact !== 'colour');
 
   if (item.src?.colour === 'guess') {
@@ -87,19 +82,17 @@ function addCutout({ item: before, unsure }: Draft, cutout: Partial<Item>) {
   return { item, unsure: before.colour ? unsure : others };
 }
 
-function withCutout<Some extends Partial<Item>>(item: Some, cutout: Partial<Item>): Some {
-  if (!item.colour || !cutout.hex) {
-    return mergeFacts(item, cutout);
+function withMeasured<Some extends Partial<Item>>(item: Some, measured: Partial<Item>): Some {
+  if (!item.colour || !measured.hex) {
+    return mergeFacts(item, measured);
   }
 
-  const isSeen = item.src?.colour === 'photo' || item.src?.colour === 'guess';
-  const shade = chooseShade(item.colour, { hex: cutout.hex, name: '' }).hex;
+  const shade = chooseShade(item.colour, { hex: measured.hex, name: '' }).hex;
 
   return {
     ...item,
-    photos: { ...item.photos, cut: cutout.photos?.cut },
-    hex: isSeen ? shade : (item.hex ?? cutout.hex),
-    pattern: item.pattern ?? cutout.pattern,
+    hex: isMeasured(item) ? shade : (item.hex ?? measured.hex),
+    pattern: item.pattern ?? measured.pattern,
   };
 }
 
@@ -108,10 +101,9 @@ export function addIdentified(
   before: Draft,
   identify: (draft: Draft) => Partial<Draft>,
 ): Partial<Draft> {
-  const { photos, colour, hex, pattern, src } = now.item;
-  const isMeasured = src?.colour === 'photo' || src?.colour === 'guess';
-  const cut = photos?.cut;
-  if (!cut || before.item.photos?.cut || !isMeasured) {
+  const { colour, hex, pattern, src } = now.item;
+
+  if (isMeasured(before.item) || !isMeasured(now.item)) {
     return identify(now);
   }
 
@@ -127,6 +119,6 @@ export function addIdentified(
   };
 
   const identified = { ...unmeasured, ...identify(unmeasured) };
-  const cutout = { photos: { cut }, colour, hex, pattern, src: { colour: src.colour } };
-  return { ...identified, ...addCutout(identified, cutout) };
+  const measured = { colour, hex, pattern, src: { colour: src?.colour } };
+  return { ...identified, ...addMeasured(identified, measured) };
 }

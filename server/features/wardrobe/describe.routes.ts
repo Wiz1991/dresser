@@ -15,11 +15,12 @@ const pictureToRead = ({ photos }: Item) =>
   (photos.shown === 'shop' && photos.shop) ||
   photos.front ||
   photos.cut ||
+  photos.back ||
   photos.shop ||
   photos.flat;
 
 const getSourcePicture = ({ photos }: Item) =>
-  photos.front ?? photos.shop ?? photos.cut ?? photos.flat;
+  photos.front ?? photos.shop ?? photos.cut ?? photos.flat ?? photos.back;
 
 const needsLook = (item: Item) =>
   (item.look === undefined || item.labels === undefined) && !!pictureToRead(item);

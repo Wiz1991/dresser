@@ -6,15 +6,18 @@ import { renderCutout } from './render.ts';
 
 interface Remembered {
   key: Uint8Array;
+  isQuick: boolean;
   found: FoundGarment;
 }
 
 const recent: Remembered[] = [];
 const MOST_REMEMBERED = 3;
+const LONGEST_SIDE = 3200;
+const LONGEST_SIDE_QUICK = 1400;
 
-async function work(file: Uint8Array): Promise<Cutout> {
-  const photo = await readPhoto(file);
-  const found = await findOrRecall(photo);
+async function work(file: Uint8Array, isQuick: boolean): Promise<Cutout> {
+  const photo = await readPhoto(file, isQuick ? LONGEST_SIDE_QUICK : LONGEST_SIDE);
+  const found = await findOrRecall(photo, isQuick);
   const { share, confident, method, why } = found;
   if (share < 0.004) {
     throw new Error(EMPTY);
@@ -23,29 +26,31 @@ async function work(file: Uint8Array): Promise<Cutout> {
   return { ...(await renderCutout(photo, found)), share, confident, method, ...(why && { why }) };
 }
 
-async function readPhoto(file: Uint8Array): Promise<Photo> {
+async function readPhoto(file: Uint8Array, longest: number): Promise<Photo> {
   const { data, info } = await sharp(file, { limitInputPixels: 80e6 })
     .rotate()
     .toColourspace('srgb')
     .removeAlpha()
-    .resize({ width: 3200, height: 3200, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: longest, height: longest, fit: 'inside', withoutEnlargement: true })
     .raw()
     .toBuffer({ resolveWithObject: true });
 
   return { rgb: data, width: info.width, height: info.height };
 }
 
-async function findOrRecall(photo: Photo): Promise<FoundGarment> {
+async function findOrRecall(photo: Photo, isQuick: boolean): Promise<FoundGarment> {
   const key = await getTinyCopy(photo);
-  const old = recent.find(({ key: other }) =>
-    other.every((value, i) => Math.abs(value - key[i]) < 4),
+
+  const old = recent.find(
+    other =>
+      other.isQuick === isQuick && other.key.every((value, i) => Math.abs(value - key[i]) < 4),
   );
   if (old && hasSameShape(old.found, photo)) {
     return old.found;
   }
 
-  const found = await findGarment(photo, await loadModel());
-  recent.unshift({ key, found });
+  const found = await findGarment(photo, await loadModel(), { isQuick });
+  recent.unshift({ key, isQuick, found });
   recent.length = Math.min(recent.length, MOST_REMEMBERED);
   return found;
 }
@@ -65,6 +70,7 @@ const hasSameShape = (found: FoundGarment, { width, height }: Photo) =>
 export interface Ask {
   id: number;
   photo: Uint8Array;
+  isQuick?: boolean;
 }
 
 export interface Reply {
@@ -73,9 +79,9 @@ export interface Reply {
   error?: string;
 }
 
-async function answer({ id, photo }: Ask): Promise<Reply> {
+async function answer({ id, photo, isQuick = false }: Ask): Promise<Reply> {
   try {
-    return { id, ok: await work(photo) };
+    return { id, ok: await work(photo, isQuick) };
   } catch (error) {
     return { id, error: String((error as Error)?.message ?? error) };
   }

@@ -6,8 +6,9 @@ import type { AppContext } from '../../context.ts';
 import { toItem } from '../imports/product/to-item.ts';
 import { canSearchBy, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
 import { isEmpty, type LabelRead } from './check-label.ts';
-import { cutGarment, reportNotInstalled } from './cut-garment.ts';
+import { measureGarment, reportNotInstalled } from './cut-garment.ts';
 import { hasModel } from './cutout/model.ts';
+import { isMeasured } from './draft-cutout.ts';
 import { NO_LABEL_READER, RETAKE_LABEL } from './draft-jobs.ts';
 import {
   addLabelPages,
@@ -328,38 +329,34 @@ async function cutItem(
     return isGone();
   }
 
-  const { item: found, ok } = await cutGarment(context, photo);
+  const { item: found, ok } = await measureGarment(context, photo);
 
   if (!ok && !hasModel()) {
-    deletePicturesLater(context, found.photos);
     return new AppError(409, 'no_cutter', reportNotInstalled(context));
   }
 
-  if (!found.photos?.cut) {
+  if (!found.hex) {
     return new AppError(422, 'no_garment', 'Use a plain background');
   }
-  if (storeCutout(context, id, photo, found)) {
+  if (storeColour(context, id, photo, found)) {
     return { ok: true, rev: store.getRevision(), data: store.get('item', id) };
   }
-
-  deletePicturesLater(context, found.photos);
 }
 
-function storeCutout({ store }: AppContext, id: string, photo: string, found: Partial<Item>) {
+function storeColour({ store }: AppContext, id: string, photo: string, found: Partial<Item>) {
   return store.change(() => {
     const item = store.get('item', id);
     if (!item || photoToCut(item) !== photo) {
       return false;
     }
 
-    const isMeasured = item.src.colour === 'photo' || item.src.colour === 'guess';
-    const base: Item = isMeasured
+    const base: Item = isMeasured(item)
       ? { ...item, src: { ...item.src, colour: undefined }, colour: '' }
       : item;
 
     store.save('item', {
       ...mergeFacts(base, found),
-      photos: { ...item.photos, cut: found.photos?.cut },
+      photos: { ...item.photos, cut: undefined },
       updated: Date.now(),
     });
 

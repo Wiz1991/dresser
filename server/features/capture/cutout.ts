@@ -25,8 +25,10 @@ let crashes = 0;
 const waiting = new Map<number, Waiting>();
 const limit = pLimit({ concurrency: CUTOUTS_AT_ONCE, rejectOnClear: true });
 
-export async function createCutout(photo: Buffer): Promise<Cutout> {
-  const made = await limit(() => send(photo));
+type Options = Pick<Ask, 'isQuick'>;
+
+export async function createCutout(photo: Buffer, options: Options = {}): Promise<Cutout> {
+  const made = await limit(() => send(photo, options));
   return { ...made, image: Buffer.from(made.image) };
 }
 
@@ -39,10 +41,10 @@ export function stopCutout() {
   rejectAll(new Error('Stopped.'));
 }
 
-async function send(photo: Buffer): Promise<Cutout> {
+async function send(photo: Buffer, options: Options): Promise<Cutout> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await askHelper(photo);
+      return await askHelper(photo, options);
     } catch (error) {
       if (!isCrash(error) || attempt === MOST_TRIES) {
         throw error;
@@ -56,7 +58,7 @@ async function send(photo: Buffer): Promise<Cutout> {
   }
 }
 
-async function askHelper(photo: Buffer): Promise<Cutout> {
+async function askHelper(photo: Buffer, options: Options): Promise<Cutout> {
   clearTimeout(idle);
   helper ??= startHelper({ plain: crashes > 1 });
   const current = helper;
@@ -75,7 +77,7 @@ async function askHelper(photo: Buffer): Promise<Cutout> {
         }
       }, LIMIT);
 
-      current.send({ id, photo } satisfies Ask, error => {
+      current.send({ id, photo, ...options } satisfies Ask, error => {
         if (error) {
           waiting.delete(id);
           reject(markCrashed(error));

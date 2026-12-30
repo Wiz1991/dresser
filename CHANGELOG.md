@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Adding photos takes about half the work: a photo is no longer cut out in full when it is added, only looked at long enough to measure the colour, which stays the same. The full cut-out is made when a product picture or a try-on needs it, so the first of those for a garment takes some seconds longer.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added

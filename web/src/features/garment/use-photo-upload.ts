@@ -16,8 +16,8 @@ export const getLabelPhotos = ({ photos }: Pick<Item, 'photos'>) =>
 export function usePhotoUpload(item: Item) {
   const { submitChange, showToast } = useApp();
   const [step, setStep] = useState('');
-  const replacedCutOut = useRef<{ id?: string } | null>(null);
-  const cutOut = item.photos.cut;
+  const photoSavedAt = useRef(0);
+  const { updated } = item;
   const address = `/api/items/${item.id}`;
 
   useEffect(() => {
@@ -25,14 +25,14 @@ export function usePhotoUpload(item: Item) {
       return;
     }
 
-    if (replacedCutOut.current && cutOut && cutOut !== replacedCutOut.current.id) {
+    if (updated > photoSavedAt.current) {
       setStep('');
       return;
     }
 
     const timer = setTimeout(() => setStep(''), LONGEST_WAIT);
     return () => clearTimeout(timer);
-  }, [step, cutOut]);
+  }, [step, updated]);
 
   const readLabel = async ([media, ...more]: string[]) => {
     setStep('Reading label');
@@ -41,7 +41,7 @@ export function usePhotoUpload(item: Item) {
   };
 
   const keepPhoto = async (kind: PhotoKind, media: string) => {
-    const isSaved = await submitChange(
+    const isSaved = await submitChange<Item>(
       'PATCH',
       address,
       { photos: { [kind]: media } },
@@ -53,7 +53,7 @@ export function usePhotoUpload(item: Item) {
       return;
     }
 
-    replacedCutOut.current = { id: cutOut };
+    photoSavedAt.current = isSaved.data?.updated ?? updated;
     setStep(READING_COLOUR);
 
     if (!(await submitChange('POST', `${address}/cutout`, {}))) {

@@ -6,7 +6,7 @@ import { EMPTY } from './cutout/find-garment.ts';
 import { hasModel } from './cutout/model.ts';
 import { createCutout } from './cutout.ts';
 
-interface CutGarment {
+interface MeasuredGarment {
   item: Partial<Item>;
   ok: boolean;
   why?: string;
@@ -24,37 +24,44 @@ export function reportNotInstalled({ log }: AppContext) {
   return NOT_INSTALLED;
 }
 
-export async function cutGarment(context: AppContext, photo: string): Promise<CutGarment> {
-  const { media } = context;
-  const file = await media.read(photo);
+export async function cutGarment(context: AppContext, photo: string): Promise<string | undefined> {
+  const cutout = await findCutout(await context.media.read(photo));
+  if (!cutout) {
+    return undefined;
+  }
 
-  const cut = await createCutout(file).catch(error => {
+  return (await context.media.save(cutout.image, 'cut')).id;
+}
+
+export async function measureGarment(context: AppContext, photo: string): Promise<MeasuredGarment> {
+  const cutout = await findCutout(await context.media.read(photo), { isQuick: true });
+
+  if (!cutout) {
+    const why = hasModel() ? 'Use a plain background' : reportNotInstalled(context);
+    return { item: {}, ok: false, why };
+  }
+
+  const { image, confident: ok } = cutout;
+  const colour = await measureGarmentColour(image).catch(() => null);
+  const item = colour ? getColourFacts(colour, ok) : {};
+
+  if (ok) {
+    return { item, ok };
+  }
+
+  return { item, ok, why: hasModel() ? cutout.why : reportNotInstalled(context) };
+}
+
+async function findCutout(...asked: Parameters<typeof createCutout>) {
+  try {
+    return await createCutout(...asked);
+  } catch (error) {
     if ((error as Error)?.message !== EMPTY) {
       throw error;
     }
 
     return null;
-  });
-
-  if (!cut) {
-    const why = hasModel() ? 'Use a plain background' : reportNotInstalled(context);
-    return { item: {}, ok: false, why };
   }
-
-  const { image, confident } = cut;
-  const { id } = await media.save(image, 'cut');
-  const colour = await measureGarmentColour(image).catch(() => null);
-
-  const item: Partial<Item> = {
-    photos: { cut: id },
-    ...(colour && getColourFacts(colour, confident)),
-  };
-
-  if (confident) {
-    return { item, ok: true };
-  }
-
-  return { item, ok: false, why: hasModel() ? cut.why : reportNotInstalled(context) };
 }
 
 function getColourFacts(colour: GarmentColour, isSure: boolean): Partial<Item> {
