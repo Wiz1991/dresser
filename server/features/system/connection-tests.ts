@@ -157,8 +157,12 @@ async function testNtfy({ store }: AppContext): Promise<Result> {
 
     await response.body?.cancel();
     return ntfyAnswered(response);
-  } catch {
-    return getFailure('This ntfy address didn’t answer. Check it and try again.');
+  } catch (error) {
+    return getFailure(
+      error instanceof AppError
+        ? error.message
+        : 'This ntfy address didn’t answer. Check it and try again.',
+    );
   }
 }
 
