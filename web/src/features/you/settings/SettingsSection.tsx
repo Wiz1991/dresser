@@ -297,7 +297,7 @@ function SectionRows({ name, connections, server, onOpen }: SectionRowsProps) {
     case 'data':
       return <DataSettings server={server} onOpen={onOpen} />;
     case 'account':
-      return <AccountSettings version={server?.version} />;
+      return <AccountSettings server={server} />;
   }
 }
 

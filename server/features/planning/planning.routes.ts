@@ -8,11 +8,12 @@ import { sendTestMessage } from '../notifications/delivery.ts';
 import { addSubscription, getPushKeys, removeSubscription } from '../notifications/phones.ts';
 import { disconnectGoogle, isConnected } from '../session/google.ts';
 import { syncCalendar } from './calendar.ts';
-import { fetchForecast, roundCoordinate, searchPlaces } from './open-meteo.ts';
 import { needsRates, refreshRates } from './rates.ts';
 import { updateReminders } from './reminders.ts';
 import { keepLookedUpWeather, needsFill, updateTripTemperatures } from './trip-temperature.ts';
 import { updateTripForecasts } from './trip-weather.ts';
+import { roundCoordinate } from './weather-request.ts';
+import { fetchForecast, prepareWeather, searchPlaces } from './weather-source.ts';
 
 const placeKey = ({ lat, lon }: NonNullable<Settings['place']>) =>
   `${roundCoordinate(lat)},${roundCoordinate(lon)}`;
@@ -59,6 +60,7 @@ type JobName = 'weather' | 'rates' | 'calendar' | 'reminders';
 const queueOnce = ({ jobs }: AppContext, name: JobName) => jobs.add(name, {}, { key: name });
 
 function addPlanningJobs(context: AppContext) {
+  prepareWeather().catch(error => context.log.warn({ err: error.message }, 'towns'));
   handleJobs(context);
   repeatJobs(context);
   followSettings(context);

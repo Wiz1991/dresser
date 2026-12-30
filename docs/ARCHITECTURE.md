@@ -195,7 +195,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### Weather
 
-- `server/features/planning/open-meteo.ts` asks Open-Meteo. `State.forecast` has now, the hours and the days, each with the weather code, chance of rain and wind (`Sky`). `web/src/features/weather` shows it: `summariseWeather()` puts it into words, `<WeatherNow>` shows them on Today, `<WallHeader>` on the wall.
+- `server/features/planning/weather-source.ts` is the only door to the weather and to towns. It asks Open-Meteo (`open-meteo.ts`), or with `WEATHER=met-norway` MET Norway (`met-norway.ts`), Meteostat for past weather (`meteostat.ts`) and a list of towns kept in `towns.db` (`towns.ts`). Both give the same shapes. `State.forecast` has now, the hours and the days, each with the weather code, chance of rain and wind (`Sky`). `web/src/features/weather` shows it: `summariseWeather()` puts it into words, `<WeatherNow>` shows them on Today, `<WallHeader>` on the wall.
 - `server/features/planning/trip-weather.ts` adds the forecast day by day to trips that are near enough (`Trip.how.sky`).
 
 ### AI
@@ -273,7 +273,7 @@ The variables somebody sets on a server are in [.env.example](../.env.example), 
 
 Besides those: `DATA_DIR` (the data folder, `data/` in the project if left out), `PORT` (8080), `HOST` (all addresses), `WEB_DIR` (the built web app, `dist/`), `MODELS_DIR` (the local models, `DATA_DIR/models`), `LOG_LEVEL`.
 
-For tests only: `ANTHROPIC_BASE_URL` `OPENAI_BASE_URL` `OPENROUTER_BASE_URL` `DRESSER_FAKES=1` `GEMINI_BASE_URL` `OPEN_METEO_BASE_URL` `PINTEREST_BASE_URL` `GEOCODE_BASE_URL` `CHANNEL3_BASE_URL` `ZARA_LISTS_URL` `RATES_URL` `GMAIL_BASE_URL` `GCAL_BASE_URL` `GOOGLE_REVOKE_URL` `DRESSER_ALLOW_PRIVATE_FETCH=1` `DRESSER_READ_LIMIT`.
+For tests only: `ANTHROPIC_BASE_URL` `OPENAI_BASE_URL` `OPENROUTER_BASE_URL` `DRESSER_FAKES=1` `GEMINI_BASE_URL` `OPEN_METEO_BASE_URL` `MET_NORWAY_BASE_URL` `METEOSTAT_BASE_URL` `METEOSTAT_STATIONS_URL` `GEONAMES_BASE_URL` `PINTEREST_BASE_URL` `GEOCODE_BASE_URL` `CHANNEL3_BASE_URL` `ZARA_LISTS_URL` `RATES_URL` `GMAIL_BASE_URL` `GCAL_BASE_URL` `GOOGLE_REVOKE_URL` `DRESSER_ALLOW_PRIVATE_FETCH=1` `DRESSER_READ_LIMIT`.
 
 ### Decisions that stand
 

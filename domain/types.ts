@@ -687,6 +687,7 @@ export interface Hour extends Sky {
 }
 
 export interface Forecast {
+  source?: 'met-norway';
   place: string;
   fetched: number;
   now: Weather & Sky & { feels: number; humidity?: number };
