@@ -5,8 +5,13 @@ const MAX = { [MEDIA]: 180e6, [EXTRA]: 60e6 }, WAIT = 5000, GIVE_UP = 25000;
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
-  await Promise.all(FILES.map(async f => { const had = f.startsWith('/assets/') && await caches.match(f); if (had) return c.put(f, had); const r = await fetch(new Request(f, { cache: 'reload' })); if (!r.ok) throw new Error(f); await c.put(f, r); }));
+  await Promise.all(FILES.map(async f => { const had = f.startsWith('/assets/') && await caches.match(f); if (had) return c.put(f, had); await store(c, f); }));
 })()));
+
+async function store(c, f, tries = 4) {
+  try { const r = await fetch(new Request(f, { cache: 'reload' })); if (!r.ok) throw new Error(f); await c.put(f, r); }
+  catch (x) { if (tries === 1) throw x; await new Promise(done => setTimeout(done, 1500 / tries)); await store(c, f, tries - 1); }
+}
 
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('dresser-shell-') && k !== SHELL) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('message', e => { if (e.data === 'apply') self.skipWaiting(); if (e.data === 'forget') e.waitUntil(forget().then(() => e.ports[0]?.postMessage('done'))); });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkWatch } from '../../../server/features/shop/price-watch.ts';
+import { withEnv } from '../../fixtures/environment.ts';
 import { DAY, type ShopSearch, startShopSearch } from '../../fixtures/shop-search.ts';
 
 let search: ShopSearch;
@@ -132,6 +133,15 @@ describe('a watched price', () => {
     const reply = await search.dresser.post('/api/watches', { url: 'ftp://x.y/z' });
 
     expect(reply.status).toBe(400);
+  });
+
+  it('refuses a word that is no address', async () => {
+    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: undefined });
+
+    const reply = await search.dresser.post('/api/watches', { url: 'nonsense' });
+
+    expect(reply.status).toBe(400);
+    expect((await search.dresser.state()).watches).toEqual([]);
   });
 
   it('says when a sold-out size is back', async () => {

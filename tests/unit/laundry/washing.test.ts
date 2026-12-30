@@ -14,13 +14,33 @@ import {
   several,
   WHITE,
 } from '../../fixtures/laundry.ts';
+import { getProgramme } from '../../fixtures/machine.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';
 
+const COTTONS = getProgramme(MACHINE, 'Cottons');
 const NORMAL_40 = aCareLabel({ temp: 40, mild: false });
 const NORMAL_30 = aCareLabel({ temp: 30, mild: false });
 const GENTLE_30 = aCareLabel({ temp: 30, mild: true });
 
 describe('which programme', () => {
+  it('has room for the load, also when a smaller one suits the cloth better', () => {
+    const jeans = several(2, () => inBasket({ type: 'jeans', texture: 'denim', care: NORMAL_30 }));
+    const tee = inBasket({ type: 'tee', care: NORMAL_30 });
+
+    const washes = sortIntoWashes([...jeans, tee], {
+      ...MACHINE,
+      programmes: [
+        { ...COTTONS, id: 'large', name: 'Large', temps: [20], kg: 1.6 },
+        { ...COTTONS, id: 'denim', name: 'Denim', fabrics: ['denim'], temps: [30], kg: 1 },
+      ],
+    });
+
+    expect(washes.map(({ kg, set }) => [set?.programme.name, kg <= set!.max!])).toEqual([
+      ['Large', true],
+      ['Large', true],
+    ]);
+  });
+
   it('cottons go by shade, each on what the machine has for it', () => {
     const darks = ['#1b1f2a', '#22252b', '#30343c'].map(hex => inBasket({ hex, care: NORMAL_40 }));
     const lights = [WHITE, '#f4f2ec'].map(hex =>
