@@ -105,7 +105,7 @@ function SetupSteps({ address }: { address: string }) {
     <>
       {!isIos() && <SheetNote>Open this page on your iPhone.</SheetNote>}
       <ol className="divide-y border-y">
-        <Step title="1. Copy the address" note="Keep it private. It can only add things">
+        <Step title="1. Copy the address" note="Keep it private. It can only add clothes">
           <Button size="sm" onClick={copy}>
             Copy
           </Button>
