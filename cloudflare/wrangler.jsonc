@@ -9,5 +9,6 @@
   "durable_objects": { "bindings": [{ "name": "KOMODA", "class_name": "Komoda" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Komoda"] }],
   "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "komoda-try" }],
+  "images": { "binding": "IMAGES" },
   "vars": { "SIGN_IN": "none", "HELPER_URL": "http://127.0.0.1:8790", "HELPER_KEY": "try", "DRESSER_SECRET": "made-up-secret-for-the-test" }
 }

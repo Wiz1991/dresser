@@ -16,6 +16,7 @@ export default defineConfig({
     exports: { Komoda: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       KOMODA: bindings.durableObject({ worker: 'komoda-try', exportName: 'Komoda' }),
+      IMAGES: bindings.images(),
       TRY: bindings.text('1'),
       SIGN_IN: bindings.text('password'),
       TRY_KEY: bindings.secret(),

@@ -12,6 +12,7 @@ import { setStorage } from './storage.ts';
 interface Env {
   KOMODA: DurableObjectNamespace<Komoda>;
   PICTURES?: R2Bucket;
+  IMAGES?: ImagesBinding;
   TRY?: string;
   TRY_KEY?: string;
 }
@@ -77,6 +78,17 @@ export class Komoda extends DurableObject<Env> {
       return request.method === 'PUT'
         ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
         : new Response(makeDatabaseFile());
+    }
+
+    if (this.env.TRY && url.pathname === '/_picture') {
+      const { steps, output } = JSON.parse(url.searchParams.get('do')!);
+      let picture = this.env.IMAGES!.input(request.body!);
+
+      for (const step of steps) {
+        picture = picture.transform(step);
+      }
+
+      return (await picture.output(output)).response();
     }
 
     if (this.env.TRY && url.pathname === '/_file') {
