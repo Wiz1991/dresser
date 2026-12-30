@@ -1,9 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Database as Memory } from 'sql.js';
 import { makeDatabaseFile, openDatabaseFile } from '../database-file.ts';
+import { countStoredBytes } from '../files-in-database.ts';
 import { getStorage } from '../storage.ts';
 
 type Row = Record<string, unknown>;
+
+const PAGE = 4096;
+const countPages = () =>
+  Math.max(1, Math.ceil((getStorage().sql.databaseSize - countStoredBytes()) / PAGE));
 
 const toSql = (value: unknown) =>
   ArrayBuffer.isView(value)
@@ -132,7 +137,7 @@ export default class Database {
     }
 
     if (/^page_(count|size)$/.test(text)) {
-      const value = text === 'page_size' ? 4096 : Math.ceil(getStorage().sql.databaseSize / 4096);
+      const value = text === 'page_size' ? PAGE : countPages();
       return options?.simple ? value : [{ [text]: value }];
     }
 

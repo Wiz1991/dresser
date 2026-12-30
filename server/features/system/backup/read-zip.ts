@@ -26,6 +26,9 @@ const CALLED: Record<string, string> = {
 const createRefusalError = (reason: string, code = 'bad_backup') =>
   new AppError(400, code, reason + ' Nothing was changed.');
 
+export const createNotZipError = () =>
+  createRefusalError('This file isn’t a zip, or the upload was cut off.');
+
 export interface BackupFiles {
   data: yauzl.Entry;
   pictures: Map<string, yauzl.Entry>;
@@ -41,7 +44,7 @@ export async function openZip(path: string): Promise<yauzl.ZipFile> {
       strictFileNames: true,
     });
   } catch {
-    throw createRefusalError('This file isn’t a zip, or the upload was cut off.');
+    throw createNotZipError();
   }
 }
 

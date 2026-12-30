@@ -31,42 +31,81 @@ function describeFailure(status: number) {
     : 'The server didn’t answer. Nothing was changed';
 }
 
+const PIECE = 20 * 2 ** 20;
+const LARGEST_IN_ONE = 50 * 2 ** 20;
+
 function useRestore() {
   const [progress, setProgress] = useState<number | null>(null);
   const running = useRef<XMLHttpRequest | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
+  const isClosed = useRef(false);
 
-  const send = (file: File) =>
-    new Promise<true>((resolve, reject) => {
-      setProgress(0);
-      const form = new FormData();
-      form.append('file', file);
-      const request = new XMLHttpRequest();
-      running.current = request;
-      request.open('POST', '/api/restore');
-      request.setRequestHeader('x-dresser', '1');
-      request.setRequestHeader('x-dresser-who', getPersonHeader());
+  useEffect(() => {
+    isClosed.current = false;
 
-      request.upload.onprogress = event =>
-        setProgress(event.lengthComputable ? event.loaded / event.total : 0);
+    return () => {
+      isClosed.current = true;
+      running.current?.abort();
+    };
+  }, []);
 
-      request.onload = () => {
-        setProgress(null);
-
-        if (request.status === 200) {
-          resolve(true);
-        } else {
-          reject(readFailure(request));
-        }
-      };
-
-      request.onerror = () => {
-        setProgress(null);
-        reject(new Error('Connection lost. Nothing was changed'));
-      };
-
-      request.send(form);
+  const request = (
+    method: string,
+    path: string,
+    body: Blob | FormData,
+    onSent: (sent: number) => void,
+  ) =>
+    new Promise<void>((resolve, reject) => {
+      const sending = new XMLHttpRequest();
+      running.current = sending;
+      sending.open(method, path);
+      sending.setRequestHeader('x-dresser', '1');
+      sending.setRequestHeader('x-dresser-who', getPersonHeader());
+      sending.upload.onprogress = event => onSent(event.loaded);
+      sending.onload = () => (sending.status === 200 ? resolve() : reject(readFailure(sending)));
+      sending.onerror = () => reject(new Error('Connection lost. Nothing was changed'));
+      sending.send(body);
     });
+
+  const sendWhole = (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+
+    return request('POST', '/api/restore', form, sent =>
+      setProgress(Math.min(1, sent / file.size)),
+    );
+  };
+
+  const sendPieces = async (file: File) => {
+    const path = `/api/restore/${crypto.randomUUID()}`;
+    const parts = Math.ceil(file.size / PIECE);
+
+    for (let part = 0; part < parts && !isClosed.current; part++) {
+      const from = part * PIECE;
+      const piece = new Blob([file.slice(from, from + PIECE)], {
+        type: 'application/octet-stream',
+      });
+      const show = (sent: number) => setProgress(Math.min(0.999, (from + sent) / file.size));
+      await request('PUT', `${path}/${part}`, piece, show);
+    }
+
+    if (isClosed.current) {
+      return;
+    }
+
+    setProgress(1);
+    const end = new Blob([JSON.stringify({ parts })], { type: 'application/json' });
+    await request('POST', path, end, () => {});
+  };
+
+  const send = async (file: File) => {
+    setProgress(0);
+
+    try {
+      await (file.size > LARGEST_IN_ONE ? sendPieces(file) : sendWhole(file));
+    } finally {
+      setProgress(null);
+    }
+  };
 
   return { progress, send };
 }

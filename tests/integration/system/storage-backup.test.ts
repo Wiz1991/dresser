@@ -12,6 +12,7 @@ import {
   openCopy,
 } from '../../../server/features/system/backup/database-copies.ts';
 import { exportZip } from '../../../server/features/system/backup/export.ts';
+import { openZip } from '../../../server/features/system/backup/read-zip.ts';
 import { restoreZip } from '../../../server/features/system/backup/restore.ts';
 import type { FakeS3 } from '../../fakes/s3.ts';
 import {
@@ -97,7 +98,9 @@ describe.each(['disk', 'bucket'])('with files in the %s', kind => {
       const ofOwner = await to.media.save(await aPicture(), 'front');
       await runAsUser(ANN, async () => to.media.save(await aPicture(), 'front'));
 
-      const restored = await runAsUser(ANN, () => restoreZip(to.dresser, backup));
+      const restored = await runAsUser(ANN, async () =>
+        restoreZip(to.dresser, await openZip(backup)),
+      );
 
       expect(restored).toMatchObject({ pictures: PICTURES });
       expect(restored.safety).toMatch(/^before-restore-/);

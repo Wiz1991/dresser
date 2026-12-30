@@ -5,6 +5,13 @@ import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
 import { asked } from './ask-home.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
+import { isMove, move } from './move-in.ts';
+import {
+  askBinding,
+  askServer,
+  used as pictures,
+  setImages,
+} from './pictures/cloudflare-images.ts';
 import { setBucket } from './r2-files.ts';
 import { used } from './stand-ins/better-sqlite3.ts';
 import { setStorage } from './storage.ts';
@@ -13,20 +20,24 @@ interface Env {
   KOMODA: DurableObjectNamespace<Komoda>;
   PICTURES?: R2Bucket;
   IMAGES?: ImagesBinding;
+  IMAGES_URL?: string;
   TRY?: string;
   TRY_KEY?: string;
+  MOVE_KEY?: string;
 }
 
-const PORT = 8080;
+let nextPort = 8080;
 
 export class Komoda extends DurableObject<Env> {
   ready: Promise<void>;
   context?: AppContext;
+  port = nextPort++;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     setStorage(ctx.storage);
     setBucket(env.PICTURES);
+    setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
     this.ready = ctx.blockConcurrencyWhile(() => this.#start());
   }
 
@@ -41,6 +52,7 @@ export class Komoda extends DurableObject<Env> {
       DATA_DIR: '/tmp/data',
       MODELS_DIR: '/tmp/models',
       NODE_ENV: 'production',
+      DRESSER_CUTOUT_SIDE: '2200',
     });
 
     mkdirSync('/tmp/data', { recursive: true });
@@ -54,7 +66,7 @@ export class Komoda extends DurableObject<Env> {
     this.context = await buildApp();
 
     const { app, jobs } = this.context;
-    await app.listen({ port: PORT });
+    await app.listen({ port: this.port });
     jobs.start();
   }
 
@@ -62,6 +74,12 @@ export class Komoda extends DurableObject<Env> {
     await this.ready;
 
     const url = new URL(request.url);
+
+    if (isMove(url)) {
+      const key = this.env.MOVE_KEY;
+      const isAllowed = !!key && request.headers.get('x-move-key') === key;
+      return isAllowed ? move(request, url) : new Response('Not open', { status: 403 });
+    }
 
     if (this.env.TRY && url.pathname === '/_busy') {
       const until = Number(url.searchParams.get('rounds'));
@@ -72,6 +90,10 @@ export class Komoda extends DurableObject<Env> {
       }
 
       return Response.json({ sum });
+    }
+
+    if (this.env.TRY && url.pathname === '/_stop') {
+      this.ctx.abort('stopped for a test');
     }
 
     if (this.env.TRY && url.pathname === '/_database') {
@@ -119,10 +141,15 @@ export class Komoda extends DurableObject<Env> {
     }
 
     if (url.pathname === '/_used') {
-      return Response.json({ ...used, asked, databaseBytes: this.ctx.storage.sql.databaseSize });
+      return Response.json({
+        ...used,
+        ...pictures,
+        asked,
+        databaseBytes: this.ctx.storage.sql.databaseSize,
+      });
     }
 
-    return handleAsNodeRequest(PORT, request);
+    return handleAsNodeRequest(this.port, request);
   }
 }
 

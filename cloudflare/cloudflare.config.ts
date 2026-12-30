@@ -20,6 +20,7 @@ export default defineConfig({
       TRY: bindings.text('1'),
       SIGN_IN: bindings.text('password'),
       TRY_KEY: bindings.secret(),
+      MOVE_KEY: bindings.secret(),
       DRESSER_SECRET: bindings.secret(),
     },
   },

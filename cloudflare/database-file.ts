@@ -2,7 +2,7 @@ import initSqlJs, { type Database as Memory, type SqlJsStatic } from 'sql.js';
 import engine from 'sql.js/dist/sql-wasm.wasm';
 import { getStorage } from './storage.ts';
 
-const OWN_TABLES = /^(_cf_|sqlite_|__miniflare)/;
+const OWN_TABLES = /^(_cf_|sqlite_|__miniflare|komoda_file)/;
 
 let sqlite: SqlJsStatic;
 

@@ -8,6 +8,7 @@ import {
   getContentType,
   type Span,
 } from '../server/storage/storage.ts';
+import { filesInDatabase } from './files-in-database.ts';
 
 let bucket: R2Bucket | undefined;
 
@@ -76,4 +77,4 @@ const files: Files = {
   },
 };
 
-export const readBucketSettings = () => bucket && files;
+export const readBucketSettings = (): Files => (bucket ? files : filesInDatabase);

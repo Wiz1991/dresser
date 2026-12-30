@@ -1,29 +1,11 @@
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import sharp, { type Sharp } from 'sharp';
-import { prepareZXingModule, type ReaderOptions, readBarcodes } from 'zxing-wasm/reader';
+import { type ReaderOptions, readBarcodes } from 'zxing-wasm/reader';
+import { loadEngine } from './barcode-engine.ts';
 
 interface Code {
   text: string;
   format: string;
 }
-
-let ready: Promise<unknown> | undefined;
-
-const loadEngine = () =>
-  (ready ??= readFile(createRequire(import.meta.url).resolve('zxing-wasm/reader/zxing_reader.wasm'))
-    .then(b =>
-      prepareZXingModule({
-        overrides: {
-          wasmBinary: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer,
-        },
-        fireImmediately: true,
-      }),
-    )
-    .catch(error => {
-      ready = undefined;
-      throw error;
-    }));
 
 const OPT: ReaderOptions = {
   tryHarder: true,

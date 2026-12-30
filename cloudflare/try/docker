@@ -26,7 +26,7 @@ const stop = async name => { const f = join(at(name), 'pid'); if (!fs.existsSync
   if (cmd === 'logs') return process.stdout.write(fs.readFileSync(join(at(args[0]), 'log')));
   if (cmd === 'stop') return stop(args.at(-1));
   if (cmd === 'restart') { await stop(args.at(-1)); return start(args.at(-1)); }
-  if (cmd === 'rm') { const n = args.at(-1); if (fs.existsSync(at(n))) { await stop(n); if (args[0] === '-f') fs.rmSync(at(n), { recursive: true, force: true }); } return; }
+  if (cmd === 'rm') { const n = args.at(-1); if (fs.existsSync(at(n))) { await stop(n); fs.copyFileSync(join(at(n), 'log'), '/tmp/cfdocker-last.log'); if (args[0] === '-f') fs.rmSync(at(n), { recursive: true, force: true }); } return; }
   if (cmd === 'exec' && args.includes('server/sign-in.ts')) {
     const { port } = JSON.parse(fs.readFileSync(join(at(args[0]), 'conf.json')));
     const r = await fetch(`http://127.0.0.1:${port}/_sign-in?email=${encodeURIComponent(args.at(-1))}`); if (!r.ok) { console.error(await r.text()); process.exit(1); } return console.log(await r.text());

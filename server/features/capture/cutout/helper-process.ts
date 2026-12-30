@@ -12,7 +12,7 @@ interface Remembered {
 
 const recent: Remembered[] = [];
 const MOST_REMEMBERED = 3;
-const LONGEST_SIDE = 3200;
+const LONGEST_SIDE = Number(process.env.DRESSER_CUTOUT_SIDE ?? 3200);
 const LONGEST_SIDE_QUICK = 1400;
 
 async function work(file: Uint8Array, isQuick: boolean): Promise<Cutout> {
@@ -79,7 +79,7 @@ export interface Reply {
   error?: string;
 }
 
-async function answer({ id, photo, isQuick = false }: Ask): Promise<Reply> {
+export async function answer({ id, photo, isQuick = false }: Ask): Promise<Reply> {
   try {
     return { id, ok: await work(photo, isQuick) };
   } catch (error) {
