@@ -6,6 +6,7 @@ import type { Item } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
+import { isShadeChosen } from '../capture/merge-facts.ts';
 import { deletePicturesLater } from '../capture/unused-pictures.ts';
 import { type ItemPatch, itemPatch, optionalField } from './garment-fields.ts';
 import { type ById, itemIds, MOST_PIECES, textField } from './input.ts';
@@ -105,6 +106,8 @@ export function addGarmentRoutes(context: AppContext) {
   );
 }
 
+const getMainPhoto = ({ photos: { front, shop, back } }: Item) => front ?? shop ?? back;
+
 function withPatch(item: Item, patch: ItemPatch): Item {
   const next = {
     ...item,
@@ -112,6 +115,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
     photos: { ...item.photos, ...patch.photos },
     src: { ...item.src, ...patch.src },
   } as Item;
+
+  if (isShadeChosen(item, patch)) {
+    next.src.colour = 'you';
+  }
 
   for (const field of Object.keys(patch) as (keyof ItemPatch)[]) {
     if (patch[field] === null) {
@@ -121,6 +128,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
 
   if (patch.photos?.flat === null) {
     delete next.photos.flat;
+  }
+
+  if (!patch.photos?.cut && getMainPhoto(next) !== getMainPhoto(item)) {
+    delete next.photos.cut;
   }
 
   const hasNewPicture = (['front', 'shop'] as const).some(

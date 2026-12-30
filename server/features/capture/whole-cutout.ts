@@ -10,7 +10,8 @@ export async function getWholeCutout(
   { id, photos = {} }: Pick<Item, 'id'> & Partial<Pick<Item, 'photos'>>,
 ): Promise<string | undefined> {
   const photo = getOwnPhoto(photos);
-  if (photos.cut || !photo) {
+  const isShownByShop = !photos.front && !!photos.shop;
+  if (photos.cut || !photo || isShownByShop) {
     return photos.cut;
   }
 

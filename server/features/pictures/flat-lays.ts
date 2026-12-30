@@ -9,6 +9,7 @@ import { requireUsesLeft } from '../../ai/person-uses.ts';
 import { CANCELLED, getProductModel, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
+import { getOwnPhoto } from '../capture/draft-cutout.ts';
 import { getWholeCutout } from '../capture/whole-cutout.ts';
 import { liftGarment } from './lift.ts';
 import { getFinalError, type PictureOrders } from './picture-orders.ts';
@@ -110,12 +111,12 @@ async function makeFlatLay(context: AppContext, orders: PictureOrders, key: stri
     return;
   }
 
-  const { cut, front, back, shop } = item.photos;
+  const { cut, front, shop } = item.photos;
   if (!cut && !front && shop) {
     return fromShopPictures(context, orders, key, item);
   }
 
-  const ownPhoto = front ?? back;
+  const ownPhoto = getOwnPhoto(item.photos);
   if (!cut && !ownPhoto) {
     throw createNoPhotoError();
   }
@@ -205,7 +206,8 @@ function showInstead(
     const item = store.get('item', itemId);
     const isSettled = !item || !!item.photos.flat || hasShopPicture(item);
     const hasNewCutout = !!drawnFrom.cut && item?.photos.cut !== drawnFrom.cut;
-    if (isSettled || item.photos.front !== drawnFrom.front || hasNewCutout) {
+    const hasNewPhoto = getOwnPhoto(item?.photos) !== getOwnPhoto(drawnFrom);
+    if (isSettled || hasNewPhoto || hasNewCutout) {
       return;
     }
 
