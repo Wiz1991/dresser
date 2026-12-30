@@ -391,7 +391,7 @@ In the bucket, or in the same volume as long as there is none:
 | `u/<user>/sized/` | smaller versions, made again when they are missing |
 | `u/<user>/files/` | the manuals of the washing machine and the dryer, and receipts that are still being read |
 | `towns.db` | with `WEATHER=met-norway`: the list of towns and weather stations. It can be deleted; it is downloaded again |
-| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
+| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures (none with `NIGHTLY_COPIES=off`). Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
 | `deleted/` | a mark with the id of each deleted account, so that an old copy does not bring it back |
 
 One database holds everybody, and every row in it says whose it is.
@@ -536,12 +536,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.20.0`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.21.0`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.20.0 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.21.0 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself

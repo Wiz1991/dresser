@@ -79,6 +79,8 @@ function identifyOrFinish(context: AppContext, id: string) {
 export const RETAKE_LABEL = 'Retake the label, flat and close';
 export const NO_LABEL_READER = 'This server can’t read labels. Enter material and care yourself.';
 
+const AI_AT_ONCE = 4;
+
 interface ById {
   id: string;
 }
@@ -113,12 +115,14 @@ export function registerDraftJobs(context: AppContext) {
 
   jobs.on('draft.product', ({ id, clues }: ProductJob) => findProduct(context, id, clues), {
     lane: 'ai',
+    atOnce: AI_AT_ONCE,
     tries: 1,
     dead: ({ id }) => afterSearch(context, id),
   });
 
   jobs.on('draft.identify', ({ id }: ById, { tries }) => identifyDraft(context, id, tries), {
     lane: 'ai',
+    atOnce: AI_AT_ONCE,
     tries: 3,
     dead: ({ id }) => {
       finishDraft(context, id);

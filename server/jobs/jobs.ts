@@ -11,7 +11,8 @@ import { isDiskFull } from '../storage/disk-full.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
 
 const SHARED_LANE = 'cpu';
-export const SHARED_AT_ONCE = 2;
+export const SHARED_AT_ONCE = Number(process.env.DRESSER_PHOTOS_AT_ONCE) || 2;
+const MOST_AT_ONCE = 4;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const POLL_EVERY = 5000;
@@ -35,6 +36,7 @@ type Handler = {
   run: (payload: any, job: { id: string; tries: number }) => Promise<void>;
   tries: number;
   lane: string;
+  atOnce: number;
   dead?: (payload: any, error: string) => void;
   retryOn?: string[];
 };
@@ -42,6 +44,7 @@ type Handler = {
 interface HandlerOptions {
   tries?: number;
   lane?: string;
+  atOnce?: number;
   dead?: Handler['dead'];
   retryOn?: string[];
 }
@@ -53,7 +56,7 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 
 export class Jobs {
   #handlers = new Map<string, Handler>();
-  #busyLanes = new Set<string>();
+  #busyLanes = new Map<string, number>();
   #running = new Set<Promise<void>>();
   #nextLook?: NodeJS.Timeout;
   #timers: NodeJS.Timeout[] = [];
@@ -72,7 +75,7 @@ export class Jobs {
   }
 
   on(kind: string, run: Handler['run'], options: HandlerOptions = {}) {
-    this.#handlers.set(kind, { tries: 3, lane: kind, ...options, run });
+    this.#handlers.set(kind, { tries: 3, lane: kind, atOnce: 1, ...options, run });
   }
 
   add(kind: string, payload: unknown = {}, options: { at?: number; key?: string } = {}) {
@@ -288,13 +291,17 @@ export class Jobs {
 
       if (handler.lane === SHARED_LANE) {
         shared.push(job);
-      } else if (!this.#busyLanes.has(lane)) {
-        this.#startOne(job, handler, () => this.#busyLanes.delete(lane));
-        this.#busyLanes.add(lane);
+      } else if (this.#countBusy(lane) < handler.atOnce) {
+        this.#startOne(job, handler, () => this.#busyLanes.set(lane, this.#countBusy(lane) - 1));
+        this.#busyLanes.set(lane, this.#countBusy(lane) + 1);
       }
     }
 
     this.#startShared(shared);
+  }
+
+  #countBusy(lane: string) {
+    return this.#busyLanes.get(lane) ?? 0;
   }
 
   #getNextOfEverybody(): Job[] {
@@ -315,7 +322,7 @@ export class Jobs {
     const next = db
       .select()
       .from(lines)
-      .where(lte(lines.place, SHARED_AT_ONCE))
+      .where(lte(lines.place, Math.max(SHARED_AT_ONCE, MOST_AT_ONCE)))
       .orderBy(asc(lines.runAt), asc(lines.created))
       .all();
 

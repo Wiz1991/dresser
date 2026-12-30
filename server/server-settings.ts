@@ -109,6 +109,8 @@ export function getUpdateCopyDays(): number | null {
   return days ? Number(days) : null;
 }
 
+export const hasNightlyCopies = () => read('NIGHTLY_COPIES') !== 'off';
+
 function checkSignUp() {
   if (!['', 'open', 'closed'].includes(read('SIGN_UP'))) {
     throw new Error('SIGN_UP must be open or closed.');

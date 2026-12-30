@@ -25,7 +25,13 @@ interface Crop {
   perMaskPixel: number;
 }
 
-function planCrop(photo: Photo, found: FoundGarment, on: Uint8Array, degrees: number): Crop {
+function planCrop(
+  photo: Photo,
+  found: FoundGarment,
+  on: Uint8Array,
+  degrees: number,
+  size: number,
+): Crop {
   const box = getGarmentBox(on, found.width, found.height, degrees);
   if (box.x1 <= box.x0) {
     throw new Error(EMPTY);
@@ -45,8 +51,8 @@ function planCrop(photo: Photo, found: FoundGarment, on: Uint8Array, degrees: nu
   const height = Math.min(photo.height - top, Math.round((y1 - y0) * perMask));
 
   const scale = Math.min(
-    GARMENT_WIDTH / (box.turnedWidth * perMask),
-    GARMENT_HEIGHT / (box.turnedHeight * perMask),
+    (GARMENT_WIDTH * size) / (box.turnedWidth * perMask),
+    (GARMENT_HEIGHT * size) / (box.turnedHeight * perMask),
   );
 
   return {
@@ -155,10 +161,14 @@ const CANVAS_WIDTH = 1000;
 const CANVAS_HEIGHT = 1200;
 const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 
-export async function renderCutout(photo: Photo, found: FoundGarment): Promise<Picture> {
+export async function renderCutout(
+  photo: Photo,
+  found: FoundGarment,
+  { size = 1 }: { size?: number } = {},
+): Promise<Picture> {
   const on = toMask(found.garment);
   const turned = getTilt(on, found.width, found.height);
-  const crop = planCrop(photo, found, on, turned);
+  const crop = planCrop(photo, found, on, turned, size);
   const { outWidth, outHeight, perMaskPixel } = crop;
 
   const rgb = await cropPhoto(photo, crop);
@@ -177,7 +187,7 @@ export async function renderCutout(photo: Photo, found: FoundGarment): Promise<P
   const pixels = paintCutout(rgb, alpha, outWidth, outHeight, perMaskPixel, gains);
 
   return {
-    image: await placeOnCanvas(pixels, outWidth, outHeight, turned),
+    image: await placeOnCanvas(pixels, outWidth, outHeight, turned, size),
     ...(turned && { turned }),
     ...(gain && { gain: gain.map(value => +value.toFixed(3)) }),
     ...(light && { evened: true }),
@@ -227,7 +237,15 @@ async function studyLight(
   return { light, gain: balance(found.paper, isOneColour ? ground.lab : undefined) };
 }
 
-async function placeOnCanvas(pixels: Buffer, width: number, height: number, degrees: number) {
+async function placeOnCanvas(
+  pixels: Buffer,
+  width: number,
+  height: number,
+  degrees: number,
+  size: number,
+) {
+  const canvasWidth = CANVAS_WIDTH * size;
+  const canvasHeight = CANVAS_HEIGHT * size;
   const garment = sharp(pixels, { raw: { width, height, channels: 4 } });
 
   const straight = degrees
@@ -242,22 +260,22 @@ async function placeOnCanvas(pixels: Buffer, width: number, height: number, degr
   const { data, info } = await straight
     .trim({ background: CLEAR, threshold: 1 })
     .resize({
-      width: GARMENT_WIDTH,
-      height: GARMENT_HEIGHT,
+      width: GARMENT_WIDTH * size,
+      height: GARMENT_HEIGHT * size,
       fit: 'inside',
       withoutEnlargement: true,
     })
     .png({ compressionLevel: 2 })
     .toBuffer({ resolveWithObject: true });
 
-  const canvas = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, channels: 4, background: CLEAR };
+  const canvas = { width: canvasWidth, height: canvasHeight, channels: 4, background: CLEAR };
 
   return sharp({ create: canvas as Create })
     .composite([
       {
         input: data,
-        left: Math.round((CANVAS_WIDTH - info.width) / 2),
-        top: Math.round((CANVAS_HEIGHT - info.height) / 2),
+        left: Math.round((canvasWidth - info.width) / 2),
+        top: Math.round((canvasHeight - info.height) / 2),
       },
     ])
     .png({ compressionLevel: 6 })

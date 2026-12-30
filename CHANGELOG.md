@@ -8,6 +8,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - A server with open sign-up can have a free and a paid plan, each with its own limits and its own AI key (`FREE_LIMITS`, `PAID_LIMITS`). Nothing changes until both are set, and never for the owner and invited people.
 
+## [0.21.0] - 2026-12-30
+
+### Added
+
+- `NIGHTLY_COPIES=off` stops the copy of the database that a server makes every night.
+
+## [0.20.1] - 2026-12-30
+
+### Changed
+
+- Many photos at once are ready sooner: finding the colour of a piece takes much less work.
+- Large backups are sent in pieces when you restore them.
+
 ## [0.20.0] - 2026-12-30
 
 ### Added
@@ -731,6 +744,8 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.21.0]: https://github.com/Wiz1991/dresser/compare/v0.20.1...v0.21.0
+[0.20.1]: https://github.com/Wiz1991/dresser/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/Wiz1991/dresser/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/Wiz1991/dresser/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Wiz1991/dresser/compare/v0.19.1...v0.19.2

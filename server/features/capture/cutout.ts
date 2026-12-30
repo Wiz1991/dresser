@@ -8,7 +8,7 @@ const HELPER = fileURLToPath(new URL('./cutout/helper-process.ts', import.meta.u
 const IDLE = 5 * 60_000;
 const LIMIT = 90_000;
 const MOST_TRIES = 3;
-export const CUTOUTS_AT_ONCE = 2;
+export const CUTOUTS_AT_ONCE = Number(process.env.DRESSER_PHOTOS_AT_ONCE) || 2;
 
 interface Waiting {
   asked: ChildProcess;

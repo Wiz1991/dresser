@@ -25,6 +25,7 @@ import { deleteAgain } from './features/session/delete-again.ts';
 import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { getNetwork } from './http/network-address.ts';
+import { HTTPS_ONLY, SECURITY_HEADERS } from './http/security-headers.ts';
 import { createTooBigError, MEGABYTE } from './http/upload.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { getWebDir } from './paths.ts';
@@ -34,21 +35,6 @@ import { Media } from './storage/media.ts';
 import { openFiles } from './storage/move-to-bucket.ts';
 import type { StorageUnavailable } from './storage/storage.ts';
 
-const CSP = [
-  "default-src 'self'",
-  "img-src 'self' data: blob:",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
-
-const PERMISSIONS = 'camera=(), screen-wake-lock=(self), geolocation=(self), microphone=(self)';
 const UPLOAD_LIMIT = 30 * MEGABYTE;
 
 interface BuildOptions {
@@ -177,15 +163,10 @@ const isApi = (request: FastifyRequest) =>
   [request.routeOptions.url, request.url].some(url => url?.startsWith('/api/'));
 
 function addSecurityHeaders(request: FastifyRequest, reply: FastifyReply) {
-  reply
-    .header('x-content-type-options', 'nosniff')
-    .header('referrer-policy', 'no-referrer')
-    .header('content-security-policy', CSP)
-    .header('cross-origin-resource-policy', 'same-origin')
-    .header('permissions-policy', PERMISSIONS);
+  reply.headers(SECURITY_HEADERS);
 
   if (request.protocol === 'https') {
-    reply.header('strict-transport-security', 'max-age=31536000');
+    reply.headers(HTTPS_ONLY);
   }
   if (isApi(request)) {
     reply.header('cache-control', 'no-store');
