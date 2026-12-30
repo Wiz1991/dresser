@@ -1,6 +1,6 @@
 import type { Mail, Sender } from '../server/mail/deliver.ts';
 
-interface MailBinding {
+export interface MailBinding {
   send(mail: Mail & { from: { email: string; name: string } }): Promise<unknown>;
 }
 

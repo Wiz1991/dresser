@@ -61,8 +61,7 @@ COPY package.json LICENSE ./
 COPY --from=web /app/dist ./dist
 COPY domain ./domain
 COPY server ./server
-# What stays at home when Komoda runs on Cloudflare: its voice and its old address.
-COPY cloudflare/wire.ts ./cloudflare/
+# What stays at home when Komoda runs on Cloudflare: its old address.
 COPY cloudflare/home ./cloudflare/home
 ARG VERSION=dev
 LABEL org.opencontainers.image.version=$VERSION

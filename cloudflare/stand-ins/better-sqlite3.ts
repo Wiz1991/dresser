@@ -41,10 +41,7 @@ class Statement {
     const cursor = getStorage().sql.exec(this.text, ...values.flat().map(toSql));
 
     if (this.isRaw || this.isPlucked) {
-      const rows = cursor
-        .raw()
-        .toArray()
-        .map(row => row.map(fromSql));
+      const rows = [...cursor.raw()].map(row => row.map(fromSql));
 
       count(cursor, this.text);
 
@@ -139,7 +136,7 @@ export default class Database {
     const table = /^table_info\((\w+)\)$/.exec(text)?.[1];
 
     if (table) {
-      return this.prepare(`select * from pragma_table_info('${table}')`).all();
+      return this.prepare(`select * from pragma_table_info('${table}')`).all!();
     }
 
     if (/^page_(count|size)$/.test(text)) {

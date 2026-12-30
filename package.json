@@ -1,6 +1,6 @@
 {
   "name": "dresser",
-  "version": "0.21.1",
+  "version": "0.21.2",
   "private": true,
   "description": "Self-hosted wardrobe and laundry app: what you own, what is clean, what to wear today and how to wash it",
   "keywords": [
@@ -34,7 +34,7 @@
     "start": "node server/index.ts",
     "models": "node scripts/fetch-models.ts",
     "db:generate": "drizzle-kit generate",
-    "types": "tsc --noEmit",
+    "types": "tsc --noEmit && npm run types --prefix cloudflare",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
