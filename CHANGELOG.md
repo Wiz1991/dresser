@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-30
+
 ### Added
 
 - A server can count how Komoda is used, which errors happen and what its AI costs, with your own PostHog project (`POSTHOG_KEY`). Without a key nothing is sent. Where it is on, You, Account has **Share usage** to switch it off.
@@ -725,6 +727,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.20.0]: https://github.com/Wiz1991/dresser/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/Wiz1991/dresser/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Wiz1991/dresser/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Wiz1991/dresser/compare/v0.19.0...v0.19.1
