@@ -13,8 +13,14 @@ async function store(c, f, tries = 4) {
   catch (x) { if (tries === 1) throw x; await new Promise(done => setTimeout(done, 1500 / tries)); await store(c, f, tries - 1); }
 }
 
+async function fill() {
+  const c = await caches.open(SHELL), had = (await c.keys()).map(k => new URL(k.url).pathname), missing = FILES.filter(f => !had.includes(f)), isHashed = f => f.startsWith('/assets/');
+  await Promise.all(missing.filter(isHashed).map(f => store(c, f, 1)));
+  await Promise.all(missing.filter(f => !isHashed(f)).map(f => store(c, f, 1)));
+}
+
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('dresser-shell-') && k !== SHELL) await caches.delete(k); await self.clients.claim(); })()));
-self.addEventListener('message', e => { if (e.data === 'apply') self.skipWaiting(); if (e.data === 'forget') e.waitUntil(forget().then(() => e.ports[0]?.postMessage('done'))); });
+self.addEventListener('message', e => { if (e.data === 'apply') self.skipWaiting(); if (e.data === 'fill') e.waitUntil(fill().catch(() => {})); if (e.data === 'forget') e.waitUntil(forget().then(() => e.ports[0]?.postMessage('done'))); });
 
 const TURNS = ['/api/logout', '/api/tablets/pair', '/api/wall'];
 

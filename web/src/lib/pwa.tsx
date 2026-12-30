@@ -53,7 +53,7 @@ async function repairApp() {
     return;
   }
 
-  if ('caches' in window) {
+  if (navigator.serviceWorker?.controller) {
     for (const name of await caches.keys()) {
       if (name.startsWith('dresser-shell-')) {
         await caches.delete(name);
@@ -203,6 +203,11 @@ export function startPwa() {
     .register('/sw.js', { updateViaCache: 'none' })
     .then(registration => {
       watchInstalled(workers, registration);
+
+      if (!registration.waiting) {
+        registration.active?.postMessage('fill');
+      }
+
       checkForUpdates(registration);
       updateWallByItself();
     })
