@@ -11,14 +11,7 @@ import {
   type OutfitOptions,
 } from './candidates.ts';
 import { getWantedStyle, type OutfitContext } from './context.ts';
-import {
-  getLookKey,
-  getOutfitIds,
-  getPieces,
-  getUpperPiece,
-  type Outfit,
-  type Scored,
-} from './outfit.ts';
+import { getOutfitIds, getPieces, getUpperPiece, type Outfit, type Scored } from './outfit.ts';
 import { getLikedValue } from './piece-value.ts';
 import { scoreOutfit } from './score.ts';
 
@@ -60,33 +53,51 @@ function getChoicesFor(
   };
 }
 
+interface Look {
+  score: number;
+  outfit: Outfit;
+}
+
 export function buildOutfits(
   items: Item[],
   context: OutfitContext,
   { usable = () => true, lock = {}, n = 6, ban }: OutfitOptions = {},
 ): Scored[] {
   const candidates = getCandidates(items, context, usable, lock);
-  const best = new Map<string, { score: number; outfit: Outfit }>();
+  const looks = new Map<Item | undefined, Map<Item | undefined, Look>>();
+  const best: Look[] = [];
+  let highest = -Infinity;
 
   forEachCombination(getChoicesFor(items, candidates, context, lock), outfit => {
-    if (ban?.(outfit)) {
+    const upper = getUpperPiece(outfit);
+    const known = looks.get(upper)?.get(outfit.bottom);
+    if (known === undefined && ban?.(outfit)) {
       return;
     }
     if (lock.extra) {
       outfit.extra = lock.extra;
     }
 
-    const value = scoreOutfit(outfit, context);
-    const seen = getLookKey(outfit);
-    const known = best.get(seen);
-    if (!known || value > known.score) {
-      best.set(seen, { score: value, outfit });
+    const value = scoreOutfit(outfit, context, n === 1 ? highest : known?.score);
+    highest = Math.max(highest, value);
+
+    if (known) {
+      if (value > known.score) {
+        known.score = value;
+        known.outfit = outfit;
+      }
+
+      return;
     }
+
+    const look = { score: value, outfit };
+    best.push(look);
+    looks.set(upper, (looks.get(upper) ?? new Map()).set(outfit.bottom, look));
   });
 
   const needsWarmExtra = lock.extra === undefined && context.temp < 7;
 
-  return [...best.values()]
+  return best
     .sort((one, other) => other.score - one.score)
     .slice(0, Math.max(1, n))
     .map(({ score: value, outfit }) => {

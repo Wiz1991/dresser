@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- Laundry opens without freezing when you have many clothes, and outfits are worked out about twice as fast.
+
 ## [0.19.1] - 2026-12-30
 
 ### Fixed

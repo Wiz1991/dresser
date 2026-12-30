@@ -10,6 +10,10 @@ import { getCachedValues, getPieceValue, type PieceValue } from './piece-value.t
 const START = 10;
 const CLASH = 1.4;
 const ALWAYS_ON = 0.12;
+const MOST_FROM_COLOURS = 1.2;
+const MOST_FROM_RAIN = 1.5;
+const MOST_FROM_STREET = 2.5;
+const MOST_FROM_PERSON = 1;
 
 interface Sum {
   score: number;
@@ -64,7 +68,13 @@ function addUp(outfit: Outfit, context: OutfitContext, values: Map<Item, PieceVa
   return { score, warmth, spread: highest - lowest, loudCount, patternCount, isTextured, coloured };
 }
 
-export function scoreOutfit(outfit: Outfit, context: OutfitContext): number {
+const getHighestBonus = ({ rain, occ: occasion, person }: OutfitContext) =>
+  MOST_FROM_COLOURS +
+  (rain ? MOST_FROM_RAIN : 0) +
+  (occasion === 'street' ? MOST_FROM_STREET : 0) +
+  (person ? MOST_FROM_PERSON : 0);
+
+export function scoreOutfit(outfit: Outfit, context: OutfitContext, toBeat = -Infinity): number {
   const values = getCachedValues(context);
   const sum = addUp(outfit, context, values);
   let score = sum.score;
@@ -74,6 +84,11 @@ export function scoreOutfit(outfit: Outfit, context: OutfitContext): number {
   }
 
   score = scoreTemperature(score, outfit, sum.warmth, context);
+
+  if (score + getHighestBonus(context) < toBeat) {
+    return -Infinity;
+  }
+
   score = scoreRain(score, outfit, context);
 
   if (outfit.shoes?.type === 'sandal' && context.temp < 18) {
