@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { finished } from 'node:stream/promises';
 import compress from '@fastify/compress';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
@@ -153,7 +154,7 @@ function limitUploadsAtOnce(app: AppContext['app']) {
       return;
     }
 
-    const isDone = new Promise(done => reply.raw.once('close', done));
+    const isDone = finished(reply.raw).catch(() => {});
 
     await new Promise<void>(start => {
       void uploads.value(() => {

@@ -172,6 +172,9 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
   if (announced + 16 * MB > (await getFreeSpace())) {
     throw createNoSpaceError();
   }
+  if (request.raw.destroyed) {
+    throw new AppError(400, 'cut_off', 'The upload was cut off. Nothing was changed.');
+  }
 
   const path = join(dir, 'backup.zip');
   const upload = await request.file({ limits: { fileSize: getLargestBackup(), files: 1 } });

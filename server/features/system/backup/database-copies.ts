@@ -92,21 +92,36 @@ export async function nightly(context: AppContext, now = Date.now()) {
 }
 
 async function removeCopyFromBeforeRestore(context: AppContext, name: string) {
-  const { files } = context.media;
+  const gone = new Set(await listGonePictures(context, name));
+  const others = gone.size ? await getCopies(context) : [];
 
-  await getTempFolder(async dir => {
-    const copy = await openCopy(context, name);
-
-    if (copy) {
-      const path = join(dir, name);
-      await pipeline(copy.stream, createWriteStream(path));
-      const gone = getPicturesOnlyIn(context, path);
-      if (gone.length) {
-        await files.remove(gone);
+  for (const other of others) {
+    if (other.name.startsWith(BEFORE_RESTORE) && other.name !== name) {
+      for (const key of await listGonePictures(context, other.name)) {
+        gone.delete(key);
       }
     }
+  }
 
-    await files.remove([FOLDER + name]);
+  await context.media.files.remove([...gone, FOLDER + name]);
+}
+
+async function listGonePictures(context: AppContext, name: string): Promise<string[]> {
+  const copy = await openCopy(context, name);
+  if (!copy) {
+    return [];
+  }
+
+  return getTempFolder(async dir => {
+    const path = join(dir, name);
+    await pipeline(copy.stream, createWriteStream(path));
+
+    try {
+      return getPicturesOnlyIn(context, path);
+    } catch (error) {
+      context.log.warn(error, `could not read ${name}`);
+      return [];
+    }
   });
 }
 

@@ -64,6 +64,30 @@ test('a first visit is kept for offline use although the network changed', async
   expect(cutOff).toBe(2);
 });
 
+test('files that went missing are kept for offline use again with the next visit', async ({
+  page,
+}) => {
+  await openScreen(page, 'today');
+  await waitForServiceWorker(page);
+
+  const isKept = () =>
+    page.evaluate(async () => {
+      const kept = await caches.match('/index.html');
+      return !!kept;
+    });
+
+  expect(await isKept()).toBe(true);
+
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      await caches.delete(name);
+    }
+  });
+
+  await page.reload();
+  await expect.poll(isKept).toBe(true);
+});
+
 async function findBackupControl(page: Page) {
   const name = /back ?up|download|export/i;
   const link = page.getByRole('link', { name });

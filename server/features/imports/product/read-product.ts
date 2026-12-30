@@ -1,7 +1,7 @@
 import { AppError } from '../../../../domain/app-error.ts';
 import { hasSearch } from '../../../ai/language.ts';
 import type { AppContext } from '../../../context.ts';
-import { parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
+import { decodePage, parseWebUrl, safeFetch } from '../../../http/safe-fetch.ts';
 import { runInChildProcess } from '../../../jobs/child-process.ts';
 import { cleanSize } from '../../wardrobe/size-words.ts';
 import { searchProductAt } from './ask-product.ts';
@@ -140,7 +140,7 @@ async function openPage(address: string, url: string): Promise<Found> {
       return { state: 'gone', message: `${shop} no longer has this page.`, url };
     }
 
-    const html = decodePage(body, type);
+    const html = decodePage(response);
 
     const { parsed, isWall } = await runInChildProcess(
       'page',
@@ -164,12 +164,6 @@ async function openPage(address: string, url: string): Promise<Found> {
 
     return { state: 'down', message: error.message, url };
   }
-}
-
-function decodePage(body: Buffer, type: string) {
-  const start = body.subarray(0, 2000).toString('latin1');
-  const isLatin = /charset=["']?(?:iso-8859-1|windows-1252|latin1)/i.test(type + start);
-  return body.toString(isLatin ? 'latin1' : 'utf8');
 }
 
 function getMissedPage(shop: string, url: string, status: number, isWall: boolean): MissedPage {

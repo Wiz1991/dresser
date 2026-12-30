@@ -323,6 +323,23 @@ describe('a backup', () => {
       expect(`backups/${kept[0]}`).toBe(ofAnother);
     });
 
+    it('keeps the pictures that the copies it keeps still need', async () => {
+      const { json } = await takeApart(backup);
+
+      const withoutPictures = edited(json, data => {
+        data.media = [];
+      });
+
+      const other = await getZip(['dresser.json', withoutPictures]);
+
+      for (const zip of [backup, backup, other, other]) {
+        expect((await restore(zip)).status).toBe(200);
+      }
+
+      const key = dresser.server.media.getKey(picture);
+      expect(await dresser.server.media.files.head(key)).toBeTruthy();
+    });
+
     it('needs a sign-in of its own', () => {
       expect(dresser.cookie).not.toBe(oldCookie);
     });
