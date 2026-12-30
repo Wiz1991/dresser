@@ -1,9 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
+import { HTTPS_ONLY, SECURITY_HEADERS } from '../server/http/security-headers.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'));
 const at = name => join(here, 'stand-ins', name);
@@ -87,6 +88,10 @@ for (const [f, { bytesInOutput }] of Object.entries(inputs)) { const k = /node_m
 console.log(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${(v / 1e3).toFixed(0)}k`).join('\n'));
 console.log(`${entry} ${(bytes / 1e6).toFixed(1)} MB\n`);
 }
+const toLines = headers => Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
+const screens = ['/*', ...toLines({ ...SECURITY_HEADERS, ...HTTPS_ONLY })];
+const hashed = ['/assets/*', ...toLines({ 'cache-control': 'public, max-age=31536000, immutable' })];
+writeFileSync(join(here, '../dist/_headers'), [...screens, ...hashed, ''].join('\n'));
 const handsModules = join(here, 'hands/node_modules');
 if (!existsSync(handsModules)) symlinkSync('../node_modules', handsModules);
 await Promise.all([
