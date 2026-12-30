@@ -40,16 +40,16 @@ function useLaundry() {
   const state = useMemo(() => ({ ...live, now }), [live, now]);
 
   const { due, neededAt } = useMemo(() => {
-    const coming = getUpcomingOutfits(state, PLAN_DAYS);
+    const coming = getUpcomingOutfits(live, PLAN_DAYS);
     const promised = coming.flatMap(planned =>
       planned.reserve.map(id => [id, planned.plan.at] as const),
     );
 
     return {
-      due: findDeadlines(state, coming),
+      due: findDeadlines(live, coming),
       neededAt: new Map(promised.reverse()),
     };
-  }, [state]);
+  }, [live]);
 
   const loads = useMemo(() => sortIntoLoads(state, due), [state, due]);
   const runs = useMemo(() => listRuns(state, now), [state, now]);
