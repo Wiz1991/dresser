@@ -2,11 +2,12 @@ import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import type { FeatureModule } from '../../context.ts';
 import { rateLimit } from '../../http/route-options.ts';
+import { MEGABYTE, readUpload } from '../../http/upload.ts';
 import { hasReadingVoice } from './reading-voice/model.ts';
 import { readOut, startReadingVoice } from './reading-voice.ts';
 import { transcribeSpeech } from './voice.ts';
 
-const MOST = 5 * 1024 * 1024;
+const MOST = 5 * MEGABYTE;
 
 const Sentence = z.object({
   text: z.string().trim().min(1).max(600),
@@ -23,7 +24,7 @@ export const voiceRoutes: FeatureModule = context => {
     }
 
     startReadingVoice();
-    const sound = await f.toBuffer();
+    const sound = await readUpload(f, MOST);
 
     const languages = (req.headers['accept-language'] ?? '')
       .split(',')
