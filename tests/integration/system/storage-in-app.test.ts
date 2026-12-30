@@ -79,7 +79,7 @@ describe('what the app says about the server', () => {
     const { data } = (await dresser.get('/api/system')).body;
 
     expect(data).toMatchObject({ pictures: { n: 1, bytes: picture.bytes } });
-    expect(Object.keys(data).sort()).toEqual(['pictures', 'url', 'version']);
+    expect(Object.keys(data).sort()).toEqual(['pictures', 'url', 'version', 'weather']);
   });
 
   it('never includes the copies of the database, which hold everybody', async () => {
