@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
-import { getLocalDate } from '../../../../domain/time.ts';
+import { setClock } from '../../../../domain/time.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 import { type Plan, type Slot } from '../../../../domain/types.ts';
 import { LargeOutfit } from '../../components/outfit/OutfitPicture.tsx';
@@ -129,7 +129,7 @@ function PlanTime({ plan }: { plan: Plan }) {
     }
 
     const [hour, minute] = time.split(':').map(Number);
-    const at = getLocalDate(plan.at).setHours(hour, minute, 0, 0);
+    const at = setClock(plan.at, hour!, minute);
     return submitChange('PATCH', `/api/plans/${encodeURIComponent(plan.id)}`, { at }, 'Saved');
   });
 

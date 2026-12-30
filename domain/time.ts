@@ -21,8 +21,8 @@ export function getZoneAt(time: number): string | undefined {
 
 const isDeviceZone = (zone: string | undefined) => !zone || zone === deviceZone;
 
-export function getLocalDate(time: number | Date): Date {
-  const zone = getZoneAt(+time);
+export function getLocalDate(time: number | Date, zoneAt = +time): Date {
+  const zone = getZoneAt(zoneAt);
   return isDeviceZone(zone) ? new Date(time) : new TZDate(+time, zone);
 }
 
@@ -39,11 +39,33 @@ type DateParts = [
 const getTimeIn = (zone: string | undefined, parts: DateParts) =>
   isDeviceZone(zone) ? new Date(...parts).getTime() : new TZDate(...parts, zone!).getTime();
 
-function toTime(parts: DateParts, near: number) {
-  const zone = getZoneAt(near);
-  const time = getTimeIn(zone, parts);
-  const zoneThen = getZoneAt(time);
-  return zoneThen === zone ? time : getTimeIn(zoneThen, parts);
+const LONGEST_BEHIND_UTC = 12 * HOUR;
+const getDateNumber = (time: number) => getLocalDate(time).getDate();
+
+function toTime(parts: DateParts) {
+  const zones = getZones();
+  const wanted = Date.UTC(...parts);
+  const last = zones.findLastIndex(({ from }) => from <= wanted + LONGEST_BEHIND_UTC);
+
+  for (let index = last; index > 0; index--) {
+    const { zone, from } = zones[index]!;
+    const time = getTimeIn(zone, parts);
+
+    if (time >= from) {
+      return leaveOutSkipped(time, wanted, zones[index + 1]);
+    }
+  }
+
+  return leaveOutSkipped(getTimeIn(zones[0]?.zone, parts), wanted, zones[1]);
+}
+
+function leaveOutSkipped(time: number, wanted: number, next?: ZoneChange) {
+  if (!next || time < next.from) {
+    return time;
+  }
+
+  const isDayOfArrival = getDateNumber(next.from) === new Date(wanted).getUTCDate();
+  return isDayOfArrival ? next.from : next.from - 1;
 }
 
 export const createLocalTime = (
@@ -52,7 +74,12 @@ export const createLocalTime = (
   date: number,
   hours = 0,
   minutes = 0,
-) => toTime([year, month, date, hours, minutes, 0, 0], Date.UTC(year, month, date, hours, minutes));
+) => toTime([year, month, date, hours, minutes, 0, 0]);
+
+export function setClock(time: number, hours: number, minutes = 0) {
+  const date = getLocalDate(time);
+  return createLocalTime(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
+}
 
 const getDayNumber = (time: number) => {
   const date = getLocalDate(time);
@@ -65,18 +92,15 @@ export const getDaysBetween = (from: number, time: number) =>
 export const addDays = (time: number, days: number) => {
   const date = getLocalDate(time);
 
-  return toTime(
-    [
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate() + days,
-      date.getHours(),
-      date.getMinutes(),
-      date.getSeconds(),
-      date.getMilliseconds(),
-    ],
-    time,
-  );
+  return toTime([
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + days,
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  ]);
 };
 
 export const getDayName = (time: number, now = Date.now()) => {
@@ -107,24 +131,21 @@ export const formatClock = (time: number) =>
 
 const DAY_STARTS_AT = 4;
 
-const getWardrobeDate = (time: number) => {
-  const date = getLocalDate(time);
+const getWardrobeDate = (time: number, zoneAt = time) => {
+  const date = getLocalDate(time, zoneAt);
   date.setHours(date.getHours() - DAY_STARTS_AT);
   return date;
 };
 
-export const getWardrobeDay = (time: number) => getWardrobeDate(time).toDateString();
+export const getWardrobeDay = (time: number, zoneAt = time) =>
+  getWardrobeDate(time, zoneAt).toDateString();
 
 export const getWardrobeNoon = (time: number) => {
   const day = getWardrobeDate(time);
-  return toTime([day.getFullYear(), day.getMonth(), day.getDate(), 12, 0, 0, 0], time);
+  return createLocalTime(day.getFullYear(), day.getMonth(), day.getDate(), 12);
 };
 
 export const getDayEnd = (time: number) => {
   const day = getWardrobeDate(time);
-
-  return toTime(
-    [day.getFullYear(), day.getMonth(), day.getDate() + 1, DAY_STARTS_AT, 0, 0, 0],
-    time,
-  );
+  return createLocalTime(day.getFullYear(), day.getMonth(), day.getDate() + 1, DAY_STARTS_AT);
 };
