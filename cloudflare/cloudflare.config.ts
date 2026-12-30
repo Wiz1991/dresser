@@ -14,6 +14,7 @@ const TRY_ONLY = {
 };
 
 const LIVE_ONLY = {
+  EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['hello@getkomoda.com'] }),
   SIGN_IN: bindings.text('google'),
   AI_PROVIDER: bindings.text('anthropic,openrouter'),
   IMAGE_PROVIDER: bindings.text('openrouter'),

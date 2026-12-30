@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
+import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../database/db.ts';
@@ -12,11 +13,13 @@ import { getListedEmail, isAllowed, normaliseEmail } from './addresses.ts';
 import { getGoogleParts, hasGoogle, type Part } from './google.ts';
 import { sha256 } from './hash.ts';
 import type { People } from './people.ts';
-import { getSignInWay } from './sign-in-way.ts';
+import { getSignInWay, hasEmailSignIn } from './sign-in-way.ts';
 import { rememberSignUp } from './sign-up.ts';
 
 const DAY_SECONDS = 86400;
 const LINK_SECONDS = 600;
+export const CODE_MINUTES = 10;
+const MOST_WRONG_CODES = 5;
 const NOT_LISTED = {
   error: 'not_allowed',
   errorDescription: 'This email address isn’t on the list. Ask the server’s owner to add it.',
@@ -66,7 +69,7 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
       provider: 'sqlite',
       schema: { user: users, session: sessions, account: accounts, verification: verifications },
     }),
-    emailAndPassword: { enabled: way === 'password', disableSignUp: true },
+    emailAndPassword: { enabled: way === 'password' || hasEmailSignIn(), disableSignUp: true },
     socialProviders: hasGoogle() ? { google: getGoogleProvider() } : {},
     user: {
       validateUserInfo: ({ user, source }) => {
@@ -97,7 +100,7 @@ export function makeAuth({ db, secret, people, warn, onGranted }: AuthOptions) {
       },
       session: { create: { before: async session => refuseUnlisted(db, session.userId) } },
     },
-    plugins: [linkFromTheServer()],
+    plugins: [linkFromTheServer(), codeByEmail()],
     disabledPaths: ['/sign-in/magic-link', ...(way === 'google' ? [] : LOCAL_ONLY)],
     rateLimit: { enabled: false },
     advanced: {
@@ -145,7 +148,15 @@ const linkFromTheServer = () =>
     sendMagicLink: async () => {},
   });
 
-function mayEnter(db: Db, address: string): boolean {
+const codeByEmail = () =>
+  emailOTP({
+    expiresIn: CODE_MINUTES * 60,
+    allowedAttempts: MOST_WRONG_CODES,
+    storeOTP: 'hashed',
+    sendVerificationOTP: async () => {},
+  });
+
+export function mayEnter(db: Db, address: string): boolean {
   const email = normaliseEmail(address);
 
   const known = db
