@@ -106,7 +106,9 @@ function OutfitTabs({ outfits, open, isAdding, onAdd, onShow }: OutfitTabsProps)
               {outfit.title}
             </span>
             {outfit.at !== undefined && (
-              <span className="opacity-75">{formatTimeOfDay(outfit.at)}</span>
+              <span className="shrink-0 whitespace-nowrap opacity-75">
+                {formatTimeOfDay(outfit.at)}
+              </span>
             )}
           </Button>
         );
