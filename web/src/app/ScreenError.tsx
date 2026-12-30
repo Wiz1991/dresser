@@ -2,6 +2,7 @@ import { Component, type ReactNode, useEffect } from 'react';
 import { Drawing } from '../components/Drawing.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Icon } from '../components/ui/Icon.tsx';
+import { reportProblem } from '../lib/analytics.ts';
 
 const MINUTE = 60_000;
 const reload = () => location.reload();
@@ -49,6 +50,10 @@ export class ScreenError extends Component<ScreenErrorProps, { failedAt?: string
     return state.failedAt !== undefined && state.failedAt !== address
       ? { failedAt: undefined }
       : null;
+  }
+
+  componentDidCatch(error: Error) {
+    reportProblem(error);
   }
 
   render() {

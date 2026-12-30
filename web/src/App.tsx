@@ -5,7 +5,7 @@ import { AppHeader, BottomTabs } from './app/AppBars.tsx';
 import { ScreenError } from './app/ScreenError.tsx';
 import { SCREENS } from './app/screens.ts';
 import { TABS } from './app/tabs.ts';
-import { useSession } from './app/use-session.ts';
+import { type Session, useSession } from './app/use-session.ts';
 import { LogoWithName } from './components/Logo.tsx';
 import { ServerDown } from './components/ServerDown.tsx';
 import { Icon } from './components/ui/Icon.tsx';
@@ -13,6 +13,7 @@ import { Spinner } from './components/ui/Spinner.tsx';
 import { AssistantHost } from './features/assistant/AssistantButtons.tsx';
 import { AgreementScreen } from './features/sign-in/AgreementScreen.tsx';
 import { SignInScreen } from './features/sign-in/SignInScreen.tsx';
+import { allowAnalytics, countScreen, startAnalytics } from './lib/analytics.ts';
 import { cn } from './lib/cn.ts';
 import { InstallBar, offerInstall } from './lib/install.tsx';
 import { Reveal } from './lib/motion/moving.tsx';
@@ -181,6 +182,21 @@ function useCurrentAddress() {
   });
 }
 
+function useScreenCount(screen: string, isAllowed: boolean) {
+  useEffect(() => allowAnalytics(isAllowed), [isAllowed]);
+  useEffect(() => countScreen(screen), [screen]);
+}
+
+function useAnalytics(session: Session | null) {
+  const { analytics: key, who, role, mustAgree } = session ?? {};
+
+  useEffect(() => {
+    if (key && who && role && role !== 'tablet' && !mustAgree) {
+      startAnalytics({ key, who, role });
+    }
+  }, [key, who, role, mustAgree]);
+}
+
 function Shell() {
   const { state } = useApp();
   const isTold = Toast.useToastManager().toasts.length > 0;
@@ -192,6 +208,7 @@ function Shell() {
   const hasBars = !isWall && name !== 'welcome';
   usePlaceStart(name, route.id);
   useCurrentAddress();
+  useScreenCount(name, state.settings.shareUsage);
 
   useEffect(() => {
     if (!isTablet) {
@@ -237,6 +254,7 @@ const Waiting = () => (
 
 export function App() {
   const { session, error, visit, check } = useSession();
+  useAnalytics(session);
   const route = useRoute();
 
   if (error && !session) {

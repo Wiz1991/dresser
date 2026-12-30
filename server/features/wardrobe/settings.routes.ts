@@ -117,6 +117,7 @@ const settingsPatch = z
     adultConfirmed: z.boolean(),
     flatAuto: z.boolean(),
     fitAuto: z.boolean(),
+    shareUsage: z.boolean(),
   })
   .partial();
 

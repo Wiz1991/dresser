@@ -6,6 +6,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import { fetchHere } from '../../ai/connect.ts';
 import { getRefusal, isOutOfCredit, NOT_HERE, USED_UP } from '../../ai/failures.ts';
 import { takeUse } from '../../ai/person-uses.ts';
+import { createUseRecorder, getProblem } from '../../ai/record-use.ts';
 import { getOwnServer, getServiceAccess, getVoiceService } from '../../ai/services.ts';
 import type { AppContext } from '../../context.ts';
 
@@ -140,6 +141,14 @@ export async function transcribeSpeech(
   const giveBack = takeUse(context.store, 'recordings');
   const abortSignal = AbortSignal.timeout(40_000);
 
+  const record = createUseRecorder(context, {
+    what: 'voice',
+    from: chosen.from!,
+    model: chosen.model,
+  });
+
+  const started = Date.now();
+
   const listen = (words: string[]) =>
     transcribe({
       ...getSpeechService(chosen, words),
@@ -158,7 +167,7 @@ export async function transcribeSpeech(
       throw error;
     });
 
-    context.log.info({ what: 'voice', from: chosen.from, model: chosen.model }, 'ai');
+    record({ ms: Date.now() - started });
     const text = said.text.replace(/\s+/g, ' ').trim().slice(0, 2000);
     const language = /^[a-z]{2}$/.test(said.language ?? '') ? said.language : undefined;
     return { text, language: language ?? getLanguage(text, languages) };
@@ -168,6 +177,7 @@ export async function transcribeSpeech(
     }
 
     giveBack();
+    record({ ms: Date.now() - started, problem: getProblem(error) });
 
     const refused = getRefusal(error);
     const isUsedUp = !!refused && isOutOfCredit(refused);

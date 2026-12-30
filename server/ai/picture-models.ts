@@ -3,7 +3,7 @@ import { AppError } from '../../domain/app-error.ts';
 import type { PictureCall } from '../../domain/types.ts';
 import type { AppContext } from '../context.ts';
 import { Retry } from '../jobs/jobs.ts';
-import { openRouter } from './connect.ts';
+import { fetchInTurn, openRouter } from './connect.ts';
 import {
   getRefusal,
   isOutOfCredit,
@@ -13,6 +13,7 @@ import {
   USED_UP,
 } from './failures.ts';
 import { giveBackTakenAt, takeUse } from './person-uses.ts';
+import { createUseRecorder, getProblem } from './record-use.ts';
 import { getApiKey, readEnv } from './services.ts';
 
 export interface Shot {
@@ -152,7 +153,7 @@ export async function createPicture(
   let picture: Buffer;
 
   try {
-    picture = await draw(model, shot);
+    picture = await draw(context, model, shot);
   } catch (error) {
     giveBack();
     save({ state: 'failed' });
@@ -177,13 +178,45 @@ function reservePicture({ store, media }: AppContext) {
   }
 }
 
-async function draw(model: Model, shot: Shot): Promise<Buffer> {
-  const { image } = await generateImage({
-    model: openRouter().imageModel(model.id),
+const readCost = (answer?: Response): Promise<number | undefined> | undefined =>
+  answer?.json().then(
+    body => body.usage?.cost,
+    () => undefined,
+  );
+
+async function draw(context: AppContext, model: Model, shot: Shot): Promise<Buffer> {
+  const record = createUseRecorder(context, {
+    what: shot.what,
+    from: 'openrouter',
+    model: model.id,
+  });
+
+  const started = Date.now();
+  let answer: Response | undefined;
+
+  const service = openRouter(async (...request) => {
+    const response = await fetchInTurn(...request);
+    answer = response.clone();
+    return response;
+  });
+
+  const { image, usage } = await generateImage({
+    model: service.imageModel(model.id),
     prompt: { text: shot.prompt, images: shot.images.slice(0, model.refs) },
     ...getSizeFor(model, shot),
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(LONGEST),
+  }).catch(error => {
+    record({ ms: Date.now() - started, problem: getProblem(error) });
+    throw error;
+  });
+
+  record({
+    ms: Date.now() - started,
+    input: usage.inputTokens,
+    output: usage.outputTokens,
+    pictures: 1,
+    usd: await readCost(answer),
   });
 
   return Buffer.from(image.uint8Array);

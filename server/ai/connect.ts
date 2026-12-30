@@ -148,10 +148,10 @@ const getClaudeVersion = (model: string) => {
   return match ? Number(match[1]) + Number(match[2] ?? 0) / 10 : 9;
 };
 
-export const openRouter = () =>
-  createOpenRouter({ ...getServiceAccess('openrouter'), fetch: fetchInTurn });
+export const openRouter = (send = fetchInTurn) =>
+  createOpenRouter({ ...getServiceAccess('openrouter'), fetch: send });
 
-const fetchInTurn: typeof fetch = async (target, options) => {
+export async function fetchInTurn(...[target, options]: Parameters<typeof fetch>) {
   const response = await fetch(target, options);
   if (response.status !== 402) {
     return response;
@@ -160,7 +160,7 @@ const fetchInTurn: typeof fetch = async (target, options) => {
   const body = await response.text();
   const status = body.includes(IN_FLIGHT) ? 429 : 402;
   return new Response(body, { status, headers: response.headers });
-};
+}
 
 export const fetchHere: typeof fetch = (target, options) =>
   fetch(target, { ...options, redirect: 'error' });

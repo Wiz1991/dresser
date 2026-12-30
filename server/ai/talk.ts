@@ -11,6 +11,7 @@ import {
 } from './failures.ts';
 import { type Chosen, getModelChoices, getModelKey, loadRouterModels } from './models.ts';
 import { takeUse } from './person-uses.ts';
+import { recordSteps } from './record-use.ts';
 
 interface ConversationRequest {
   what: string;
@@ -109,6 +110,7 @@ async function* createConversation(
     abortSignal: AbortSignal.any([signal, over.signal, AbortSignal.timeout(240_000)]),
     stopWhen: isStepCount(mostSteps),
     headers: createTestTag(model, what),
+    telemetry: recordSteps(context, { ...model, what }),
     onError: () => {},
   });
 
@@ -135,8 +137,6 @@ async function* createConversation(
         throw new DOMException('late', 'TimeoutError');
       }
     }
-
-    context.log.info({ what, from: model.from, model: model.model, steps }, 'ai');
   } finally {
     over.abort();
   }

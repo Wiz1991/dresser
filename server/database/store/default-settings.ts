@@ -47,4 +47,5 @@ export const DEFAULT_SETTINGS: Settings = {
   adultConfirmed: false,
   flatAuto: false,
   fitAuto: true,
+  shareUsage: true,
 };
