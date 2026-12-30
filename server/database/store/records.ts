@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { and, desc, eq, getTableColumns, gte, inArray } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm';
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { AppError } from '../../../domain/app-error.ts';
 import { isTracked, UNTRACKED_TYPES } from '../../../domain/clothes/kinds.ts';
 import type { WearLog } from '../../../domain/types.ts';
@@ -46,15 +47,76 @@ const toJson = (thing: object | undefined) => (thing ? JSON.stringify(thing) : n
 const isOwnRecord = (table: AnyTable, id: string) =>
   and(eq(table.userId, getCurrentUserId()), eq(table.id, id));
 
+const USER_AND_ID = { userId: sql.placeholder('userId'), id: sql.placeholder('id') };
+
+const encodeRow = (table: AnyTable, row: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries<SQLiteColumn>(getTableColumns(table)).map(([name, column]) => [
+      name,
+      row[name] === null ? null : column.mapToDriverValue(row[name]),
+    ]),
+  );
+
+function prepareTable(db: Db, table: AnyTable) {
+  const names = Object.keys(getTableColumns(table));
+  const row = Object.fromEntries(names.map(name => [name, sql`${sql.placeholder(name)}`]));
+
+  const newRow = Object.fromEntries(
+    names.map(name => [name, sql`excluded.${sql.identifier(table[name].name)}`]),
+  );
+
+  return {
+    find: db
+      .select()
+      .from(table)
+      .where(and(eq(table.userId, USER_AND_ID.userId), eq(table.id, USER_AND_ID.id)))
+      .prepare(),
+    save: db
+      .insert(table)
+      .values(row)
+      .onConflictDoUpdate({ target: [table.userId, table.id], set: newRow })
+      .prepare(),
+  };
+}
+
+const prepareValues = (db: Db) =>
+  db
+    .select({ value: values.value })
+    .from(values)
+    .where(
+      and(eq(values.userId, sql.placeholder('userId')), eq(values.key, sql.placeholder('key'))),
+    )
+    .prepare();
+
 export class Records extends EventEmitter {
   db: Db;
   protected before: Before | null = null;
   protected touched = false;
+  #remembered = new Set<string>();
+  #tables = new Map<Kind, ReturnType<typeof prepareTable>>();
+  #values: ReturnType<typeof prepareValues>;
 
   constructor(db: Db) {
     super();
     this.db = db;
+    this.#values = prepareValues(db);
     this.setMaxListeners(200);
+  }
+
+  protected rememberFromHere() {
+    this.before = { docs: [], kv: [], log: [] };
+    this.#remembered.clear();
+  }
+
+  #prepared(kind: Kind) {
+    let prepared = this.#tables.get(kind);
+
+    if (!prepared) {
+      prepared = prepareTable(this.db, TABLES[kind] as AnyTable);
+      this.#tables.set(kind, prepared);
+    }
+
+    return prepared;
   }
 
   getAll<K extends Kind>(kind: K): Kinds[K][] {
@@ -85,8 +147,7 @@ export class Records extends EventEmitter {
   }
 
   #stored<K extends Kind>(kind: K, id: string): Kinds[K] | undefined {
-    const table = TABLES[kind] as AnyTable;
-    const row = this.db.select().from(table).where(isOwnRecord(table, id)).get();
+    const row = this.#prepared(kind).find.get({ userId: getCurrentUserId(), id });
     return row && (fromRow(row) as unknown as Kinds[K]);
   }
 
@@ -103,15 +164,8 @@ export class Records extends EventEmitter {
 
   save<K extends Kind>(kind: K, thing: Kinds[K]) {
     const table = TABLES[kind] as AnyTable;
-    const row = toRow(table, thing);
     this.#rememberThing(kind, thing.id);
-
-    this.db
-      .insert(table)
-      .values(row)
-      .onConflictDoUpdate({ target: [table.userId, table.id], set: row })
-      .run();
-
+    this.#prepared(kind).save.run(encodeRow(table, toRow(table, thing)));
     this.touched = true;
     return thing;
   }
@@ -124,10 +178,10 @@ export class Records extends EventEmitter {
   }
 
   #rememberThing(kind: Kind, id: string) {
-    const isRemembered = this.before?.docs.some(
-      ([otherKind, otherId]) => otherKind === kind && otherId === id,
-    );
-    if (this.before && !isRemembered) {
+    const name = `${kind}:${id}`;
+
+    if (this.before && !this.#remembered.has(name)) {
+      this.#remembered.add(name);
       this.before.docs.push([kind, id, toJson(this.#stored(kind, id))]);
     }
   }
@@ -164,13 +218,7 @@ export class Records extends EventEmitter {
   }
 
   #storedValue(key: string): string | null {
-    const row = this.db
-      .select({ value: values.value })
-      .from(values)
-      .where(and(eq(values.userId, getCurrentUserId()), eq(values.key, key)))
-      .get();
-
-    return row?.value ?? null;
+    return this.#values.get({ userId: getCurrentUserId(), key })?.value ?? null;
   }
 
   getWearLog(since: number): WearLog[] {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getColourFamily, getColourHex } from '../../../web/src/lib/colour.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES } from '../../fixtures/nothing-on.ts';
+import { anItem } from '../../fixtures/wardrobe.ts';
 
 const { whiteTee, blackTee, stripedTee, whiteShirt, indigoJeans } = CLOTHES;
 
@@ -48,6 +49,18 @@ describe('changing many items', () => {
     ]);
 
     expect(answers.map(answer => answer.status)).toEqual([200, 200, 200]);
+  });
+
+  it('does not hold the server for long with thousands of pieces', async () => {
+    const { store } = dresser.server;
+    const pieces = Array.from({ length: 3000 }, () => anItem({ type: 'tee' }));
+    store.change(() => pieces.forEach(piece => store.save('item', piece)));
+    const start = performance.now();
+
+    const answer = await changeMany({ ids: pieces.map(piece => piece.id), tag: 'holiday' });
+
+    expect(answer.status).toBe(200);
+    expect(performance.now() - start).toBeLessThan(3000);
   });
 
   it('puts all of them back with one undo', async () => {
