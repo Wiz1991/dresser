@@ -1,6 +1,6 @@
 import { and, asc, count, eq, getTableColumns, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { AppError } from '../../domain/app-error.ts';
-import { getCurrentUserId, runAsUser } from '../current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
@@ -322,15 +322,15 @@ export class Jobs {
     const { db } = this.store;
     const userIds = [...new Set(waiting.map(({ userId }) => userId))];
 
-    const withAccess = db
+    const removed = db
       .select({ id: users.id, email: users.email })
       .from(users)
       .where(inArray(users.id, userIds))
       .all()
-      .filter(user => hasAccess(db, user))
+      .filter(user => user.id !== OWNER && !hasAccess(db, user))
       .map(({ id }) => id);
 
-    return waiting.filter(({ userId }) => withAccess.includes(userId));
+    return waiting.filter(({ userId }) => !removed.includes(userId));
   }
 
   #startShared(waiting: Job[]) {
