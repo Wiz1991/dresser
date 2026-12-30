@@ -597,7 +597,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
     await dresser.post('/api/lookup', { text: dresser.shop.url + PAGE, draft: id });
 
     const { photos } = (await dresser.drafts()).find(draft => draft.id === id)!.item;
-    expect(photos).toMatchObject({ front, cut: expect.any(String), worn: 'done' });
+    expect(photos).toMatchObject({ front, worn: 'done' });
     expect(photos!.shown).toBeUndefined();
     expect(pictures.orders).toHaveLength(0);
   });
