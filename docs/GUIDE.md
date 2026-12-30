@@ -267,8 +267,9 @@ You, Account, **Delete account** deletes everything you have in Komoda, also the
 | Google says "redirect_uri_mismatch" | The address in your browser is not the one entered at Google, or `DRESSER_URL` is missing. See [Google sign-in and Gmail](DEPLOY.md#google-sign-in-and-gmail). |
 | Google sign-in does not work at all | `docker compose exec dresser node server/sign-in.ts` prints a link that lets you in. |
 | Gmail stops after a week | The project at Google is still on "Testing". Publish it, then connect once more. |
-| Password forgotten | Whoever owns the server gives you a new one in You, Account, **People**. If that is you: `docker compose exec dresser node server/new-password.ts`. |
+| Password forgotten | With an email address: **Forgot password** on the sign-in page. With a name: whoever owns the server gives you a new one in You, Account, **People**. If that is you: `docker compose exec dresser node server/new-password.ts`. |
 | "This Komoda has no sign-in …" | It only opens on the home network, and under a name it knows. See [Signing in](DEPLOY.md#signing-in). |
+| No code arrives by email | Look in the spam folder. Is the address right, and may it sign in here? After five codes in an hour there is a wait. For the owner: the log says "mail was not accepted" when Cloudflare refused it. |
 | "Too many tries" or "Too many wrong passwords" | Wait as long as it says. |
 | Signed out after moving to HTTPS | Sign in once more; the new address is a new site for the browser. |
 | "Offline", but the internet works | The device does not reach your server. Look whether the VPN is on, such as Tailscale, and whether the server runs. |

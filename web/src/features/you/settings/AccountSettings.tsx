@@ -256,7 +256,7 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
     }
   };
 
-  const { way, name, email, admin, legal } = state.me ?? {};
+  const { way, name, email, admin, legal, hasPassword } = state.me ?? {};
   const isOpen = way === 'none';
   const managesPeople = isOpen || admin;
   const leaveWord = isOpen ? 'Switch person' : 'Sign out';
@@ -271,7 +271,7 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
             {leaveWord}
           </SettingButton>
         </SettingRow>
-        {way === 'password' && <PasswordRow />}
+        {(way === 'password' || hasPassword) && <PasswordRow />}
         <InstallRow />
         <BodyConsentRow />
         <ShareUsageRow />

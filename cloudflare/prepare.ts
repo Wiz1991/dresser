@@ -1,4 +1,5 @@
 import type { Hand } from './hands/hand.ts';
+import { setMail } from './mail.ts';
 import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
 import type { Komoda } from './worker.ts';
 
@@ -9,6 +10,7 @@ export interface Env {
   PICTURES?: R2Bucket;
   IMAGES?: ImagesBinding;
   IMAGES_URL?: string;
+  EMAIL?: SendEmail;
   TRY?: string;
   TRY_KEY?: string;
   MOVE_KEY?: string;
@@ -19,6 +21,7 @@ export interface Env {
 
 export function prepare(env: Env) {
   setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
+  setMail(env.EMAIL);
 
   for (const [name, value] of Object.entries(env)) {
     if (typeof value === 'string') {

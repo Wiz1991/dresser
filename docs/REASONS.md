@@ -111,6 +111,10 @@ Every one of these protects against paying twice.
 - An update may drop columns, and then an older version can no longer use the database. The way back is the copy that `database/db.ts` makes before each update of the database, `backups/before-update-….db`.
 - `session.routes.ts` adds `Secure` to the cookies itself, because the same server may be reached with and without https.
 - Wrong passwords are counted before they are looked at, so that many at once count as many.
+- A code by email and not a link: a link opens in the browser and not in the app on the home screen of an iPhone.
+- `email-codes.ts` makes the code and mails it itself, because Better Auth swallows what goes wrong in its own sending, and people would wait for an email that never comes.
+- The answer to an address that may not get in is the same as to one that may. With open sign-up everybody may, so nothing is said there about who has an account.
+- Emails are counted before they are sent and the count is in the database, so that a restart does not start it again.
 - The keys for alerts are made once. Phones are tied to them, and a new one would silence them all.
 - The Shortcut of an iPhone is fetched by Safari, where nobody may be signed in. So its route is open, and the file has no key in it.
 - A plan from a calendar is hidden, not deleted, or it would come back with the next look at the calendar.

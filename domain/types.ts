@@ -738,6 +738,7 @@ export interface State {
     email: string;
     admin: boolean;
     way?: 'password' | 'none';
+    hasPassword?: boolean;
     legal?: LegalPages;
     isCounted?: boolean;
     bodyConsent?: 'needed' | 'given';

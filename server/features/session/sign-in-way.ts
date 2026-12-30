@@ -19,3 +19,6 @@ export function getSignInWay(): SignInWay {
 
   return way;
 }
+
+export const hasEmailSignIn = () =>
+  process.env.EMAIL_SIGN_IN?.trim() === 'on' && getSignInWay() === 'google';

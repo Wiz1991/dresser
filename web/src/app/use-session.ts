@@ -21,6 +21,8 @@ export interface Session {
   refused?: string;
   legal?: LegalPages;
   canSignUp?: boolean;
+  email?: boolean;
+  botCheck?: string;
   mustAgree?: boolean;
   analytics?: string;
 }

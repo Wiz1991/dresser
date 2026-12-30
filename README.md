@@ -86,6 +86,7 @@ Nothing is required. Leave out what you don't need.
 |---|---|
 | `OWNER_EMAIL` | Your Google address, for Google sign-in |
 | `ALLOWED_EMAILS` | Other Google addresses that may sign in, separated by commas |
+| `EMAIL_SIGN_IN` | `on` adds [email and password](docs/DEPLOY.md#email-and-password) beside Google |
 | `GOOGLE_CLIENT_ID`<br>`GOOGLE_CLIENT_SECRET` | For Google sign-in, Gmail and Google Calendar. Gmail and the calendar work with `password` too |
 
 **Storage** ([setup](docs/DEPLOY.md#pictures-in-a-bucket-cloudflare-r2))

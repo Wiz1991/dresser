@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- People can sign in with an email address and a password, beside Google or without it. A code by email proves the address, and also helps when the password is forgotten. It is off until the server has `EMAIL_SIGN_IN=on` and a domain at Cloudflare to send from.
+
 ## [0.20.1] - 2026-12-30
 
 ### Changed

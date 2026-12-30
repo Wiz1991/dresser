@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
-import { HTTPS_ONLY, SECURITY_HEADERS } from '../server/http/security-headers.ts';
+import { getSecurityHeaders, HTTPS_ONLY } from '../server/http/security-headers.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'));
 const at = name => join(here, 'stand-ins', name);
@@ -71,6 +71,7 @@ const result = await build({
     b.onResolve({ filter: /^\.\/model\.ts$/ }, a => a.importer.includes('/capture/cutout/') ? { path: at('cutout-model.ts') } : undefined);
     b.onResolve({ filter: /\/barcode-engine\.ts$/ }, () => ({ path: at('barcode-engine.ts') }));
     b.onResolve({ filter: /s3-settings\.ts$/ }, () => ({ path: join(here, 'r2-files.ts') }));
+    b.onResolve({ filter: /^\.\/deliver\.ts$/ }, () => ({ path: join(here, 'mail.ts') }));
     b.onLoad({ filter: /find-my-way\/lib\/(handler-storage|node)\.js$/ }, a => ({ contents: withoutEval(a.path), loader: 'js' }));
     b.onResolve({ filter: /^\.{1,2}\/.*\.ts$/ }, a => {
       const file = join(a.resolveDir, a.path).split(join(here, '../server/'))[1];
@@ -89,7 +90,7 @@ console.log(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k,
 console.log(`${entry} ${(bytes / 1e6).toFixed(1)} MB\n`);
 }
 const toLines = headers => Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
-const screens = ['/*', ...toLines({ ...SECURITY_HEADERS, ...HTTPS_ONLY })];
+const screens = ['/*', ...toLines({ ...getSecurityHeaders({ hasBotCheck: true }), ...HTTPS_ONLY })];
 const hashed = ['/assets/*', ...toLines({ 'cache-control': 'public, max-age=31536000, immutable' })];
 writeFileSync(join(here, '../dist/_headers'), [...screens, ...hashed, ''].join('\n'));
 const handsModules = join(here, 'hands/node_modules');
