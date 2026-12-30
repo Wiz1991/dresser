@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OWNER } from '../../../server/current-user.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
 import { startDresser } from '../../fixtures/dresser.ts';
@@ -97,6 +97,21 @@ describe('what the app says about the server', () => {
         expect((await getAs(cookie, url)).status, url).toBe(404);
       }
     }
+  });
+});
+
+describe('the copies of every night', () => {
+  it('are not made where they are switched off', async () => {
+    const { dresser } = await startWithPicture();
+    const listCopies = () => dresser.server.media.files.list('backups/');
+    vi.stubEnv('NIGHTLY_COPIES', 'off');
+    await nightly(dresser.server);
+    expect(await listCopies()).toEqual([]);
+
+    vi.stubEnv('NIGHTLY_COPIES', '');
+    await nightly(dresser.server);
+    expect(await listCopies()).toHaveLength(1);
+    vi.unstubAllEnvs();
   });
 });
 

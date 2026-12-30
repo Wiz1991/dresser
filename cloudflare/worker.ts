@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
 import { asked } from './ask-home.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
+import { forgetFilesInDatabase } from './files-in-database.ts';
 import { answerFirst } from './give-way.ts';
 import { setHands } from './hands/ask-hand.ts';
 import { holdUntilOpen } from './hold.ts';
@@ -48,6 +49,10 @@ export class Komoda extends DurableObject<Env> {
 
     this.isOpen = !!this.env.TRY || !!(await this.ctx.storage.get(IS_OPEN));
     holdUntilOpen(this.isOpen);
+
+    if (this.env.PICTURES && !this.isOpen) {
+      forgetFilesInDatabase();
+    }
 
     const { buildApp } = await import('../server/app.ts');
     this.context = await buildApp();
@@ -139,6 +144,10 @@ export class Komoda extends DurableObject<Env> {
   }
 
   async #move(request: Request, url: URL) {
+    if (url.pathname === '/_move/restore') {
+      return this.#restore(request, url.searchParams.get('to') ?? '');
+    }
+
     if (url.pathname !== '/_move/open') {
       const isTooLate = request.method === 'PUT' && this.isOpen && !this.env.TRY;
       return isTooLate ? new Response('Komoda is open here', { status: 409 }) : move(request, url);
@@ -150,6 +159,20 @@ export class Komoda extends DurableObject<Env> {
     }
 
     return Response.json({ isOpen: !!(await this.ctx.storage.get(IS_OPEN)) });
+  }
+
+  async #restore({ method }: Request, to: string) {
+    const { storage } = this.ctx;
+    const time = Date.parse(to);
+
+    if (method !== 'POST' || !to) {
+      return Response.json({ now: await storage.getCurrentBookmark() });
+    }
+
+    const point = Number.isNaN(time) ? to : await storage.getBookmarkForTime(time);
+    const undo = await storage.onNextSessionRestoreBookmark(point);
+    setTimeout(() => this.ctx.abort('restored'), 200);
+    return Response.json({ point, undo });
   }
 }
 
