@@ -693,6 +693,7 @@ export function drawOn(ground: Pixels, layer: Pixels, left: number, top: number,
         data[at + 3] = clamp(data[at + 3] * alpha);
         continue;
       }
+
       if (!alpha) {
         continue;
       }

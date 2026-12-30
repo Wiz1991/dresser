@@ -13,6 +13,7 @@ export async function workOnPicture(
   for (const { width, height, fit } of steps) {
     made = made.resize({ width, height, fit: WAYS[fit] });
   }
+
   if (background) {
     made = made.flatten({ background });
   }

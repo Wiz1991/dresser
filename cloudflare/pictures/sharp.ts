@@ -95,6 +95,7 @@ function toColourValue(ground: Ground = BLACK): Colour {
   }
 
   let hex = ground.replace('#', '');
+
   if (ground === 'white' || ground === 'black') {
     hex = ground === 'white' ? 'fff' : '000';
   }
@@ -346,6 +347,7 @@ export class Sharp {
 
       return picture;
     }
+
     if (raw) {
       const { width, height, channels } = raw;
       return { data: this.#input!, width, height, channels };
@@ -381,6 +383,7 @@ export class Sharp {
 
   async #decode({ format, hasAlpha: isClear }: Header) {
     const picture = await decode(this.#input!, format);
+
     if (isClear) {
       return picture;
     }
@@ -419,6 +422,7 @@ export class Sharp {
       const { background, threshold } = plan.trim;
       picture = trim(picture, background ? toColourValue(background) : undefined, threshold);
     }
+
     if (plan.cropFirst) {
       picture = crop(picture, plan.cropFirst);
     }
@@ -437,19 +441,23 @@ export class Sharp {
     if (plan.cropLast) {
       picture = crop(picture, plan.cropLast);
     }
+
     if (plan.extend) {
       const { filling, background, ...edges } = plan.extend;
       picture = extend(picture, edges, filling, toColourValue(background));
     }
+
     if (plan.blur) {
       picture = blur(picture, plan.blur);
     }
     if (plan.sharpen) {
       picture = sharpen(picture, plan.sharpen);
     }
+
     for (const layer of plan.layers ?? []) {
       picture = await placeLayer(picture, layer);
     }
+
     if (plan.isNormal) {
       picture = normalise(picture);
     }
@@ -575,6 +583,7 @@ function changeColours(picture: Pixels, { space, alpha, isGrey, format }: Plan):
   } else if (!isGrey || space || format !== 'raw') {
     made = made.channels < 3 && space === 'srgb' ? toColour(made) : made;
   }
+
   if (alpha === 'add') {
     return ensureAlpha(made);
   }
