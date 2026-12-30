@@ -8,6 +8,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - A server can count how Komoda is used, which errors happen and what its AI costs, with your own PostHog project (`POSTHOG_KEY`). Without a key nothing is sent. Where it is on, You, Account has **Share usage** to switch it off.
 
+### Changed
+
+- Many photos at once are ready sooner: finding the colour of a piece takes much less work.
+- Large backups are sent in pieces when you restore them.
+
 ## [0.19.3] - 2026-12-30
 
 ### Changed
