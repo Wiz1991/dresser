@@ -81,20 +81,30 @@ function packingFor(state: State, trip: Trip): Reminder | null {
 }
 
 function getComingBackFrom(state: State, trip: Trip): Reminder | null {
-  const isPacked = (item: Item) => item.status === 'packed' && trip.packed.includes(item.id);
-  const left = state.items.filter(isPacked).length;
-  if (trip.state !== 'away' || !isTripOver(trip, state.now) || !left) {
+  if (trip.state !== 'away' || !isTripOver(trip, state.now)) {
     return null;
   }
+
+  const isPacked = (item: Item) => item.status === 'packed' && trip.packed.includes(item.id);
+  const left = state.items.filter(isPacked).length;
 
   return {
     key: `back:${trip.id}`,
     kind: 'trip',
     title: `Back from ${trip.place}?`,
-    body: `${left === 1 ? 'One item is' : `${left} items are`} still packed. Finish the trip and they can be washed and worn again.`,
+    body: describeStillPacked(left),
     link: `#trip-${trip.id}`,
     push: true,
   };
+}
+
+function describeStillPacked(left: number) {
+  if (!left) {
+    return 'Everything is unpacked. Finish the trip to close it.';
+  }
+
+  const pieces = left === 1 ? 'One item is' : `${left} items are`;
+  return `${pieces} still packed. Finish the trip and they can be washed and worn again.`;
 }
 
 const MORNING_FROM = 7 * 60 + 30;

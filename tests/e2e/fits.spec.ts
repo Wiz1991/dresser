@@ -91,6 +91,15 @@ test('forced colours show what is on and what is chosen', async ({ page, browser
   expect(thumbColour).not.toBe(trackColour);
 });
 
+test('black clothes have an outline with high contrast in dark', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright cannot force colours in WebKit');
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  await openScreen(page, 'wardrobe');
+
+  const picture = page.locator('.drawn-garment, .garment').first();
+  await expect(picture).toHaveCSS('filter', /drop-shadow\(rgb\(255, 255, 255\) 0px 0px 1px\)/);
+});
+
 test('a trip can be planned on a narrow phone', async ({ page }) => {
   await page.setViewportSize(NARROW_PHONE);
   await openScreen(page, 'plan');

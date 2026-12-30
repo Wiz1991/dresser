@@ -150,6 +150,7 @@ Every one of these protects against paying twice.
 
 ## Service worker and styles
 
+- `web/public/sw.js` asks up to four times for each file while it installs. One request that is cut off, as when a phone changes networks, would leave the app without offline use until the next visit.
 - `web/public/sw.js` stores each version of the app whole. An open page keeps its own version until it asks for the new one, so old and new files never mix.
 - It asks with `no-store`, or the browser holds back the next question while an earlier one still waits.
 - An answer that is not JSON where JSON was expected comes from a proxy in front of a server that is down.

@@ -17,7 +17,7 @@ const DRIES: Record<Cloth, Fabric[]> = {
 };
 
 const HOT_ENOUGH: Cloth[] = ['cotton', 'synthetic', 'outdoor', 'down'];
-const ROUNDING = 0.01;
+export const ROUNDING = 0.01;
 
 const mustHang = (item: Item) =>
   hasRule(item, 'line-dry') || hasRule(item, 'dry-flat') || !!getStain(item);

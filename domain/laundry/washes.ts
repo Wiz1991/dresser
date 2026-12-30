@@ -14,7 +14,7 @@ import {
   isPale,
   losesDye,
 } from './cloths.ts';
-import { getMaxDryerHeat, planDrying, splitByWeight, type Tumble } from './dryer.ts';
+import { getMaxDryerHeat, planDrying, ROUNDING, splitByWeight, type Tumble } from './dryer.ts';
 import { type Group, getGroupKey, getWashGroups, nameOf } from './groups.ts';
 import { getLoad, LOADS, type LoadKey } from './loads.ts';
 import {
@@ -266,8 +266,9 @@ function getWash(
 ): Wash {
   const { cls, shade, alone } = group;
   const { washer, isOnFile, dryer } = equipment;
-  const setting = getSafeProgrammes(washer, items).at(0);
   const kg = weighItem(items);
+  const settings = getSafeProgrammes(washer, items);
+  const setting = settings.find(({ max }) => !max || kg <= max + ROUNDING) ?? settings.at(0);
   const temp = setting?.temp ?? getTargetTemperature(items);
   const strictest = [...items].sort(
     (one, other) => getMaxTemperature(one) - getMaxTemperature(other),

@@ -43,6 +43,27 @@ test('a first visit does not offer an update', async ({ dresser, browser }, test
   }
 });
 
+test('a first visit is kept for offline use although the network changed', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', 'Only Chromium shows the worker its requests');
+  let cutOff = 0;
+
+  await page.context().route('**/icon-512.png', async route => {
+    if (cutOff < 2) {
+      cutOff++;
+      await route.abort('connectionaborted');
+    } else {
+      await route.continue();
+    }
+  });
+
+  await openScreen(page, 'today');
+  await waitForServiceWorker(page);
+
+  expect(cutOff).toBe(2);
+});
+
 async function findBackupControl(page: Page) {
   const name = /back ?up|download|export/i;
   const link = page.getByRole('link', { name });

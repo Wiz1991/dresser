@@ -115,9 +115,21 @@ const listTouched = ({ docs, kv: keyValues, log }: Before) => [
   ...log.map(([id]) => `log:${id}`),
 ];
 
+const prepareNoteEdit = (db: Db) =>
+  db
+    .insert(seen)
+    .values({
+      userId: sql.placeholder('userId'),
+      key: sql.placeholder('key'),
+      at: sql.placeholder('at'),
+    })
+    .onConflictDoUpdate({ target: [seen.userId, seen.key], set: { at: sql`excluded.at` } })
+    .prepare();
+
 export class Store extends Records {
   #zones = new PerUser(() => this.getValue<ZoneChange[]>('zones') ?? []);
   #wall = new PerUser(() => ({ rev: -1, pictures: new Set<string>() }));
+  #noteEdit = prepareNoteEdit(this.db);
 
   getZones(): ZoneChange[] {
     return this.#zones.value;
@@ -196,11 +208,8 @@ export class Store extends Records {
 
     for (const field of fields) {
       if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
-        this.db
-          .insert(seen)
-          .values({ userId: getCurrentUserId(), key: getEditKey(kind, thing.id, field), at })
-          .onConflictDoUpdate({ target: [seen.userId, seen.key], set: { at } })
-          .run();
+        const key = getEditKey(kind, thing.id, field);
+        this.#noteEdit.run({ userId: getCurrentUserId(), key, at });
       }
     }
   }
@@ -257,8 +266,12 @@ export class Store extends Records {
     }
 
     let undoToken: string | undefined;
-    this.before = label ? { docs: [], kv: [], log: [] } : null;
+    this.before = null;
     this.touched = false;
+
+    if (label) {
+      this.rememberFromHere();
+    }
 
     try {
       const data = client.transaction(() => {

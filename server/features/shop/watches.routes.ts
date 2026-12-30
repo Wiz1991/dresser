@@ -3,6 +3,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import type { Watch } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
+import { isLocalName, isPrivateAllowed } from '../../http/network-address.ts';
 import { removeTrackingParameters } from '../imports/product/product-address.ts';
 import { getShopByUrl } from '../imports/product/shops.ts';
 import { HIGHEST_PRICE } from '../wardrobe/price-words.ts';
@@ -44,6 +45,10 @@ export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) 
   const url = removeTrackingParameters(
     /^[a-z]+:/i.test(body.url) ? body.url : `https://${body.url}`,
   );
+  if (!isPrivateAllowed() && isLocalName(new URL(url).hostname)) {
+    throw new AppError(400, 'bad_url', 'This isn’t a web address.');
+  }
+
   const all = store.getAll('watch');
   const existing = all.find(x => x.url === url && (x.size ?? '') === (body.size || ''));
   if (!existing && all.length >= MOST_WATCHES) {

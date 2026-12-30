@@ -8,6 +8,15 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - The words in the app are clearer and say what to do. One garment is always an "item", a picture made by AI is an "AI picture", and messages say what went wrong and how to fix it.
 
+### Fixed
+
+- Changing thousands of items at once takes about a tenth of the time, so nobody else waits for it. Everyday changes are saved faster too.
+- Installing the app for use offline no longer fails when the network changes for a moment on the first visit, such as from Wi-Fi to mobile.
+- A load is never put on a programme that it is too heavy for while a larger one is safe for it.
+- "Back from…?" also comes when everything that was packed has been worn on the way.
+- A price alert for a word that is no address is refused at once.
+- With high contrast in dark, black clothes have a white outline.
+
 ## [0.18.0] - 2026-12-30
 
 ### Added

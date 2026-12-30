@@ -347,6 +347,30 @@ describe('a trip that nobody finished', () => {
 
     expect(await noticesAbout(/^basket:/)).toHaveLength(1);
   });
+
+  it('is asked about too when every packed piece was worn on the way', async () => {
+    const { store } = dresser.server;
+    const shirt = anItem({ name: 'Blue shirt', type: 'shirt', status: 'basket', wears: 1 });
+
+    const trip = aTrip({
+      place: 'Oslo',
+      from: december(18, 8),
+      days: 3,
+      state: 'away',
+      packed: [shirt.id],
+    });
+
+    store.change(() => {
+      store.save('item', shirt);
+      store.save('trip', trip);
+    });
+
+    await remindAt(december(23, 11));
+
+    expect(await noticesAbout(/^back:/)).toMatchObject([
+      { title: 'Back from Oslo?', body: expect.stringContaining('Nothing is packed any more') },
+    ]);
+  });
 });
 
 describe('wash days', () => {
