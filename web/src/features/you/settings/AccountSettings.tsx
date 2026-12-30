@@ -16,12 +16,13 @@ import { WeatherCredit } from '../../weather/WeatherCredit.tsx';
 import { BodyConsentRow } from './BodyConsentRow.tsx';
 import { DeleteAccountRow, RemovedPeople } from './DeleteAccount.tsx';
 import { PasswordField } from './PasswordField.tsx';
-import { SettingButton } from './SettingControls.tsx';
+import { SettingButton, SettingSwitch } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
 import { SignedUpPeople } from './SignedUpPeople.tsx';
 import type { ServerInfo } from './setting-types.ts';
 import { useFetched } from './use-fetched.ts';
+import { useSaveSettings } from './use-save-settings.ts';
 
 function PasswordRow() {
   const [isOpen, setIsOpen] = useState(false);
@@ -273,6 +274,7 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
         {way === 'password' && <PasswordRow />}
         <InstallRow />
         <BodyConsentRow />
+        <ShareUsageRow />
         {!admin && <DeleteAccountRow />}
       </SettingRows>
       {way && managesPeople && (
@@ -298,6 +300,25 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function ShareUsageRow() {
+  const { state } = useApp();
+  const save = useSaveSettings();
+
+  if (!state.me?.isCounted) {
+    return null;
+  }
+
+  return (
+    <SettingRow title="Share usage" note="Screens and actions, never your clothes or photos">
+      <SettingSwitch
+        label="Share usage"
+        isOn={state.settings.shareUsage}
+        onChange={isOn => save({ shareUsage: isOn })}
+      />
+    </SettingRow>
   );
 }
 

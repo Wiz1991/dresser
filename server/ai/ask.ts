@@ -21,6 +21,7 @@ import {
   loadRouterModels,
 } from './models.ts';
 import { takeUse } from './person-uses.ts';
+import { recordSteps } from './record-use.ts';
 import { removeTracking, resolveLinks } from './search-results.ts';
 
 export interface ModelRequest<T> {
@@ -155,6 +156,7 @@ async function askModel<T>(
       maxOutputTokens,
       timeout: web ? 290_000 : 170_000,
       headers: createTestTag(model, what),
+      telemetry: recordSteps(context, { ...model, what }),
       output: isHeld ? { ...Output.text(), responseFormat: Promise.resolve(format) } : undefined,
     }).catch(error => {
       if (!isHeld || !isSchemaRefused(error)) {
@@ -202,7 +204,6 @@ async function askModel<T>(
     const answer = schema.safeParse(json);
 
     if (answer.success) {
-      context.log.info({ what, from: model.from, model: model.model }, 'ai');
       return answer.data;
     }
 

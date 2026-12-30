@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import pLimit from 'p-limit';
@@ -10,9 +10,9 @@ import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
-import { PACKAGE_FILE } from '../../paths.ts';
 import { getPersonLimit } from '../../server-settings.ts';
 import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
+import { readVersion } from '../../version.ts';
 import { hasGmail } from '../imports/gmail.ts';
 import { getWeatherSource } from '../planning/weather-source.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
@@ -44,15 +44,13 @@ export const systemRoutes: FeatureModule = context => {
     },
   );
 
-  const version = readVersion();
-
   app.get('/api/system', async () => {
     const rows = media.getRows();
     const pictures = { n: rows.length, bytes: rows.reduce((sum, row) => sum + row.bytes, 0) };
 
     return {
       data: {
-        version: await version,
+        version: readVersion(),
         weather: getWeatherSource(),
         url: process.env.DRESSER_URL || null,
         pictures,
@@ -150,12 +148,6 @@ function getHost(address: string) {
     return '';
   }
 }
-
-const readVersion = (): Promise<string> =>
-  readFile(PACKAGE_FILE, 'utf8').then(
-    text => JSON.parse(text).version,
-    () => '',
-  );
 
 const ROOM_BESIDE_PICTURES = 100 * MB;
 

@@ -17,7 +17,7 @@ const shell = (): Plugin => ({
     const built = Object.values(bundle)
       .filter(b =>
         b.type === 'chunk'
-          ? b.code.length < 1.5e6
+          ? b.name !== 'posthog' && b.code.length < 1.5e6
           : /\.(css|html|webp)$|latin.*\.woff2$/.test(b.fileName),
       )
       .map(b => '/' + b.fileName);

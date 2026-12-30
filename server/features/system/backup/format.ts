@@ -106,6 +106,7 @@ export const backupFormat = z.object({
       adultConfirmed: z.boolean(),
       flatAuto: z.boolean(),
       fitAuto: z.boolean(),
+      shareUsage: z.boolean(),
       models: z.record(z.string(), text),
     })
     .partial(),

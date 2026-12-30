@@ -1,5 +1,7 @@
 import { and, asc, count, eq, getTableColumns, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { AppError } from '../../domain/app-error.ts';
+import type { Analytics } from '../analytics/analytics.ts';
+import { runAsTask } from '../analytics/task.ts';
 import { getCurrentUserId, OWNER, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
@@ -61,10 +63,12 @@ export class Jobs {
   #lastServed = new Map<string, number>();
   store: Store;
   log: Log;
+  analytics?: Analytics;
 
-  constructor(store: Store, log: Log) {
+  constructor(store: Store, log: Log, analytics?: Analytics) {
     this.store = store;
     this.log = log;
+    this.analytics = analytics;
   }
 
   on(kind: string, run: Handler['run'], options: HandlerOptions = {}) {
@@ -375,7 +379,9 @@ export class Jobs {
 
   async #perform(job: Job, handler: Handler) {
     try {
-      await handler.run(job.payload, { id: job.id, tries: job.tries + 1 });
+      await runAsTask(job.kind, () =>
+        handler.run(job.payload, { id: job.id, tries: job.tries + 1 }),
+      );
     } catch (error) {
       if (isRegistered(this.store.db, job.userId)) {
         await this.#afterFailure(job, handler, error);
@@ -416,7 +422,16 @@ export class Jobs {
     });
 
     if (!willRetry) {
+      this.#reportFailure(job, error);
       handler.dead?.(job.payload, message);
+    }
+  }
+
+  #reportFailure({ kind }: Job, error: any) {
+    if (error instanceof AppError || error?.final || error instanceof Retry) {
+      this.analytics?.capture('job failed', { job: kind, code: error.code });
+    } else {
+      this.analytics?.captureError(error, { job: kind });
     }
   }
 

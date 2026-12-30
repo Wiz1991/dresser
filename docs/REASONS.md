@@ -55,6 +55,9 @@ Every one of these protects against paying twice.
 - In a trial a use without a number is off. Otherwise a forgotten line would give it away without a limit.
 - Pictures made from a photo are kept also when the room for pictures is full, because they are paid for or needed.
 - Pictures made automatically are off until somebody switches them on.
+- An AI call is recorded where it is made, for each step, because one question can be several calls. The price is the one OpenRouter tells; for other services PostHog works it out from the tokens.
+- The SDK leaves the reason out of a failed call when its inputs are kept from telemetry. So they are not, and `record-use.ts` passes on only numbers and codes.
+- Somebody who deletes their account is counted without its id, or PostHog would know them again after it is gone.
 - While somebody talks hands-free, the microphone stops after a few answers without a tap. With a television on it would hear something for ever.
 - The noise of the room is the quietest level of the last five seconds, and complete silence does not count. A microphone gives that for a moment before it really listens, and any room is loud next to it.
 
