@@ -92,7 +92,7 @@ const toLines = headers => Object.entries(headers).map(([name, value]) => `  ${n
 const screens = ['/*', ...toLines({ ...SECURITY_HEADERS, ...HTTPS_ONLY })];
 const hashed = ['/assets/*', ...toLines({ 'cache-control': 'public, max-age=31536000, immutable' })];
 writeFileSync(join(here, '../dist/_headers'), [...screens, ...hashed, ''].join('\n'));
-for (const folder of ['hands', 'watch']) {
+for (const folder of ['hands', 'voice', 'watch']) {
   const modules = join(here, folder, 'node_modules');
   if (!existsSync(modules)) symlinkSync('../node_modules', modules);
 }

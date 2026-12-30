@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "release": "node release.mjs"
+    "release": "node release.mjs",
+    "pretypes": "test -d node_modules || npm ci --ignore-scripts --no-audit --no-fund",
+    "types": "tsc -p ."
   },
   "devDependencies": {
     "@jsquash/avif": "^2.1.1",

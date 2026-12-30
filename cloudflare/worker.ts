@@ -3,7 +3,6 @@ import { DurableObject } from 'cloudflare:workers';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
-import { asked } from './ask-home.ts';
 import { consoleLog } from './console-log.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
 import { forgetFilesInDatabase } from './files-in-database.ts';
@@ -90,7 +89,7 @@ export class Komoda extends DurableObject<Env> {
     if (this.env.TRY && url.pathname === '/_database') {
       return request.method === 'PUT'
         ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
-        : new Response(makeDatabaseFile());
+        : new Response(makeDatabaseFile() as BodyInit);
     }
 
     if (this.env.TRY && url.pathname === '/_picture') {
@@ -111,7 +110,7 @@ export class Komoda extends DurableObject<Env> {
     }
 
     if (this.env.TRY && url.pathname === '/_sql') {
-      const { text, values } = await request.json<{ text: string; values: unknown[] }>();
+      const { text, values } = (await request.json()) as { text: string; values: unknown[] };
 
       return Response.json(this.ctx.storage.sql.exec(text, ...values).toArray());
     }
@@ -135,7 +134,6 @@ export class Komoda extends DurableObject<Env> {
       return Response.json({
         ...used,
         ...pictures,
-        asked,
         databaseBytes: this.ctx.storage.sql.databaseSize,
       });
     }

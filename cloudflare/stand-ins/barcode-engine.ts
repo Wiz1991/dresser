@@ -8,7 +8,7 @@ export const loadEngine = () =>
     overrides: {
       instantiateWasm(imports, take) {
         const instance = new WebAssembly.Instance(reader, imports);
-        take(instance, reader);
+        (take as (made: WebAssembly.Instance, from: WebAssembly.Module) => void)(instance, reader);
         return instance.exports;
       },
     },
