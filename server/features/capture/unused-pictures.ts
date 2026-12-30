@@ -7,15 +7,17 @@ const MINUTE = 6e4;
 const AFTER_UNDO = 12 * MINUTE;
 const OLD = 7 * DAY;
 
-export function deletePicturesLater({ jobs }: AppContext, photos: ItemPhotos | undefined) {
-  if (!photos) {
-    return;
-  }
+function listPictures(photos: ItemPhotos): string[] {
+  const { front, back, texture, cut, flat, shop, more = [] } = photos;
+  const all = [front, back, texture, ...getLabelPages(photos), cut, flat, shop, ...more];
+  return all.filter(id => !!id) as string[];
+}
 
-  const { front, back, texture, cut, shop, more = [] } = photos;
-  const ids = [front, back, texture, ...getLabelPages(photos), cut, shop, ...more].filter(
-    id => !!id,
-  );
+export function deletePicturesLater(
+  { jobs }: AppContext,
+  ...photos: (ItemPhotos | null | undefined)[]
+) {
+  const ids = [...new Set(photos.flatMap(each => (each ? listPictures(each) : [])))];
   if (ids.length) {
     jobs.add('media.drop', { ids }, { at: Date.now() + AFTER_UNDO });
   }

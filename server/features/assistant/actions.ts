@@ -11,6 +11,7 @@ import { type ChatDone, type Occasion } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
+import { deletePicturesLater } from '../capture/unused-pictures.ts';
 import type { AssistantAction } from './actions/action.ts';
 import { type ActionOfKind, type Fits } from './actions/action.ts';
 import { type Choice, chooseGarment, type Piece } from './actions/choose-garment.ts';
@@ -22,10 +23,15 @@ type Change = Exclude<AssistantAction, { do: 'with' }>;
 
 const NOT_WASHING = { washAt: undefined, washMin: undefined, load: undefined };
 
-function carryOut({ store }: AppContext, action: Change, ids: string[]): Omit<ChatDone, 'at'> {
+function carryOut(context: AppContext, action: Change, ids: string[]): Omit<ChatDone, 'at'> {
+  const { store } = context;
   const text = nameDeed(action);
   const items = ids.map(itemId => store.getOrFail('item', itemId));
   const { undo, data: shown } = store.change(() => change(store, action, items), text);
+
+  if (action.do === 'delete') {
+    deletePicturesLater(context, ...items.map(item => item.photos));
+  }
 
   return {
     id: createId('e'),

@@ -1,3 +1,4 @@
+import { buffer } from 'node:stream/consumers';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -5,13 +6,16 @@ import { getAbilities } from '../../../server/ai/abilities.ts';
 import { askAI } from '../../../server/ai/ask.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { saveUpload } from '../../../server/features/imports/intake/uploads.ts';
+import { exportZip } from '../../../server/features/system/backup/export.ts';
 import { checkServerSettings } from '../../../server/server-settings.ts';
+import { getUserFolder } from '../../../server/storage/storage.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
 import { type FakePinterest, startFakePinterest } from '../../fakes/pinterest.ts';
 import { converse } from '../../fixtures/assistant.ts';
 import { setClock } from '../../fixtures/december.ts';
+import { multipart } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
@@ -55,6 +59,12 @@ const save = async (person: Person, kind: string) => {
   const picture = await aPicture();
   return runAsUser(person.id, () => home.server.media.save(picture, kind));
 };
+
+function restore(person: Person, zip: Buffer) {
+  const file = { name: 'dresser.zip', type: 'application/zip', data: zip };
+  const { body, type } = multipart([file]);
+  return person.post('/api/restore', body, { headers: { 'content-type': type } });
+}
 
 describe('without limits', () => {
   it('nothing is counted or shown', async () => {
@@ -310,11 +320,90 @@ describe('room for pictures', () => {
     expect((await getSystem(ben)).storageMb).toBe(1);
   });
 
+  it('ends for photos that arrive together too', async () => {
+    const sent = await Promise.allSettled(Array.from({ length: 8 }, () => save(ben, 'photo')));
+
+    const used = runAsUser(ben.id, () => home.server.media.getUsedBytes());
+    expect(sent.some(({ status }) => status === 'rejected')).toBe(true);
+    expect(used).toBeLessThanOrEqual(1e6);
+
+    expect(await home.server.media.files.list(getUserFolder(ben.id))).toHaveLength(
+      sent.filter(({ status }) => status === 'fulfilled').length,
+    );
+  });
+
+  it('ends for a photo sent as something made from another one', async () => {
+    const file = { name: 'shirt.jpg', type: 'image/jpeg', data: await aPicture() };
+    const { body, type } = multipart([file], { kind: 'cut' });
+    const send = () => ben.post('/api/media', body, { headers: { 'content-type': type } });
+
+    for (let count = 0; count < 5; count++) {
+      await send();
+    }
+
+    expect((await send()).status).toBe(403);
+    const used = runAsUser(ben.id, () => home.server.media.getUsedBytes());
+    expect(used).toBeGreaterThan(0);
+    expect(used).toBeLessThanOrEqual(1e6);
+  });
+
+  it('comes back soon after clothes are deleted or a photo is replaced', async () => {
+    withEnv({ PERSON_STORAGE_MB: '3' });
+    setClock(NOW);
+    const first = await save(ben, 'photo');
+    const second = await save(ben, 'photo');
+    const kept = await save(ben, 'photo');
+
+    const add = (id: string, front: string) =>
+      runAsUser(ben.id, () => {
+        const { store } = home.server;
+        store.change(() => store.save('item', anItem({ id, photos: { front } })));
+      });
+
+    add('one', first.id);
+    add('two', second.id);
+
+    await ben.delete('/api/items/one');
+    await ben.patch('/api/items/two', { photos: { front: kept.id } });
+    setClock(NOW + 13 * 60_000);
+    home.server.jobs.start();
+    await home.server.jobs.waitUntilIdle();
+
+    const left = runAsUser(ben.id, () => home.server.media.getRows().map(row => row.id));
+    expect(left).toEqual([kept.id]);
+  });
+
   it('counts for receipts and mails as well', async () => {
     const receipt = Buffer.alloc(1_100_000, 'x');
     const save = runAsUser(ben.id, () => saveUpload(home.server, receipt, 'a.pdf', 'pdf'));
 
     await expect(save).rejects.toMatchObject({ code: 'no_room' });
+  });
+
+  it('lets a backup back in that is no larger than what is there already', async () => {
+    withEnv({ PERSON_STORAGE_MB: '3' });
+    const pictures = [await save(ben, 'photo'), await save(ben, 'photo')];
+
+    runAsUser(ben.id, () => {
+      const { store } = home.server;
+      const photos = { front: pictures[0].id, back: pictures[1].id };
+      store.change(() => store.save('item', anItem({ id: 'one', photos })));
+    });
+
+    const { zip } = await runAsUser(ben.id, () => exportZip(home.server));
+    const backup = await buffer(zip);
+    withEnv({ PERSON_STORAGE_MB: '1' });
+    expect((await restore(ben, backup)).status).toBe(200);
+
+    const eve = await home.letIn('eve@example.com');
+    const refused = await restore(eve, backup);
+    expect(refused.body).toMatchObject({ code: 'no_room' });
+    expect(refused.body.error).toMatch(/need 2 MB, and you have 1 MB. Nothing was changed/);
+  });
+
+  it('is not there at all with 0', async () => {
+    withEnv({ PERSON_STORAGE_MB: '0' });
+    await expect(save(ben, 'photo')).rejects.toThrow('Pictures aren’t part of your account.');
   });
 
   it('never ends for the owner', async () => {
