@@ -4,7 +4,7 @@ import { type Lab, rgbToLab } from '../../../domain/clothes/lab.ts';
 import { getKindName } from '../../../domain/clothes/names.ts';
 import type { FlatLay, Item } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
-import { hasAI, hasPictures } from '../../ai/language.ts';
+import { hasPictures, hasReader } from '../../ai/language.ts';
 import { hasUsesLeft } from '../../ai/person-uses.ts';
 import { type Book, createPicture, getProductModel } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
@@ -147,7 +147,7 @@ export async function liftGarment(
     shots.slice(0, MOST_PICTURES).map((shot, i) => toJpeg(shot, i ? 1024 : 1536)),
   );
   const name = toPlainText(item.name ?? getKindName(item as Item), 60);
-  const canJudge = hasAI(context);
+  const canJudge = hasReader(context);
   const parts = canJudge ? await listParts(context, name, pictures) : [];
   const subject: Subject = { item, name, pictures, parts, canJudge };
   let best: Try | null = null;

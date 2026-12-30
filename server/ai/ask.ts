@@ -2,6 +2,7 @@ import { generateText, type JSONSchema7, type ModelMessage, Output } from 'ai';
 import type { ZodType } from 'zod';
 import { AppError } from '../../domain/app-error.ts';
 import type { AppContext } from '../context.ts';
+import { getPlan } from '../features/session/plan.ts';
 import { getPdfText, prepareFiles } from './attachments.ts';
 import { connectModel, createTestTag, type Effort, type Web } from './connect.ts';
 import {
@@ -23,6 +24,7 @@ import {
 import { takeUse } from './person-uses.ts';
 import { recordSteps } from './record-use.ts';
 import { removeTracking, resolveLinks } from './search-results.ts';
+import { runWithKeysOf } from './services.ts';
 
 export interface ModelRequest<T> {
   what: string;
@@ -54,7 +56,9 @@ export async function askAI<T>(context: AppContext, question: ModelRequest<T>): 
   const progress = { isAnswered: false };
 
   try {
-    return await askModels(context, question, progress);
+    return await runWithKeysOf(getPlan(context.store), () =>
+      askModels(context, question, progress),
+    );
   } catch (error) {
     if (!progress.isAnswered || (error as Partial<AppError>).code !== 'unreadable') {
       giveBack();

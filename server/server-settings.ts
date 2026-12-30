@@ -15,8 +15,24 @@ const LIMITS = {
   storageMb: 'PERSON_STORAGE_MB',
 } as const;
 
-export const USES = ['messages', 'readings', 'searches', 'recordings', 'pictures'] as const;
+export const USES = [
+  'messages',
+  'readings',
+  'searches',
+  'recordings',
+  'pictures',
+  'tryons',
+] as const;
+
 export type Use = (typeof USES)[number];
+
+export const PLANS = ['free', 'paid'] as const;
+export type Plan = (typeof PLANS)[number];
+
+export interface Allowance {
+  month: number;
+  start: number;
+}
 
 const read = (name: string) => process.env[name]?.trim() ?? '';
 
@@ -50,6 +66,34 @@ export function getPersonLimit(limit: keyof typeof LIMITS): number | null {
   }
 
   return isUse && kind === 'trial' ? 0 : null;
+}
+
+const getPlanSetting = (plan: Plan) => `${plan.toUpperCase()}_LIMITS`;
+
+export const hasPlans = () => PLANS.every(plan => read(getPlanSetting(plan)));
+
+type PlanLimits = Partial<Record<Use, Allowance>> & { storage?: number };
+
+export function getPlanLimits(plan: Plan): PlanLimits {
+  const limits: PlanLimits = {};
+
+  for (const part of read(getPlanSetting(plan))
+    .split(/[\s,]+/)
+    .filter(Boolean)) {
+    const [, name, month, start] = /^([a-z]+):(\d+)(?:\+(\d+))?$/.exec(part) ?? [];
+
+    if (name === 'storage' && !start) {
+      limits.storage = Number(month);
+    } else if ((USES as readonly string[]).includes(name)) {
+      limits[name as Use] = { month: Number(month), start: Number(start ?? 0) };
+    } else {
+      throw new Error(
+        `${getPlanSetting(plan)} does not know ${part}. It takes storage:500, and ${USES.join(', ')} such as pictures:3 or pictures:3+27.`,
+      );
+    }
+  }
+
+  return limits;
 }
 
 export const isSignUpOpen = () => read('SIGN_UP') === 'open' && getSignInWay() === 'google';
@@ -88,8 +132,18 @@ function checkSignUp() {
   }
 }
 
+function checkPlans() {
+  const [set, ...others] = PLANS.filter(plan => read(getPlanSetting(plan)));
+  if (set && !others.length) {
+    throw new Error('FREE_LIMITS and PAID_LIMITS belong together: set both, or neither.');
+  }
+
+  PLANS.forEach(getPlanLimits);
+}
+
 export function checkServerSettings() {
   checkSignUp();
+  checkPlans();
 
   if (!/^([1-9]\d*)?$/.test(read('UPDATE_COPY_DAYS'))) {
     throw new Error('UPDATE_COPY_DAYS must be a whole number from 1, or empty to keep the copies.');

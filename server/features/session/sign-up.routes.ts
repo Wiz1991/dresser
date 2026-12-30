@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { DAY } from '../../../domain/time.ts';
 import type { AppContext } from '../../context.ts';
-import { getCurrentUserId, OWNER } from '../../current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
+import { PLANS } from '../../server-settings.ts';
 import { hasAccess } from './access.ts';
 import { isAllowed } from './addresses.ts';
 import { deleteEmptyPerson } from './delete-person.ts';
 import { needOwner } from './need-owner.ts';
+import { getPlan, setPlan } from './plan.ts';
 import { getHeaders } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
 import { agree, forgetSignUp, getSignUp, mustAgree, type SignUp } from './sign-up.ts';
@@ -100,7 +102,7 @@ function addAgreementRoutes(context: AppContext) {
   });
 }
 
-function addSignedUpPeopleRoutes({ app, people }: AppContext) {
+function addSignedUpPeopleRoutes({ app, people, store }: AppContext) {
   const isSignedUp = (user: { id: string; email: string }) =>
     !!getSignUp(people.db, user.id) && !isAllowed(user.email) && hasAccess(people.db, user);
 
@@ -110,20 +112,36 @@ function addSignedUpPeopleRoutes({ app, people }: AppContext) {
     const data = people
       .getAll()
       .filter(isSignedUp)
-      .map(({ id, name, email }) => ({ id, name: name || email, email }));
+      .map(({ id, name, email }) => {
+        const plan = runAsUser(id, () => getPlan(store));
+        return { id, name: name || email, email, ...(plan && { plan }) };
+      });
 
     return { data };
+  });
+
+  const getSignedUp = (id: string) => {
+    const person = people.getAll().find(user => user.id === id);
+    if (!person || !isSignedUp(person)) {
+      throw new AppError(404, 'not_found', 'This person didn’t sign up here.');
+    }
+
+    return person;
+  };
+
+  app.put<{ Params: { id: string } }>('/api/people/:id/plan', async request => {
+    needOwner();
+
+    const person = getSignedUp(request.params.id);
+    const { plan } = z.object({ plan: z.enum(PLANS) }).parse(request.body);
+    setPlan(store, person.id, plan);
+    return { ok: true };
   });
 
   app.delete<{ Params: { id: string } }>('/api/people/:id', async request => {
     needOwner();
 
-    const person = people.getAll().find(user => user.id === request.params.id);
-    if (!person || !isSignedUp(person)) {
-      throw new AppError(404, 'not_found', 'This person didn’t sign up here.');
-    }
-
-    people.local.remove(person.id);
+    people.local.remove(getSignedUp(request.params.id).id);
     return { ok: true };
   });
 }

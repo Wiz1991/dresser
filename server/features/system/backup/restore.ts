@@ -10,10 +10,10 @@ import type { Kinds } from '../../../database/schema/index.ts';
 import { jobs, seen, undo, wearLog } from '../../../database/schema/index.ts';
 import { storeBoard } from '../../../database/store/board.ts';
 import type { Store } from '../../../database/store/store.ts';
-import { getPersonLimit } from '../../../server-settings.ts';
 import { getUserFolder } from '../../../storage/storage.ts';
 import { restoreMemories } from '../../assistant/memory.ts';
 import { hasColours, requireBodyConsent } from '../../session/body-consent.ts';
+import { getStorageLimit } from '../../session/plan.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
 import { addZone } from '../../wardrobe/input.ts';
@@ -73,8 +73,8 @@ function refuseWithoutConsent({ store }: AppContext, { docs, settings }: Backup)
 
 const sumBytes = (rows: Backup['media']) => rows.reduce((sum, { bytes }) => sum + bytes, 0);
 
-function checkPersonLimit({ media }: AppContext, bytes: number) {
-  const most = getPersonLimit('storageMb');
+function checkPersonLimit({ media, store }: AppContext, bytes: number) {
+  const most = getStorageLimit(store);
 
   if (most !== null && bytes > Math.max(most * 1e6, media.getUsedBytes())) {
     throw new AppError(

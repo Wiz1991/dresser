@@ -2,7 +2,9 @@ import { generateImage, NoImageGeneratedError } from 'ai';
 import { AppError } from '../../domain/app-error.ts';
 import type { PictureCall } from '../../domain/types.ts';
 import type { AppContext } from '../context.ts';
+import { getPlan } from '../features/session/plan.ts';
 import { Retry } from '../jobs/jobs.ts';
+import type { Use } from '../server-settings.ts';
 import { fetchInTurn, openRouter } from './connect.ts';
 import {
   getRefusal,
@@ -14,7 +16,7 @@ import {
 } from './failures.ts';
 import { giveBackTakenAt, takeUse } from './person-uses.ts';
 import { createUseRecorder, getProblem } from './record-use.ts';
-import { getApiKey, readEnv } from './services.ts';
+import { getApiKey, readEnv, runWithKeysOf } from './services.ts';
 
 export interface Shot {
   what: 'flatlay' | 'tryon';
@@ -118,13 +120,16 @@ const isFinal = (status: number, code: string, text: string) =>
 const LONGEST = 290_000;
 const LONGEST_SAVE = 10 * 60_000;
 
-export async function createPicture(
+export const createPicture = (context: AppContext, ...order: PictureOrder): Promise<string> =>
+  runWithKeysOf(getPlan(context.store), () => orderPicture(context, ...order));
+
+type PictureOrder = [model: Model, shot: Shot, book: Book, key: string];
+
+async function orderPicture(
   context: AppContext,
-  model: Model,
-  shot: Shot,
-  book: Book,
-  key: string,
+  ...[model, shot, book, key]: PictureOrder
 ): Promise<string> {
+  const use = shot.what === 'tryon' ? 'tryons' : 'pictures';
   const keys = [key, `${key}0`];
   const before = book.calls().find(call => keys.includes(call.key) && call.state !== 'failed');
   if (before?.state === 'done') {
@@ -136,7 +141,7 @@ export async function createPicture(
     context.store.change(() => book.save({ ...call, ...change }));
 
   if (before) {
-    giveBackTakenAt(context.store, 'pictures', before.at);
+    giveBackTakenAt(context.store, use, before.at);
     save({ state: 'failed' });
     throw getLostPictures('The server restarted while this picture was being made.');
   }
@@ -148,7 +153,7 @@ export async function createPicture(
     throw new Gone();
   }
 
-  const giveBack = reservePicture(context);
+  const giveBack = reservePicture(context, use);
   save({});
   let picture: Buffer;
 
@@ -169,10 +174,10 @@ export async function createPicture(
   return id;
 }
 
-function reservePicture({ store, media }: AppContext) {
+function reservePicture({ store, media }: AppContext, use: Use) {
   try {
     media.requireRoom();
-    return takeUse(store, 'pictures');
+    return takeUse(store, use);
   } catch (error) {
     throw Object.assign(error as Error, { final: true });
   }
