@@ -50,8 +50,8 @@ test('somebody who signs up says their age, agrees, and decides about photos and
     await ben.getByRole('button', { name: 'Change', exact: true }).click();
     const skin = ben.getByRole('group', { name: 'Skin' }).getByRole('button').first();
     await skin.click();
-    await expect(ben.getByRole('dialog')).toContainText('Keep how you look?');
-    await ben.getByRole('button', { name: 'Yes, keep it' }).click();
+    await expect(ben.getByRole('dialog')).toContainText('Keep your photos and colours?');
+    await ben.getByRole('button', { name: 'Yes, keep them' }).click();
     await expect(skin).toHaveAttribute('aria-pressed', 'true');
     await ben.getByRole('button', { name: 'Done' }).click();
   });

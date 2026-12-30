@@ -634,7 +634,7 @@ test('what goes in the laundry at home makes room for a clean one of the same ki
 test('beside the picture the pieces at home keep their whole names', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openToday(page);
-  const pieces = page.getByRole('group', { name: 'Pieces' });
+  const pieces = page.getByRole('group', { name: 'Items' });
   const names = pieces.getByRole('button', { name: /^Change/ });
   await expect(names.first()).toBeVisible();
 
@@ -740,7 +740,7 @@ test.describe('the first clothes', () => {
       await dresser.call('POST', '/api/laundry/basket', { ids: [items[0].id], on: true });
       await page.reload();
       const next = page.getByRole('list', { name: 'Next' });
-      await expect(next.getByRole('link', { name: /^Laundry/ })).toContainText('1 piece');
+      await expect(next.getByRole('link', { name: /^Laundry/ })).toContainText('1 item');
       await expect(next.getByRole('link', { name: /^Plan/ })).toBeVisible();
       await dresser.call('POST', '/api/laundry/basket', { ids: [items[0].id], on: false });
     });
