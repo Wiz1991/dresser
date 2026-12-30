@@ -34,7 +34,7 @@ const ConfirmField = ({ value, onChange }: ConfirmFieldProps) => (
   </Field>
 );
 
-const CopiesNote = () => (
+export const CopiesNote = () => (
   <SheetNote>Backups on the server keep a copy until they are replaced.</SheetNote>
 );
 

@@ -60,7 +60,9 @@ test('somebody who signs up says their age, agrees, and decides about photos and
     await openScreen(ben, 'you-account');
     await expect(ben.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
     await ben.getByRole('button', { name: 'Withdraw and delete' }).click();
-    await ben.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    const sheet = ben.getByRole('dialog');
+    await expect(sheet).toContainText('Backups on the server keep a copy');
+    await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(ben.getByRole('button', { name: 'Withdraw and delete' })).toBeHidden();
     const { settings } = await dresser.call('GET', '/api/state', undefined, cookie);
     expect(settings.look.skin).toBeUndefined();
