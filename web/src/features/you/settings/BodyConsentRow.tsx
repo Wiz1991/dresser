@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { useApp } from '../../../lib/store.tsx';
+import { CopiesNote } from './DeleteAccount.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow } from './SettingRow.tsx';
 
@@ -40,6 +41,7 @@ export function BodyConsentRow() {
             Deletes the photos of you, everything you tried on, your skin, hair and eye colour, and
             the style advice made with them. This can’t be undone.
           </p>
+          <CopiesNote />
         </Sheet>
       )}
     </>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getLogoUrl } from '../components/Logo.tsx';
 import { Button } from '../components/ui/button.tsx';
+import { markUnattended } from './time-zone.ts';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -53,7 +54,7 @@ async function repairApp() {
     return;
   }
 
-  if ('caches' in window) {
+  if (navigator.serviceWorker?.controller) {
     for (const name of await caches.keys()) {
       if (name.startsWith('dresser-shell-')) {
         await caches.delete(name);
@@ -165,6 +166,7 @@ function updateWallByItself() {
       isUntouched &&
       location.hash.startsWith('#wall')
     ) {
+      markUnattended();
       applyUpdate();
     }
   }, MINUTE);
@@ -203,6 +205,11 @@ export function startPwa() {
     .register('/sw.js', { updateViaCache: 'none' })
     .then(registration => {
       watchInstalled(workers, registration);
+
+      if (!registration.waiting) {
+        registration.active?.postMessage('fill');
+      }
+
       checkForUpdates(registration);
       updateWallByItself();
     })

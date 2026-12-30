@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
 import { askAI } from '../../ai/ask.ts';
-import { hasAI, hasSearch } from '../../ai/language.ts';
+import { canSearchAndRead, hasAI } from '../../ai/language.ts';
 import type { AppContext, FeatureModule } from '../../context.ts';
 import { removeNotice } from '../notifications/notifications.ts';
 import { CALLED, FABRICS, getMachine, type MachineKind, saveMachine } from './machine.ts';
@@ -141,7 +141,7 @@ export const machineRoutes: FeatureModule = context => {
       }),
     };
 
-    if (hasSearch(context)) {
+    if (canSearchAndRead(context)) {
       return startReading(context, which, { from: 'find' }, changes);
     }
 

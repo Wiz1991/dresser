@@ -1,4 +1,4 @@
-import { button, chooseFromList, exactButton } from './support/controls.ts';
+import { button, chooseFromList, exactButton, mainView } from './support/controls.ts';
 import { asFile, asForm, FACE, face, garment, person } from './support/pictures.ts';
 import { openScreen } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
@@ -116,6 +116,13 @@ test.describe('with a photo and a key', () => {
       const skin = page.getByRole('group', { name: LOOK.skin });
       await expect(skin, 'nobody is asked for a skin colour').toHaveCount(0);
       await expect(exactButton(page, LOOK.change)).toHaveCount(0);
+      await expect(mainView(page)).toContainText('Scan a face photo to see these');
+    });
+
+    await test.step('what leaves the server is said beside the photos', async () => {
+      await openScreen(page, 'you-photos');
+      await expect(mainView(page)).toContainText(/until you use them for a scan/);
+      await openScreen(page, 'you-style');
     });
 
     await test.step('who gets the photos is said before', async () => {
@@ -195,7 +202,11 @@ test.describe('with a photo and a key', () => {
     await openScreen(page, 'you-style');
     const looks = page.getByRole('region', { name: 'Looks you like' });
     const removeOvershirts = button(page, 'Remove overshirts');
-    await expect(looks.getByText(/They go to Anthropic/), 'who reads them is said before').toBeVisible();
+
+    await expect(
+      looks.getByText(/They go to Anthropic/),
+      'who reads them is said before',
+    ).toBeVisible();
 
     await looks
       .locator('input[type=file]')

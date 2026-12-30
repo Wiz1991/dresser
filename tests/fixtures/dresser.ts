@@ -113,7 +113,7 @@ export async function startDresser(options: StartOptions = {}) {
 
 const getNames = (modules: StartOptions['modules']) => (Array.isArray(modules) ? modules : []);
 
-function multipart(files: UploadFile[], fields: Record<string, string> = {}) {
+export function multipart(files: UploadFile[], fields: Record<string, string> = {}) {
   const boundary = 'dresser-test-boundary';
 
   const parts: Buffer[] = Object.entries(fields).map(([name, value]) =>

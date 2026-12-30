@@ -6,6 +6,7 @@ import { DAY } from '../../../domain/time.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { deleteUnfinishedSignUps } from '../../../server/features/session/sign-up.routes.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
+import { StorageUnavailable } from '../../../server/storage/storage.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -186,6 +187,30 @@ describe('a server with open sign-up', () => {
     expect(emails).toEqual([OWNER_EMAIL, BEN]);
   });
 
+  it('asks nothing of somebody who is on the list before they finish', async () => {
+    const { browser } = await comeIn(BEN);
+    withEnv({ ...CLOSED, ALLOWED_EMAILS: BEN });
+    await household.restart();
+    browser.server = household.server;
+
+    expect((await browser.open('GET', '/api/session')).body.mustAgree).toBeUndefined();
+    expect((await browser.state()).me).toMatchObject({ email: BEN });
+    expect((await browser.state()).me?.bodyConsent).toBeUndefined();
+    deleteUnfinishedSignUps(household.server, Date.now() + 2 * DAY);
+    expect(household.server.people.getAll()).toHaveLength(2);
+  });
+
+  it('forgets unfinished sign-ups when the server changes to another way in', async () => {
+    await signUp(BEN);
+    await comeIn(EVE);
+    withEnv({ ...CLOSED, SIGN_IN: 'none' });
+    await household.restart();
+    withEnv({ SIGN_IN: undefined });
+
+    const emails = household.server.people.getAll().map(({ email }) => email);
+    expect(emails).toEqual([OWNER_EMAIL, BEN]);
+  });
+
   it('keeps people in when sign-up closes again', async () => {
     const ben = await signUp(BEN);
     withEnv({ SIGN_UP: 'closed' });
@@ -303,7 +328,7 @@ describe('copies from before an update', () => {
       writeFileSync(join(folder, name), 'copy');
     }
 
-    await runAsUser(owner.id, () => nightly(household.server));
+    await runAsUser(owner.id, () => nightly(household.server)).catch(() => {});
     return readdirSync(folder);
   };
 
@@ -321,6 +346,14 @@ describe('copies from before an update', () => {
     expect(left).toEqual(expect.arrayContaining([NEW, 'mine.db']));
     expect(left).not.toContain(OLD);
     expect(existsSync(join(household.server.dir, 'dresser.db'))).toBe(true);
+  });
+
+  it('go also when there is no room for the copy of tonight', async () => {
+    await start({ UPDATE_COPY_DAYS: '30' });
+    const { files } = household.server.media;
+    vi.spyOn(files, 'put').mockRejectedValue(new StorageUnavailable('full', 'ENOSPC'));
+
+    expect(await runNight()).toEqual(expect.not.arrayContaining([OLD]));
   });
 });
 

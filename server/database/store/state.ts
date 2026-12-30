@@ -13,6 +13,7 @@ import type {
   State,
 } from '../../../domain/types.ts';
 import { getCurrentUserId } from '../../current-user.ts';
+import { isSwitchedOff } from '../../server-settings.ts';
 import { media } from '../schema/index.ts';
 import { getBoard } from './board.ts';
 import type { Store } from './store.ts';
@@ -106,9 +107,17 @@ function forOwner(store: Store, items: Item[], settings: Settings, unkept: Set<s
     tryons: store.getAll('tryon').sort(compareNewestFirst),
     bodyPhotos: store.getAll('bodyphoto'),
     shopPictures: listShopPictures(store, items),
-    integrations: store.getAll('integration'),
+    integrations: listIntegrations(store),
     tablets: store.getAll('tablet'),
   };
+}
+
+function listIntegrations(store: Store) {
+  const hasOnlyGmail = !store.getValue('secret:mail');
+
+  return store
+    .getAll('integration')
+    .filter(({ id }) => id !== 'mail' || !hasOnlyGmail || !isSwitchedOff('gmail'));
 }
 
 const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => ({

@@ -49,10 +49,24 @@ export function fillPlaces<T extends NewPiece>(items: Item[], pieces: T[]): Fill
 export const findNextPlace = (filled: Filled<NewPiece>) => PLACES.find(place => !filled[place]);
 
 export const ASKING: Record<FirstPlace, { title: string; line: string }> = {
-  upper: {
-    title: 'Start with a top',
-    line: 'Lay it flat and take a photo. Trousers and shoes come next.',
-  },
+  upper: { title: 'Start with a top', line: 'Lay it flat and take a photo.' },
   bottom: { title: 'Now trousers or a skirt', line: 'Lay them flat and take a photo.' },
   shoes: { title: 'Now shoes', line: 'The last item. You can skip it.' },
 };
+
+export function describePlace(place: FirstPlace, filled: Filled<NewPiece>) {
+  const { title, line } = ASKING[place];
+
+  if (place !== 'upper') {
+    return { title, line };
+  }
+
+  const later = [!filled.bottom && 'trousers', !filled.shoes && 'shoes'].filter(Boolean);
+  if (!later.length) {
+    return { title, line };
+  }
+
+  const names = later.join(' and ');
+
+  return { title, line: `${line} ${names[0].toUpperCase()}${names.slice(1)} come next.` };
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Item, ItemPhotos, Source } from '../../../domain/types.ts';
-import { itemPatch } from '../wardrobe/garment-fields.ts';
+import { type ItemPatch, itemPatch } from '../wardrobe/garment-fields.ts';
 
 export const SHOTS = ['front', 'back', 'texture', 'label'] as const;
 const RANK: Source[] = ['you', 'label', 'shop', 'order', 'receipt', 'photo', 'guess'];
@@ -76,6 +76,11 @@ export function mergeFacts<T extends Partial<Item>>(had: T, add: Partial<Item>):
     }
   }
 
+  if (hasOnlyShade(had)) {
+    out.hex = had.hex;
+    out.src.colour = 'you';
+  }
+
   for (const k of Object.keys(add) as (keyof Item)[]) {
     if (k === 'tags') {
       out.tags = [...new Set([...(had.tags ?? []), ...(add.tags ?? [])])].slice(0, 30);
@@ -137,6 +142,12 @@ export function mergeFacts<T extends Partial<Item>>(had: T, add: Partial<Item>):
   return out;
 }
 
+export const isShadeChosen = (before: Partial<Item>, { hex, colour }: ItemPatch) =>
+  !!hex && hex !== before.hex && colour === undefined;
+
+export const hasOnlyShade = ({ colour, hex, src }: Partial<Item>) =>
+  colour === undefined && !!hex && src?.colour === 'you';
+
 export function applyEdits<T extends Partial<Item>>(had: T, body: unknown): T {
   const b = z.record(z.string(), z.unknown()).parse(body ?? {});
   const gone = Object.keys(b).filter(key => b[key] === null);
@@ -149,6 +160,10 @@ export function applyEdits<T extends Partial<Item>>(had: T, body: unknown): T {
     if (p[k] !== undefined && !p.src?.[k]) {
       src[k] = 'you';
     }
+  }
+
+  if (isShadeChosen(had, p)) {
+    src.colour = 'you';
   }
 
   const out: any = { ...had, ...p, src, photos: { ...had.photos, ...p.photos } };

@@ -60,6 +60,14 @@ function mentionsIn(db: Db, exceptJobs: string[], now: number) {
   );
 }
 
+export interface BroughtBack {
+  kind: string;
+  id: string;
+}
+
+const listBroughtBack = ({ docs }: Before): BroughtBack[] =>
+  docs.filter(([, , was]) => was !== null).map(([kind, id]) => ({ kind, id }));
+
 const joinTexts = (rows: { text: string }[]) => rows.map(row => row.text).join();
 
 const WASHER_DRYER_SHARE = 0.6;
@@ -299,6 +307,9 @@ export class Store extends Records {
       }
 
       return { ok: true, rev: this.getRevision(), undo: undoToken, data };
+    } catch (error) {
+      this.#zones.forget();
+      throw error;
     } finally {
       this.before = null;
     }
@@ -379,10 +390,13 @@ export class Store extends Records {
       throw new AppError(409, 'changed_since', 'Not undone. It has been changed again since.');
     }
 
-    return this.change(() => {
+    const undone = this.change(() => {
       this.#bringBack(before);
       this.db.delete(undo).where(isThisOne).run();
     });
+
+    this.emit('undone', listBroughtBack(before));
+    return undone;
   }
 
   #isChangedSince(token: string, before: Before) {

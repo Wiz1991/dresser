@@ -129,13 +129,23 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
         throw problem;
       }
 
-      askFirst(() => {});
+      askFirst(restoreAfterConsent);
       return;
     }
 
     showToast('Restored');
     refresh();
     return true;
+  };
+
+  const restoreAfterConsent = async () => {
+    try {
+      if (await restore()) {
+        close();
+      }
+    } catch (problem) {
+      showToast((problem as Error).message, { bad: true });
+    }
   };
 
   const isBusy = progress !== null;
@@ -151,7 +161,7 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
       onDo={restore}
       action="Replace"
       isDestructive
-      isBlocked={!file}
+      isBlocked={!file || isBusy}
       close={() => {
         if (!isBeingReplaced) {
           close();

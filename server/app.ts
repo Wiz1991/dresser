@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { finished } from 'node:stream/promises';
 import compress from '@fastify/compress';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
@@ -21,6 +22,7 @@ import { deleteAgain } from './features/session/delete-again.ts';
 import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { getNetwork } from './http/network-address.ts';
+import { createTooBigError, MEGABYTE } from './http/upload.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { getWebDir } from './paths.ts';
 import { checkServerSettings } from './server-settings.ts';
@@ -44,7 +46,7 @@ const CSP = [
 ].join('; ');
 
 const PERMISSIONS = 'camera=(), screen-wake-lock=(self), geolocation=(self), microphone=(self)';
-const MEGABYTE = 1024 * 1024;
+const UPLOAD_LIMIT = 30 * MEGABYTE;
 
 interface BuildOptions {
   db?: string;
@@ -139,7 +141,7 @@ async function addPlugins(app: AppContext['app']) {
     keyGenerator: request => `${request.me ?? ''} ${getNetwork(request.ip)}`,
   });
 
-  await app.register(multipart, { limits: { fileSize: 30 * MEGABYTE, files: 12, fields: 20 } });
+  await app.register(multipart, { limits: { fileSize: UPLOAD_LIMIT, files: 12, fields: 20 } });
   limitUploadsAtOnce(app);
 }
 
@@ -153,7 +155,7 @@ function limitUploadsAtOnce(app: AppContext['app']) {
       return;
     }
 
-    const isDone = new Promise(done => reply.raw.once('close', done));
+    const isDone = finished(reply.raw).catch(() => {});
 
     await new Promise<void>(start => {
       void uploads.value(() => {
@@ -236,9 +238,8 @@ function answerError(
   }
 
   if (error.statusCode === 413 || error.code === 'FST_REQ_FILE_TOO_LARGE') {
-    return reply
-      .code(413)
-      .send({ error: 'This file is too big. The limit is 30 MB.', code: 'too_big' });
+    const { message, code } = createTooBigError(UPLOAD_LIMIT);
+    return reply.code(413).send({ error: message, code });
   }
 
   if (error.statusCode && error.statusCode < 500) {

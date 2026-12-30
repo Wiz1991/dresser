@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { getLocalDate } from '../../../../domain/time.ts';
 import type { State } from '../../../../domain/types.ts';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { formatTimeOfDay } from '../../lib/words.ts';
@@ -8,7 +9,7 @@ import type { Wall } from './use-wall.ts';
 import { MUTED } from './wall-classes.ts';
 
 const formatDate = (at: number) =>
-  new Date(at)
+  getLocalDate(at)
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 

@@ -44,6 +44,16 @@ test('find something, open it, and come back to the same place', async ({ page, 
   });
 });
 
+test('an item further down has its name before it is drawn', async ({ page, dresser }) => {
+  const { items } = await dresser.state();
+  await openScreen(page, 'wardrobe');
+  const last = garments(page).last();
+  const id = await last.getAttribute('data-id');
+  const name = items.find(item => item.id === id)?.name ?? '';
+
+  await expect(last).toHaveAttribute('aria-label', new RegExp(`^${name}`));
+});
+
 test('every picture has a box of the same size, whatever its shape', async ({ page, dresser }) => {
   const { items } = await dresser.state();
 

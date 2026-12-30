@@ -48,10 +48,12 @@ export async function askAI<T>(context: AppContext, question: ModelRequest<T>): 
     ? () => {}
     : takeUse(context.store, question.web ? 'searches' : 'readings');
 
+  const progress = { isAnswered: false };
+
   try {
-    return await askModels(context, question);
+    return await askModels(context, question, progress);
   } catch (error) {
-    if ((error as Partial<AppError>).code !== 'unreadable') {
+    if (!progress.isAnswered || (error as Partial<AppError>).code !== 'unreadable') {
       giveBack();
     }
 
@@ -59,7 +61,15 @@ export async function askAI<T>(context: AppContext, question: ModelRequest<T>): 
   }
 }
 
-async function askModels<T>(context: AppContext, question: ModelRequest<T>): Promise<T> {
+interface Progress {
+  isAnswered: boolean;
+}
+
+async function askModels<T>(
+  context: AppContext,
+  question: ModelRequest<T>,
+  progress: Progress,
+): Promise<T> {
   await loadRouterModels();
   const need = { images: !!question.images?.length, web: !!question.web };
   const all = getModelChoices({ ...need, pdf: !!question.pdfs?.length }, question.job);
@@ -72,7 +82,7 @@ async function askModels<T>(context: AppContext, question: ModelRequest<T>): Pro
 
   for (const model of models) {
     try {
-      return await askModel(context, question, model);
+      return await askModel(context, question, model, progress);
     } catch (error) {
       const fail = toAppError(context, error, model, need.images);
       if (!canTryNextService(context, question.what, fail, model, models)) {
@@ -88,6 +98,7 @@ async function askModel<T>(
   context: AppContext,
   question: ModelRequest<T>,
   model: Chosen,
+  progress: Progress,
 ): Promise<T> {
   const { what, schema, system, web, images = [] } = question;
   const { words, tools, ...service } = connectModel(model, question);
@@ -144,6 +155,7 @@ async function askModel<T>(
       continue;
     }
 
+    progress.isAnswered = true;
     await resolveLinks(reply.sources, targets, web);
 
     if (reply.rawFinishReason === 'pause_turn' && pauses++ < MOST_PAUSES) {

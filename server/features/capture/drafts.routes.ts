@@ -76,7 +76,9 @@ const isOfSamePhotos = (draft: Draft, photos: ItemPhotos) =>
 
 export function startDraft(context: AppContext, photos: ItemPhotos) {
   const { labelMore = [], more = [] } = photos;
-  const existing = context.store.getAll('draft').find(draft => isOfSamePhotos(draft, photos));
+  const existing = context.store
+    .getAll('draft')
+    .find(draft => draft.state !== 'failed' && isOfSamePhotos(draft, photos));
   if (existing) {
     return context.store.change(() => existing);
   }

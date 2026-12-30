@@ -137,6 +137,24 @@ describe('deleting an account, with Google', () => {
     await expect.poll(() => existsSync(folderOf(ben.id)), { timeout: 8000 }).toBe(false);
   });
 
+  it('deletes the files also when the disk is too full to write down who was deleted', async () => {
+    const { files } = household.server.media;
+    const put = vi
+      .spyOn(files, 'put')
+      .mockRejectedValue(new StorageUnavailable('The disk is full', 'ENOSPC'));
+
+    await ben.delete('/api/account', CONFIRMED);
+    household.server.jobs.start();
+
+    await expect.poll(() => put.mock.calls.length).toBeGreaterThan(0);
+    expect(existsSync(folderOf(ben.id))).toBe(false);
+
+    put.mockRestore();
+    household.server.store.db.$client.prepare('update jobs set run_at = 0').run();
+    const mark = join(household.server.dir, 'deleted', ben.id);
+    await expect.poll(() => existsSync(mark), { timeout: 8000 }).toBe(true);
+  });
+
   it('survives work that was still running for them', async () => {
     const { jobs, store } = household.server;
     let finish: (() => void) | undefined;

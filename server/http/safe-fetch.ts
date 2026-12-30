@@ -107,6 +107,17 @@ export async function safeFetch(address: string, options: FetchOptions = {}): Pr
   throw new AppError(502, 'unreachable', `${url.host} redirected too many times.`);
 }
 
+export function decodePage({ body, type }: Fetched) {
+  const start = body.subarray(0, 2000).toString('latin1');
+  const charset = /charset=\s*["']?([\w-]+)/i.exec(`${type} ${start}`)?.[1];
+
+  try {
+    return new TextDecoder(charset).decode(body);
+  } catch {
+    return body.toString('utf8');
+  }
+}
+
 function getBasicAuth(url: URL) {
   if (!url.username) {
     return undefined;

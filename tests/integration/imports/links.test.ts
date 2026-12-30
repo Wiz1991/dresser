@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Draft } from '../../../domain/types.ts';
 import { deleteUnusedMedia } from '../../../server/features/imports/intake/uploads.ts';
 import { withEnv } from '../../fixtures/environment.ts';
+import { startHttpServer } from '../../fixtures/http-server.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
 const DAY = 864e5;
@@ -44,6 +45,31 @@ describe('a shared link', () => {
     expect(draft.step).toBeUndefined();
     expect(draft.error).toBeUndefined();
     expect(draft.item.url).not.toContain('utm_');
+  });
+
+  it.each([
+    ['windows-1250', 0xb3],
+    ['iso-8859-2', 0xb3],
+    ['utf-8', [0xc5, 0x82]],
+  ])('has the letters of its page in %s', async (charset, letter) => {
+    const product = JSON.stringify({ '@type': 'Product', name: 'Bia?a koszula', offers: {} });
+    const [start, end] = `<script type="application/ld+json">${product}</script>`.split('?');
+
+    const page = Buffer.concat([
+      Buffer.from(start),
+      Buffer.from([letter].flat()),
+      Buffer.from(end),
+    ]);
+
+    const { url, close } = await startHttpServer((_request, response) => {
+      response.writeHead(200, { 'content-type': `text/html; charset=${charset}` }).end(page);
+    });
+
+    try {
+      expect((await lookUp(`${url}/koszula`)).item.name).toBe('Biała koszula');
+    } finally {
+      await close();
+    }
   });
 
   it('leaves the size to the person, with those of the shop to choose from', async () => {

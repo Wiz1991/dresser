@@ -9,6 +9,7 @@ import { quoteUntrustedText } from '../../ai/attachments.ts';
 import { hasAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { KIND_NOTES } from '../wardrobe/kind-notes.ts';
+import { hasOnlyShade } from './merge-facts.ts';
 import { chooseShade } from './shade.ts';
 
 const PATTERNS = ['plain', 'stripe', 'check', 'print', 'colourblock'] as [Pattern, ...Pattern[]];
@@ -176,6 +177,12 @@ export async function identifyGarment(context: AppContext, draft: Draft): Promis
   if (!item.hex && !colourKnown && /^#[0-9a-f]{6}$/i.test(a.hex ?? '')) {
     item.hex = a.hex!.toLowerCase();
   }
+
+  if (hasOnlyShade(draft.item)) {
+    item.hex = draft.item.hex;
+    src.colour = 'you';
+  }
+
   if (a.pattern) {
     item.pattern = a.pattern;
   }

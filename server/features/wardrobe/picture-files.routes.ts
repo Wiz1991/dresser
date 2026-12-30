@@ -2,6 +2,7 @@ import type { FastifyReply } from 'fastify';
 import { AppError } from '../../../domain/app-error.ts';
 import type { AppContext, Req } from '../../context.ts';
 import { ALSO_TABLETS } from '../../http/route-options.ts';
+import { isMadeFromOthers } from '../../storage/media.ts';
 import { type Served, sendFile } from '../../storage/serve.ts';
 import { makeLoneGarment } from '../pictures/lone-garment.ts';
 import { makeTile } from '../pictures/tile-picture.ts';
@@ -61,7 +62,8 @@ export function addPictureRoutes({ app, store, media }: AppContext) {
 
     media.requireRoom();
     const picture = await file.toBuffer();
-    const kind = file.fields.kind as { value?: unknown } | undefined;
-    return { data: await media.save(picture, String(kind?.value ?? 'photo').slice(0, 20)) };
+    const field = file.fields.kind as { value?: unknown } | undefined;
+    const kind = String(field?.value ?? 'photo').slice(0, 20);
+    return { data: await media.save(picture, isMadeFromOthers(kind) ? 'photo' : kind) };
   });
 }

@@ -64,7 +64,7 @@ function sayWhatIsOn({ items, settings }: State): Example[] {
   }
 
   const names = clothes.map(item => item.name.toLowerCase()).join(' and the ');
-  return [{ text: `I'm wearing the ${names} at home` }];
+  return [{ text: `I’m wearing the ${names} at home` }];
 }
 
 const washDarks = ({ items }: State): Example[] =>

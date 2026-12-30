@@ -50,7 +50,7 @@ Browsers only allow these on an `https://` address (or on `localhost`):
 | Keeping the screen on | The tablet on the wall goes dark. You can still set the tablet itself to never sleep. |
 | Opening without a connection | Komoda does not open when the server cannot be reached. |
 | Google sign-in | Google accepts plain `http` only for `localhost`. |
-| Installing | Chrome and Edge do not offer it, and You, Account, Install app says "Needs https on the server". |
+| Installing | Chrome and Edge do not offer it, and You, Account, Install app says "The server needs HTTPS". |
 | Speaking to the assistant | There is no microphone. You type instead. |
 | Use location | You type your town instead. |
 
@@ -498,12 +498,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.19.0`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.19.1`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.0 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.1 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself

@@ -21,10 +21,25 @@ interface Counted {
   counts: Partial<Record<Use, number>>;
 }
 
+const FIRST_ZONE_OF_ALL = 'Pacific/Kiritimati';
+
+const getMonth = (time: number, timeZone?: string) =>
+  new Date(time).toLocaleDateString('sv', { timeZone }).slice(0, 7);
+
+const getPeriod = (store: Store, time = Date.now()) =>
+  isTrial() ? 'trial' : getMonth(time, store.getZones().at(-1)?.zone);
+
 function getCounted(store: Store): Counted {
-  const period = isTrial() ? 'trial' : new Date().toISOString().slice(0, 7);
+  const period = getPeriod(store);
   const stored = store.getValue<Counted>(STORED);
-  return stored?.period === period ? stored : { period, counts: {} };
+
+  const hasBegunElsewhere =
+    !isTrial() &&
+    !!stored &&
+    stored.period > period &&
+    stored.period <= getMonth(Date.now(), FIRST_ZONE_OF_ALL);
+
+  return stored?.period === period || hasBegunElsewhere ? stored! : { period, counts: {} };
 }
 
 function addUses(store: Store, use: Use, change: number) {
@@ -62,7 +77,20 @@ export function takeUse(store: Store, use: Use): () => void {
 
   requireUsesLeft(store, use);
   addUses(store, use, 1);
-  return () => addUses(store, use, -1);
+  const { period } = getCounted(store);
+  return () => giveBack(store, use, period);
+}
+
+function giveBack(store: Store, use: Use, period: string) {
+  if (getCounted(store).period === period) {
+    addUses(store, use, -1);
+  }
+}
+
+export function giveBackTakenAt(store: Store, use: Use, time: number) {
+  if (getPersonLimit(use) !== null) {
+    giveBack(store, use, getPeriod(store, time));
+  }
 }
 
 export function getLimitedUses(store: Store) {
