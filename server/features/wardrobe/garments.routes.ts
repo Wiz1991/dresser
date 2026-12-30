@@ -6,6 +6,7 @@ import type { Item } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
+import { isShadeChosen } from '../capture/merge-facts.ts';
 import { type ItemPatch, itemPatch, optionalField } from './garment-fields.ts';
 import { type ById, itemIds, MOST_PIECES, textField } from './input.ts';
 
@@ -94,6 +95,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
     photos: { ...item.photos, ...patch.photos },
     src: { ...item.src, ...patch.src },
   } as Item;
+
+  if (isShadeChosen(item, patch)) {
+    next.src.colour = 'you';
+  }
 
   for (const field of Object.keys(patch) as (keyof ItemPatch)[]) {
     if (patch[field] === null) {

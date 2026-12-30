@@ -105,6 +105,43 @@ describe('a garment whose cut-out has to wait', () => {
     });
   });
 
+  it('keeps the exact colour the person picked for a draft', async () => {
+    const { id, goOn } = await readWhileBusy();
+    await dresser.patch(`/api/drafts/${id}`, { item: { hex: '#ff00aa' } });
+
+    goOn();
+    await dresser.jobsDone();
+
+    expect(getDraft(id)!.item).toMatchObject({ colour: 'Navy', hex: '#ff00aa' });
+  });
+
+  it('keeps the exact colour picked before it was identified', async () => {
+    const goOn = keepCutoutsWaiting();
+    const { jobs } = dresser.server;
+    const gate = Promise.withResolvers<void>();
+    jobs.on('test.ai', () => gate.promise, { lane: 'ai' });
+    runAsUser('owner', () => jobs.add('test.ai'));
+
+    const id = await photograph();
+    await dresser.patch(`/api/drafts/${id}`, { item: { hex: '#ff00aa' } });
+    gate.resolve();
+    goOn();
+    await dresser.jobsDone();
+
+    expect(getDraft(id)!.item).toMatchObject({ colour: 'Navy', hex: '#ff00aa' });
+  });
+
+  it('keeps the exact colour picked after it was saved', async () => {
+    const { id, goOn } = await readWhileBusy();
+    const { body } = await dresser.post(`/api/drafts/${id}/accept`, {});
+    await dresser.patch(`/api/items/${body.data.id}`, { hex: '#ff00aa' });
+
+    goOn();
+    await dresser.jobsDone();
+
+    expect(await dresser.item(body.data.id)).toMatchObject({ colour: 'Navy', hex: '#ff00aa' });
+  });
+
   it('is not cut out any more once it was deleted', async () => {
     const { id, goOn } = await readWhileBusy();
     await dresser.delete(`/api/drafts/${id}`);
