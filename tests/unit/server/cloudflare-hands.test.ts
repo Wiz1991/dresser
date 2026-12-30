@@ -53,6 +53,7 @@ it('keeps every hand to one picture at a time', async () => {
   const many = Array.from({ length: HANDS * 3 }, () =>
     askHand('makeTile', [Buffer.from('shirt'), 400]),
   );
+
   expect(await Promise.all(many)).toHaveLength(HANDS * 3);
   expect([atWork.size, most]).toEqual([HANDS, 1]);
 });

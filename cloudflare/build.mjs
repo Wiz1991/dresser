@@ -5,6 +5,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
+const { version } = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'));
 const at = name => join(here, 'stand-ins', name);
 const migrations = readMigrationFiles({ migrationsFolder: join(here, '../server/migrations') }).map(m => ({ at: m.folderMillis, hash: m.hash, statements: m.sql }));
 const swap = {
@@ -73,6 +74,7 @@ const result = await build({
       return doneByHands[file] && a.namespace === 'file' && !a.importer.endsWith('/hands/work.ts') ? { path: file, namespace: 'hands' } : undefined;
     });
     b.onLoad({ filter: /.*/, namespace: 'hands' }, a => ({ contents: askInstead(a.path), loader: 'js', resolveDir: here }));
+    b.onLoad({ filter: /\/server\/version\.ts$/ }, () => ({ contents: `export const readVersion = () => ${JSON.stringify(version)};`, loader: 'js' }));
     b.onResolve({ filter: /^komoda:migrations$/ }, () => ({ path: 'm', namespace: 'm' }));
     b.onLoad({ filter: /.*/, namespace: 'm' }, () => ({ contents: 'export default ' + JSON.stringify(migrations), loader: 'js' }));
   } }],
