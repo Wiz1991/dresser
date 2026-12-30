@@ -391,7 +391,7 @@ In the bucket, or in the same volume as long as there is none:
 | `u/<user>/sized/` | smaller versions, made again when they are missing |
 | `u/<user>/files/` | the manuals of the washing machine and the dryer, and receipts that are still being read |
 | `towns.db` | with `WEATHER=met-norway`: the list of towns and weather stations. It can be deleted; it is downloaded again |
-| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
+| `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures (none with `NIGHTLY_COPIES=off`). Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
 | `deleted/` | a mark with the id of each deleted account, so that an old copy does not bring it back |
 
 One database holds everybody, and every row in it says whose it is.
