@@ -92,7 +92,11 @@ async function switchOver(
 
   try {
     await addPictures(context, zip, backup.media, pictures, added);
-    context.store.change(() => replaceEverything(context, backup));
+
+    context.store.change(() => {
+      refuseWithoutConsent(context, backup);
+      replaceEverything(context, backup);
+    });
   } catch (error) {
     if (added.length) {
       await files.remove(added).catch(problem => context.log.error(problem));

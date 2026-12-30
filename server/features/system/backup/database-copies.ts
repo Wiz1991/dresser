@@ -67,6 +67,8 @@ export const openCopy = ({ media }: AppContext, name: string) =>
   isCopy(name) ? media.files.open(FOLDER + name) : null;
 
 export async function nightly(context: AppContext, now = Date.now()) {
+  removeOldUpdateCopies(context.dir, getUpdateCopyDays(), now);
+
   const existing = await getCopies(context);
   const names = existing.map(copy => copy.name).filter(name => name.startsWith(NIGHTLY));
   const tonight = `${NIGHTLY}${toDayKey(now)}.db`;
@@ -81,8 +83,6 @@ export async function nightly(context: AppContext, now = Date.now()) {
   if (tooOld.length) {
     await context.media.files.remove(tooOld.map(name => FOLDER + name));
   }
-
-  removeOldUpdateCopies(context.dir, getUpdateCopyDays(), now);
 
   for (const { name, at } of existing) {
     if (name.startsWith(BEFORE_RESTORE) && now - at > DAYS_KEPT_AFTER_RESTORE * DAY) {

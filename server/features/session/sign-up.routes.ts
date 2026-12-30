@@ -9,7 +9,7 @@ import { deleteEmptyPerson } from './delete-person.ts';
 import { needOwner } from './need-owner.ts';
 import { getHeaders } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
-import { agree, getSignUp, mustAgree } from './sign-up.ts';
+import { agree, forgetSignUp, getSignUp, mustAgree, type SignUp } from './sign-up.ts';
 
 const HOUR = 36e5;
 const BEFORE_AGREEING = { config: { beforeAgreeing: true } };
@@ -20,6 +20,8 @@ const Agreed = z.object({
 });
 
 export function addSignUpRoutes(context: AppContext) {
+  settleUnfinishedSignUps(context);
+
   if (getSignInWay() !== 'google') {
     return;
   }
@@ -38,14 +40,33 @@ export function addSignUpRoutes(context: AppContext) {
   );
 }
 
+function settleUnfinishedSignUps(context: AppContext) {
+  const { people, store } = context;
+  const isWithGoogle = getSignInWay() === 'google';
+
+  for (const { id, email } of people.getAll()) {
+    if (!isUnfinished(getSignUp(store.db, id))) {
+      continue;
+    }
+
+    if (!isWithGoogle) {
+      deleteEmptyPerson(context, id);
+    } else if (isAllowed(email)) {
+      forgetSignUp(store, id);
+    }
+  }
+}
+
+const isUnfinished = (signUp: SignUp | null) => !!signUp && !signUp.agreed;
+
 export function deleteUnfinishedSignUps(context: AppContext, now = Date.now()) {
   const { people, store } = context;
 
   for (const { id, email } of people.getAll()) {
     const signUp = getSignUp(store.db, id);
-    const isUnfinished = signUp && !signUp.agreed && now - signUp.at > DAY;
+    const isTooOld = !!signUp && now - signUp.at > DAY;
 
-    if (isUnfinished && !isAllowed(email)) {
+    if (isUnfinished(signUp) && isTooOld && !isAllowed(email)) {
       deleteEmptyPerson(context, id);
     }
   }
