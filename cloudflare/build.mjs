@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
@@ -83,6 +83,8 @@ for (const [f, { bytesInOutput }] of Object.entries(inputs)) { const k = /node_m
 console.log(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${(v / 1e3).toFixed(0)}k`).join('\n'));
 console.log(`${entry} ${(bytes / 1e6).toFixed(1)} MB\n`);
 }
+const handsModules = join(here, 'hands/node_modules');
+if (!existsSync(handsModules)) symlinkSync('../node_modules', handsModules);
 await Promise.all([
   bundle('worker.ts', join(here, 'out')),
   bundle('hands/worker.ts', join(here, 'hands/out')),
