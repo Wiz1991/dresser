@@ -85,6 +85,8 @@ export function addGarmentRoutes({ app, store }: AppContext) {
   );
 }
 
+const getMainPhoto = ({ photos: { front, shop, back } }: Item) => front ?? shop ?? back;
+
 function withPatch(item: Item, patch: ItemPatch): Item {
   const next = {
     ...item,
@@ -101,6 +103,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
 
   if (patch.photos?.flat === null) {
     delete next.photos.flat;
+  }
+
+  if (!patch.photos?.cut && getMainPhoto(next) !== getMainPhoto(item)) {
+    delete next.photos.cut;
   }
 
   const hasNewPicture = (['front', 'shop'] as const).some(
