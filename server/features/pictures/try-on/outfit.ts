@@ -50,7 +50,9 @@ export function getRefusal(items: Item[]): AppError | null {
 }
 
 export function getGarmentPicture({ photos }: Item): { id: string; plain: boolean } | null {
-  const { cut, shop, flat, front } = photos ?? {};
+  const { cut, shop, flat, front, back } = photos ?? {};
+  const photo = front ?? back;
+
   if (cut) {
     return { id: cut, plain: true };
   }
@@ -61,7 +63,7 @@ export function getGarmentPicture({ photos }: Item): { id: string; plain: boolea
     return { id: flat, plain: true };
   }
 
-  return front ? { id: front, plain: false } : null;
+  return photo ? { id: photo, plain: false } : null;
 }
 
 const ORDER = ['base', 'bottom', 'full', 'top', 'mid', 'outer', 'shoes', 'extra'];

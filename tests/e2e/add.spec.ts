@@ -89,7 +89,7 @@ test.describe('starting from nothing', () => {
         90_000,
       );
 
-      expect(draft.item.photos!.cut, 'the colour can be measured').toBeTruthy();
+      expect(draft.item.hex, 'the colour can be measured').toBeTruthy();
     });
 
     await test.step('review it', async () => {

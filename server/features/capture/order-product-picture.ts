@@ -2,9 +2,9 @@ import type { Item, ItemPhotos } from '../../../domain/types.ts';
 import { hasPictures } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 
-export function needsDrawing({ flat, shop, worn, cut, front }: ItemPhotos): boolean {
+export function needsDrawing({ flat, shop, worn, cut, front, back }: ItemPhotos): boolean {
   const hasShopPicture = !!shop && !worn;
-  const hasOwnPhoto = !!front || (!!cut && !shop);
+  const hasOwnPhoto = !!front || ((!!back || !!cut) && !shop);
   return !flat && !hasShopPicture && hasOwnPhoto;
 }
 

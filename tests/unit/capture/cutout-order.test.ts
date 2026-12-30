@@ -14,20 +14,19 @@ const before: Draft = {
 const now: Draft = {
   ...before,
   item: {
-    photos: { front: 'mfront00', cut: 'mcut0000' },
+    photos: { front: 'mfront00' },
     colour: 'Blue',
     hex: '#26304f',
     src: { colour: 'photo' },
   },
 };
 
-it('a cut-out that arrives while the garment is identified gives the shade, not the name', () => {
+it('a colour that is measured while the garment is identified gives the shade, not the name', () => {
   const { item } = addIdentified(now, before, ({ item }) => ({
     item: { ...item, type: 'tee', colour: 'Navy', hex: '#101a80', src: { colour: 'photo' } },
   }));
 
   expect(item).toMatchObject({ type: 'tee', colour: 'Navy', hex: '#26304f' });
-  expect(item?.photos?.cut).toBe('mcut0000');
 });
 
 it('its name for the colour stays when nobody else gives one', () => {

@@ -88,15 +88,14 @@ describe('photos of a garment', () => {
     expect(accepted.status).toBe(409);
   });
 
-  it('give a cut-out and a colour, and leave type and name to the person', async () => {
+  it('give a colour, and leave type and name to the person', async () => {
     const { draft } = await readDraft();
 
     expect(draft.state).toBe('ready');
     expect(draft.step).toBeUndefined();
     expect(draft.item.colour).toMatch(/navy/i);
     expect(draft.unsure).toEqual(expect.arrayContaining(['type', 'name']));
-    const cutout = await dresser.server.media.read(draft.item.photos!.cut!);
-    expect((await sharp(cutout).metadata()).hasAlpha).toBe(true);
+    expect(draft.item.photos!.cut).toBeUndefined();
   });
 
   it('become a garment once it has a type and a name, and undo gives the draft back', async () => {
@@ -252,16 +251,18 @@ describe('joining a draft to a garment', () => {
   });
 });
 
-describe('the cut-out of a garment', () => {
-  it('is made again for a new front photo, with its colour', async () => {
-    const { id } = await addItem({ photos: { front: await savePicture() } });
+describe('the colour of a garment', () => {
+  it('is measured again for a new front photo, whose old cut-out is no longer used', async () => {
+    const { id } = await addItem({
+      photos: { front: await savePicture(), cut: await savePicture('cut') },
+    });
 
     const cut = await dresser.post(`/api/items/${id}/cutout`, {});
     await dresser.jobsDone();
     const navy = storedItem(id);
 
     expect(cut.status).toBe(200);
-    expect(navy.photos.cut).toBeTruthy();
+    expect(navy.photos.cut).toBeUndefined();
     expect(navy.colour).toMatch(/navy/i);
 
     const redPhoto = await savePicture('front', await shirtPhoto('#8c1c2c'));
@@ -270,11 +271,10 @@ describe('the cut-out of a garment', () => {
     await dresser.jobsDone();
     const red = storedItem(id);
 
-    expect(red.photos.cut).not.toBe(navy.photos.cut);
     expect(red.colour).not.toBe(navy.colour);
   });
 
-  it('stays the old one when the simple method finds no garment', async () => {
+  it('and the cut-out stay the old ones when the simple method finds no garment', async () => {
     const oldCut = await savePicture('label');
     const front = await savePicture('front', await noise());
     const { id } = await addItem({ photos: { front, cut: oldCut } });

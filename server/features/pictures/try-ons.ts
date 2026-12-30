@@ -14,6 +14,7 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { type Media } from '../../storage/media.ts';
+import { getWholeCutout } from '../capture/whole-cutout.ts';
 import { removeTrackingParameters } from '../imports/product/product-address.ts';
 import { itemPatch, pictureId, webAddress } from '../wardrobe/garment-fields.ts';
 import { addBackground, getBackgroundColour } from './ground.ts';
@@ -289,7 +290,13 @@ async function dress(context: AppContext, orders: PictureOrders, key: string, po
 
   const garments = await Promise.all(
     items.map(async (item): Promise<WornGarment> => {
-      const { id: picture, plain } = getGarmentPicture(item)!;
+      const cut = await getWholeCutout(context, item);
+
+      const { id: picture, plain } = getGarmentPicture({
+        ...item,
+        photos: { ...item.photos, cut },
+      })!;
+
       return { item, buf: await media.read(picture), plain };
     }),
   );

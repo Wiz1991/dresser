@@ -63,6 +63,17 @@ export function keepOneGarment(
   return pieces;
 }
 
+export function keepLargestPiece(garment: Float32Array, width: number, height: number) {
+  const { id, list } = findBlobs(toMask(garment), width, height);
+  const largest = getLargest(list);
+
+  for (let i = 0; i < garment.length; i++) {
+    if (id[i] !== largest) {
+      garment[i] = 0;
+    }
+  }
+}
+
 function getLargest(list: Blob[]) {
   let largest = 0;
 
