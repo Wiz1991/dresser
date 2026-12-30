@@ -4,12 +4,15 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- A server with open sign-up can have a free and a paid plan, each with its own limits and its own AI key (`FREE_LIMITS`, `PAID_LIMITS`). Nothing changes until both are set, and never for the owner and invited people.
+
 ## [0.20.0] - 2026-12-30
 
 ### Added
 
 - A server can count how Komoda is used, which errors happen and what its AI costs, with your own PostHog project (`POSTHOG_KEY`). Without a key nothing is sent. Where it is on, You, Account has **Share usage** to switch it off.
-- A server with open sign-up can have a free and a paid plan, each with its own limits and its own AI key (`FREE_LIMITS`, `PAID_LIMITS`). Nothing changes until both are set, and never for the owner and invited people.
 
 ### Changed
 
