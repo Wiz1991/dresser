@@ -6,23 +6,28 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Added
 
-- For servers that strangers use: `SIGN_UP=open` lets anybody with a Google account make a wardrobe. They first say that they are 18 or older and agree to your terms. The owner sees who signed up in You, Account and can remove them. Without this setting only the people on your list get in, as before. See [Open sign-up](docs/DEPLOY.md#open-sign-up).
-- People who sign up are asked before Komoda keeps photos of them or their skin, hair and eye colour. Taking that back in You, Account deletes them.
-- `UPDATE_COPY_DAYS` deletes the copies of the database from before an update after so many days. Without it the last three stay, as before.
-- `SWITCHED_OFF` takes `shared-machines`, for servers where people don't share a home: nobody is offered the washing machine of somebody else.
+- `SWITCHED_OFF` takes `shared-machines`, for servers where people don't share a home: nobody is offered the washing machine of somebody else. With open sign-up that is always off.
 
 ### Changed
 
 - Only the owner can enter a mail or ntfy server on the home network. Others can use public ones. With `SIGN_IN=none` everybody still can.
 - Copies of the database from before a restore: at most two for each person, still for 30 days.
 
-### Fixed
-
-- Putting back an old copy of the database no longer brings back people who deleted their account since. Komoda deletes them again when it starts. This works for accounts deleted from this version on.
-
 ### Security
 
 - Web pages, uploads and sign-ins are handled more strictly, so that one person can't slow Komoda down for the others. An update is recommended for every server with more than one person.
+
+## [0.17.0] - 2026-12-29
+
+### Added
+
+- For servers that strangers use: `SIGN_UP=open` lets anybody with a Google account make a wardrobe. They first say that they are 18 or older and agree to your terms. The owner sees who signed up in You, Account and can remove them. Without this setting only the people on your list get in, as before. See [Open sign-up](docs/DEPLOY.md#open-sign-up).
+- People who sign up are asked before Komoda keeps photos of them or their skin, hair and eye colour. Taking that back in You, Account deletes them.
+- `UPDATE_COPY_DAYS` deletes the copies of the database from before an update after so many days. Without it the last three stay, as before.
+
+### Fixed
+
+- Putting back an old copy of the database no longer brings back people who deleted their account since. Komoda deletes them again when it starts. This works for accounts deleted from this version on.
 
 ## [0.16.0] - 2026-12-29
 
@@ -622,6 +627,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.17.0]: https://github.com/Wiz1991/dresser/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Wiz1991/dresser/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/Wiz1991/dresser/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Wiz1991/dresser/compare/v0.14.0...v0.15.0
