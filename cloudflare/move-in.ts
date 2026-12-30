@@ -3,6 +3,7 @@ import { bringIn, makeDatabaseFile } from './database-file.ts';
 import { readBucketSettings } from './r2-files.ts';
 
 const PATH = '/_move/';
+const FOLDERS = ['u/', 'removed/', 'deleted/'];
 
 export function isMove(url: URL) {
   return url.pathname.startsWith(PATH);
@@ -10,12 +11,10 @@ export function isMove(url: URL) {
 
 interface Keys {
   MOVE_KEY?: string;
-  COPY_KEY?: string;
 }
 
-export function mayMove({ headers, method }: Request, { MOVE_KEY, COPY_KEY }: Keys) {
-  const key = headers.get('x-move-key');
-  return !!key && (key === MOVE_KEY || (key === COPY_KEY && method === 'GET'));
+export function mayMove({ headers }: Request, { MOVE_KEY }: Keys) {
+  return !!MOVE_KEY && headers.get('x-move-key') === MOVE_KEY;
 }
 
 export async function move(request: Request, url: URL): Promise<Response> {
@@ -29,7 +28,7 @@ export async function move(request: Request, url: URL): Promise<Response> {
   }
 
   if (what === 'files') {
-    return Response.json(await files.list('u/'));
+    return Response.json((await Promise.all(FOLDERS.map(files.list))).flat());
   }
 
   const key = url.searchParams.get('key') ?? '';

@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- `NIGHTLY_COPIES=off` stops the copy of the database that a server makes every night.
+
 ## [0.20.1] - 2026-12-30
 
 ### Changed

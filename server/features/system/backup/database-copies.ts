@@ -8,7 +8,7 @@ import type { AppContext } from '../../../context.ts';
 import { getCurrentUserId, OWNER, runAsUser } from '../../../current-user.ts';
 import { createId } from '../../../database/store/id.ts';
 import { removeOldUpdateCopies } from '../../../database/update-copies.ts';
-import { getUpdateCopyDays } from '../../../server-settings.ts';
+import { getUpdateCopyDays, hasNightlyCopies } from '../../../server-settings.ts';
 import { isCopy } from '../../../storage/find-misplaced.ts';
 import type { MediaRow } from '../../../storage/media.ts';
 import { getFreeSpace, getTempFolder } from '../../../storage/temp-folder.ts';
@@ -72,7 +72,7 @@ export async function nightly(context: AppContext, now = Date.now()) {
   const existing = await getCopies(context);
   const names = existing.map(copy => copy.name).filter(name => name.startsWith(NIGHTLY));
   const tonight = `${NIGHTLY}${toDayKey(now)}.db`;
-  const isTime = new Date(now).getHours() >= EARLIEST_HOUR || !names.length;
+  const isTime = hasNightlyCopies() && (new Date(now).getHours() >= EARLIEST_HOUR || !names.length);
 
   if (isTime && !names.includes(tonight)) {
     await copyDatabase(context, tonight);

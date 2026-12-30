@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 
 const Database = createRequire(new URL('../package.json', import.meta.url))('better-sqlite3');
 const [way, ...rest] = process.argv.slice(2);
-const isGate = ['open', 'close'].includes(way);
+const isGate = ['open', 'close', 'restore'].includes(way);
 const [folder, address] = isGate ? [null, rest[0]] : rest;
 const { MOVE_KEY, TRY_KEY = '' } = process.env;
 const AT_ONCE = 6;
@@ -15,6 +15,7 @@ const SHORTCUT = 'Komoda.shortcut';
 if ((!isGate && !['there', 'back'].includes(way)) || !address || !MOVE_KEY) {
   console.log('MOVE_KEY=… node move.mjs there|back <data folder> <address>');
   console.log('MOVE_KEY=… node move.mjs open|close <address>');
+  console.log('MOVE_KEY=… node move.mjs restore <address> <2026-12-30T18:00:00Z, or a point>');
   process.exit(1);
 }
 
@@ -56,15 +57,9 @@ async function forEach(all, work) {
 const createSum = data => createHash('md5').update(data).digest('hex');
 
 function listHere() {
-  const root = join(folder, 'u');
-  let names = [];
-
-  try {
-    names = readdirSync(root, { recursive: true });
-  } catch {}
-
-  return names
-    .map(name => `u/${name}`)
+  return ['u', 'removed', 'deleted']
+    .filter(name => existsSync(join(folder, name)))
+    .flatMap(name => readdirSync(join(folder, name), { recursive: true }).map(path => `${name}/${path}`))
     .filter(key => statSync(join(folder, key)).isFile())
     .map(key => ({ key, sum: createSum(readFileSync(join(folder, key))) }));
 }
@@ -185,5 +180,16 @@ async function setOpen(isOpen) {
   throw new Error('It did not come back');
 }
 
-const WAYS = { there: moveThere, back: moveBack, open: () => setOpen(true), close: () => setOpen(false) };
+async function restore() {
+  const to = rest[1];
+
+  if (!to) {
+    throw new Error('Say which time to go back to');
+  }
+
+  const { undo } = await (await ask(`restore?to=${encodeURIComponent(to)}`, 'POST')).json();
+  console.log(`The database is back at ${to}. To undo that, restore ${undo}`);
+}
+
+const WAYS = { restore, there: moveThere, back: moveBack, open: () => setOpen(true), close: () => setOpen(false) };
 await WAYS[way]();
