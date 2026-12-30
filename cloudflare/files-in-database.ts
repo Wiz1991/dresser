@@ -140,3 +140,8 @@ export const filesInDatabase: Files = {
     }
   },
 };
+
+export function forgetFilesInDatabase() {
+  run('drop table if exists komoda_files');
+  run('drop table if exists komoda_file_pieces');
+}

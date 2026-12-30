@@ -52,6 +52,7 @@ export default defineConfig({
     env: {
       KOMODA: bindings.durableObject({ worker: name, exportName: 'Komoda' }),
       HANDS: bindings.durableObject({ worker: hands, exportName: 'Hand' }),
+      PICTURES: bindings.r2({ name: isTry ? 'komoda-photos-try' : 'komoda-photos' }),
       IMAGES: bindings.images(),
       MOVE_KEY: bindings.secret(),
       DRESSER_SECRET: bindings.secret(),
