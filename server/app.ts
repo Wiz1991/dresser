@@ -11,6 +11,9 @@ import pLimit from 'p-limit';
 import { ZodError, type z } from 'zod';
 import { AppError } from '../domain/app-error.ts';
 import { followZones } from '../domain/time.ts';
+import { addAnalyticsRoutes } from './analytics/analytics.routes.ts';
+import { Analytics } from './analytics/analytics.ts';
+import { addRequestEvents } from './analytics/request-events.ts';
 import type { AppContext, FeatureModule } from './context.ts';
 import { findCurrentUserId, PerUser, runAsUser } from './current-user.ts';
 import { DATA, openDb } from './database/db.ts';
@@ -79,6 +82,8 @@ export async function buildApp(options: BuildOptions = {}): Promise<AppContext> 
   app.addHook('onSend', async (request, reply) => addSecurityHeaders(request, reply));
   app.setErrorHandler(answerError);
   await sessionRoutes(context);
+  addRequestEvents(context);
+  await addAnalyticsRoutes(context);
 
   for (const start of options.modules ?? Object.values(MODULES)) {
     await start(context);
@@ -89,6 +94,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<AppContext> 
 
   app.addHook('onClose', async () => {
     await context.jobs.stop();
+    await context.analytics.stop();
     context.store.db.$client.close();
   });
 
@@ -111,7 +117,8 @@ async function makeParts(app: AppContext['app'], options: BuildOptions): Promise
   const store = new Store(openDb(options.db ?? join(dir, 'dresser.db')));
   followZones(() => (findCurrentUserId() ? store.getZones() : []));
   const media = new Media(store, await openFiles(dir));
-  const jobs = new Jobs(store, app.log);
+  const analytics = new Analytics(store, app.log);
+  const jobs = new Jobs(store, app.log, analytics);
   const secrets = new Secrets(store, dir);
   const people = new People(store.db, store);
 
@@ -126,7 +133,7 @@ async function makeParts(app: AppContext['app'], options: BuildOptions): Promise
       }),
   });
 
-  return { app, store, jobs, media, secrets, dir, log: app.log, people, auth };
+  return { app, store, jobs, media, secrets, dir, log: app.log, people, auth, analytics };
 }
 
 async function addPlugins(app: AppContext['app']) {

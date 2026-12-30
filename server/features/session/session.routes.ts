@@ -3,6 +3,7 @@ import type { ReadableStream } from 'node:stream/web';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
+import { getAnalyticsAccess } from '../../analytics/analytics-access.ts';
 import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
 import { readSentChange, runWithSentChange } from '../../database/sent-change.ts';
@@ -130,7 +131,7 @@ function refuseWhatIsNotAllowed(request: Req) {
   if (config.byKey) {
     return;
   }
-  if (!isReading(request) && request.headers['x-dresser'] !== '1') {
+  if (!isReading(request) && !config.fromBeacon && request.headers['x-dresser'] !== '1') {
     throw new AppError(403, 'bad_origin', 'This request didn’t come from Komoda.');
   }
   if (config.open) {
@@ -208,7 +209,7 @@ function addSignInRoutes({ app, auth, people, log }: AppContext) {
     ...(isSignUpOpen() && { canSignUp: true }),
     ...(request.role === 'owner' && mustAgree(people.db, request.me!) && { mustAgree: true }),
     ...getLocalSession(people, request),
-    ...(request.me && { who: request.me }),
+    ...(request.me && { who: request.me, analytics: getAnalyticsAccess()?.key }),
   }));
 
   app.post('/api/logout', { config: { open: true } }, async (request, reply) => {

@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- A server can count how Komoda is used, which errors happen and what its AI costs, with your own PostHog project (`POSTHOG_KEY`). Without a key nothing is sent. Where it is on, You, Account has **Share usage** to switch it off.
+
 ## [0.19.3] - 2026-12-30
 
 ### Changed

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import type { State } from '../../../domain/types.ts';
+import { hasAnalytics } from '../../analytics/analytics-access.ts';
 import { getCurrentUserId, OWNER, runAsUser } from '../../current-user.ts';
 import type { Db } from '../../database/db.ts';
 import {
@@ -306,6 +307,7 @@ export class People {
         admin: who === OWNER,
         ...(way !== 'google' && { way }),
         legal: getLegalPages(),
+        ...(hasAnalytics() && { isCounted: true }),
         bodyConsent: getBodyConsent(this.store),
       },
     };

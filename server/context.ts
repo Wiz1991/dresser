@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Analytics } from './analytics/analytics.ts';
 import type { Secrets } from './database/secrets.ts';
 import type { SentChange } from './database/sent-change.ts';
 import type { Store } from './database/store/store.ts';
@@ -17,6 +18,7 @@ export interface AppContext {
   log: FastifyInstance['log'];
   people: People;
   auth: Auth;
+  analytics: Analytics;
 }
 
 export type FeatureModule = (context: AppContext) => void | Promise<void>;
@@ -33,6 +35,7 @@ declare module 'fastify' {
     open?: boolean;
     tablet?: boolean;
     byKey?: boolean;
+    fromBeacon?: boolean;
     beforeAgreeing?: boolean;
   }
 }

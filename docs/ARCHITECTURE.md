@@ -210,6 +210,13 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - A picture is one long call, written down before it is sent (`Book`). One that breaks off, also through a restart, is reported as lost and never sent again by itself, because it may have been paid for.
 - Fakes: `tests/fakes/ai.ts` (every text service on one port) and `tests/fakes/pictures.ts`.
 
+### Counting and errors
+
+- `server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
+- Every AI call is recorded by `server/ai/record-use.ts`, also a failed one, as the log line `ai` and as `$ai_generation`. `feature` is the `what` of the question, `task` the request or job it belongs to, and calls of one task share a trace.
+- The browser loads `web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there.
+- Never put anything a person typed or owns into an event.
+
 ### Pictures from shops
 
 - `server/features/imports/size-chart.ts` reads a size chart: the measurements of the garment, or the body a size is for. `chart-sections.ts` keeps to the tables for the right department and kind of clothes. When the product page has none, `size-guide.ts` looks in the size guide of the shop and then on the web, only when a size is checked in Wanted. A chart is always read from a page this server opened, never from what a search says.

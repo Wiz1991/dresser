@@ -486,6 +486,7 @@ export interface Settings {
   adultConfirmed: boolean;
   flatAuto: boolean;
   fitAuto: boolean;
+  shareUsage: boolean;
 }
 
 export interface Draft {
@@ -738,6 +739,7 @@ export interface State {
     admin: boolean;
     way?: 'password' | 'none';
     legal?: LegalPages;
+    isCounted?: boolean;
     bodyConsent?: 'needed' | 'given';
   };
   wall?: { id: string; name: string; on: boolean }[];

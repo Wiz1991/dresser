@@ -298,6 +298,29 @@ WEATHER_CONTACT=you@example.com
 - The first start downloads the list of towns and stations (about 15 MB) into `towns.db` in the data volume, where it takes 50 MB. It is renewed at a start after 90 days. Until it is there no town is found.
 - All of them ask to be named. Komoda does that under the forecast and in You, Account.
 
+## Usage, errors and what the AI costs
+
+Off unless you set a key, and then nothing leaves your server. To see how Komoda is used, make a project at [PostHog](https://posthog.com) and put its token here:
+
+```sh
+POSTHOG_KEY=phc_...
+```
+
+It goes to PostHog in the EU. `POSTHOG_HOST` changes that.
+
+| Sent | What is in it |
+|---|---|
+| Screens and actions | The name of the screen or action, such as "outfit worn", the id of the account, whether it is a tablet, the browser and the version of Komoda |
+| Errors | Where in the code, and the message without emails and values |
+| Each call to an AI | What for, the model, tokens, time, cost, and whether it failed. Shown under AI observability |
+
+- Never sent: names, emails, clothes, photos, notes, and what somebody asks the assistant or gets as an answer.
+- The browser sends through your server, so PostHog does not get anybody's IP address. No cookies, nothing stored in the browser, no recording of the screen.
+- **Share usage** in You, Account switches it off for a person. Errors of the server and the cost of the AI are still counted then, without the account.
+- If others use your server, say so in your privacy policy first.
+
+The line `ai` in the log of the server has the same numbers for each AI call, also without PostHog.
+
 ## The share menu of iPhones
 
 Android has Komoda in its share menu once it is installed. An iPhone needs a Shortcut, and Apple only lets iPhones open one that was signed on a Mac. So each server has its own. On a Mac that is signed in to iCloud, follow the lines at the top of `scripts/shortcut.ts`. They give you `Komoda.shortcut`. Put it into the data folder:
@@ -555,6 +578,7 @@ The server makes these connections, and only in the cases named. This helps if y
 | `www.zara.com` `static.zara.net` | The lists of Zara and pictures from them, with `ZARA_PICTURES=1` |
 | The address in `S3_ENDPOINT` | Pictures and other files, when a bucket is set |
 | `openrouter.ai` `api.openai.com` `api.anthropic.com` `generativelanguage.googleapis.com` `vertexaisearch.cloud.google.com`, or the one in `AI_BASE_URL` | Only the services with a key or address in `.env` |
+| `eu.i.posthog.com`, or the one in `POSTHOG_HOST` | Usage, errors and what the AI costs, only with `POSTHOG_KEY` |
 | An ntfy server, a mail server or a calendar link | Only when one was set through the [API](ARCHITECTURE.md#api). No screen offers these yet |
 
 The European Central Bank only gets a request for its public list, the same for everybody on the server. Open-Meteo gets the name of the town you search for, and after that a position rounded to about a kilometre. With `WEATHER=met-norway` the name stays on your server, MET Norway gets the rounded position and your `WEATHER_CONTACT`, and Meteostat only the number of a weather station.
