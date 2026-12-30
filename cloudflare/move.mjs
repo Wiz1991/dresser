@@ -5,12 +5,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const Database = createRequire(new URL('../package.json', import.meta.url))('better-sqlite3');
-const [way, folder, address] = process.argv.slice(2);
+const [way, ...rest] = process.argv.slice(2);
+const isGate = ['open', 'close'].includes(way);
+const [folder, address] = isGate ? [null, rest[0]] : rest;
 const { MOVE_KEY, TRY_KEY = '' } = process.env;
 const AT_ONCE = 6;
 
-if (!['there', 'back'].includes(way) || !address || !MOVE_KEY) {
+if ((!isGate && !['there', 'back'].includes(way)) || !address || !MOVE_KEY) {
   console.log('MOVE_KEY=… node move.mjs there|back <data folder> <address>');
+  console.log('MOVE_KEY=… node move.mjs open|close <address>');
   process.exit(1);
 }
 
@@ -62,7 +65,7 @@ function listHere() {
   return names
     .map(name => `u/${name}`)
     .filter(key => statSync(join(folder, key)).isFile())
-    .map(key => ({ key, bytes: statSync(join(folder, key)).size }));
+    .map(key => ({ key, sum: createSum(readFileSync(join(folder, key))) }));
 }
 
 const listThere = async () => (await ask('files')).json();
@@ -80,8 +83,8 @@ function countRows(database) {
 
 async function moveThere() {
   const here = listHere();
-  const known = new Map((await listThere()).map(({ key, bytes }) => [key, bytes]));
-  const missing = here.filter(({ key, bytes }) => known.get(key) !== bytes);
+  const known = new Map((await listThere()).map(({ key, sum }) => [key, sum]));
+  const missing = here.filter(({ key, sum }) => known.get(key) !== sum);
   let bytesSent = 0;
 
   await forEach(missing, async ({ key }) => {
@@ -109,8 +112,8 @@ async function moveThere() {
     rmSync(temporary, { recursive: true });
   }
 
-  const arrived = new Map((await listThere()).map(({ key, bytes }) => [key, bytes]));
-  const lost = here.filter(({ key, bytes }) => arrived.get(key) !== bytes);
+  const arrived = new Map((await listThere()).map(({ key, sum }) => [key, sum]));
+  const lost = here.filter(({ key, sum }) => arrived.get(key) !== sum);
 
   if (lost.length) {
     throw new Error(`${lost.length} files are missing there`);
@@ -158,4 +161,21 @@ async function moveBack() {
   console.log(`files: ${there.length}, database: ${result}`);
 }
 
-await (way === 'there' ? moveThere() : moveBack());
+async function setOpen(isOpen) {
+  await ask('open', isOpen ? 'PUT' : 'DELETE');
+
+  for (let look = 0; look < 40; look++) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const answer = await ask('open').catch(() => null);
+
+    if (answer && (await answer.json()).isOpen === isOpen) {
+      console.log(isOpen ? 'Open: alerts and mail run here now.' : 'Closed: nothing runs by itself here.');
+      return;
+    }
+  }
+
+  throw new Error('It did not come back');
+}
+
+const WAYS = { there: moveThere, back: moveBack, open: () => setOpen(true), close: () => setOpen(false) };
+await WAYS[way]();

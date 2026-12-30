@@ -8,6 +8,16 @@ export function isMove(url: URL) {
   return url.pathname.startsWith(PATH);
 }
 
+interface Keys {
+  MOVE_KEY?: string;
+  COPY_KEY?: string;
+}
+
+export function mayMove({ headers, method }: Request, { MOVE_KEY, COPY_KEY }: Keys) {
+  const key = headers.get('x-move-key');
+  return !!key && (key === MOVE_KEY || (key === COPY_KEY && method === 'GET'));
+}
+
 export async function move(request: Request, url: URL): Promise<Response> {
   const files: Files = readBucketSettings();
   const what = url.pathname.slice(PATH.length);

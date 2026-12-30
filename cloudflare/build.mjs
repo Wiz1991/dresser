@@ -34,7 +34,7 @@ mkdirSync(join(here, 'out'), { recursive: true });
 const result = await build({
   entryPoints: [join(here, 'worker.ts')], outfile: join(here, 'out/worker.js'), bundle: true, format: 'esm', platform: 'node', target: 'es2024',
   external: ['cloudflare:*', 'node:*'], conditions: ['workerd', 'worker', 'node', 'import'], mainFields: ['module', 'main'],
-  minify: true, keepNames: true, metafile: true, logLevel: 'warning',
+  minify: !process.env.PLAIN, keepNames: true, metafile: true, logLevel: 'warning',
   define: { 'import.meta.dirname': '"/app/server"', 'import.meta.filename': '"/app/server/x.ts"', 'import.meta.url': '"file:///app/server/x.ts"' },
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr('/'); const __dirname='/app'; const __filename='/app/x.js';" },
   plugins: [{ name: 'komoda', setup(b) {

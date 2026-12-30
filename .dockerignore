@@ -9,6 +9,8 @@
 !domain
 !web
 !scripts
+!cloudflare/wire.ts
+!cloudflare/home
 scripts/*.sh
 **/.DS_Store
 **/*.log

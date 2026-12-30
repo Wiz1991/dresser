@@ -1,4 +1,5 @@
 import { AppError } from '../../domain/app-error.ts';
+import { giveWay } from '../give-way.ts';
 
 export type AskImages = (
   file: Uint8Array,
@@ -22,7 +23,9 @@ export const askImages: AskImages = async (file, steps, output) => {
   used.pictures++;
 
   try {
-    return await ask(file, steps, output);
+    const picture = await ask(file, steps, output);
+    await giveWay();
+    return picture;
   } catch (error) {
     if ((error as { code?: number }).code === USED_UP) {
       throw new AppError(503, 'no_pictures', 'Komoda can’t take more pictures this month.');

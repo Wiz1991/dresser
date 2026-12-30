@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
 import { asked } from './ask-home.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
-import { isMove, move } from './move-in.ts';
+import { answerFirst } from './give-way.ts';
+import { holdUntilOpen } from './hold.ts';
+import { isMove, mayMove, move } from './move-in.ts';
 import {
   askBinding,
   askServer,
@@ -15,6 +17,7 @@ import {
 import { setBucket } from './r2-files.ts';
 import { used } from './stand-ins/better-sqlite3.ts';
 import { setStorage } from './storage.ts';
+import { nameVisitor } from './visitor.ts';
 
 interface Env {
   KOMODA: DurableObjectNamespace<Komoda>;
@@ -24,12 +27,18 @@ interface Env {
   TRY?: string;
   TRY_KEY?: string;
   MOVE_KEY?: string;
+  COPY_KEY?: string;
+  FORWARD_KEY?: string;
+  DRESSER_URL?: string;
 }
+
+const IS_OPEN = 'isOpen';
 
 let nextPort = 8080;
 
 export class Komoda extends DurableObject<Env> {
   ready: Promise<void>;
+  isOpen = false;
   context?: AppContext;
   port = nextPort++;
 
@@ -53,6 +62,7 @@ export class Komoda extends DurableObject<Env> {
       MODELS_DIR: '/tmp/models',
       NODE_ENV: 'production',
       DRESSER_CUTOUT_SIDE: '2200',
+      TRUST_PROXY: '1',
     });
 
     mkdirSync('/tmp/data', { recursive: true });
@@ -61,6 +71,9 @@ export class Komoda extends DurableObject<Env> {
     writeFileSync('/tmp/models/supertonic/vector_estimator.onnx', '');
 
     await readyDatabaseFiles();
+
+    this.isOpen = !!this.env.TRY || !!(await this.ctx.storage.get(IS_OPEN));
+    holdUntilOpen(this.isOpen);
 
     const { buildApp } = await import('../server/app.ts');
     this.context = await buildApp();
@@ -76,9 +89,7 @@ export class Komoda extends DurableObject<Env> {
     const url = new URL(request.url);
 
     if (isMove(url)) {
-      const key = this.env.MOVE_KEY;
-      const isAllowed = !!key && request.headers.get('x-move-key') === key;
-      return isAllowed ? move(request, url) : new Response('Not open', { status: 403 });
+      return mayMove(request, this.env) ? this.#move(request, url) : closed();
     }
 
     if (this.env.TRY && url.pathname === '/_busy') {
@@ -149,16 +160,36 @@ export class Komoda extends DurableObject<Env> {
       });
     }
 
-    return handleAsNodeRequest(this.port, request);
+    const answer = () => handleAsNodeRequest(this.port, request);
+    return isQuick(request, url) ? answerFirst(answer) : answer();
+  }
+
+  async #move(request: Request, url: URL) {
+    if (url.pathname !== '/_move/open') {
+      const isTooLate = request.method === 'PUT' && this.isOpen && !this.env.TRY;
+      return isTooLate ? new Response('Komoda is open here', { status: 409 }) : move(request, url);
+    }
+
+    if (request.method !== 'GET') {
+      await this.ctx.storage.put(IS_OPEN, request.method === 'PUT');
+      setTimeout(() => this.ctx.abort('opened or closed'), 200);
+    }
+
+    return Response.json({ isOpen: !!(await this.ctx.storage.get(IS_OPEN)) });
   }
 }
+
+const closed = () => new Response('Not open', { status: 403 });
+
+const isQuick = ({ headers }: Request, { pathname }: URL) =>
+  pathname.startsWith('/api/') && !/multipart|octet/.test(headers.get('content-type') ?? '');
 
 export default {
   fetch(request: Request, env: Env) {
     if (env.TRY_KEY && request.headers.get('x-try-key') !== env.TRY_KEY) {
-      return new Response('Not open', { status: 403 });
+      return closed();
     }
 
-    return env.KOMODA.getByName('home').fetch(request);
+    return env.KOMODA.getByName('home').fetch(nameVisitor(request, env));
   },
 };

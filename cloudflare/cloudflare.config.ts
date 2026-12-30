@@ -1,9 +1,38 @@
 import { bindings, defineConfig, exports } from 'cf/config';
 
+const isTry = !!process.env.TRY;
+const name = isTry ? 'komoda-try' : 'komoda';
+
+const TRY_ONLY = {
+  TRY: bindings.text('1'),
+  SIGN_IN: bindings.text('password'),
+  TRY_KEY: bindings.secret(),
+};
+
+const LIVE_ONLY = {
+  SIGN_IN: bindings.text('google'),
+  AI_PROVIDER: bindings.text('anthropic,openrouter'),
+  IMAGE_PROVIDER: bindings.text('openrouter'),
+  VOICE_PROVIDER: bindings.text('openrouter'),
+  ZARA_PICTURES: bindings.text('1'),
+  DRESSER_URL: bindings.secret(),
+  OWNER_EMAIL: bindings.secret(),
+  ALLOWED_EMAILS: bindings.secret(),
+  GOOGLE_CLIENT_ID: bindings.secret(),
+  GOOGLE_CLIENT_SECRET: bindings.secret(),
+  ANTHROPIC_API_KEY: bindings.secret(),
+  OPENROUTER_API_KEY: bindings.secret(),
+  CHANNEL3_API_KEY: bindings.secret(),
+  FORWARD_KEY: bindings.secret(),
+  COPY_KEY: bindings.secret(),
+  HELPER_URL: bindings.secret(),
+  HELPER_KEY: bindings.secret(),
+};
+
 export default defineConfig({
   accountId: 'ff31069bdda3bb42e94b997891c07854',
   worker: {
-    name: 'komoda-try',
+    name,
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'out/worker.js',
@@ -15,13 +44,11 @@ export default defineConfig({
     observability: { logs: { enabled: true } },
     exports: { Komoda: exports.durableObject({ storage: 'sqlite' }) },
     env: {
-      KOMODA: bindings.durableObject({ worker: 'komoda-try', exportName: 'Komoda' }),
+      KOMODA: bindings.durableObject({ worker: name, exportName: 'Komoda' }),
       IMAGES: bindings.images(),
-      TRY: bindings.text('1'),
-      SIGN_IN: bindings.text('password'),
-      TRY_KEY: bindings.secret(),
       MOVE_KEY: bindings.secret(),
       DRESSER_SECRET: bindings.secret(),
+      ...(isTry ? TRY_ONLY : LIVE_ONLY),
     },
   },
 });

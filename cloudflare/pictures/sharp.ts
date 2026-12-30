@@ -1,3 +1,4 @@
+import { giveWay } from '../give-way.ts';
 import { drawBoxes } from './boxes.ts';
 import { askImages } from './cloudflare-images.ts';
 import { canDecode, decode, type Encoding, encode } from './codecs.ts';
@@ -85,6 +86,7 @@ interface Info {
 }
 
 const MOST_PIXELS_HERE = 2.5e6;
+const MOST_PIXELS_AT_A_TIME = 2e5;
 const SMALL_COPY = 540;
 const smallCopies = new WeakMap<Uint8Array, Pixels>();
 const BLACK: Ground = { r: 0, g: 0, b: 0, alpha: 1 };
@@ -284,6 +286,7 @@ export class Sharp {
   async toBuffer(options: { resolveWithObject: true }): Promise<{ data: Buffer; info: Info }>;
   async toBuffer(options?: { resolveWithObject?: false }): Promise<Buffer>;
   async toBuffer({ resolveWithObject = false } = {}): Promise<any> {
+    await giveWay();
     const { data, info } = (await this.#askForAll()) ?? (await this.#finish(await this.#work()));
     return resolveWithObject ? { data, info: { ...info, size: data.length } } : data;
   }
@@ -383,6 +386,7 @@ export class Sharp {
 
   async #decode({ format, hasAlpha: isClear }: Header) {
     const picture = await decode(this.#input!, format);
+    await giveWay();
 
     if (isClear) {
       return picture;
@@ -417,6 +421,10 @@ export class Sharp {
   async #work(): Promise<Pixels> {
     const plan = this.#plan;
     let picture = await this.#open(this.#getMostNeeded());
+
+    if (picture.width * picture.height > MOST_PIXELS_AT_A_TIME) {
+      await giveWay();
+    }
 
     if (plan.trim) {
       const { background, threshold } = plan.trim;
@@ -466,6 +474,10 @@ export class Sharp {
   }
 
   async #finish(picture: Pixels) {
+    if (picture.width * picture.height > MOST_PIXELS_AT_A_TIME) {
+      await giveWay();
+    }
+
     const isEncoded = this.#input && !this.#start.raw;
     const own = isEncoded ? this.#getHeader().format : 'raw';
     const format = this.#plan.format ?? (own in WRITTEN || own === 'raw' ? own : 'png');
