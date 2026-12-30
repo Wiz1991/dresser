@@ -4,6 +4,8 @@ const isTry = !!process.env.TRY;
 const name = isTry ? 'komoda-try' : 'komoda';
 const hands = isTry ? 'komoda-hands-try' : 'komoda-hands';
 
+const ADDRESS = 'app.getkomoda.com';
+
 const TRY_ONLY = {
   TRY: bindings.text('1'),
   SIGN_IN: bindings.text('password'),
@@ -16,7 +18,7 @@ const LIVE_ONLY = {
   IMAGE_PROVIDER: bindings.text('openrouter'),
   VOICE_PROVIDER: bindings.text('openrouter'),
   ZARA_PICTURES: bindings.text('1'),
-  DRESSER_URL: bindings.secret(),
+  DRESSER_URL: bindings.text(`https://${ADDRESS}`),
   OWNER_EMAIL: bindings.secret(),
   ALLOWED_EMAILS: bindings.secret(),
   GOOGLE_CLIENT_ID: bindings.secret(),
@@ -37,6 +39,7 @@ export default defineConfig({
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'out/worker.js',
+    ...(!isTry && { domains: [ADDRESS] }),
     assets: {
       htmlHandling: 'none',
       notFoundHandling: 'single-page-application',
