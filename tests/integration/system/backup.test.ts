@@ -199,6 +199,46 @@ describe('a backup', () => {
       );
     });
 
+    describe('sent in pieces', () => {
+      const PIECE = 7000;
+      const UPLOAD = 'upload-1';
+
+      const sendPieces = async (count: number) => {
+        for (let part = 0; part < count; part++) {
+          const answer = await dresser.server.app.inject({
+            method: 'PUT',
+            url: `/api/restore/${UPLOAD}/${part}`,
+            headers: {
+              'x-dresser': '1',
+              cookie: dresser.cookie,
+              'content-type': 'application/octet-stream',
+            },
+            payload: backup.subarray(part * PIECE, (part + 1) * PIECE),
+          });
+
+          expect(answer.statusCode).toBe(200);
+        }
+      };
+
+      it('brings back the same, and leaves no pieces behind', async () => {
+        const parts = Math.ceil(backup.length / PIECE);
+        await sendPieces(parts);
+        const answer = await dresser.post(`/api/restore/${UPLOAD}`, { parts });
+
+        expect(answer.body.data).toMatchObject({ items: before.items.length, pictures: 1 });
+        expect((await dresser.state()).items).toHaveLength(before.items.length);
+        expect(await dresser.server.media.files.list('u/owner/restore/')).toEqual([]);
+      });
+
+      it('changes nothing when a piece is missing', async () => {
+        const parts = Math.ceil(backup.length / PIECE);
+        await sendPieces(parts - 1);
+
+        expect((await dresser.post(`/api/restore/${UPLOAD}`, { parts })).status).toBe(400);
+        expect((await dresser.state()).items.map(item => item.name)).toContain('Only here');
+      });
+    });
+
     it('brings back a trip with underwear ticked off and a very long shop address', async () => {
       const url = `https://shop.example/tee?from=${'x'.repeat(5000)}`;
       const tee = (await dresser.post('/api/items', { type: 'tee', name: 'Tee' })).body.data.id;

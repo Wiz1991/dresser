@@ -23,3 +23,10 @@ compose.override.yaml
 *.swp
 .idea
 .vscode
+
+# The bundle for Cloudflare
+/cloudflare/out
+/cloudflare/hands/out
+.wrangler
+.cloudflare
+/cloudflare/worker-startup.cpuprofile

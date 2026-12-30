@@ -20,14 +20,7 @@ import { addZone } from '../../wardrobe/input.ts';
 import { copyBeforeRestore } from './database-copies.ts';
 import type { Backup } from './format.ts';
 import { createNoSpaceError, MB } from './limits.ts';
-import {
-  type BackupFiles,
-  checkPictures,
-  listFiles,
-  openZip,
-  readData,
-  readEntry,
-} from './read-zip.ts';
+import { type BackupFiles, checkPictures, listFiles, readData, readEntry } from './read-zip.ts';
 import { KINDS } from './records.ts';
 
 const PICTURES_AT_A_TIME = 4;
@@ -40,9 +33,7 @@ interface Restored {
   safety: string;
 }
 
-export async function restoreZip(context: AppContext, path: string): Promise<Restored> {
-  const zip = await openZip(path);
-
+export async function restoreZip(context: AppContext, zip: yauzl.ZipFile): Promise<Restored> {
   try {
     const files = await listFiles(zip);
     const backup = await readData(zip, files.data);

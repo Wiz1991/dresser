@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Many photos at once are ready sooner: finding the colour of a piece takes much less work.
+- Large backups are sent in pieces when you restore them.
+
 ## [0.20.0] - 2026-12-30
 
 ### Added

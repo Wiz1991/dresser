@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { type ChildProcess, fork } from 'node:child_process';
 import { AppError } from '../../domain/app-error.ts';
 import { getDeviceZone, getZoneAt } from '../../domain/time.ts';
@@ -94,7 +95,7 @@ export function runInChildProcess<K extends keyof Readers>(
   const answer = new Promise((resolve, reject) => {
     waiting.push({
       person: findCurrentUserId() ?? '',
-      take: () => ask({ what, zone, args }).then(resolve, reject),
+      take: AsyncResource.bind(() => ask({ what, zone, args }).then(resolve, reject)),
     });
   });
 
@@ -186,20 +187,22 @@ function close(old: ChildProcess) {
   old.kill('SIGKILL');
 }
 
+export async function answer({ what, args }: Question): Promise<Reply> {
+  const read = READERS[what] as (...args: unknown[]) => Promise<unknown>;
+  const plain = args.map(arg => (Buffer.isBuffer(arg) ? new Uint8Array(arg) : arg));
+
+  return read(...plain).then(
+    value => ({ value }),
+    () => ({ failed: true }),
+  );
+}
+
 if (process.argv[2] === MARK) {
   const zoneOfServer = getDeviceZone();
 
-  process.on('message', async ({ what, zone, args }: Question) => {
-    process.env.TZ = zone ?? zoneOfServer;
-    const read = READERS[what] as (...args: unknown[]) => Promise<unknown>;
-    const plain = args.map(arg => (Buffer.isBuffer(arg) ? new Uint8Array(arg) : arg));
-
-    const reply: Reply = await read(...plain).then(
-      value => ({ value }),
-      () => ({ failed: true }),
-    );
-
-    process.send!(reply);
+  process.on('message', async (question: Question) => {
+    process.env.TZ = question.zone ?? zoneOfServer;
+    process.send!(await answer(question));
   });
 } else {
   process.on('exit', () => reader?.kill('SIGKILL'));

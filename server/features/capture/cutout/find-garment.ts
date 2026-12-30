@@ -187,6 +187,15 @@ interface Options {
   isQuick?: boolean;
 }
 
+function rememberOnce<Value>(make: () => Value) {
+  let made: { value: Value } | undefined;
+
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+}
+
 export async function findGarment(
   photo: Photo,
   infer: Infer | null,
@@ -194,18 +203,15 @@ export async function findGarment(
 ): Promise<FoundGarment> {
   const small = await createSmallCopy(photo);
   const { lab, width, height } = small;
-  const plain = floodBackground(lab, width, height);
-
-  let shape: Shape = {
-    garment: plain.garment,
-    confident: plain.ok,
-    method: 'plain',
-    why: plain.why,
-  };
+  const getPlain = rememberOnce(() => floodBackground(lab, width, height));
+  let shape: Shape;
 
   if (infer) {
     const square = await getModelSquare(photo);
-    shape = await lookWithModel(infer, { square, small, plain, isQuick });
+    shape = await lookWithModel(infer, { square, small, getPlain, isQuick });
+  } else {
+    const { garment, ok, why } = getPlain();
+    shape = { garment, confident: ok, method: 'plain', why };
   }
 
   const { garment, method } = shape;
@@ -258,7 +264,7 @@ const onePhotoAtATime = pLimit(1);
 interface Subject {
   square: Buffer;
   small: SmallCopy;
-  plain: Flooded;
+  getPlain: () => Flooded;
   isQuick: boolean;
 }
 
@@ -273,11 +279,11 @@ async function lookWithModel(infer: Infer, subject: Subject): Promise<Shape> {
 
 async function takeLooks(
   infer: Infer,
-  { square, small, plain, isQuick }: Subject,
+  { square, small, getPlain, isQuick }: Subject,
 ): Promise<Look[]> {
   const { likelihood, ms } = await infer(square);
   const look = toSmallCopy(likelihood, small);
-  const isEnough = isQuick ? !isTooSmall(look) : !looksOdd(look, small, plain);
+  const isEnough = isQuick ? !isTooSmall(look) : !looksOdd(look, small, getPlain());
   if (ms >= SLOW || isEnough) {
     return [look];
   }
@@ -324,7 +330,8 @@ function looksOdd(look: Look, { lab, width, height }: SmallCopy, plain: Flooded)
   );
 }
 
-function combineLooks(looks: Look[], { small, plain }: Subject): Shape {
+function combineLooks(looks: Look[], { small, getPlain }: Subject): Shape {
+  const plain = getPlain();
   const { lab, width, height } = small;
   const shapes = looks.map(toMask);
 
