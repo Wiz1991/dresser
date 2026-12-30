@@ -1,16 +1,17 @@
 interface Settings {
   FORWARD_KEY?: string;
-  DRESSER_URL?: string;
 }
 
 const FORWARD_KEY = 'x-komoda-key';
 const FORWARDED_VISITOR = 'x-komoda-visitor';
+const FORWARDED_ADDRESS = 'x-komoda-address';
 
-export function nameVisitor(request: Request, { FORWARD_KEY: key, DRESSER_URL }: Settings) {
+export function nameVisitor(request: Request, { FORWARD_KEY: key }: Settings) {
   const headers = new Headers(request.headers);
-  const isForwarded = !!key && !!DRESSER_URL && headers.get(FORWARD_KEY) === key;
+  const address = headers.get(FORWARDED_ADDRESS);
+  const isForwarded = !!key && !!address && headers.get(FORWARD_KEY) === key;
   const visitor = headers.get(isForwarded ? FORWARDED_VISITOR : 'cf-connecting-ip');
-  const url = isForwarded ? moveTo(request.url, DRESSER_URL) : new URL(request.url);
+  const url = isForwarded ? moveTo(request.url, address) : new URL(request.url);
 
   for (const name of [...headers.keys()]) {
     if (/^x-forwarded-|^x-komoda-|^forwarded$|^x-real-ip$/.test(name)) {

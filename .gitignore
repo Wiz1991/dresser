@@ -29,3 +29,4 @@ compose.override.yaml
 /cloudflare/hands/out
 .wrangler
 .cloudflare
+/cloudflare/worker-startup.cpuprofile

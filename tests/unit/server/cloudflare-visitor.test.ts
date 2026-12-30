@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { nameVisitor } from '../../../cloudflare/visitor.ts';
 
-const HOME = { FORWARD_KEY: 'right', DRESSER_URL: 'https://komoda.example.com' };
+const HOME = { FORWARD_KEY: 'right' };
 
 const ask = (headers: Record<string, string>) => {
   const request = new Request('https://temporary.example.net/api/state?a=1', { headers });
@@ -12,6 +12,7 @@ const ask = (headers: Record<string, string>) => {
 test('a forwarded request gets its first address and visitor back', () => {
   const { url, visitor, named } = ask({
     'x-komoda-key': 'right',
+    'x-komoda-address': 'https://komoda.example.com',
     'x-komoda-visitor': '203.0.113.7',
     'cf-connecting-ip': '198.51.100.1',
   });
@@ -24,6 +25,7 @@ test('a forwarded request gets its first address and visitor back', () => {
 test('nobody else can choose who they are or which address they came to', () => {
   const { url, visitor, named } = ask({
     'x-komoda-key': 'wrong',
+    'x-komoda-address': 'https://komoda.example.com',
     'x-komoda-visitor': '203.0.113.7',
     'x-forwarded-for': '203.0.113.7',
     'x-forwarded-host': 'evil.example',

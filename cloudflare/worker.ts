@@ -123,7 +123,7 @@ export class Komoda extends DurableObject<Env> {
       );
     }
 
-    if (url.pathname === '/_used') {
+    if (this.env.TRY && url.pathname === '/_used') {
       return Response.json({
         ...used,
         ...pictures,

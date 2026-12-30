@@ -1,5 +1,5 @@
 import { type ChildProcess, fork } from 'node:child_process';
-import { createServer, type IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { pack, unpack } from '../wire.ts';
 
@@ -52,10 +52,10 @@ async function read(request: IncomingMessage) {
   return unpack(Buffer.concat(chunks));
 }
 
-const server = createServer(async (request, response) => {
+export async function answerVoice(request: IncomingMessage, response: ServerResponse) {
   const key = process.env.HELPER_KEY;
 
-  if (!key || request.headers.authorization !== `Bearer ${key}` || request.url !== '/voice') {
+  if (!key || request.headers.authorization !== `Bearer ${key}`) {
     response.writeHead(401).end();
     return;
   }
@@ -66,6 +66,4 @@ const server = createServer(async (request, response) => {
   );
 
   response.end(pack(reply));
-});
-
-server.listen(Number(process.env.PORT ?? 8790));
+}
