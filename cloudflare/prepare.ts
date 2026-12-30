@@ -12,7 +12,6 @@ export interface Env {
   TRY?: string;
   TRY_KEY?: string;
   MOVE_KEY?: string;
-  COPY_KEY?: string;
   FORWARD_KEY?: string;
   DRESSER_URL?: string;
 }
@@ -33,5 +32,6 @@ export function prepare(env: Env) {
     DRESSER_CUTOUT_SIDE: '2200',
     DRESSER_PHOTOS_AT_ONCE: '6',
     TRUST_PROXY: '1',
+    NIGHTLY_COPIES: 'off',
   });
 }

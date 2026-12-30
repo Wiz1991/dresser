@@ -10,6 +10,7 @@ const TRY_ONLY = {
   TRY: bindings.text('1'),
   SIGN_IN: bindings.text('password'),
   TRY_KEY: bindings.secret(),
+  MOVE_KEY: bindings.secret(),
 };
 
 const LIVE_ONLY = {
@@ -29,7 +30,6 @@ const LIVE_ONLY = {
   OPENROUTER_API_KEY: bindings.secret(),
   CHANNEL3_API_KEY: bindings.secret(),
   FORWARD_KEY: bindings.secret(),
-  COPY_KEY: bindings.secret(),
   HELPER_URL: bindings.secret(),
   HELPER_KEY: bindings.secret(),
 };
@@ -54,7 +54,6 @@ export default defineConfig({
       HANDS: bindings.durableObject({ worker: hands, exportName: 'Hand' }),
       PICTURES: bindings.r2({ name: isTry ? 'komoda-photos-try' : 'komoda-photos' }),
       IMAGES: bindings.images(),
-      MOVE_KEY: bindings.secret(),
       DRESSER_SECRET: bindings.secret(),
       ...(isTry ? TRY_ONLY : LIVE_ONLY),
     },

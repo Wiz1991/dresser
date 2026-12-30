@@ -57,15 +57,9 @@ async function forEach(all, work) {
 const createSum = data => createHash('md5').update(data).digest('hex');
 
 function listHere() {
-  const root = join(folder, 'u');
-  let names = [];
-
-  try {
-    names = readdirSync(root, { recursive: true });
-  } catch {}
-
-  return names
-    .map(name => `u/${name}`)
+  return ['u', 'removed', 'deleted']
+    .filter(name => existsSync(join(folder, name)))
+    .flatMap(name => readdirSync(join(folder, name), { recursive: true }).map(path => `${name}/${path}`))
     .filter(key => statSync(join(folder, key)).isFile())
     .map(key => ({ key, sum: createSum(readFileSync(join(folder, key))) }));
 }
