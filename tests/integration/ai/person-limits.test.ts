@@ -7,6 +7,7 @@ import { askAI } from '../../../server/ai/ask.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { saveUpload } from '../../../server/features/imports/intake/uploads.ts';
 import { exportZip } from '../../../server/features/system/backup/export.ts';
+import { setIntegrationStatus } from '../../../server/integrations.ts';
 import { checkServerSettings } from '../../../server/server-settings.ts';
 import { getUserFolder } from '../../../server/storage/storage.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
@@ -440,6 +441,14 @@ describe('what is switched off', () => {
   it('is off for everybody, also the owner', async () => {
     const owner = await home.enterOwner();
     expect(getCan(owner)).toMatchObject({ gmail: false, googleCalendar: false, pinterest: false });
+  });
+
+  it('leaves nothing of a Gmail that was connected before', async () => {
+    runAsUser(ben.id, () => setIntegrationStatus(home.server, 'mail', 'on', 'Connected'));
+    expect((await ben.state()).integrations).toEqual([]);
+
+    withEnv({ SWITCHED_OFF: undefined });
+    expect((await ben.state()).integrations).toMatchObject([{ id: 'mail', state: 'on' }]);
   });
 
   it('is refused when it is asked for anyway', async () => {
