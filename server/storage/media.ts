@@ -35,6 +35,7 @@ export const FILE_ENDINGS: Record<string, string> = {
 const WIDTHS = [160, 320, 480, 640, 960, 1280, 1920];
 const LOOKS = ['tile', 'alone'] as const;
 const MADE_FROM_OTHERS = ['cut', 'flat', 'raw', 'tryon'];
+export const isMadeFromOthers = (kind: string) => MADE_FROM_OTHERS.includes(kind);
 
 type PictureLook = (typeof LOOKS)[number];
 const MAX_SIDE = 4000;
@@ -108,14 +109,16 @@ export class Media {
     return row?.bytes ?? 0;
   }
 
-  requireRoom(more = 0, used = this.getUsedBytes()) {
+  requireRoom(more = 0) {
     const most = getPersonLimit('storageMb');
 
-    if (most !== null && used + more > most * 1e6) {
+    if (most !== null && this.getUsedBytes() + more > most * 1e6) {
       throw new AppError(
         403,
         'no_room',
-        `Your ${most} MB for pictures is full. Delete some clothes or pictures first.`,
+        most
+          ? `Your ${most} MB for pictures is full. Delete some clothes or pictures and try again after 15 minutes.`
+          : 'Pictures aren’t part of your account.',
       );
     }
   }
@@ -168,9 +171,13 @@ export class Media {
   ): Promise<MediaRow> {
     const picture = await preparePicture(input, options.max ?? MAX_SIDE);
 
-    if (!MADE_FROM_OTHERS.includes(kind)) {
-      this.requireRoom(picture.data.length);
-    }
+    const checkRoom = () => {
+      if (!isMadeFromOthers(kind)) {
+        this.requireRoom(picture.data.length);
+      }
+    };
+
+    checkRoom();
 
     const row: MediaRow = {
       id: createId('m').replace(/[-_]/g, 'x'),
@@ -185,6 +192,7 @@ export class Media {
     await this.#putPatiently(this.getKey(row), picture, options.wait ?? 0);
 
     try {
+      checkRoom();
       this.addRow(row);
     } catch (error) {
       await this.files.remove([this.getKey(row)]);
