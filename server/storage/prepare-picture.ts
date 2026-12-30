@@ -5,6 +5,9 @@ const FORMATS = ['jpeg', 'png', 'webp', 'avif', 'heif', 'gif', 'tiff'];
 const LIMITS = { limitInputPixels: 80e6 };
 const createBadImageError = (message: string) => new AppError(415, 'bad_image', message);
 
+const asBadImage = (error: unknown, message: string) =>
+  error instanceof AppError ? error : createBadImageError(message);
+
 export interface PreparedPicture {
   data: Buffer;
   mime: 'image/webp' | 'image/jpeg';
@@ -30,10 +33,8 @@ export async function preparePicture(input: Buffer, max: number): Promise<Prepar
       width: info.width,
       height: info.height,
     };
-  } catch {
-    throw createBadImageError(
-      'This picture is damaged, or its format isn’t supported. Try a JPEG.',
-    );
+  } catch (error) {
+    throw asBadImage(error, 'This picture is damaged, or its format isn’t supported. Try a JPEG.');
   }
 }
 
@@ -52,7 +53,7 @@ async function checkPicture(input: Buffer) {
 async function readMetadata(input: Buffer) {
   try {
     return await sharp(input, LIMITS).metadata();
-  } catch {
-    throw createBadImageError('Komoda can’t open this file. Use a JPEG, PNG or WebP picture.');
+  } catch (error) {
+    throw asBadImage(error, 'Komoda can’t open this file. Use a JPEG, PNG or WebP picture.');
   }
 }
