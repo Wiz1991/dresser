@@ -44,6 +44,10 @@ export class PerUser<T> {
     return value;
   }
 
+  forget() {
+    this.#byUser.delete(getCurrentUserId());
+  }
+
   set value(value: T) {
     this.#byUser.set(getCurrentUserId(), value);
   }

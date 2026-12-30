@@ -14,6 +14,7 @@ import { restoreMemories } from '../../assistant/memory.ts';
 import { hasColours, requireBodyConsent } from '../../session/body-consent.ts';
 import { FORGOTTEN } from '../../shop/finds/lessons.ts';
 import { STYLE } from '../../shop/finds/style-from-pictures.ts';
+import { addZone } from '../../wardrobe/input.ts';
 import { copyBeforeRestore } from './database-copies.ts';
 import type { Backup } from './format.ts';
 import { createNoSpaceError, MB } from './limits.ts';
@@ -144,7 +145,8 @@ function replaceEverything(context: AppContext, backup: Backup) {
   replaceWhatWasLearned(context, backup);
 
   if (backup.zones) {
-    store.setZones(backup.zones);
+    const zoneNow = store.getZones().at(-1)?.zone;
+    store.setZones(zoneNow ? addZone(backup.zones, zoneNow, Date.now()) : backup.zones);
   }
 
   store.setValue('machine', getReadyMachine(backup.machine));
