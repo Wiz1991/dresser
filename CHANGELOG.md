@@ -4,15 +4,20 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-30
+
 ### Changed
 
 - The words in the app are clearer and say what to do. One garment is always an "item", a picture made by AI is an "AI picture", and messages say what went wrong and how to fix it.
+
+### Fixed
+
+- Changing thousands of items at once takes about a tenth of the time, so nobody else waits for it. Everyday changes are saved faster too.
 
 ## [0.18.1] - 2026-12-30
 
 ### Fixed
 
-- Changing thousands of items at once takes about a tenth of the time, so nobody else waits for it. Everyday changes are saved faster too.
 - Installing the app for use offline no longer fails when the network changes for a moment on the first visit, such as from Wi-Fi to mobile.
 - A load is never put on a programme that it is too heavy for while a larger one is safe for it.
 - "Back from…?" also comes when everything that was packed has been worn on the way.
@@ -650,6 +655,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.18.2]: https://github.com/Wiz1991/dresser/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/Wiz1991/dresser/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/Wiz1991/dresser/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/Wiz1991/dresser/compare/v0.17.0...v0.17.1
