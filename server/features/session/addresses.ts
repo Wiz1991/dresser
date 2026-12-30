@@ -8,7 +8,7 @@ function getAllowedMails(): string[] {
   return [...new Set(addresses)];
 }
 
-const getMailbox = (email: string) =>
+export const getMailbox = (email: string) =>
   normaliseEmail(email).replace(
     /^(.+)@(?:gmail|googlemail)\.com$/,
     (_, name: string) => name.replaceAll('.', '') + '@gmail.com',

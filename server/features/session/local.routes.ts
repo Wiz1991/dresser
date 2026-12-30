@@ -1,12 +1,11 @@
-import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../../domain/app-error.ts';
-import type { AppContext, Req } from '../../context.ts';
+import type { AppContext } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
-import { isDiskFull } from '../../storage/disk-full.ts';
 import { createOneTimeToken } from './auth.ts';
 import { cleanName, getLocalEmail, getSignInName } from './local-names.ts';
 import { needOwner } from './need-owner.ts';
+import { addOwnPasswordRoute, OPEN, passwordField, signInWithPassword } from './password.routes.ts';
 import { getHeaders, getOrigin, getSessionCookies } from './request.ts';
 import { getSignInWay } from './sign-in-way.ts';
 
@@ -15,15 +14,7 @@ const nameField = z
   .transform(cleanName)
   .pipe(z.string().min(1, 'Type a name.').max(60, 'This name is too long.'));
 
-const passwordField = z
-  .string()
-  .min(8, 'Use at least 8 characters.')
-  .max(128, 'This password is too long.');
-
 const newPerson = z.object({ name: nameField, password: passwordField });
-
-const FEW_TRIES = { rateLimit: { max: 10, timeWindow: '5 minutes' } };
-const OPEN = { config: { open: true, ...FEW_TRIES } };
 
 export function addLocalRoutes(context: AppContext) {
   const way = getSignInWay();
@@ -47,7 +38,7 @@ function addPasswordRoutes(context: AppContext) {
   app.post('/api/setup', OPEN, async (request, reply) => {
     const { name, password } = newPerson.parse(request.body);
     await local.setUp(name, password);
-    await signIn(context, request, reply, getLocalEmail(name), password);
+    await signInWithPassword(context, request, reply, getLocalEmail(name), password);
     return { ok: true };
   });
 
@@ -57,7 +48,7 @@ function addPasswordRoutes(context: AppContext) {
       .parse(request.body);
     const email = local.findEmail(name);
     const isIn = await local.tries.check(email, () =>
-      signIn(context, request, reply, email, password),
+      signInWithPassword(context, request, reply, email, password),
     );
 
     if (!isIn) {
@@ -68,19 +59,7 @@ function addPasswordRoutes(context: AppContext) {
     return { ok: true };
   });
 
-  app.post('/api/password', { config: FEW_TRIES }, async (request, reply) => {
-    const { current, password } = z
-      .object({ current: z.string().max(200), password: passwordField })
-      .parse(request.body);
-    const user = local.getOrFail(getCurrentUserId());
-    if (!(await local.checkPassword(user.id, current))) {
-      throw new AppError(403, 'wrong_password', 'The current password is wrong.');
-    }
-
-    await local.changePassword(user.id, password);
-    await signIn(context, request, reply, user.email, password);
-    return { ok: true };
-  });
+  addOwnPasswordRoute(context);
 
   app.post<{ Params: { id: string } }>('/api/people/:id/password', async request => {
     needOwner();
@@ -93,34 +72,6 @@ function addPasswordRoutes(context: AppContext) {
     await local.changePassword(request.params.id, password);
     return { ok: true };
   });
-}
-
-async function signIn(
-  { auth }: AppContext,
-  request: Req,
-  reply: FastifyReply,
-  email: string,
-  password: string,
-): Promise<boolean> {
-  const answer = await auth.api
-    .signInEmail({
-      body: { email, password },
-      headers: getHeaders(request),
-      returnHeaders: true,
-    })
-    .catch(error => {
-      if (isDiskFull(error)) {
-        throw error;
-      }
-
-      return null;
-    });
-  if (!answer) {
-    return false;
-  }
-
-  reply.header('set-cookie', getSessionCookies(request, answer.headers));
-  return true;
 }
 
 function addProfileRoutes({ app, auth, people }: AppContext) {

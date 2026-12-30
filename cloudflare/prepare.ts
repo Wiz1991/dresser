@@ -1,4 +1,5 @@
 import { setVoice } from './ask-voice.ts';
+import { type MailBinding, setMail } from './mail.ts';
 import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
 
 export interface Env {
@@ -10,6 +11,7 @@ export interface Env {
   PICTURES?: R2Bucket;
   IMAGES?: ImagesBinding;
   IMAGES_URL?: string;
+  EMAIL?: MailBinding;
   TRY?: string;
   TRY_KEY?: string;
   MOVE_KEY?: string;
@@ -19,6 +21,7 @@ export interface Env {
 
 export function prepare(env: Env) {
   setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
+  setMail(env.EMAIL);
 
   setVoice(findVoice(env));
 
