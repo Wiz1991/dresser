@@ -1,115 +1,53 @@
+import { blur, sharpen } from './blur.ts';
 import { drawBoxes } from './boxes.ts';
 import { askImages } from './cloudflare-images.ts';
 import { canDecode, decode, type Encoding, encode } from './codecs.ts';
+import { flatten, normalise, toColour, toGrey } from './colours.ts';
+import { drawOn } from './draw-on.ts';
+import { type Edges, extend, type Filling, trim } from './edges.ts';
 import { giveWay } from './give-way.ts';
 import { type Header, readHeader } from './header.ts';
 import {
-  type Blend,
   type Box,
-  blur,
-  type Colour,
   createPixels,
   crop,
-  drawOn,
-  type Edges,
   ensureAlpha,
-  extend,
-  type Filling,
-  flatten,
   hasAlpha,
-  type Kernel,
-  normalise,
   type Pixels,
   removeAlpha,
-  scale,
-  sharpen,
-  shrink,
-  toColour,
-  toGrey,
-  trim,
-  turn,
-  turnUpright,
 } from './pixels.ts';
-
-type Ground = string | { r: number; g: number; b: number; alpha?: number };
-type Fit = 'cover' | 'contain' | 'fill' | 'inside' | 'outside';
-
-interface Size {
-  width?: number;
-  height?: number;
-  fit?: Fit;
-  background?: Ground;
-  kernel?: Kernel;
-  withoutEnlargement?: boolean;
-}
-
-interface Layer {
-  input: Buffer;
-  left?: number;
-  top?: number;
-  gravity?: string;
-  blend?: Blend;
-}
-
-interface Start {
-  raw?: { width: number; height: number; channels: number };
-  create?: { width: number; height: number; channels: number; background: Ground };
-  limitInputPixels?: number;
-}
-
-interface Plan {
-  isUpright?: boolean;
-  trim?: { background?: Ground; threshold: number };
-  cropFirst?: Box;
-  size?: Size;
-  ground?: Ground;
-  isGrey?: boolean;
-  turn?: { degrees: number; background?: Ground };
-  cropLast?: Box;
-  extend?: Edges & { filling: Filling; background?: Ground };
-  blur?: number;
-  sharpen?: number;
-  layers?: Layer[];
-  isNormal?: boolean;
-  space?: string;
-  alpha?: 'add' | 'remove';
-  format?: string;
-  encoding?: Encoding;
-}
-
-interface Info {
-  format: string;
-  width: number;
-  height: number;
-  channels: number;
-  size: number;
-}
+import {
+  BLACK,
+  type Ground,
+  type Info,
+  type Layer,
+  type Plan,
+  type Size,
+  type Start,
+  toColourValue,
+} from './plan.ts';
+import { fitInside, planSize, resize } from './resize.ts';
+import { shrink } from './scale.ts';
+import { turn, turnUpright } from './turn.ts';
 
 const MOST_PIXELS_HERE = 2.5e6;
 const MOST_PIXELS_AT_A_TIME = 2e5;
 const SMALL_COPY = 540;
 const smallCopies = new WeakMap<Uint8Array, Pixels>();
-const BLACK: Ground = { r: 0, g: 0, b: 0, alpha: 1 };
-
-function toColourValue(ground: Ground = BLACK): Colour {
-  if (typeof ground !== 'string') {
-    return [ground.r, ground.g, ground.b, (ground.alpha ?? 1) * 255];
-  }
-
-  let hex = ground.replace('#', '');
-
-  if (ground === 'white' || ground === 'black') {
-    hex = ground === 'white' ? 'fff' : '000';
-  }
-  if (hex.length < 6) {
-    hex = [...hex].map(letter => letter + letter).join('');
-  }
-
-  const [r, g, b, alpha = 255] = Buffer.from(hex, 'hex');
-  return [r, g, b, alpha];
-}
-
 const isSideways = ({ orientation }: Header) => orientation > 4 && orientation < 9;
+
+const UNDO = [1, 1, 2, 3, 4, 5, 8, 7, 6];
+
+const WRITTEN: Record<string, ImageOutputOptions['format']> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+const getUprightSize = (header: Header) =>
+  isSideways(header)
+    ? { width: header.height, height: header.width }
+    : { width: header.width, height: header.height };
 
 export class Sharp {
   #input?: Uint8Array | Buffer;
@@ -491,82 +429,6 @@ export class Sharp {
 
     return { data: await encode(picture, format, this.#plan.encoding), info };
   }
-}
-
-const UNDO = [1, 1, 2, 3, 4, 5, 8, 7, 6];
-
-const WRITTEN: Record<string, ImageOutputOptions['format']> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-const getUprightSize = (header: Header) =>
-  isSideways(header)
-    ? { width: header.height, height: header.width }
-    : { width: header.width, height: header.height };
-
-interface Shape {
-  width: number;
-  height: number;
-}
-
-function fitInside(from: Shape, size: Size): Shape {
-  const across = size.width ? size.width / from.width : Number.POSITIVE_INFINITY;
-  const down = size.height ? size.height / from.height : Number.POSITIVE_INFINITY;
-  let ratio = Math.min(across, down);
-
-  if (size.withoutEnlargement) {
-    ratio = Math.min(1, ratio);
-  }
-
-  return multiply(from, ratio);
-}
-
-const multiply = ({ width, height }: Shape, ratio: number) => ({
-  width: Math.max(1, Math.round(width * ratio)),
-  height: Math.max(1, Math.round(height * ratio)),
-});
-
-function planSize(from: Shape, size: Size): Shape {
-  if (!size.width || !size.height || size.fit === 'inside' || size.fit === 'contain') {
-    return fitInside(from, size);
-  }
-  if (size.fit === 'fill') {
-    return { width: size.width, height: size.height };
-  }
-
-  return multiply(from, Math.max(size.width / from.width, size.height / from.height));
-}
-
-function resize(picture: Pixels, size: Size): Pixels {
-  const box = planSize(picture, size);
-  const isLarger = box.width > picture.width || box.height > picture.height;
-  const isKept = size.withoutEnlargement && isLarger;
-  const { width, height } = isKept ? picture : box;
-  const made = scale(picture, width, height, size.kernel ?? 'lanczos3');
-  const isWhole = !size.width || !size.height;
-  if (isWhole || size.fit === 'inside' || size.fit === 'fill' || size.fit === 'outside') {
-    return made;
-  }
-
-  const acrossRoom = size.width! - width;
-  const downRoom = size.height! - height;
-
-  if (size.fit === 'contain') {
-    const colour = toColourValue(size.background);
-    const left = Math.floor(acrossRoom / 2);
-    const top = Math.floor(downRoom / 2);
-    const edges = { left, top, right: acrossRoom - left, bottom: downRoom - top };
-    return extend(colour[3] < 255 ? ensureAlpha(made) : made, edges, 'background', colour);
-  }
-
-  return crop(made, {
-    left: Math.max(0, Math.floor((1 - acrossRoom) / 2)),
-    top: Math.max(0, Math.floor((1 - downRoom) / 2)),
-    width: Math.min(width, size.width!),
-    height: Math.min(height, size.height!),
-  });
 }
 
 async function placeLayer(ground: Pixels, { input, left, top, blend = 'over' }: Layer) {
