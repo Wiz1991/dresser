@@ -8,6 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import statics from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
 import pLimit from 'p-limit';
+import type { DestinationStream, LoggerOptions } from 'pino';
 import { ZodError, type z } from 'zod';
 import { AppError } from '../domain/app-error.ts';
 import { followZones } from '../domain/time.ts';
@@ -28,6 +29,7 @@ import { getNetwork } from './http/network-address.ts';
 import { HTTPS_ONLY, SECURITY_HEADERS } from './http/security-headers.ts';
 import { createTooBigError, MEGABYTE } from './http/upload.ts';
 import { Jobs } from './jobs/jobs.ts';
+import { LOG } from './log.ts';
 import { getWebDir } from './paths.ts';
 import { checkServerSettings } from './server-settings.ts';
 import { isDiskFull } from './storage/disk-full.ts';
@@ -35,12 +37,15 @@ import { Media } from './storage/media.ts';
 import { openFiles } from './storage/move-to-bucket.ts';
 import type { StorageUnavailable } from './storage/storage.ts';
 
+type LogSettings = LoggerOptions & { stream?: DestinationStream };
+
 const UPLOAD_LIMIT = 30 * MEGABYTE;
 
 interface BuildOptions {
   db?: string;
   dir?: string;
   quiet?: boolean;
+  logTo?: DestinationStream;
   modules?: FeatureModule[];
 }
 
@@ -48,12 +53,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<AppContext> 
   checkServerSettings();
 
   const app = Fastify({
-    logger: options.quiet
-      ? { level: 'silent' }
-      : {
-          level: process.env.LOG_LEVEL ?? 'info',
-          redact: ['req.headers.cookie', 'req.headers.authorization'],
-        },
+    logger: getLogSettings(options),
     trustProxy: getTrustedProxies(process.env.TRUST_PROXY),
     bodyLimit: 2 * MEGABYTE,
   });
@@ -85,6 +85,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<AppContext> 
   });
 
   return context;
+}
+
+function getLogSettings({ quiet, logTo }: BuildOptions): LogSettings {
+  if (quiet) {
+    return { level: 'silent' };
+  }
+
+  const settings = { ...LOG, level: process.env.LOG_LEVEL ?? 'info' };
+  return logTo ? { ...settings, stream: logTo } : settings;
 }
 
 function getTrustedProxies(setting = ''): string | false {
@@ -237,7 +246,8 @@ function answerError(
     });
   }
 
-  request.log.error(error);
+  const route = `${request.method} ${request.routeOptions.url ?? 'unknown'}`;
+  request.log.error({ err: error, route }, error.message);
 
   if (isDiskFull(error)) {
     return reply.code(507).send({

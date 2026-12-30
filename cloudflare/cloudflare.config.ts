@@ -47,7 +47,12 @@ export default defineConfig({
       notFoundHandling: 'single-page-application',
       runWorkerFirst: ['/api/*', '/media/*', '/healthz', '/_*'],
     },
-    observability: { logs: { enabled: true } },
+    observability: {
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      traces: { enabled: true },
+      issues: { enabled: true },
+    },
     exports: { Komoda: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       KOMODA: bindings.durableObject({ worker: name, exportName: 'Komoda' }),
