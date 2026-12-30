@@ -1,6 +1,7 @@
 import { isStepCount, type ModelMessage, streamText, type ToolSet } from 'ai';
 import { AppError } from '../../domain/app-error.ts';
 import type { AppContext } from '../context.ts';
+import { getPlan } from '../features/session/plan.ts';
 import { connectModel, createTestTag, type Effort } from './connect.ts';
 import {
   areToolsRefused,
@@ -12,6 +13,7 @@ import {
 import { type Chosen, getModelChoices, getModelKey, loadRouterModels } from './models.ts';
 import { takeUse } from './person-uses.ts';
 import { recordSteps } from './record-use.ts';
+import { streamWithKeysOf } from './services.ts';
 
 interface ConversationRequest {
   what: string;
@@ -38,7 +40,7 @@ export async function* streamAnswer(
   const progress = { hasBegun: false };
 
   try {
-    yield* askModels(context, question, progress);
+    yield* streamWithKeysOf(getPlan(context.store), askModels(context, question, progress));
   } catch (error) {
     if (!progress.hasBegun && !question.signal.aborted) {
       giveBack();

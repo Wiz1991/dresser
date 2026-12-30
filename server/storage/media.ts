@@ -7,7 +7,7 @@ import { getCurrentUserId } from '../current-user.ts';
 import { media } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
-import { getPersonLimit } from '../server-settings.ts';
+import { getStorageLimit } from '../features/session/plan.ts';
 import { type MovingStorage } from './move-to-bucket.ts';
 import { type PreparedPicture, preparePicture } from './prepare-picture.ts';
 import type { Served } from './serve.ts';
@@ -110,7 +110,7 @@ export class Media {
   }
 
   requireRoom(more = 0) {
-    const most = getPersonLimit('storageMb');
+    const most = getStorageLimit(this.store);
 
     if (most !== null && this.getUsedBytes() + more > most * 1e6) {
       throw new AppError(

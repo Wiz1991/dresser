@@ -66,7 +66,9 @@ function describeBackup(itemCount: number, pictures?: ServerInfo['pictures']) {
 }
 
 const describeUses = (uses: Uses[]) =>
-  uses.map(({ name, used, most }) => `${used} of ${most} ${name}`).join(', ');
+  uses
+    .map(({ name, used, most }) => `${used} of ${most} ${name === 'tryons' ? 'try-ons' : name}`)
+    .join(', ');
 
 interface DataSettingsProps {
   server: ServerInfo | null;

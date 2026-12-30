@@ -1,3 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Plan } from '../server-settings.ts';
+
 export type Service = 'anthropic' | 'openai' | 'gemini' | 'openrouter' | 'other';
 
 interface Facts {
@@ -44,8 +47,42 @@ const HEARING: Service[] = ['openai', 'gemini', 'openrouter', 'other'];
 
 export const readEnv = (name: string) => process.env[name]?.trim() || undefined;
 
-export const getApiKey = (service: Service) =>
-  service === 'other' ? undefined : readEnv(SERVICES[service].env);
+const planStorage = new AsyncLocalStorage<Plan | null>();
+
+export const runWithKeysOf = <T>(plan: Plan | null, work: () => T): T =>
+  planStorage.run(plan, work);
+
+export async function* streamWithKeysOf<T>(
+  plan: Plan | null,
+  stream: AsyncGenerator<T>,
+): AsyncGenerator<T> {
+  const getNext = () => runWithKeysOf(plan, () => stream.next());
+
+  try {
+    for (let part = await getNext(); !part.done; part = await getNext()) {
+      yield part.value;
+    }
+  } finally {
+    await runWithKeysOf(plan, () => stream.return(undefined));
+  }
+}
+
+const readPlanKey = (plan: Plan, service: Service) =>
+  readEnv(`${plan.toUpperCase()}_${SERVICES[service].env}`);
+
+const KEYED = ALL.filter(service => service !== 'other');
+
+export function getApiKey(service: Service): string | undefined {
+  if (service === 'other') {
+    return undefined;
+  }
+
+  const plan = planStorage.getStore();
+
+  return plan && KEYED.some(one => readPlanKey(plan, one))
+    ? readPlanKey(plan, service)
+    : readEnv(SERVICES[service].env);
+}
 
 export const getServicesWithKey = () => ALL.filter(getApiKey);
 

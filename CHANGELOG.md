@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- A server with open sign-up can have a free and a paid plan, each with its own limits and its own AI key (`FREE_LIMITS`, `PAID_LIMITS`). Nothing changes until both are set, and never for the owner and invited people.
+
 ## [0.22.0] - 2026-12-30
 
 ### Added
