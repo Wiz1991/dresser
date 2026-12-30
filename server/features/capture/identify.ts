@@ -113,6 +113,7 @@ export async function identifyGarment(context: AppContext, draft: Draft): Promis
       system: howIn(language),
       text: `${have.map(([n], i) => `Picture ${i + 1} shows ${n}.`).join(' ')}${getKnownFacts(draft.item)} Identify the garment.`,
       images: await Promise.all(have.map(([, m]) => context.media.read(m))),
+      longestSide: 1568,
       schema: seen,
     });
   } catch (error) {

@@ -96,6 +96,7 @@ async function askAbout(context: AppContext, titles: string[]): Promise<KnownTit
 
   const answer = await askAI(context, {
     what: 'calendar',
+    job: 'words',
     maxTokens: 4000,
     schema: Answer,
     system: `These are titles from one person's calendar. For each, say which kind of clothes it asks for: ${kinds.join(', ')}. Use none when it does not change what they wear: tasks, calls, reminders, chores, things other people do, or anything unclear.`,

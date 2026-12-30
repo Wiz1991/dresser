@@ -1,4 +1,5 @@
 import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
+import { isOnTrip } from '../../../domain/planning/trip-rules.ts';
 import { addDays, DAY, formatClock } from '../../../domain/time.ts';
 import type { ChatMessage, Item, Plan, State, Trip } from '../../../domain/types.ts';
 import { findOpenAsk, getOpenGroup } from './answer-tools.ts';
@@ -128,6 +129,8 @@ export function describeNow(turn: Turn, messages: ChatMessage[]): string {
 
   return [
     `Now it is ${formatLongDate(now.now)}, ${formatClock(now.now)}.`,
+    now.settings.place && `They live in ${say(now.settings.place.name)}.`,
+    now.trips.some(trip => isOnTrip(trip, now.now)) && 'They are away on a trip now.',
     turn.page && `The page they are looking at: ${turn.page}.`,
     turn.spoken && 'They said this out loud and hear your answer. They may not see the screen.',
     topic && `Unless they say otherwise they mean ${topic}.`,

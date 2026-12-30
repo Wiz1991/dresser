@@ -234,7 +234,7 @@ docker compose logs dresser        # the line "AI services" names the model for 
 
 Try one photo, one product picture and one spoken sentence first, and compare what OpenRouter shows as spent.
 
-- **Reading** uses `anthropic/claude-sonnet-5.6`. Care labels go to the smaller `anthropic/claude-haiku-5.5`, and searching for a product, describing a garment and looking for finds to `google/gemini-3.5-flash-lite`. `AI_MODEL` names one model for all of it. Adding one garment by a photo and its label costs about 2 cents.
+- **Reading** uses `anthropic/claude-sonnet-5.6`. Care labels, order emails, receipts sent as text, size charts, calendar titles and names go to the smaller `anthropic/claude-haiku-5.5`, and searching for a product, describing a garment and looking for finds to `google/gemini-3.5-flash-lite`. `AI_MODEL` names one model for all of it. Adding one garment by a photo and its label costs about 2 cents.
 - **Pictures.** Leave `IMAGE_MODEL` empty: each job then has a model of its own: Seedream 5.0 Flash (about 2 cents a picture, and 1 more to compare it with the photo) for product pictures, GPT Image 2.5 for trying on your clothes (about 9 cents) and studio photos (about 7 cents), Gemini Nano Banana 3 after a try-on with a wrong colour, and Muse Image 2 (about 1 cent) for a shop find. Setting it uses one model for all of them, for example `google/gemini-nano-banana-3` or `bytedance-seed/seedream-5-5`. It has to take pictures along, up to ten for an outfit, and draw in 1K and 2K. Pictures come from OpenRouter only; a key of another service makes none.
 - **Speech** uses `nvidia/nemotron-3.5-transcribe`, about a tenth of a cent a minute. `VOICE_MODEL` names another one. The recording leaves the server, and so do up to 80 names to listen for, where the model takes them: brands, garments and the places of your trips. Komoda keeps nothing of the recording.
 
@@ -248,7 +248,7 @@ OPENROUTER_API_KEY=...
 AI_PROVIDER=anthropic,openrouter
 ```
 
-- **Who does what.** Claude Sonnet 5.6 runs the assistant, reads photos, receipts, order emails and manuals, describes garments and gives advice. Claude Haiku 5.5 reads care labels. Searching shops for a product or for finds stays on OpenRouter with `google/gemini-3.5-flash-lite`.
+- **Who does what.** Claude Sonnet 5.6 runs the assistant, reads photos of clothes, receipts and manuals, and gives advice. Claude Haiku 5.5, at a twentieth of the price, reads care labels, order emails, receipts sent as text, size charts and calendar titles, and describes garments. When its answer can’t be used, Sonnet is asked. Searching shops for a product or for finds stays on OpenRouter with `google/gemini-3.5-flash-lite`.
 - **When one account is empty**, reaches the limit you set there or refuses the key, the other one answers, and the empty one is left alone for half an hour. That is why the question before photos of a person are sent names both. An outage does not do this.
 - **The credit of a Claude plan.** Max, Ultra and Team plans include [monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). Claim them on claude.ai under Settings, Billing, and make the key in the Console organization you linked. What is left at the end of the billing cycle is lost. When the credit is used up and that organization has bought credit as well, Claude goes on with the bought one.
 

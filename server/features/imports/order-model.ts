@@ -134,6 +134,7 @@ export async function parseOrder(context: AppContext, message: Message): Promise
   try {
     const said = await askAI(context, {
       what: 'mail',
+      job: 'words',
       system: `Read an email from a shop. ${HOW}`,
       text: `Subject: ${quoteUntrustedText('subject', message.subject)}\n${quoteUntrustedText('email', text)}`,
       schema: Answer,
@@ -178,6 +179,7 @@ export async function askReceipt(
 
   const said = await askAI(context, {
     what: 'receipt',
+    job: text ? 'words' : undefined,
     system: `Read a till receipt, invoice or order. Till names are often cut short: write name as printed when it cannot be made out, but expand obvious short forms ("OXF SHIRT" is "Oxford shirt"). ${HOW}`,
     text: text ? quoteUntrustedText('receipt', text.slice(0, LONGEST_TEXT)) : 'Read the receipt.',
     images,
