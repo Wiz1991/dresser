@@ -20,3 +20,4 @@ run(root, 'npx', 'vite', 'build');
 run(here, 'node', 'build.mjs');
 run(join(here, 'hands'), 'npx', 'cf', 'deploy', '--message', title);
 run(here, 'npx', 'cf', 'deploy', '--message', title);
+run(join(here, 'watch'), 'npx', 'cf', 'deploy', '--message', title);

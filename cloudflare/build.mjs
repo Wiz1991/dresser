@@ -58,7 +58,7 @@ const result = await build({
   external: ['cloudflare:*', 'node:*'], conditions: ['workerd', 'worker', 'node', 'import'], mainFields: ['module', 'main'],
   minify: !process.env.PLAIN, keepNames: true, metafile: true, logLevel: 'warning',
   define: { 'import.meta.dirname': '"/app/server"', 'import.meta.filename': '"/app/server/x.ts"', 'import.meta.url': '"file:///app/server/x.ts"' },
-  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr('/'); const __dirname='/app'; const __filename='/app/x.js';" },
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr('/'); const __dirname='/app'; const __filename='/app/x.js'; __cr('/')('node:util').debuglog = () => Object.assign(() => {}, { enabled: false });" },
   plugins: [{ name: 'komoda', setup(b) {
     b.onResolve({ filter: /.*/ }, a => swap[a.path] && !a.importer.includes('stand-ins') ? { path: swap[a.path] } : undefined);
     b.onResolve({ filter: /\.wasm$/ }, a => {
@@ -93,8 +93,10 @@ const toLines = headers => Object.entries(headers).map(([name, value]) => `  ${n
 const screens = ['/*', ...toLines({ ...getSecurityHeaders({ hasBotCheck: true }), ...HTTPS_ONLY })];
 const hashed = ['/assets/*', ...toLines({ 'cache-control': 'public, max-age=31536000, immutable' })];
 writeFileSync(join(here, '../dist/_headers'), [...screens, ...hashed, ''].join('\n'));
-const handsModules = join(here, 'hands/node_modules');
-if (!existsSync(handsModules)) symlinkSync('../node_modules', handsModules);
+for (const folder of ['hands', 'watch']) {
+  const modules = join(here, folder, 'node_modules');
+  if (!existsSync(modules)) symlinkSync('../node_modules', modules);
+}
 await Promise.all([
   bundle('worker.ts', join(here, 'out')),
   bundle('hands/worker.ts', join(here, 'hands/out')),

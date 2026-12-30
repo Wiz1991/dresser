@@ -214,6 +214,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 ### Counting and errors
 
 - `server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
+- `server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `cloudflare/console-log.ts` hands the lines to Workers Logs with their level, and `cloudflare/watch` opens `/healthz` every five minutes and logs `komoda: up` or `komoda: down`.
 - Every AI call is recorded by `server/ai/record-use.ts`, also a failed one, as the log line `ai` and as `$ai_generation`. `feature` is the `what` of the question, `task` the request or job it belongs to, and calls of one task share a trace.
 - The browser loads `web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there.
 - Never put anything a person typed or owns into an event.
