@@ -235,4 +235,37 @@ describe('two people on one server', () => {
 
     await calendar.close();
   });
+
+  it('get no plan for an event of two days over the night the clocks change', async () => {
+    setClock(at('2027-03-20T11:00:00Z'));
+
+    const calendar = await startHttpServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/calendar' });
+
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:two',
+        'SUMMARY:Wedding of Jo',
+        'DTSTART;VALUE=DATE:20270327',
+        'DTEND;VALUE=DATE:20270329',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ];
+
+      response.end(lines.join('\r\n'));
+    });
+
+    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: '1' });
+
+    await as(ann, async () => {
+      const { store } = household.server;
+      store.change(() => store.setSettings({ calendars: [`${calendar.url}/a.ics`] }));
+      await syncCalendar(household.server);
+      expect(store.getAll('plan')).toEqual([]);
+    });
+
+    await calendar.close();
+  });
 });
