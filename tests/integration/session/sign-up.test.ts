@@ -186,6 +186,30 @@ describe('a server with open sign-up', () => {
     expect(emails).toEqual([OWNER_EMAIL, BEN]);
   });
 
+  it('asks nothing of somebody who is on the list before they finish', async () => {
+    const { browser } = await comeIn(BEN);
+    withEnv({ ...CLOSED, ALLOWED_EMAILS: BEN });
+    await household.restart();
+    browser.server = household.server;
+
+    expect((await browser.open('GET', '/api/session')).body.mustAgree).toBeUndefined();
+    expect((await browser.state()).me).toMatchObject({ email: BEN });
+    expect((await browser.state()).me?.bodyConsent).toBeUndefined();
+    deleteUnfinishedSignUps(household.server, Date.now() + 2 * DAY);
+    expect(household.server.people.getAll()).toHaveLength(2);
+  });
+
+  it('forgets unfinished sign-ups when the server changes to another way in', async () => {
+    await signUp(BEN);
+    await comeIn(EVE);
+    withEnv({ ...CLOSED, SIGN_IN: 'none' });
+    await household.restart();
+    withEnv({ SIGN_IN: undefined });
+
+    const emails = household.server.people.getAll().map(({ email }) => email);
+    expect(emails).toEqual([OWNER_EMAIL, BEN]);
+  });
+
   it('keeps people in when sign-up closes again', async () => {
     const ben = await signUp(BEN);
     withEnv({ SIGN_UP: 'closed' });

@@ -8,7 +8,7 @@ import { isAllowed } from './addresses.ts';
 
 const SIGN_UP = 'sign-up';
 
-interface SignUp {
+export interface SignUp {
   at: number;
   agreed?: number;
   terms?: string;
@@ -29,6 +29,9 @@ export function rememberSignUp(store: Store, user: { id: string; email: string }
     runAsUser(user.id, () => store.setValue(SIGN_UP, { at: Date.now() } satisfies SignUp));
   }
 }
+
+export const forgetSignUp = (store: Store, userId: string) =>
+  runAsUser(userId, () => store.setValue(SIGN_UP, null));
 
 export function mustAgree(db: Db, userId: string): boolean {
   const signUp = getSignUp(db, userId);
