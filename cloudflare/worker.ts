@@ -3,7 +3,6 @@ import { DurableObject } from 'cloudflare:workers';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
-import { asked } from './ask-home.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
 import { forgetFilesInDatabase } from './files-in-database.ts';
 import { answerFirst } from './give-way.ts';
@@ -134,7 +133,6 @@ export class Komoda extends DurableObject<Env> {
       return Response.json({
         ...used,
         ...pictures,
-        asked,
         databaseBytes: this.ctx.storage.sql.databaseSize,
       });
     }

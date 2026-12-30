@@ -92,8 +92,10 @@ const toLines = headers => Object.entries(headers).map(([name, value]) => `  ${n
 const screens = ['/*', ...toLines({ ...SECURITY_HEADERS, ...HTTPS_ONLY })];
 const hashed = ['/assets/*', ...toLines({ 'cache-control': 'public, max-age=31536000, immutable' })];
 writeFileSync(join(here, '../dist/_headers'), [...screens, ...hashed, ''].join('\n'));
-const handsModules = join(here, 'hands/node_modules');
-if (!existsSync(handsModules)) symlinkSync('../node_modules', handsModules);
+for (const folder of ['hands', 'voice']) {
+  const modules = join(here, folder, 'node_modules');
+  if (!existsSync(modules)) symlinkSync('../node_modules', modules);
+}
 await Promise.all([
   bundle('worker.ts', join(here, 'out')),
   bundle('hands/worker.ts', join(here, 'hands/out')),

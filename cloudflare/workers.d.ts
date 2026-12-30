@@ -14,6 +14,7 @@ declare global {
     input(file: ReadableStream): Picture;
   }
 
+  type Fetcher = Workers.Fetcher;
   type DurableObjectState = Workers.DurableObjectState;
   type DurableObjectStorage = Workers.DurableObjectStorage;
   type ImageOutputOptions = Workers.ImageOutputOptions;
