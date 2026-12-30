@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AppError } from '../../domain/app-error.ts';
+import { cleanMessage } from '../../server/analytics/private-details.ts';
 import { pack, packInParts, unpack } from '../wire.ts';
 import type { Work } from './work.ts';
 
@@ -57,7 +58,10 @@ async function send(task: Buffer[]): Promise<{ value?: unknown; failed?: Failed 
   const place = await takePlace();
 
   try {
-    return await sendTo(place, task).catch(() => sendTo(place, task));
+    return await sendTo(place, task).catch(error => {
+      console.warn({ message: 'picture work is tried again', err: cleanMessage(String(error)) });
+      return sendTo(place, task);
+    });
   } finally {
     leavePlace(place);
   }
