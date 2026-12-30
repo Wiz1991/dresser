@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- The words in the app are clearer and say what to do. One garment is always an "item", a picture made by AI is an "AI picture", and messages say what went wrong and how to fix it.
+
 ## [0.18.0] - 2026-12-30
 
 ### Added

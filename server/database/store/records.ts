@@ -78,7 +78,7 @@ export class Records extends EventEmitter {
   getOrFail<K extends Kind>(kind: K, id: string): Kinds[K] {
     const thing = this.get(kind, id);
     if (!thing) {
-      throw new AppError(404, 'not_found', 'That is not here any more.');
+      throw new AppError(404, 'not_found', 'This no longer exists.');
     }
 
     return thing;

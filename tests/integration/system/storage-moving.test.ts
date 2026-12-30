@@ -179,7 +179,7 @@ describe('when the bucket goes away while files move', () => {
     const { files, media, old } = await startAndFail();
 
     expect(files.left).toBe(9);
-    expect(files.error).toBe('The bucket does not answer. Try again later');
+    expect(files.error).toBe('The bucket doesn’t answer. Try again later');
     expect(filesIn(old.dir)).toHaveLength(NOT_MOVED_YET);
     const { id, content } = old.pictures[0];
     expect(await media.read(id)).toHaveLength(content.length);

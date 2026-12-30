@@ -214,8 +214,8 @@ function RemovePersonSheet({ person, close }: { person: Person; close: () => voi
       isDestructive
     >
       <p className="text-sm">
-        They can no longer open Komoda. Their wardrobe stays until you delete it under Removed
-        people, and is there again when you add {person.signInName} once more.
+        They can’t open Komoda any more. Their wardrobe is kept under Removed people until you
+        delete it. If you add {person.signInName} again, they get it back.
       </p>
     </Sheet>
   );
@@ -290,8 +290,7 @@ export function AccountSettings({ version }: { version?: string }) {
           isDestructive
         >
           <p className="text-sm">
-            The server has not taken everything you did on this device. Stay until it has, or it is
-            lost.
+            Some changes on this device haven’t reached the server. If you leave now, they are lost.
           </p>
         </Sheet>
       )}
@@ -309,7 +308,7 @@ function InstallRow() {
 
   return (
     <>
-      <SettingRow title="Install app" note={needsHttps && 'Needs https on the server'}>
+      <SettingRow title="Install app" note={needsHttps && 'The server needs HTTPS'}>
         {!needsHttps && (
           <SettingButton label="Install app" onClick={press}>
             Install

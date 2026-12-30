@@ -134,7 +134,7 @@ export async function transcribeSpeech(
     throw new AppError(409, 'no_ai', NOT_HERE);
   }
   if (!getAudioType(sound)) {
-    throw new AppError(400, 'sound', 'That recording cannot be read.');
+    throw new AppError(400, 'sound', 'Couldn’t read the recording.');
   }
 
   const giveBack = takeUse(context.store, 'recordings');
@@ -188,7 +188,7 @@ export async function transcribeSpeech(
     }
 
     throw refused && [400, 415, 422].includes(refused.status)
-      ? new AppError(422, 'unreadable', 'That could not be understood. Try again.')
-      : new AppError(502, 'ai_down', 'Speaking does not work right now. Type it instead.');
+      ? new AppError(422, 'unreadable', 'Couldn’t understand that. Try again.')
+      : new AppError(502, 'ai_down', 'Speech isn’t working right now. Type it instead.');
   }
 }

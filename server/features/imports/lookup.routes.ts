@@ -46,7 +46,7 @@ const startAgain = (context: AppContext, { id, item, notes }: Draft) =>
     step: 'Starting',
     error: undefined,
     notes: item.photos?.label
-      ? notes?.filter(note => !note.includes('does not let this server'))
+      ? notes?.filter(note => !/does not let this server|blocks this server/.test(note))
       : undefined,
     candidates: undefined,
   })!;

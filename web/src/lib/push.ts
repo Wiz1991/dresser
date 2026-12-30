@@ -50,7 +50,7 @@ const waitForServiceWorker = () =>
     navigator.serviceWorker.ready,
     new Promise<never>((_, reject) => {
       const giveUp = () =>
-        reject(new Error('This page is not ready for alerts yet. Reload it and try again.'));
+        reject(new Error('Alerts aren’t ready on this page yet. Reload it and try again.'));
 
       setTimeout(giveUp, LONGEST_WAIT);
     }),
@@ -73,7 +73,7 @@ async function subscribe(manager: PushManager, applicationServerKey: Uint8Array<
     return await manager.subscribe({ userVisibleOnly: true, applicationServerKey });
   } catch {
     throw new Error(
-      'This browser could not reach its alert service. Check the connection and try again.',
+      'This browser couldn’t reach its alert service. Check your connection and try again.',
     );
   }
 }

@@ -182,7 +182,7 @@ describe('OpenRouter, one key for everything', () => {
     ai.odd.push({ status: 402 }, { status: 500 });
 
     expect((await send(WEBM)).body).toEqual({
-      error: 'The AI credit or limit of this server is used up.',
+      error: 'This server has used up its AI credit or limit.',
       code: 'ai_used_up',
     });
 
@@ -245,7 +245,7 @@ test('without a service, with rubbish, and when it is away', async () => {
   ai.odd.push({ status: 500 }, { status: 500 });
 
   expect((await send(WEBM)).body).toEqual({
-    error: 'Speaking does not work right now. Type it instead.',
+    error: 'Speech isn’t working right now. Type it instead.',
     code: 'ai_down',
   });
 

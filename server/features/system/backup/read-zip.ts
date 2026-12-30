@@ -41,7 +41,7 @@ export async function openZip(path: string): Promise<yauzl.ZipFile> {
       strictFileNames: true,
     });
   } catch {
-    throw createRefusalError('That file is not a zip, or it did not arrive whole.');
+    throw createRefusalError('This file isn’t a zip, or the upload was cut off.');
   }
 }
 
@@ -126,7 +126,7 @@ export async function listFiles(zip: yauzl.ZipFile): Promise<BackupFiles> {
   }
 
   if (!data) {
-    throw createRefusalError('There is no dresser.json in this zip, so it is not a Komoda backup.');
+    throw createRefusalError('There is no dresser.json in this zip, so it isn’t a Komoda backup.');
   }
 
   return { data, pictures, bytes };
@@ -144,7 +144,7 @@ function getOuterFolder(names: string[]) {
 function checkEntry(entry: yauzl.Entry, name: string, isPicture: boolean) {
   const most = isPicture ? LIMITS.picture : getMostBytes(name);
   if (!most) {
-    throw createRefusalError('This zip holds files that Komoda did not put there.');
+    throw createRefusalError('This zip holds files that Komoda didn’t put there.');
   }
   if (entry.isEncrypted()) {
     throw createRefusalError('This zip is locked with a password. Unlock it first.');
@@ -173,7 +173,7 @@ interface RawBackup {
 
 export async function readData(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<Backup> {
   const raw = await orRefuse(
-    'The data in this backup cannot be read.',
+    'The data in this backup can’t be read.',
     async (): Promise<RawBackup | null> =>
       JSON.parse((await readEntry(zip, entry)).toString('utf8')),
   );
@@ -191,7 +191,7 @@ export async function readData(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<
   if (!checked.success) {
     const [first, second] = checked.error.issues[0].path;
     const part = CALLED[String(first === 'docs' ? second : first)] ?? 'data';
-    throw createRefusalError(`The ${part} in this backup do not look right.`);
+    throw createRefusalError(`The ${part} in this backup don’t look right.`);
   }
 
   return checked.data;
@@ -227,9 +227,7 @@ export async function checkPictures(
       entry.uncompressedSize === row.bytes;
 
     if (!isTheRightOne) {
-      throw createRefusalError(
-        'A picture is missing from this backup, or is not the one it should be.',
-      );
+      throw createRefusalError('A picture in this backup is missing or was replaced.');
     }
 
     checked.add(row.id);
@@ -241,7 +239,7 @@ export async function checkPictures(
   }
 
   if (pictures.size !== checked.size) {
-    throw createRefusalError('This zip holds pictures that its data does not mention.');
+    throw createRefusalError('This zip holds pictures that its data doesn’t mention.');
   }
 }
 

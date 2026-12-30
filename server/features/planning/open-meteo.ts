@@ -34,7 +34,7 @@ const createWeatherDownError = () =>
   new AppError(
     502,
     'weather_down',
-    'The weather service did not answer. The last forecast is still shown.',
+    'The weather service didn’t answer. You see the last forecast.',
   );
 
 async function getJson<T>(url: string): Promise<T> {

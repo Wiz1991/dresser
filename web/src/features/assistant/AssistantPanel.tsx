@@ -240,8 +240,8 @@ export function AssistantPanel({ close, isPlanning }: AssistantPanelProps) {
       <PanelHeader canClear={false} close={close} />
       <p ref={note => note?.focus()} tabIndex={-1} className="p-4 text-sm outline-none">
         {isSwitchedOff(state, 'assistant')
-          ? 'The assistant is not part of your account.'
-          : 'Not set up on this server. The assistant needs an AI key.'}
+          ? 'The assistant isn’t part of your account.'
+          : 'The assistant needs an AI key on this server.'}
       </p>
     </>
   );

@@ -47,7 +47,7 @@ export function SendTryOn({ items, isSending, onSend }: SendTryOnProps) {
 
     const face = findLatestPhoto(state.bodyPhotos, 'face') ? ' and face' : '';
     const receiver = service ? ` to ${service}` : '';
-    return `Sends your photo${face}${receiver}. About 1 minute`;
+    return `Sends your photo${face}${receiver}. Takes about 1 minute`;
   };
 
   return (

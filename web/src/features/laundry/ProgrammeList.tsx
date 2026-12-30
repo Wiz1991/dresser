@@ -126,7 +126,7 @@ function ManualNotes({ machine: { manual, model, programmes } }: { machine: Mach
       {manual?.other && (
         <p className="flex items-center gap-3 text-sm">
           <Icon name="warn" size={18} stroke="var(--warn)" />
-          Manual does not mention {model}
+          The manual doesn’t mention {model}
         </p>
       )}
     </>
@@ -181,9 +181,9 @@ function ProgrammeRow({
             <Icon name="edit" size={18} />
             Change
           </Button>
-          <Button variant="outline" aria-label={`${programme.name} is right`} onClick={onConfirm}>
+          <Button variant="outline" aria-label={`${programme.name} is correct`} onClick={onConfirm}>
             <Icon name="ok" size={18} />
-            Right
+            Correct
           </Button>
         </span>
       )}

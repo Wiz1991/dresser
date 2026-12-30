@@ -19,8 +19,7 @@ import { createTile } from './tile.ts';
 type Payload = { itemId: string };
 type ById = { Params: { id: string } };
 
-const createNoPhotoError = () =>
-  new AppError(422, 'no_picture', 'There is no photo of this item to work from. Add one first.');
+const createNoPhotoError = () => new AppError(422, 'no_picture', 'Add a photo of this item first.');
 
 export function registerFlatLays(context: AppContext, orders: PictureOrders) {
   const { store, jobs } = context;
@@ -60,7 +59,7 @@ export function registerFlatLays(context: AppContext, orders: PictureOrders) {
       () => {
         store.delete('flatlay', flatLay.id);
       },
-      flatLay.state === 'working' ? undefined : 'Discarded',
+      flatLay.state === 'working' ? undefined : 'Deleted',
     );
   });
 }
@@ -160,7 +159,7 @@ async function fromShopPictures(
     key,
     made
       ? { state: 'ready', candidates: [made], error: undefined }
-      : { state: 'failed', error: 'No picture came close enough to the shop photo.' },
+      : { state: 'failed', error: 'No picture matched the shop photo closely enough.' },
   );
 }
 
@@ -182,7 +181,7 @@ async function fromOwnPhoto(
     tell: text => orders.step(key, text),
   });
 
-  const error = `No version came close enough to your photo. ${problem}`.trim();
+  const error = `No picture matched your photo closely enough. ${problem}`.trim();
 
   orders.finish(
     key,
@@ -249,7 +248,7 @@ async function orderFlatLay(context: AppContext, item: Item): Promise<FlatLay> {
 
 function choosePicture({ store }: AppContext, flatLay: FlatLay, chosen: string | null) {
   if (chosen && !flatLay.candidates.some(({ media }) => media === chosen)) {
-    throw new AppError(404, 'not_found', 'That picture is not one of these.');
+    throw new AppError(404, 'not_found', 'This picture no longer exists.');
   }
 
   return store.change(

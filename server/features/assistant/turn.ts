@@ -64,7 +64,7 @@ export const createTool = <S extends z.ZodType>(
         }
 
         turn.r.log.error({ err: (error as Error).name }, 'chat tool');
-        return { error: 'That did not work.' };
+        return { error: 'That didn’t work.' };
       }
     },
   }) as Tool;

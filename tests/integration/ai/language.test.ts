@@ -187,7 +187,7 @@ describe.each(SERVICES)('a question to %s', service => {
 
       await expect(ask(aQuestion)).rejects.toMatchObject({
         code: 'unreadable',
-        message: 'This could not be read. Fill it in by hand.',
+        message: 'Couldn’t read this. Fill it in yourself.',
       });
     });
 
@@ -211,7 +211,7 @@ describe.each(SERVICES)('a question to %s', service => {
       await expect(ask(aQuestion)).rejects.toMatchObject({
         status: 402,
         code: 'ai_used_up',
-        message: 'The AI credit or limit of this server is used up.',
+        message: 'This server has used up its AI credit or limit.',
       });
     });
 
@@ -436,7 +436,7 @@ describe('a PDF', () => {
 
     await expect(ask({ ...aQuestion, pdfs: [scan] })).rejects.toMatchObject({
       code: 'ai_cannot',
-      message: expect.stringMatching(/^PDFs cannot be read on this server/),
+      message: expect.stringMatching(/^This server can’t read PDFs/),
     });
 
     expect(fake.calls).toHaveLength(0);
@@ -444,7 +444,7 @@ describe('a PDF', () => {
 });
 
 describe('a picture for a model that cannot see', () => {
-  const noPictures = { code: 'ai_cannot', message: 'Photos cannot be read on this server.' };
+  const noPictures = { code: 'ai_cannot', message: 'This server can’t read photos.' };
 
   it('is not sent when OpenRouter says so in its list', async () => {
     useOnly('openrouter', { model: 'small/blind' });

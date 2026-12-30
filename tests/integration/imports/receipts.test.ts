@@ -77,7 +77,7 @@ describe('a pasted receipt', () => {
     const drafts = await dresser.drafts();
     expect(drafts).toHaveLength(3);
     const failed = drafts.find(({ state }) => state === 'failed');
-    expect(failed?.error).toContain('already here');
+    expect(failed?.error).toContain('You already have everything');
   });
 
   it('can be added again after its garments were discarded', async () => {

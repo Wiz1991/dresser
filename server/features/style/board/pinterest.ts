@@ -40,21 +40,17 @@ export interface BoardPage {
 }
 
 const createNotABoardError = () =>
-  new AppError(
-    400,
-    'not_a_board',
-    'This is not the link of a board. Open the board and copy its link.',
-  );
+  new AppError(400, 'not_a_board', 'This link isn’t a board. Open the board and copy its link.');
 
 const createBoardGoneError = () =>
-  new AppError(404, 'board_gone', 'No board was found there. It has to be public.');
+  new AppError(404, 'board_gone', 'No board found. Check that it is public.');
 
 const createBoardAwayError = () =>
-  new AppError(502, 'board_away', 'Pinterest did not answer. Try again later.');
+  new AppError(502, 'board_away', 'Pinterest didn’t answer. Try again later.');
 
 function refuseWhenOff() {
   if (isSwitchedOff('pinterest')) {
-    throw new AppError(409, 'no_pinterest', 'Pinterest is not set up on this server.');
+    throw new AppError(409, 'no_pinterest', 'Pinterest isn’t set up on this server.');
   }
 }
 
@@ -157,8 +153,7 @@ export async function readBoardPage(board: string): Promise<BoardPage> {
 export async function fetchPinPicture(address: string): Promise<{ type: string; body: Buffer }> {
   refuseWhenOff();
 
-  const gone = () =>
-    new AppError(404, 'no_picture', 'Pinterest does not have this picture any more.');
+  const gone = () => new AppError(404, 'no_picture', 'Pinterest no longer has this picture.');
 
   if (!isPicture(address)) {
     throw gone();

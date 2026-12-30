@@ -106,7 +106,7 @@ function BetterOutfit({
     <Need>
       <p>
         {names}
-        <SecondLine>Better match, wash by {formatSoon(better.by)}</SecondLine>
+        <SecondLine>Better match if washed by {formatSoon(better.by)}</SecondLine>
       </p>
       <Button
         variant="outline"

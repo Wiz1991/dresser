@@ -194,20 +194,20 @@ function describeIssue(issue?: z.core.$ZodIssue) {
   }
 
   if (issue?.code === 'too_big') {
-    const most = `The most is ${issue.maximum}`;
+    const most = `The maximum is ${issue.maximum}`;
 
     if (issue.origin === 'string') {
-      return `That is too long. ${most} characters.`;
+      return `Too long. ${most} characters.`;
     }
 
-    return `That is too ${issue.origin === 'array' ? 'many' : 'much'}. ${most}.`;
+    return `Too ${issue.origin === 'array' ? 'many' : 'much'}. ${most}.`;
   }
 
   if (issue?.code === 'too_small' && issue.origin === 'number') {
-    return `That is too little. The least is ${issue.minimum}.`;
+    return `Too low. The minimum is ${issue.minimum}.`;
   }
 
-  return 'Something in that form is not right.';
+  return 'Something you entered isn’t valid. Check it and try again.';
 }
 
 function answerError(
@@ -238,27 +238,29 @@ function answerError(
   if (error.statusCode === 413 || error.code === 'FST_REQ_FILE_TOO_LARGE') {
     return reply
       .code(413)
-      .send({ error: 'That file is too big. The limit is 30 MB.', code: 'too_big' });
+      .send({ error: 'This file is too big. The limit is 30 MB.', code: 'too_big' });
   }
 
   if (error.statusCode && error.statusCode < 500) {
-    return reply
-      .code(error.statusCode)
-      .send({ error: 'That request was not understood.', code: 'invalid' });
+    return reply.code(error.statusCode).send({
+      error: 'The server didn’t understand this. Reload the page and try again.',
+      code: 'invalid',
+    });
   }
 
   request.log.error(error);
 
   if (isDiskFull(error)) {
     return reply.code(507).send({
-      error: 'The disk of the server is full. Nothing was saved. Free some space and try again.',
+      error: 'The server’s disk is full. Nothing was saved. Free some space and try again.',
       code: 'no_space',
     });
   }
 
-  return reply
-    .code(500)
-    .send({ error: 'Something went wrong on the server. It has been logged.', code: 'server' });
+  return reply.code(500).send({
+    error: 'Something went wrong on the server. Details are in the server log.',
+    code: 'server',
+  });
 }
 
 async function serveWebApp(app: AppContext['app']) {

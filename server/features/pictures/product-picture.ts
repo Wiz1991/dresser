@@ -39,7 +39,7 @@ function noteFor(overall: Comparison['overall'], mistakes: string[]) {
     return `${mistakes.slice(0, 3).join('. ')}.`;
   }
 
-  return overall === 'same' ? 'Every part matches.' : 'It does not look like the same garment.';
+  return overall === 'same' ? 'Every part matches.' : 'It doesn’t look like the same item.';
 }
 
 function getJudgementFrom({ differences, overall }: Comparison): Judgement {
@@ -48,7 +48,7 @@ function getJudgementFrom({ differences, overall }: Comparison): Judgement {
   const mistakes = differences.map(difference => difference.what.replace(/[.\s]+$/, ''));
 
   const check: Check = {
-    name: 'Same garment',
+    name: 'Same item',
     ok: overall === 'same' && !mistakes.length,
     note: noteFor(overall, mistakes),
   };
@@ -76,11 +76,11 @@ async function judgeSameGarment(
     }
   }
 
-  const note = 'Could not be compared with your photo. Look closely.';
+  const note = 'Couldn’t compare it with your photo. Look closely.';
 
   return {
     score: NOT_COMPARED,
-    checks: [{ name: 'Same garment', ok: false, note }],
+    checks: [{ name: 'Same item', ok: false, note }],
     mistakes: [],
   };
 }
@@ -128,7 +128,7 @@ async function checkVersion(
     model: model.id,
     score,
     checks: matched
-      ? [...checks, { name: 'Colour', ok: true, note: 'Brought back to the colour in your photo.' }]
+      ? [...checks, { name: 'Colour', ok: true, note: 'Colour corrected to match your photo.' }]
       : checks,
     mistakes,
   };

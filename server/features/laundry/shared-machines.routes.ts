@@ -28,7 +28,7 @@ export function sharedMachineRoutes(context: AppContext) {
       other => other.machine.brand === brand && other.machine.model === model,
     );
     if (!chosen) {
-      throw new AppError(404, 'not_found', 'That machine is not here any more');
+      throw new AppError(404, 'not_found', 'This machine no longer exists');
     }
 
     const theirManual = runAsUser(chosen.owner, () => getManualFile(context, which));

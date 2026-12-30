@@ -30,7 +30,7 @@ describe('while the bucket is away', () => {
       expect(error).toMatchObject({
         status: 503,
         code: 'storage',
-        message: 'The bucket does not answer. Try again later',
+        message: 'The bucket doesn’t answer. Try again later',
       });
 
       expect(getIds(media.getRows()), 'no row without a file').toEqual([picture.id]);
@@ -112,8 +112,8 @@ it('a bucket that asks to slow down gets another try', async () => {
 
 describe('the check says what is wrong', () => {
   it.each([
-    ['a wrong secret', { S3_SECRET_ACCESS_KEY: 'wrong' }, 'The bucket did not accept the key'],
-    ['a key that is none', { S3_ACCESS_KEY_ID: 'short' }, 'The bucket did not accept the key'],
+    ['a wrong secret', { S3_SECRET_ACCESS_KEY: 'wrong' }, 'The bucket didn’t accept the key'],
+    ['a key that is none', { S3_ACCESS_KEY_ID: 'short' }, 'The bucket didn’t accept the key'],
     ['a wrong name', { S3_BUCKET: 'other' }, 'There is no bucket called other'],
     ['a wrong region', { S3_REGION: 'eu-west-1' }, 'Set S3_REGION=auto'],
   ])('with %s', async (_, settings, sentence) => {
@@ -125,7 +125,7 @@ describe('the check says what is wrong', () => {
 
   it.each([
     ['a key that may do nothing', 'denied', 'may not read and write'],
-    ['a bucket that damages files', 'rot', 'what was written cannot be read'],
+    ['a bucket that damages files', 'rot', 'what was written can’t be read'],
   ] as const)('with %s', async (_, mode, sentence) => {
     const { files, bucket } = await start();
     bucket.mode = mode;

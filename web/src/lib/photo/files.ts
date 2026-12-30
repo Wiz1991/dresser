@@ -6,9 +6,9 @@ import type { ShotKind } from './shot.ts';
 export class BadPicture extends Error {}
 
 const HEIC_ADVICE =
-  'This browser cannot open HEIC pictures. Add it from the iPhone itself, or save it as JPEG first.';
+  'This browser can’t open HEIC pictures. Add it from your iPhone, or save it as JPEG first.';
 
-const FORMAT_ADVICE = 'That file is not a picture this app can open. JPEG, PNG and WebP work.';
+const FORMAT_ADVICE = 'Komoda can’t open this file. Use a JPEG, PNG or WebP picture.';
 
 export async function openPicture(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
@@ -68,7 +68,7 @@ const saveAsJpeg = (canvas: HTMLCanvasElement, quality: number) =>
         if (blob) {
           resolve(blob);
         } else {
-          reject(new BadPicture('This picture could not be saved. Try another one.'));
+          reject(new BadPicture('Couldn’t save this picture. Try another one.'));
         }
       },
       'image/jpeg',

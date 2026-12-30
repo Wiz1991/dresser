@@ -140,10 +140,10 @@ function LocationStep({ welcome }: { welcome: Welcome }) {
 const STEPS: Record<number, { title: string; reason?: string }> = {
   1: {
     title: 'Photos of you',
-    reason: 'For trying clothes on. They stay on your server until you use them.',
+    reason: 'To try clothes on. They stay on this server until you use them.',
   },
-  2: { title: 'Fit', reason: 'To tell what will fit you.' },
-  3: { title: 'Style', reason: 'For outfits and what to buy.' },
+  2: { title: 'Fit', reason: 'To see what fits you.' },
+  3: { title: 'Style', reason: 'For outfits and suggestions.' },
   4: { title: 'Location', reason: 'For the weather.' },
 };
 

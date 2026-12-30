@@ -146,7 +146,7 @@ describe('Socks and underwear', () => {
       expect(reply.done ?? reply.ask ?? reply.cards[0]).toBeUndefined();
     }
 
-    expect(lastOutput().not_done).toContain('Socks and underwear are not kept here.');
+    expect(lastOutput().not_done).toContain('Komoda doesn’t keep socks and underwear.');
     expect((await dresser.state()).drafts).toEqual([]);
   });
 

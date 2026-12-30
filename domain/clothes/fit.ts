@@ -250,7 +250,7 @@ export function checkFit(item: Measured, body?: Body) {
   let verdict = 'Fits';
 
   if (bad.length) {
-    verdict = isFixable ? 'Needs altering' : 'Does not fit';
+    verdict = isFixable ? 'Needs altering' : 'Doesn’t fit';
   }
 
   return { rows, verdict, ok: !bad.length, fixable: !!bad.length && isFixable };
@@ -286,7 +286,7 @@ export function checkBodyChart(chart?: BodyChart, body?: Body) {
   }
 
   const ok = !rows.some(row => row.k === 'tight' || row.k === 'loose');
-  return { rows, verdict: ok ? 'Fits' : 'Does not fit', ok, fixable: false };
+  return { rows, verdict: ok ? 'Fits' : 'Doesn’t fit', ok, fixable: false };
 }
 
 const COMPARED: [keyof GarmentFit, string, number][] = [

@@ -27,7 +27,7 @@ export function requireBodyConsent(store: Store) {
     throw new AppError(
       403,
       'needs_consent',
-      'Komoda needs your yes first, to keep photos of you and your skin, hair and eye colour.',
+      'Agree first that Komoda may keep photos of you and your skin, hair and eye colour.',
     );
   }
 }

@@ -75,7 +75,7 @@ const showWash = (turn: Turn) =>
       const now = getCurrentState(turn);
       const items = now.items.filter(item => garments.includes(item.id));
       if (!items.length) {
-        throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
+        throw new AppError(404, 'not_found', 'This isn’t in the wardrobe.');
       }
 
       const loads = sortIntoWashes(items, now.machine, now.settings);

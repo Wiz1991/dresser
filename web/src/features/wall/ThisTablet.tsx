@@ -158,7 +158,7 @@ function LeaveSheet({ close }: { close: () => void }) {
 
   return (
     <Sheet title="Leave tablet view" close={close} onDo={leave} action="Leave" isDestructive>
-      <p className="text-base">To come back, this tablet needs a new code.</p>
+      <p className="text-base">You’ll need a new code to use this tablet again.</p>
     </Sheet>
   );
 }

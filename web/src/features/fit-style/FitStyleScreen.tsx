@@ -54,7 +54,9 @@ const ColoursSection = ({ best, worst, onCompare }: ColoursSectionProps) => (
         <ToneGroup title="Avoid" tones={worst} />
       </div>
     ) : (
-      <p className="text-sm text-muted-foreground">Shown once your photos are read</p>
+      <p className="text-sm text-muted-foreground">
+        Set your skin, hair and eye colour to see these
+      </p>
     )}
   </section>
 );
@@ -121,9 +123,9 @@ function AgeSection() {
       <div className="grid grid-cols-2 gap-4">
         <BirthYear saved={look.born} onSave={born => save({ born: born ?? null })} />
         <div className="col-span-full grid justify-items-start gap-1.5 text-sm">
-          <span className="font-medium">People think I am</span>
+          <span className="font-medium">I look</span>
           <SegmentedControl
-            label="People think I am"
+            label="I look"
             value={look.seems ?? 'same'}
             onChange={seems => save({ seems: seems === 'same' ? null : seems })}
             options={[

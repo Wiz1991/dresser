@@ -64,7 +64,7 @@ export function TryOnFit({ items, tried }: { items: Item[]; tried: TryOn }) {
       )}
       {tried.state === 'ready' && (
         <p className="mt-3 text-[13px] text-muted-foreground">
-          Worked out from sizes. The picture only shows the style.
+          Based on sizes. The picture shows style, not fit.
         </p>
       )}
     </>

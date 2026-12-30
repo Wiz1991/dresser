@@ -130,7 +130,7 @@ function createMailError(error: unknown, login: MailLogin): AppError {
     return new AppError(
       502,
       'mail_tls',
-      `${host} has a security certificate that cannot be trusted, so the password was not sent.`,
+      `${host} has a security certificate that can’t be trusted, so the password wasn’t sent.`,
     );
   }
 
@@ -138,14 +138,14 @@ function createMailError(error: unknown, login: MailLogin): AppError {
     return new AppError(
       502,
       'mail_tls',
-      `${host} offers no encryption on port ${port}, so the password was not sent. Use port 993 with TLS.`,
+      `${host} offers no encryption on port ${port}, so the password wasn’t sent. Use port 993 with TLS.`,
     );
   }
 
   return new AppError(
     502,
     'mail_down',
-    `${host} did not answer on port ${port}. Check the server name and port.`,
+    `${host} didn’t answer on port ${port}. Check the server name and port.`,
   );
 }
 
@@ -155,8 +155,8 @@ function refusedLogin({ user, host }: MailLogin) {
   }
 
   const advice = NEEDS_APP_PASSWORD.test(host)
-    ? "It needs an app password, made in your account's security settings, not the usual password."
+    ? 'It needs an app password, made in your account’s security settings, not the usual password.'
     : 'Check both, and whether IMAP is switched on for the mailbox.';
 
-  return `${host} did not accept that address and password. ${advice}`;
+  return `${host} didn’t accept this address and password. ${advice}`;
 }

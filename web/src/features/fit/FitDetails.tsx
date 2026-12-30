@@ -189,7 +189,7 @@ function FitTable({ judged, body, fit, bodyChart }: FitTableProps) {
       columns={[
         'Part',
         'You',
-        judged.by === 'chart' ? 'Made for' : 'Garment',
+        judged.by === 'chart' ? 'Made for' : 'Item',
         'Result',
         ...(canBeTailored ? ['Tailor'] : []),
       ]}

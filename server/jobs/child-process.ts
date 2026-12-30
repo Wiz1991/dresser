@@ -131,7 +131,7 @@ async function ask(question: Question): Promise<unknown> {
   const asked = reader;
 
   return new Promise((resolve, reject) => {
-    const refuse = () => reject(new AppError(422, 'unreadable', 'That could not be read.'));
+    const refuse = () => reject(new AppError(422, 'unreadable', 'Couldn’t read this.'));
 
     const stopListening = () => {
       clearTimeout(tooLate);

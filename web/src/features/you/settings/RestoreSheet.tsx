@@ -28,7 +28,7 @@ function readFailure({ status, responseText }: XMLHttpRequest) {
 function describeFailure(status: number) {
   return status === 413
     ? 'File too large for the proxy. Raise its upload limit'
-    : 'No answer from the server. Nothing was changed';
+    : 'The server didn’t answer. Nothing was changed';
 }
 
 function useRestore() {
@@ -138,7 +138,7 @@ export function RestoreSheet({ pictureCount, close }: RestoreSheetProps) {
       {isBusy ? (
         <UploadProgress progress={progress} />
       ) : (
-        <SheetNote>Connections and tablets stay.</SheetNote>
+        <SheetNote>Connections and tablets are kept.</SheetNote>
       )}
     </Sheet>
   );

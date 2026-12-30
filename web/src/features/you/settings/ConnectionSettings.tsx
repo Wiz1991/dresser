@@ -116,7 +116,7 @@ function GoogleCalendarRow({ google, calendar }: { google?: Google; calendar?: I
   const { submitChange } = useApp();
   const note = google?.calendar
     ? (describeFault(calendar) ?? 'Connected')
-    : describeOffer(google, 'Outfits for your plans');
+    : describeOffer(google, 'Outfits for your events');
 
   return (
     <SettingRow icon={<CalendarMark />} title="Google Calendar" note={note}>

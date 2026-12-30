@@ -68,7 +68,7 @@ function describeRefused(texts: string[]) {
 
 function tellRefused({ text, isUndo }: WaitingChange) {
   const notSaved = text ? `Not saved: ${text}` : 'Not saved';
-  const texts = [...refusedTexts, isUndo ? 'Could not undo' : notSaved];
+  const texts = [...refusedTexts, isUndo ? 'Couldn’t undo' : notSaved];
 
   toasts.close();
   refusedTexts = texts;
@@ -405,7 +405,7 @@ export function AppProvider({ children, loading }: AppProviderProps) {
         await refresh();
 
         if (isAway.current) {
-          stop.abort(new DOMException('No answer', 'TimeoutError'));
+          stop.abort(new DOMException('The server didn’t answer', 'TimeoutError'));
         }
       }, SLOW_AFTER);
 

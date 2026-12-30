@@ -122,7 +122,7 @@ function OfflineLine() {
   const parts = [
     isOffline && 'Offline',
     waiting > 0 && `${waiting} to send`,
-    waiting > 0 && !isKept && 'Keep Komoda open, the storage of this browser is full or blocked',
+    waiting > 0 && !isKept && 'Keep Komoda open: this browser can’t save them',
   ].filter(Boolean);
 
   return (

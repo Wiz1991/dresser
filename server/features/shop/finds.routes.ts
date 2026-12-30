@@ -10,7 +10,7 @@ import { correctStyle, getSavedStyle } from './finds/style-from-pictures.ts';
 
 const STATES = ['new', 'saved', 'hidden', 'bought'] as const;
 const REFUSALS = ['style', 'colour', 'fit', 'price', 'have'] as const;
-const SAID = { new: 'Changed', saved: 'Saved', hidden: 'Discarded', bought: 'Bought' };
+const SAID = { new: 'Changed', saved: 'Saved', hidden: 'Removed', bought: 'Bought' };
 
 const SearchBody = z.object({ only: z.string().max(60).optional() });
 const AnswerBody = z.object({ state: z.enum(STATES), refused: z.enum(REFUSALS).optional() });
@@ -47,7 +47,7 @@ export function findsRoutes(context: AppContext) {
     requireSearch(context);
 
     if (jobs.getOpenJobs('deals.run').length) {
-      throw new AppError(409, 'busy', 'Komoda is already looking.');
+      throw new AppError(409, 'busy', 'Komoda is already searching.');
     }
 
     const search = { manual: true, askedAt: Date.now(), ...(only && { only }) };

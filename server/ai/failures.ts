@@ -5,14 +5,14 @@ import { type Chosen, markServiceRefused } from './models.ts';
 import { USED_UP_BY_PERSON } from './person-uses.ts';
 
 export const NOT_HERE = 'Not set up on this server.';
-export const USED_UP = 'The AI credit or limit of this server is used up.';
+export const USED_UP = 'This server has used up its AI credit or limit.';
 const AWAY = 'Not available right now. Try again in a few minutes.';
 const OFF = 'Not available right now.';
 export const SERVICE_PROBLEMS = [USED_UP, AWAY, OFF, ...USED_UP_BY_PERSON];
 
 const CANNOT = {
-  images: 'Photos cannot be read on this server.',
-  pdf: 'PDFs cannot be read on this server. Take photos of the pages instead.',
+  images: 'This server can’t read photos.',
+  pdf: 'This server can’t read PDFs. Take photos of the pages instead.',
   web: NOT_HERE,
   tools: NOT_HERE,
 } as const;
@@ -149,7 +149,7 @@ function explain(refused: Refusal, mayBeBlind: boolean): Explanation {
     return createAwayError('is busy');
   }
 
-  const sentence = 'This could not be read. Try a smaller file or less text.';
+  const sentence = 'Couldn’t read this. Try a smaller file or less text.';
   return [422, 'unreadable', sentence, 'did not take the request'];
 }
 

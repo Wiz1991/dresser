@@ -39,7 +39,7 @@ export function GarmentTags({ item }: { item: Item }) {
 
   const add = (added: string[]) => {
     if (added.some(tag => !tags.includes(tag))) {
-      changeTags(list => [...new Set([...list, ...added])], 'Tagged');
+      changeTags(list => [...new Set([...list, ...added])], 'Tag added');
     }
   };
 

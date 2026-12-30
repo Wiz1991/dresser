@@ -62,19 +62,19 @@ export function StylistAdvice() {
       {canAsk && hasPhotos && (
         <div className="mt-2">
           <ToggleRow isOn={sendsPhotos} onChange={setChoice}>
-            <span className="text-sm">Send my photos along</span>
+            <span className="text-sm">Send my photos too</span>
           </ToggleRow>
           {sendsPhotos && service && (
             <p className="text-[13px] text-muted-foreground">
-              Your selfie and full-length photo go to {service}
+              Your face and front photos go to {service}
             </p>
           )}
         </div>
       )}
       {pieces.length > 0 && (
         <div className="mt-6 grid gap-6">
-          <PieceList title="Works on you" pieces={pieces.filter(({ works }) => works)} />
-          <PieceList title="Works less" pieces={pieces.filter(({ works }) => !works)} />
+          <PieceList title="Suits you" pieces={pieces.filter(({ works }) => works)} />
+          <PieceList title="Suits you less" pieces={pieces.filter(({ works }) => !works)} />
         </div>
       )}
     </section>

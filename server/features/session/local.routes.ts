@@ -13,12 +13,12 @@ import { getSignInWay } from './sign-in-way.ts';
 const nameField = z
   .string()
   .transform(cleanName)
-  .pipe(z.string().min(1, 'Type a name.').max(60, 'That name is too long.'));
+  .pipe(z.string().min(1, 'Type a name.').max(60, 'This name is too long.'));
 
 const passwordField = z
   .string()
   .min(8, 'Use at least 8 characters.')
-  .max(128, 'That password is too long.');
+  .max(128, 'This password is too long.');
 
 const newPerson = z.object({ name: nameField, password: passwordField });
 
@@ -62,7 +62,7 @@ function addPasswordRoutes(context: AppContext) {
 
     if (!isIn) {
       log.warn({ ip: request.ip }, 'sign-in: wrong name or password');
-      throw new AppError(403, 'wrong_password', 'That name or password is not right.');
+      throw new AppError(403, 'wrong_password', 'Wrong name or password.');
     }
 
     return { ok: true };
@@ -74,7 +74,7 @@ function addPasswordRoutes(context: AppContext) {
       .parse(request.body);
     const user = local.getOrFail(getCurrentUserId());
     if (!(await local.checkPassword(user.id, current))) {
-      throw new AppError(403, 'wrong_password', 'The current password is not right.');
+      throw new AppError(403, 'wrong_password', 'The current password is wrong.');
     }
 
     await local.changePassword(user.id, password);
@@ -137,7 +137,7 @@ function addProfileRoutes({ app, auth, people }: AppContext) {
       const address = `${getOrigin(request)}/api/auth/magic-link/verify?token=${token}`;
       const answer = await auth.handler(new Request(address, { headers: getHeaders(request) }));
       if (!answer.ok) {
-        throw new AppError(500, 'server', 'That did not work. Try again.');
+        throw new AppError(500, 'server', 'Something went wrong. Try again.');
       }
 
       reply.header('set-cookie', getSessionCookies(request, answer.headers));
@@ -180,7 +180,7 @@ function addPeopleRoutes({ app, people }: AppContext) {
     needOwner();
 
     if (request.params.id === getCurrentUserId()) {
-      throw new AppError(400, 'yourself', 'You cannot remove yourself.');
+      throw new AppError(400, 'yourself', 'You can’t remove yourself.');
     }
 
     local.remove(request.params.id);

@@ -197,7 +197,7 @@ export function PieceList({ today, pieces }: ClothesProps) {
   }
 
   return (
-    <div role="region" aria-label={today.outfit ? getOutfitName(today.outfit) : 'Pieces'}>
+    <div role="region" aria-label={today.outfit ? getOutfitName(today.outfit) : 'Items'}>
       <PieceNames
         pieces={pieces}
         onAdd={today.view === 'home' ? () => today.openHomePiece() : undefined}

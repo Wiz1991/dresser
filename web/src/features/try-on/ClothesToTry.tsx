@@ -69,7 +69,7 @@ const ClothesList = ({ items, onSwap, onAdd }: ClothesProps) => (
         className="flex min-h-12 w-full items-center gap-2 text-left text-[15px]"
       >
         <Icon name="plus" size={18} />
-        Add piece
+        Add item
       </button>
     </li>
   </ul>
@@ -105,7 +105,7 @@ const ClothesGrid = ({ items, onSwap, onAdd }: ClothesProps) => (
         className="grid aspect-square w-full place-content-center justify-items-center gap-2 border border-dashed text-sm text-muted-foreground hover:text-foreground"
       >
         <Icon name="plus" />
-        Add piece
+        Add item
       </button>
     </li>
   </ul>

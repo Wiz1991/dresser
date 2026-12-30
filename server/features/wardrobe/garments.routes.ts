@@ -153,7 +153,7 @@ function changeMany(store: Store, day: Day, { ids, set, tag, untag, remove }: Bu
       throw new AppError(
         409,
         'too_many_tags',
-        `${item.name} already has ${MOST_TAGS} tags, which is the most. Take one off first. Nothing was tagged.`,
+        `${item.name} already has ${MOST_TAGS} tags, which is the maximum. Remove one first. No tags were added.`,
       );
     }
 

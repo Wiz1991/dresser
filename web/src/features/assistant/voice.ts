@@ -31,7 +31,7 @@ function findBrowserSpeech() {
   return SpeechRecognition ?? webkitSpeechRecognition;
 }
 
-const FAILED = 'Speaking does not work right now';
+const FAILED = 'Speech isn’t working right now';
 
 const PROBLEMS: Record<string, string> = {
   aborted: '',
@@ -189,7 +189,7 @@ const eventsFor = ({ onHeard, onProblem }: Outcome): SpeechEvents => ({
     way = null;
     finishListening();
     updateAssistant({ voice: 'off' });
-    onProblem('Speaking does not work in this browser');
+    onProblem('This browser can’t record speech');
   },
 });
 

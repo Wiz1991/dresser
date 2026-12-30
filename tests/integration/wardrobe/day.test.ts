@@ -444,7 +444,7 @@ describe('Undo when something was changed again since', () => {
     const answer = await undo(first);
 
     expect(answer.status).toBe(409);
-    expect(answer.body.error).toBe('Not undone, it was changed again since.');
+    expect(answer.body.error).toBe('Not undone. It has been changed again since.');
     expect(await wornNow()).toEqual([stripedTee, indigoJeans]);
   });
 

@@ -4,7 +4,7 @@ import type { AppContext } from '../../../context.ts';
 import { completeAction } from '../actions.ts';
 import { type Conversation, findCard } from './stored-conversation.ts';
 
-const createDealtWithError = () => new AppError(409, 'done', 'That is dealt with already.');
+const createDealtWithError = () => new AppError(409, 'done', 'You have already answered this.');
 
 interface Picked {
   ask: string;
@@ -35,7 +35,7 @@ export function answerChoice(
 
   const group = card.groups[picked.group];
   if (!group?.ids.includes(picked.item)) {
-    throw new AppError(400, 'invalid', 'That was not one of them.');
+    throw new AppError(400, 'invalid', 'This isn’t one of the choices.');
   }
 
   context.store.getOrFail('item', picked.item);

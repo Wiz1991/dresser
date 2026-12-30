@@ -53,11 +53,11 @@ function explainChoice(best: Candidate, second: Candidate | undefined): string {
 
   if (judged.k === 'bad') {
     const reason = badRows[0] ? `, ${describeRow(badRows[0])}` : '';
-    return second ? `None fits. ${size} is closest${reason}.` : `${size} does not fit${reason}.`;
+    return second ? `None fits. ${size} is closest${reason}.` : `${size} doesn’t fit${reason}.`;
   }
 
   if (judged.k === 'warn' && judged.by === 'body') {
-    return `${size}, altered at the ${badRows.map(row => row.part.toLowerCase()).join(' and ')}.`;
+    return `${size} fits if altered at the ${badRows.map(row => row.part.toLowerCase()).join(' and ')}.`;
   }
 
   return `${size} fits.${second ? describeSecond(best, second) : ''}`;

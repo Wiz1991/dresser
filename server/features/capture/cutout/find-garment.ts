@@ -150,7 +150,7 @@ function turnSquare<Pixels extends Uint8Array | Float32Array>(
   return turned;
 }
 
-export const EMPTY = 'No garment found';
+export const EMPTY = 'No clothes found';
 
 export interface Photo {
   rgb: Buffer;
@@ -213,7 +213,7 @@ export async function findGarment(
   const share = fillPinholes(garment, width, height) / garment.length;
 
   const { confident, why } = judge(
-    { ...shape, ...(hasOthers && { confident: false, why: 'Photograph one garment only' }) },
+    { ...shape, ...(hasOthers && { confident: false, why: 'Photograph one item only' }) },
     share,
     main ? countTouchedSides(main, width, height) : 4,
   );
@@ -364,7 +364,7 @@ function judge({ confident, why }: Shape, share: number, sides: number) {
     return { confident: false, why: EMPTY };
   }
   if (sides > 2) {
-    return { confident: false, why: why ?? 'Step back, show it all' };
+    return { confident: false, why: why ?? 'Step back to show all of it' };
   }
 
   return { confident, why };

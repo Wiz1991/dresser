@@ -99,7 +99,7 @@ function addSignedUpPeopleRoutes({ app, people }: AppContext) {
 
     const person = people.getAll().find(user => user.id === request.params.id);
     if (!person || !isSignedUp(person)) {
-      throw new AppError(404, 'not_found', 'That person did not sign up here.');
+      throw new AppError(404, 'not_found', 'This person didn’t sign up here.');
     }
 
     people.local.remove(person.id);

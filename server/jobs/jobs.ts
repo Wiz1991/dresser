@@ -15,7 +15,7 @@ const DAY = 24 * 60 * MINUTE;
 const POLL_EVERY = 5000;
 const KEEP_FINISHED_FOR = 14 * DAY;
 const WAIT_AT_STOP = 8000;
-const INTERRUPTED = 'The server stopped in the middle of this. Try again.';
+const INTERRUPTED = 'The server restarted before this was done. Try again.';
 
 export class Retry extends Error {
   ms: number;

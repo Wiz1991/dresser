@@ -41,7 +41,7 @@ export const TYPES = {
 } satisfies Record<string, TypeInfo>;
 
 export const UNTRACKED_TYPES = ['socks', 'underwear'];
-export const NOT_KEPT = 'Socks and underwear are not kept here.';
+export const NOT_KEPT = 'Komoda doesn’t keep socks and underwear.';
 
 export const isTracked = (item?: { type?: string | null }) =>
   !UNTRACKED_TYPES.includes(item?.type ?? '');

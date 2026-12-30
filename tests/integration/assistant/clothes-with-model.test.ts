@@ -164,7 +164,7 @@ describe('What the model may not decide', () => {
     expect(first.done).toBe('Deleted');
     expect(second.error).toMatch(/deleted already/);
     expect(cape.not_done).toMatch(/Nothing in the wardrobe/);
-    expect(outfits.error).toBe('That is not in the wardrobe.');
+    expect(outfits.error).toBe('This isn’t in the wardrobe.');
     expect(await idsInWardrobe()).toContain('jeans');
     expect(await idsInWardrobe()).not.toContain('boots');
   });

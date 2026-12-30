@@ -10,7 +10,7 @@ const ratesDown = () =>
   new AppError(
     502,
     'rates_down',
-    'The exchange rates did not come. Prices are shown as they were paid.',
+    'Couldn’t get exchange rates. Prices are shown in their original currency.',
   );
 
 let latest: { rates?: Rates; triedAt: number; fetching?: Promise<Rates> } = { triedAt: 0 };

@@ -24,7 +24,7 @@ export function comeHome(store: DayStore, day: Day, answers: ComingHome) {
       return;
     }
 
-    throw new AppError(409, 'not_out', 'Nothing is being worn right now.');
+    throw new AppError(409, 'not_out', 'There is no outfit to put away.');
   }
 
   for (const itemId of outing.ids) {

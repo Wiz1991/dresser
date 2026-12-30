@@ -158,7 +158,7 @@ export async function liftGarment(
       break;
     }
 
-    tell?.(round ? 'Extracting the clothing again' : 'Extracting the clothing');
+    tell?.(round ? 'Making the product picture again' : 'Making the product picture');
 
     const drawn = await createPicture(
       context,
@@ -260,7 +260,7 @@ async function matchTint(
   const distance = getClothColourDifference(tint, cloth);
 
   if (distance > MOST_CAST) {
-    const note = 'The colour is not the one in the shop.';
+    const note = 'The colour differs from the shop’s.';
     return { image, finding: { check: { name: 'Colour', ok: false, note }, most: 0.3 } };
   }
 
@@ -269,7 +269,7 @@ async function matchTint(
   }
 
   const step: Lab = [tint[0] - cloth[0], tint[1] - cloth[1], tint[2] - cloth[2]];
-  const note = 'Brought to the colour in the shop.';
+  const note = 'Colour corrected to match the shop.';
 
   return {
     image: await shiftColour(image, step),
@@ -307,7 +307,7 @@ function getJudgedFindings(judged: Judged): Finding[] {
     { check: getGarmentOnly(judged), most: 0.2 },
     {
       check: {
-        name: 'Second look',
+        name: 'Details',
         ok: !differing.length && overall === 'same',
         note: getSecondLookNote(judged, differing),
       },
@@ -325,13 +325,15 @@ function getMostFor(overall: Judged['overall'], differing: number) {
 }
 
 function getGarmentOnly({ person, others }: Judged): Check {
-  const name = 'Only the garment';
+  const name = 'Only the item';
 
   if (person) {
-    return { name, ok: false, note: 'Part of the person is still there.' };
+    return { name, ok: false, note: 'Part of the person is still visible.' };
   }
 
-  return others ? { name, ok: false, note: 'Other clothes are still there.' } : { name, ok: true };
+  return others
+    ? { name, ok: false, note: 'Other clothes are still visible.' }
+    : { name, ok: true };
 }
 
 function getSecondLookNote({ overall }: Judged, differing: Judged['parts']) {

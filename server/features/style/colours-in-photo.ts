@@ -129,7 +129,7 @@ export async function findSpots(
     throw new AppError(
       422,
       'no_face',
-      'No face was found in your selfie. Take a new one in even light.',
+      'No face found in your face photo. Take a new one in even light.',
     );
   }
 

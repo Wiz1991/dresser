@@ -21,7 +21,7 @@ function listPictures(item: Partial<Item>): NamedPicture[] {
 
   const all: [string | undefined, string][] = [
     [photos.shop, 'Shop'],
-    [photos.flat, 'AI image'],
+    [photos.flat, 'AI picture'],
     [photos.front ?? photos.back, 'Photo'],
     [photos.texture, 'Fabric'],
     [photos.label, 'Label'],
@@ -91,7 +91,7 @@ export function DraftPictures({ draft, item, children }: DraftPicturesProps) {
             ))}
           </div>
         )}
-        {item.photos?.worn === 'busy' && <Spinner label="Extracting the clothing" />}
+        {item.photos?.worn === 'busy' && <Spinner label="Making the product picture" />}
         <PictureSwitch draft={draft} item={item} />
         {ownPhotos.length > 0 && (
           <Button
@@ -212,7 +212,7 @@ function PictureSwitch({ draft, item }: Pick<DraftPicturesProps, 'draft' | 'item
 
   return (
     <Button variant="link" size="sm" className="justify-self-start px-0" onClick={change}>
-      {isShopShown ? 'Use AI image' : 'Use shop photo'}
+      {isShopShown ? 'Use AI picture' : 'Use shop photo'}
     </Button>
   );
 }

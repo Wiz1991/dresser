@@ -154,7 +154,7 @@ async function askModel<T>(
     tries++;
 
     if (reply.finishReason === 'content-filter') {
-      throw new AppError(422, 'unreadable', 'This could not be read. Fill it in by hand.');
+      throw new AppError(422, 'unreadable', 'Couldn’t read this. Fill it in yourself.');
     }
 
     if (reply.finishReason !== 'stop') {
@@ -199,7 +199,7 @@ async function askModel<T>(
   throw new AppError(
     422,
     'unreadable',
-    'This could not be made out. Try a clearer picture, or fill it in by hand.',
+    'Couldn’t read this. Try a clearer picture, or fill it in yourself.',
   );
 }
 

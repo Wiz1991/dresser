@@ -65,7 +65,7 @@ export function showAnotherOutfit(
     passed: passOver(suggestion, outfit ? getPieces(outfit) : []),
   });
 
-  return hasUnseen ? null : 'Back to the first';
+  return hasUnseen ? null : 'Back to the first outfit';
 }
 
 export function swapPiece(

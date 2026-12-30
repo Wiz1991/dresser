@@ -23,7 +23,7 @@ export function TagSheet({ chosen, close, onChange }: TagSheetProps) {
   const addTag = (typed: string) => {
     const tag = typed.trim().slice(0, LONGEST_TAG);
     if (tag) {
-      onChange({ tag }, 'Tagged');
+      onChange({ tag }, 'Tag added');
     }
   };
 

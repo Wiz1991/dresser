@@ -72,7 +72,7 @@ function useLabelPhoto(draft: Draft) {
     const room = MOST_OF_A_KIND - countLabelPhotos(draft);
     const files = picked.slice(0, Math.max(0, room));
     if (files.length < picked.length) {
-      showToast(`${MOST_OF_A_KIND} at most, ${picked.length - files.length} left out`);
+      showToast(`Up to ${MOST_OF_A_KIND} photos. ${picked.length - files.length} not added`);
     }
 
     setProgress('Checking');
@@ -124,7 +124,7 @@ export function ScanLabel({ draft, item }: ScanLabelProps) {
   if (!hasAbility(state, 'read')) {
     return (
       <p className="text-[13px] text-muted-foreground">
-        Labels are not read here. Enter fibres and care by hand.
+        This server can’t read labels. Enter material and care yourself.
       </p>
     );
   }
@@ -139,7 +139,7 @@ export function ScanLabel({ draft, item }: ScanLabelProps) {
           {item.photos?.label ? 'Add label' : 'Scan label'}
         </FileButton>
         {item.photos?.label && !isRead && (
-          <span className="text-[13px] text-warn">Label not readable</span>
+          <span className="text-[13px] text-warn">Couldn’t read the label</span>
         )}
       </div>
     );

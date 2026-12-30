@@ -371,7 +371,7 @@ describe('wash days', () => {
 
     expect((await noticesAbout(/^basket/))[0], 'Wednesday').toMatchObject({
       title: 'Darks make a full load',
-      body: '14 things in the basket, and today is a wash day.',
+      body: '14 items in the laundry, and today is a wash day.',
     });
 
     await remindAt(december(24, 9, 5));
@@ -466,7 +466,7 @@ describe('packing for a trip', () => {
     await remindAt(december(23, 18, 10));
 
     expect((await noticesAbout(/^pack/))[0].body).toMatch(
-      /^\d+ things, 14° and dry\. You leave tomorrow at 08:00\.$/,
+      /^\d+ items, 14° and dry\. You leave tomorrow at 08:00\.$/,
     );
   });
 });

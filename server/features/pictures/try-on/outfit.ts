@@ -20,19 +20,19 @@ const ONE_OF_EACH = [
 
 export function getRefusal(items: Item[]): AppError | null {
   if (items.some(isIntimate)) {
-    return new AppError(422, 'not_tried', 'Underwear and swimwear cannot be tried on.');
+    return new AppError(422, 'not_tried', 'Underwear and swimwear can’t be tried on.');
   }
 
   const countIn = (place: string) => items.filter(item => getSlot(item) === place).length;
 
   for (const [place, words] of ONE_OF_EACH) {
     if (countIn(place) > 1) {
-      return new AppError(422, 'clash', `That is ${words} at once. Pick one.`);
+      return new AppError(422, 'clash', `You chose ${words}. Pick one.`);
     }
   }
 
   if (countIn('full') && countIn('bottom')) {
-    return new AppError(422, 'clash', 'A dress and a bottom do not go together here. Pick one.');
+    return new AppError(422, 'clash', 'You chose a dress and trousers or a skirt. Pick one.');
   }
 
   const bare = items.find(item => !getGarmentPicture(item));
@@ -45,7 +45,7 @@ export function getRefusal(items: Item[]): AppError | null {
   return new AppError(
     422,
     'no_picture',
-    `There is no photo of the ${name} yet. Add one first: a drawing is not enough to try on.`,
+    `Add a photo of the ${name} first. A drawing isn’t enough to try it on.`,
   );
 }
 

@@ -177,9 +177,9 @@ test.describe('a broken answer', () => {
     });
 
     await openScreen(page, 'wardrobe-outfits');
-    await expect(page.getByRole('heading', { name: 'This page has a fault' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This page stopped working' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Laundry' }).filter({ visible: true }).first().click();
-    await expect(page.getByRole('heading', { name: 'This page has a fault' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'This page stopped working' })).toHaveCount(0);
   });
 });

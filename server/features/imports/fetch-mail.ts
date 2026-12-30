@@ -192,7 +192,7 @@ async function getNewUids(
         uid: true,
       });
       if (!matches) {
-        throw new AppError(502, 'mail_search', `${login.host} could not search the mailbox.`);
+        throw new AppError(502, 'mail_search', `${login.host} couldn’t search the mailbox.`);
       }
 
       for (const uid of matches) {

@@ -84,14 +84,14 @@ export function usePhotoUpload(item: Item) {
 
         if (!taken.length) {
           setStep('');
-          showToast(`${MOST_LABEL_PHOTOS} at most, delete one first`, { bad: true });
+          showToast(`Up to ${MOST_LABEL_PHOTOS} photos. Delete one first`, { bad: true });
           return;
         }
 
         await readLabel(await sendAll(kind, taken));
 
         if (leftOut) {
-          showToast(`${MOST_LABEL_PHOTOS} at most, ${leftOut} left out`);
+          showToast(`Up to ${MOST_LABEL_PHOTOS} photos. ${leftOut} not added`);
         }
       } else {
         await keepPhoto(kind, await uploadMedia(kind, files[0], files[0].name));
@@ -106,7 +106,7 @@ export function usePhotoUpload(item: Item) {
 
       if (!taken.length) {
         setStep('');
-        showToast(`${MOST_BESIDE} at most, delete one first`, { bad: true });
+        showToast(`Up to ${MOST_BESIDE} photos. Delete one first`, { bad: true });
         return;
       }
 
@@ -116,7 +116,7 @@ export function usePhotoUpload(item: Item) {
       setStep('');
 
       if (isSaved && leftOut) {
-        showToast(`${MOST_BESIDE} at most, ${leftOut} left out`);
+        showToast(`Up to ${MOST_BESIDE} photos. ${leftOut} not added`);
       }
     });
 

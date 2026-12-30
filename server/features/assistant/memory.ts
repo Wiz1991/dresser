@@ -47,10 +47,10 @@ export function addMemory(context: AppContext, text: string, replaces?: string) 
   const others = listMemories(context).filter(memory => memory.id !== replaces);
   const isKnown = others.some(memory => memory.text.toLowerCase() === sentence.toLowerCase());
   if (isKnown) {
-    throw new AppError(409, 'known', 'That is remembered already.');
+    throw new AppError(409, 'known', 'Already remembered.');
   }
   if (others.length >= MOST_MEMORIES) {
-    throw new AppError(409, 'full', 'Nothing more can be remembered. Delete something first.');
+    throw new AppError(409, 'full', 'The assistant’s memory is full. Delete something first.');
   }
 
   const memory: Memory = { id: createId('m'), text: sentence, at: Date.now() };
@@ -69,7 +69,7 @@ export function addMemory(context: AppContext, text: string, replaces?: string) 
 export function deleteMemory(context: AppContext, memoryId: string) {
   const memory = listMemories(context).find(known => known.id === memoryId);
   if (!memory) {
-    throw new AppError(404, 'not_found', 'That is not remembered.');
+    throw new AppError(404, 'not_found', 'The assistant no longer remembers this.');
   }
 
   const change = context.store.change(

@@ -102,7 +102,7 @@ export const styleRoutes: FeatureModule = context => {
     requireAI(context);
 
     if (jobs.getOpenJobs('style.advice').length) {
-      throw new AppError(409, 'busy', 'Komoda is already on it.');
+      throw new AppError(409, 'busy', 'Komoda is already working on your advice.');
     }
 
     jobs.add('style.advice', { photos: !!b.photos }, { key: 'style.advice' });

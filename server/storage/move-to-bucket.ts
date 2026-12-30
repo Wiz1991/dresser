@@ -42,7 +42,7 @@ async function isWhole(files: Files, key: string, sent: Checksum) {
 
 const assertWorks = (works: boolean, problem: string) => {
   if (!works) {
-    throw new StorageUnavailable(`The bucket does not work as it should: ${problem}`, problem);
+    throw new StorageUnavailable(`The bucket doesn’t work as it should: ${problem}`, problem);
   }
 };
 
@@ -65,24 +65,24 @@ async function check(files: Files) {
 
   try {
     const whole = await files.get(key);
-    assertWorks(!!whole?.equals(content), 'what was written cannot be read');
+    assertWorks(!!whole?.equals(content), 'what was written can’t be read');
     const part = await readPart(files, key, { from: 10, to: 19 });
-    assertWorks(part.equals(content.subarray(10, 20)), 'parts of a file cannot be read');
+    assertWorks(part.equals(content.subarray(10, 20)), 'parts of a file can’t be read');
     const listed = await files.list('check/');
 
     assertWorks(
       listed.some(file => file.key === key),
-      'files cannot be listed',
+      'files can’t be listed',
     );
 
     await files.copy(key, copyKey);
     const sent = { bytes: content.length, sum: createMd5(content) };
-    assertWorks(await isWhole(files, copyKey, sent), 'files cannot be copied');
+    assertWorks(await isWhole(files, copyKey, sent), 'files can’t be copied');
   } finally {
     await files.remove([key, copyKey]);
   }
 
-  assertWorks(!(await files.head(key)), 'files cannot be deleted');
+  assertWorks(!(await files.head(key)), 'files can’t be deleted');
 }
 
 type Log = {
@@ -328,7 +328,7 @@ export class MovingStorage implements Files {
 
     if (!(await isWhole(this.to, key, checksum))) {
       throw new StorageUnavailable(
-        'A file did not arrive whole. It stays on this server for now',
+        'A file didn’t arrive whole. It stays on this server for now',
         key,
       );
     }
@@ -355,7 +355,7 @@ export class MovingStorage implements Files {
   #standStill(error: unknown, log?: Log) {
     this.error = isStorageUnavailable(error)
       ? error.message
-      : 'A file cannot be moved. The log says why';
+      : 'A file can’t be moved. The log says why';
 
     if (this.#isStopped) {
       return;

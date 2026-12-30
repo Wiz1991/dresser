@@ -192,7 +192,7 @@ const createOutfitsWithTool = (turn: Turn) =>
       const now = getCurrentState(turn);
       const garment = now.items.find(item => item.id === request.garment);
       if (!garment) {
-        throw new AppError(404, 'not_found', 'That is not in the wardrobe.');
+        throw new AppError(404, 'not_found', 'This isn’t in the wardrobe.');
       }
 
       const looks = getOutfitsWith(now, garment, request.style);

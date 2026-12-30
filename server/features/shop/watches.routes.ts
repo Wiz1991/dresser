@@ -47,7 +47,7 @@ export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) 
   const all = store.getAll('watch');
   const existing = all.find(x => x.url === url && (x.size ?? '') === (body.size || ''));
   if (!existing && all.length >= MOST_WATCHES) {
-    throw new AppError(409, 'full', 'That is a hundred prices already. Stop watching one first.');
+    throw new AppError(409, 'full', 'You already have 100 price alerts. Remove one first.');
   }
 
   const deal = store.getAll('deal').find(x => x.url === url);
@@ -73,7 +73,7 @@ export function watchPrice(context: AppContext, body: z.infer<typeof NewWatch>) 
     }
 
     return watch;
-  }, 'Watching the price');
+  }, 'Price alert on');
 
   jobs.add('watch.check', { id: watch.id });
   return result;
@@ -112,7 +112,7 @@ export function watchRoutes(context: AppContext) {
         .getAll('deal')
         .filter(deal => deal.watchId === watchId)
         .forEach(deal => store.save('deal', { ...deal, watchId: undefined }));
-    }, 'Stopped watching');
+    }, 'Price alert removed');
 
     removePriceNotice(context, watchId);
     return result;

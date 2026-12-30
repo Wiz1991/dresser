@@ -65,7 +65,7 @@ function packingFor(state: State, trip: Trip): Reminder | null {
     return null;
   }
 
-  const things = left === list.length ? `${left} things` : `${left} of ${list.length} things left`;
+  const things = left === list.length ? `${left} items` : `${left} of ${list.length} items left`;
   const weather =
     trip.temp === undefined ? '' : `, ${Math.round(trip.temp)}° and ${trip.rain ? 'rain' : 'dry'}`;
 
@@ -91,7 +91,7 @@ function getComingBackFrom(state: State, trip: Trip): Reminder | null {
     key: `back:${trip.id}`,
     kind: 'trip',
     title: `Back from ${trip.place}?`,
-    body: `${left === 1 ? 'One piece is' : `${left} pieces are`} still packed. Finish the trip and they can be washed and worn again.`,
+    body: `${left === 1 ? 'One item is' : `${left} items are`} still packed. Finish the trip and they can be washed and worn again.`,
     link: `#trip-${trip.id}`,
     push: true,
   };

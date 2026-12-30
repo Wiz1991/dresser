@@ -165,7 +165,7 @@ function deletePage(context: AppContext, draftId: string, page: string) {
     throw new AppError(409, 'still_working', 'Still being read, wait a moment');
   }
   if (!getLabelPages(before.item.photos).includes(page)) {
-    throw new AppError(404, 'not_found', 'That is not here any more.');
+    throw new AppError(404, 'not_found', 'This no longer exists.');
   }
 
   const stored = store.change(() => {
@@ -217,7 +217,7 @@ function acceptDraft(
       store.delete('draft', draft.id);
       return store.save('item', { ...kept, updated: now });
     },
-    into ? 'Joined' : 'Added',
+    into ? 'Merged' : 'Added',
   );
 
   const kept = stored.data!;

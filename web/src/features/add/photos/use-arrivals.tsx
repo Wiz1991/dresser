@@ -21,7 +21,7 @@ const ArrivalSheet = ({ files, onSameGarment, onOneEach, close }: ArrivalSheetPr
       <Button variant="outline" onClick={onSameGarment}>
         Same item
       </Button>
-      <Button onClick={onOneEach}>One item each</Button>
+      <Button onClick={onOneEach}>Separate items</Button>
     </div>
   </Sheet>
 );
@@ -74,7 +74,7 @@ export function useArrivals(say: Say) {
   const addOneEach = (files: File[]) => {
     const leftOut = addMany(files);
     if (leftOut) {
-      say(`${MOST_AT_ONCE} at once, ${leftOut} left out`);
+      say(`Up to ${MOST_AT_ONCE} at once. ${leftOut} not added`);
     }
 
     navigate('add');
@@ -85,12 +85,12 @@ export function useArrivals(say: Say) {
 
     if (!pictures.length) {
       if (files.length) {
-        say('Only photos work here', { bad: true });
+        say('Choose photos only', { bad: true });
       }
     } else if (kind && kind !== 'front') {
       const leftOut = addMore(kind, pictures);
       if (leftOut) {
-        say(`${MOST_OF_A_KIND} at most, ${leftOut} left out`);
+        say(`Up to ${MOST_OF_A_KIND} photos. ${leftOut} not added`);
       }
     } else if (pictures.length === 1) {
       addShot(kind ?? listMissingShots()[0] ?? 'front', pictures[0]);
@@ -108,7 +108,7 @@ export function useArrivals(say: Say) {
       onSameGarment={() => {
         const leftOut = addToOneGarment(asked);
         if (leftOut) {
-          say(`${leftOut} left out, all four photos are there`, { bad: true });
+          say(`This item has all four photos. ${leftOut} not added`, { bad: true });
         }
 
         setAsked(null);

@@ -240,7 +240,7 @@ function checkWeave(add: AddResult, threads: { any: number; thread: number }, is
     add('weave', 'ok', 'The weave shows clearly');
   } else if (!isDark) {
     const tip = 'One hand away, light from the side, hold still.';
-    add('weave', 'bad', 'The weave does not show', tip);
+    add('weave', 'bad', 'The weave isn’t visible', tip);
   }
 }
 

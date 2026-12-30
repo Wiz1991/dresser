@@ -48,11 +48,11 @@ async function fetchAddress(address: string, from: number, to: number): Promise<
 
 function getSentenceFor(error: unknown) {
   if (!(error instanceof AppError)) {
-    return 'A calendar could not be read.';
+    return 'Couldn’t read a calendar.';
   }
 
   const isAway = error.code === 'unreachable' || error.code === 'timeout';
-  return isAway ? 'A calendar could not be reached.' : error.message;
+  return isAway ? 'Couldn’t reach a calendar.' : error.message;
 }
 
 async function readAddress(address: string, from: number, to: number) {
@@ -80,7 +80,7 @@ async function readAddress(address: string, from: number, to: number) {
     throw new AppError(
       422,
       'not_calendar',
-      'That address is a web page, not a calendar. Use the private address in iCal format.',
+      'This address is a web page, not a calendar. Use the private address in iCal format.',
     );
   }
 
@@ -100,7 +100,7 @@ async function fetchGoogle(
     return {
       key: 'google',
       events: null,
-      error: error instanceof AppError ? error.message : 'The calendar could not be read.',
+      error: error instanceof AppError ? error.message : 'Couldn’t read the calendar.',
     };
   }
 

@@ -123,7 +123,7 @@ function noteAbout(page: Found) {
   }
 
   return page.state === 'blocked'
-    ? 'This shop does not let the server read its pages. Open the size chart yourself, copy it and paste it here.'
+    ? 'This shop blocks this server. Open the size chart yourself, then copy it and paste it here.'
     : page.message;
 }
 

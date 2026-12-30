@@ -216,13 +216,13 @@ function PhotoBox({ kind, isBusy, isLocked, onAdd }: PhotoBoxProps) {
       <PhotoInput
         ref={camera}
         isCamera
-        label={`Take the photo of your ${name.toLowerCase()}`}
+        label={`Take ${name.toLowerCase()} photo`}
         isDisabled={isLocked}
         onFile={onAdd}
       />
       <PhotoInput
         ref={library}
-        label={`${photo ? 'Replace' : 'Add'} the photo of your ${name.toLowerCase()}`}
+        label={`${photo ? 'Replace' : 'Add'} ${name.toLowerCase()} photo`}
         isDisabled={isLocked}
         onFile={onAdd}
       />

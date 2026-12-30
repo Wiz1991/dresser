@@ -52,12 +52,17 @@ function useGarmentActions(item: Item) {
         ? item.tags.filter(tag => tag !== REPLACE_TAG)
         : [...item.tags, REPLACE_TAG];
 
-      submitChange('PATCH', address, { tags }, isToReplace ? 'Removed' : 'In Wanted');
+      submitChange(
+        'PATCH',
+        address,
+        { tags },
+        isToReplace ? 'Removed from Wanted' : 'Added to Wanted',
+      );
     },
     sendToLaundry: () =>
       submitChange('POST', '/api/piece', { id: item.id, to: 'basket' }, 'In laundry'),
     putAway: () => submitChange('PATCH', address, { status: 'away' }, 'Away'),
-    sendToRepair: () => submitChange('PATCH', address, { status: 'repair' }, 'Repair'),
+    sendToRepair: () => submitChange('PATCH', address, { status: 'repair' }, 'In repair'),
     remove: () => {
       location.replace('#wardrobe');
       submitChange('DELETE', address, undefined, 'Deleted');
@@ -83,7 +88,7 @@ function GarmentMenu({ item, onMeasure }: { item: Item; onMeasure: () => void })
         )}
         <DropdownMenuItem onClick={actions.duplicate}>Duplicate</DropdownMenuItem>
         <DropdownMenuItem onClick={actions.toggleReplace}>
-          {actions.isToReplace ? 'Do not replace' : 'Replace'}
+          {actions.isToReplace ? 'Don’t replace' : 'Replace'}
         </DropdownMenuItem>
         {canGoToLaundry && (
           <DropdownMenuItem onClick={actions.sendToLaundry}>Needs cleaning</DropdownMenuItem>

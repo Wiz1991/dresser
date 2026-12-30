@@ -39,7 +39,7 @@ function checkRoutes(context: AppContext) {
 
   app.post('/api/capture/pieces', async req => {
     if (!hasAI(context)) {
-      throw new AppError(409, 'no_ai', 'This server cannot look for clothes in a photo');
+      throw new AppError(409, 'no_ai', 'This server can’t find clothes in photos');
     }
 
     const picture = await receivePicture(req);

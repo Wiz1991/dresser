@@ -59,7 +59,7 @@ export async function api<T = any>(
 
   if (!response.ok || !isJson) {
     const requestError = new RequestError(
-      j ?? { error: 'The server did not answer properly. Try again in a moment.', code: 'away' },
+      j ?? { error: 'Something went wrong on the server. Try again in a moment.', code: 'away' },
       response.status,
     );
     if (requestError.code === 'signed_out' || requestError.code === 'other_person') {

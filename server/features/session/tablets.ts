@@ -124,7 +124,7 @@ export class Tablets {
 
   show(hash: string, userId: string) {
     if (!this.getPeople(hash).some(person => person.userId === userId)) {
-      throw new AppError(404, 'not_found', 'That person is not on this tablet.');
+      throw new AppError(404, 'not_found', 'This person isn’t on this tablet.');
     }
 
     this.db.update(walls).set({ userId }).where(eq(walls.hash, hash)).run();

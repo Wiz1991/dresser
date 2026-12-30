@@ -85,7 +85,7 @@ function getPackingNote(item: Item, view: TripView): Note {
 
   const firstOutfit = suitcase.packing.days[0]?.outfit;
   if (isBulky(item) && firstOutfit?.ids.includes(item.id)) {
-    return { text: 'Wear to travel' };
+    return { text: 'Wear on the way' };
   }
 
   return { text: suitcase.addedIds.has(item.id) ? 'Added' : getWornNote(item, state) };

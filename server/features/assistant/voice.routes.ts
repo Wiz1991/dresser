@@ -47,7 +47,7 @@ export const voiceRoutes: FeatureModule = context => {
 
     const sound = await readOut(sentence.data, isWanted).catch(error => {
       context.log.error({ err: (error as Error).message }, 'reading voice');
-      throw new AppError(502, 'voice_down', 'The voice does not work right now.');
+      throw new AppError(502, 'voice_down', 'The voice isn’t working right now.');
     });
 
     return reply

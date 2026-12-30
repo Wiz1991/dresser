@@ -45,7 +45,7 @@ function PictureChoices(props: PictureChoicesProps) {
             key={candidate.media}
             mediaId={candidate.media}
             name={nameCandidate(index)}
-            tag="AI image"
+            tag="AI picture"
             checks={candidate.checks}
           >
             <Button

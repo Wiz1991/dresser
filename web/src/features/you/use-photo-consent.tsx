@@ -27,11 +27,11 @@ const PhotoConsentSheet = ({ pictureUrl, services, onConfirm, close }: PhotoCons
       <div className="grid gap-2 text-sm">
         <p>These are photos of me, and I am an adult</p>
         {services?.tryon && (
-          <Note>Each try-on sends photos to the AI service this server uses, {services.tryon}</Note>
+          <Note>Each try-on sends photos to {services.tryon}, an AI service</Note>
         )}
         {services?.read && (
           <Note>
-            Colours and style advice send them to {nameReader(services)}, only when you ask
+            When you ask for your colours or style advice, they also go {nameReader(services)}
           </Note>
         )}
       </div>
@@ -44,7 +44,7 @@ const Note = ({ children }: { children: ReactNode }) => (
 );
 
 const nameReader = ({ read, tryon }: PhotoServices) =>
-  read === tryon ? 'the same one' : `the AI service this server uses, ${read}`;
+  read === tryon ? 'there' : `to ${read}, an AI service`;
 
 interface Question {
   goOn: () => unknown;

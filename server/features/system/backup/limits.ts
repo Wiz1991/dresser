@@ -19,5 +19,5 @@ export const createNoSpaceError = () =>
   new AppError(
     507,
     'no_space',
-    'There is not enough free space on the server for this backup. Nothing was changed.',
+    'There isn’t enough free space on the server for this backup. Nothing was changed.',
   );

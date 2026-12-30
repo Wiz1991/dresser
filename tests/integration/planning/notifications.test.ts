@@ -171,7 +171,7 @@ describe('the test notification', () => {
     expect(posts[0]).toMatchObject({
       url: '/',
       topic: 'my-topic',
-      title: 'Notifications work',
+      title: 'Alerts work',
       click: 'https://dresser.example.com/#today',
       authorization: 'Basic ' + Buffer.from('me:pw').toString('base64'),
     });

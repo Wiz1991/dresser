@@ -17,7 +17,11 @@ import { NOT_YET, requireAdult } from './try-on.ts';
 const RATIO = 2 / 3;
 
 const NO_FACE = () =>
-  new AppError(409, 'no_face', 'Add a close photo of your face first, so that it stays yours.');
+  new AppError(
+    409,
+    'no_face',
+    'Add a close photo of your face first, so that the picture looks like you.',
+  );
 
 const Order = z.object({ pose: z.enum(STUDIO_POSES).default('relaxed') });
 
@@ -34,7 +38,7 @@ export function registerStudioPhotos(context: AppContext) {
   app.post<ById>('/api/body/studio/:id/choose', async req => {
     const made = store.getOrFail('tryon', req.params.id);
     if (!isStudioPhoto(made) || made.state !== 'ready' || !made.media) {
-      throw new AppError(409, 'not_ready', 'That picture is not ready.');
+      throw new AppError(409, 'not_ready', 'This picture isn’t ready.');
     }
 
     return chooseStudioPhoto(context, made.media);

@@ -67,7 +67,7 @@ async function noteFailure(context: AppContext, watchId: string, reason: string)
     await addNotice(context, {
       key: getNoticeKey(watchId, 'broken'),
       kind: 'deal',
-      title: 'A price can no longer be followed',
+      title: 'Price alert stopped',
       body: `${watch.title}: ${reason.replace(/\.$/, '')}. Komoda tried ${TRIES} times.`,
       link: LINK,
     });

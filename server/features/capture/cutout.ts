@@ -151,11 +151,7 @@ function onCrash() {
   crashes++;
 
   rejectAll(
-    markCrashed(
-      new Error(
-        'The picture could not be processed: the helper stopped, probably because the server ran out of memory.',
-      ),
-    ),
+    markCrashed(new Error('Couldn’t process the picture. The server probably ran out of memory.')),
   );
 }
 

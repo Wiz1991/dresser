@@ -121,7 +121,7 @@ async function getUsualFor(
     throw new AppError(
       502,
       'weather_down',
-      'The weather service did not answer. Try again in a moment, or set the temperature yourself.',
+      'The weather service didn’t answer. Try again in a moment, or set the temperature yourself.',
     );
   }
 

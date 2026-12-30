@@ -1,4 +1,4 @@
 export const describeUnreadable = (error: unknown) =>
   /HEIC/.test((error as Error).message)
-    ? 'HEIC not supported, use JPEG'
-    : 'Photo could not be opened';
+    ? 'Can’t open HEIC. Use a JPEG photo'
+    : 'Can’t open this photo';

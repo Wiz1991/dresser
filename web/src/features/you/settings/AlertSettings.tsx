@@ -107,12 +107,12 @@ const isPhoneOrPad = () => /iPhone|iPad/.test(navigator.userAgent);
 
 function HttpsNote({ url }: { url: string | null }) {
   if (!url?.startsWith('https:')) {
-    return 'Needs https on the server';
+    return 'The server needs HTTPS';
   }
 
   return (
     <>
-      Needs https. Open{' '}
+      Needs HTTPS. Open{' '}
       <a className="underline underline-offset-4" href={url}>
         {getHost(url)}
       </a>
@@ -125,13 +125,13 @@ function describeAlerts(state: PushState, url: string | null): ReactNode {
     case 'https':
       return <HttpsNote url={url} />;
     case 'homescreen':
-      return 'In Safari: Share, Add to Home Screen, then open Komoda from there';
+      return 'In Safari, tap Share, then Add to Home Screen. Open Komoda from there';
     case 'old':
       return 'Needs iOS 16.4 or later';
     case 'blocked':
-      return `Blocked. Allow it in the ${isPhoneOrPad() ? 'device settings, Notifications' : 'browser, next to the address'}`;
+      return `Blocked. Allow notifications in ${isPhoneOrPad() ? 'Settings, Notifications' : 'your browser, next to the address'}`;
     case 'unsupported':
-      return 'Not supported by this browser';
+      return 'This browser doesn’t support alerts';
     default:
       return 'At most 3 a day';
   }

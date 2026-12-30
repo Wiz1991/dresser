@@ -80,7 +80,7 @@ function DeleteAccountSheet({ close }: { close: () => void }) {
     >
       <p className="text-sm">
         Everything you have in Komoda is deleted: clothes, pictures, outfits, trips and chats. This
-        cannot be undone.
+        can’t be undone.
       </p>
       <SettingRows>
         <SettingRow title="Keep a copy">
@@ -164,8 +164,7 @@ function DeleteDataSheet({ person, close }: { person: RemovedPerson; close: () =
       isBlocked={!isConfirmed(text)}
     >
       <p className="text-sm">
-        Their clothes, pictures and everything else they had here are deleted. This cannot be
-        undone.
+        Their clothes, pictures and everything else they had here are deleted. This can’t be undone.
       </p>
       <ConfirmField value={text} onChange={setText} />
       <CopiesNote />

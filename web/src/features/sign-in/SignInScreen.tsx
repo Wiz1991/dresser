@@ -148,14 +148,14 @@ const GoogleMark = () => (
 );
 
 const REASONS: Record<string, string> = {
-  not_allowed: 'This address is not on the list',
+  not_allowed: 'This email address isn’t on the list. Ask the server’s owner to add it',
   access_denied: '',
   INVALID_TOKEN: 'This link no longer works',
 };
 
 function readReason() {
   const code = new URLSearchParams(location.search).get('error');
-  return code ? (REASONS[code] ?? 'Sign-in did not work. Try again') : '';
+  return code ? (REASONS[code] ?? 'Couldn’t sign in. Try again') : '';
 }
 
 const readScannedCode = () => /^#tablet-(\d{6})$/.exec(location.hash)?.[1] ?? '';
@@ -318,7 +318,7 @@ function MissingSetup({ hasOwner }: { hasOwner: boolean }) {
 
   return (
     <div className="grid gap-2 text-sm">
-      <p>Google sign-in is not set up</p>
+      <p>Google sign-in isn’t set up</p>
       <OnTheServer text="For a sign-in link" command="sign-in" />
     </div>
   );

@@ -69,7 +69,7 @@ class StateStore implements DayStore {
   getOrFail<K extends Kind>(kind: K, id: string): DayRecords[K] {
     const thing = this.get(kind, id);
     if (!thing) {
-      throw new AppError(404, 'not_found', 'That is not here any more.');
+      throw new AppError(404, 'not_found', 'This no longer exists.');
     }
 
     return thing;

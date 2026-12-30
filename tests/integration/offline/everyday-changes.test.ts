@@ -153,7 +153,7 @@ describe('the browser shows what the server will make of it', () => {
 
     expect(() =>
       applyChange(before, change('POST', '/api/laundry/start', { ids: ['gone'] })),
-    ).toThrow('There is nothing in that load.');
+    ).toThrow('This load is empty.');
 
     applyChange(before, change('POST', '/api/wear', { ids: outfit, occ: 'casual' }));
 

@@ -71,7 +71,7 @@ export function MonthUse({ state, days }: { state: State; days: number[] }) {
         {unworn.length > 0 && (
           <UseRow
             title="Not worn"
-            text={`${unworn.length} of ${formatCount(total, 'piece')}`}
+            text={`${unworn.length} of ${formatCount(total, 'item')}`}
             item={unworn[0]}
             onOpen={() => setOpen('unworn')}
           />

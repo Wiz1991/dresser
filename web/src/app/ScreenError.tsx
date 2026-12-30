@@ -19,7 +19,7 @@ function Message({ reloadsItself }: { reloadsItself: boolean }) {
   return (
     <div className="grid min-h-[60vh] place-content-center justify-items-center gap-5 p-6 text-center">
       <Drawing name="broken" />
-      <h1 className="text-base font-medium">This page has a fault</h1>
+      <h1 className="text-base font-medium">This page stopped working</h1>
       <Button variant="outline" onClick={reload}>
         <Icon name="refresh" />
         Reload

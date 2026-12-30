@@ -141,7 +141,7 @@ describe('a label on which nothing can be read', () => {
 
   it('is not blamed on the photo when there is no key', async () => {
     withEnv({ ANTHROPIC_API_KEY: undefined });
-    const NOT_READ = 'Labels are not read here. Enter fibres and care by hand.';
+    const NOT_READ = 'This server can’t read labels. Enter material and care yourself.';
 
     const scanned = await scanLabel(await addItem({}));
     expect(scanned).toMatchObject({ status: 409, body: { code: 'no_reader', error: NOT_READ } });
@@ -153,7 +153,7 @@ describe('a label on which nothing can be read', () => {
 });
 
 describe('a label while the AI has no credit left', () => {
-  const USED_UP = 'The AI credit or limit of this server is used up.';
+  const USED_UP = 'This server has used up its AI credit or limit.';
 
   beforeEach(() => {
     claude.odd.push({ status: 402, message: 'Insufficient credits' });

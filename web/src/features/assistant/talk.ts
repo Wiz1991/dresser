@@ -11,7 +11,7 @@ const THE_END =
 const isTheEnd = (words: string) => THE_END.test(words.trim().replace('’', "'"));
 
 const NO_VOICE =
-  'The answer could not be read out. Check the volume and silent mode, then tap the microphone.';
+  'Couldn’t play the answer. Check the volume and silent mode, then tap the microphone.';
 
 const MOST_WITHOUT_TAP = 20;
 
