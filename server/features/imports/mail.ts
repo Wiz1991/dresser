@@ -72,10 +72,10 @@ function shopsToLookFor(context: AppContext) {
   return [...new Set(names.filter(name => name.length > 2))];
 }
 
-const getThingsWord = (count: number) => (count === 1 ? 'thing' : 'things');
+const getItemsWord = (count: number) => (count === 1 ? 'item' : 'items');
 
 const getSummary = ({ added, shops }: Scan) =>
-  added ? `${added} new ${getThingsWord(added)} from ${shops.join(', ')}` : 'No new orders';
+  added ? `${added} new ${getItemsWord(added)} from ${shops.join(', ')}` : 'No new orders';
 
 function getMessageReader(context: AppContext, scan: Scan) {
   let lastSaid = Date.now();
@@ -199,7 +199,7 @@ const tellAbout = (context: AppContext, { added, shops }: Scan, push: boolean) =
     {
       key: `mail:${toDayKey(Date.now())}`,
       kind: 'mail',
-      title: `${added} ${getThingsWord(added)} from your order emails`,
+      title: `${added} ${getItemsWord(added)} from your order emails`,
       body: `From ${shops.join(', ')}. Check and add ${added === 1 ? 'it' : 'them'}.`,
       link: '#add',
     },

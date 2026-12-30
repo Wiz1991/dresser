@@ -36,10 +36,11 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => (
 interface ColoursSectionProps {
   best: Tone[];
   worst: Tone[];
+  hint: string;
   onCompare?: () => void;
 }
 
-const ColoursSection = ({ best, worst, onCompare }: ColoursSectionProps) => (
+const ColoursSection = ({ best, worst, hint, onCompare }: ColoursSectionProps) => (
   <section>
     <SectionHeading title="Colours">
       {onCompare && (
@@ -54,9 +55,7 @@ const ColoursSection = ({ best, worst, onCompare }: ColoursSectionProps) => (
         <ToneGroup title="Avoid" tones={worst} />
       </div>
     ) : (
-      <p className="text-sm text-muted-foreground">
-        Set your skin, hair and eye colour to see these
-      </p>
+      <p className="text-sm text-muted-foreground">{hint}</p>
     )}
   </section>
 );
@@ -268,6 +267,11 @@ export function FitStyleScreen() {
         <ColoursSection
           best={advised.best}
           worst={advised.worst}
+          hint={
+            hasAbility(state, 'read')
+              ? 'Scan a face photo to see these'
+              : 'Set your skin, hair and eye colour to see these'
+          }
           onCompare={face && (() => setOpenSheet('compare'))}
         />
         <ShapesSection

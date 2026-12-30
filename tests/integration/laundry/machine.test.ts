@@ -230,6 +230,15 @@ describe('A manual that is sent', () => {
     });
   });
 
+  it('names its own limit when it is too big', async () => {
+    const pdf = { name: 'a.pdf', type: 'application/pdf', data: Buffer.alloc(61 * 1024 * 1024) };
+
+    const answer = await dresser.upload('/api/machine/manual', [pdf]);
+
+    expect(answer.status).toBe(413);
+    expect(answer.body.error).toBe('This file is too big. The limit is 60 MB.');
+  });
+
   it('is read from photos, which are not kept, also not the PDF from before', async () => {
     const pdf = { name: 'my manual.pdf', type: 'application/pdf', data: await manualPdf() };
     await dresser.upload('/api/machine/manual', [pdf]);

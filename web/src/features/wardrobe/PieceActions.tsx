@@ -121,7 +121,7 @@ export function PieceActions({ item }: { item: Item }) {
 
   return (
     <div role="group" aria-label="Actions" className="grid gap-2">
-      <div className="flex gap-2 *:flex-1 empty:hidden">
+      <div className="flex flex-wrap gap-2 *:min-w-min *:flex-1 empty:hidden">
         <ActionButtons item={item} />
       </div>
       {hasAbility(state, 'tryon') && getSlot(item) !== 'base' && (

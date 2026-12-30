@@ -89,6 +89,26 @@ test('wear it, put it in the laundry, wash it, have it back clean', async ({ pag
   });
 });
 
+test('with large letters the buttons stay beside each other or go below', async ({
+  page,
+  dresser,
+}) => {
+  const { id } = itemIn(await dresser.state(), whiteTee);
+  await openItem(page, id);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+
+  const buttons = page.getByRole('group', { name: ITEM.actions }).locator('button, a');
+  const boxes = await buttons.evaluateAll(all =>
+    all.map(one => ({ text: one.scrollWidth, room: one.clientWidth })),
+  );
+
+  expect(boxes.length).toBeGreaterThan(1);
+
+  for (const { text, room } of boxes) {
+    expect(text).toBeLessThanOrEqual(room);
+  }
+});
+
 test('outside it goes on over what is worn, and into its place', async ({ page, dresser }) => {
   const SHOES: string[] = [CLOTHES.trainers, CLOTHES.chelseaBoots, CLOTHES.loafers];
   const shoesIn = (ids: string[]) => ids.filter(id => SHOES.includes(id));

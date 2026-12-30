@@ -131,7 +131,8 @@ function PhotosSection() {
         <h2 className="sr-only">Your photos</h2>
         <p className="max-w-prose text-[15px] text-muted-foreground">
           Wear fitted clothes and stand in front of a plain wall in daylight. Put the phone at waist
-          height, 3 m away. Your photos stay on this server until you ask for a try-on or advice.
+          height, 3 m away. Your photos stay on this server until you use them for a scan, studio
+          photo, try-on or advice.
         </p>
         <BodyPhotos />
       </section>

@@ -4,6 +4,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import { requireAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { parseWebUrl } from '../../http/safe-fetch.ts';
+import { MEGABYTE, readUpload } from '../../http/upload.ts';
 import type { Media } from '../../storage/media.ts';
 import { sendFile } from '../../storage/serve.ts';
 import { getMachine, getManualFile, getNewManualFile } from './machine.ts';
@@ -11,7 +12,7 @@ import { createNoMachineError, getMachineKind, SLOW_ROUTE } from './machine-quer
 import { startReading } from './machine-readings.ts';
 
 const Address = z.object({ url: z.string().max(2000), title: z.string().max(200).optional() });
-const UPLOAD_LIMITS = { fileSize: 60 * 1024 * 1024, files: 12 };
+const UPLOAD_LIMITS = { fileSize: 60 * MEGABYTE, files: 12 };
 const createNoManualError = () => new AppError(404, 'not_found', 'No manual yet');
 
 export function manualRoutes(context: AppContext) {
@@ -85,7 +86,7 @@ async function receiveManual(media: Media, request: FastifyRequest) {
         continue;
       }
 
-      const data = await part.toBuffer();
+      const data = await readUpload(part, UPLOAD_LIMITS.fileSize);
 
       if (data.subarray(0, 1024).includes('%PDF-')) {
         pdf = data;

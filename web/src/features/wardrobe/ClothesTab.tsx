@@ -126,6 +126,7 @@ const ClothesCard = memo(function ClothesCard({
     <button
       type="button"
       data-id={item.id}
+      aria-label={[item.name, line].filter(Boolean).join(' ')}
       aria-pressed={isOn}
       onClick={event => onTap(item, event.shiftKey)}
       className="group press-picture -m-1 block self-start p-1 text-left [content-visibility:auto] [contain-intrinsic-size:auto_220px]"

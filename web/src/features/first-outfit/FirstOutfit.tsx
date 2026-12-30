@@ -13,7 +13,7 @@ import { useIsPhone } from '../../lib/use-is-phone.ts';
 import { addMany } from '../add/photo-queue/take-photos.ts';
 import { openFirstOutfit } from '../welcome/welcome-progress.ts';
 import { PieceRows } from './PieceRows.tsx';
-import { ASKING, type FirstPlace, findNextPlace, PLACES } from './places.ts';
+import { ASKING, describePlace, type FirstPlace, findNextPlace, PLACES } from './places.ts';
 import { type FirstPieces, type PhotographedPiece, useFirstPieces } from './use-first-pieces.ts';
 
 interface EmptyPlace {
@@ -194,9 +194,12 @@ function OtherStarts({ hasSample }: { hasSample: boolean }) {
 const QUIET_LINK =
   'inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground';
 
-function describeStep(next: FirstPlace | undefined, isReading: boolean, isEnough: boolean) {
+function describeStep(
+  next: FirstPlace | undefined,
+  { filled, isReading, isEnough }: Pick<FirstPieces, 'filled' | 'isReading' | 'isEnough'>,
+) {
   if (next) {
-    return ASKING[next];
+    return describePlace(next, filled);
   }
   if (isReading) {
     return { title: 'Reading your photos', line: 'Name, kind and colour are filled in for you.' };
@@ -215,10 +218,11 @@ interface FirstOutfitProps {
 export function FirstOutfit({ className, heading: Heading = 'h2' }: FirstOutfitProps) {
   const { state } = useApp();
   const [isWithoutShoes, setIsWithoutShoes] = useState(false);
-  const { drafts, pieces, filled, isReading, isEnough } = useFirstPieces();
+  const firstPieces = useFirstPieces();
+  const { drafts, pieces, filled, isReading, isEnough } = firstPieces;
   const missing = findNextPlace(filled);
   const next = missing === 'shoes' && isWithoutShoes ? undefined : missing;
-  const { title, line } = describeStep(next, isReading, isEnough);
+  const { title, line } = describeStep(next, firstPieces);
 
   const show = () => {
     openFirstOutfit(state.who ?? '', true);
