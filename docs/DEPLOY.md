@@ -279,6 +279,25 @@ CHANNEL3_API_KEY=...
 
 **Pictures of Zara.** Channel3 often has none. `ZARA_PICTURES=1` takes them from the lists of products that Zara publishes for search engines, about 8 MB that are kept in the data folder and fetched again after a week. It is off unless you switch it on. Zara's terms are written for customers, so use it for your own wardrobe, not for a service you offer to others.
 
+## The weather
+
+Komoda asks [Open-Meteo](https://open-meteo.com), which needs no key. It is free for private use and for sites without subscriptions or advertising. If yours has either, use these sources instead, which are free for that too:
+
+```sh
+WEATHER=met-norway
+WEATHER_CONTACT=you@example.com
+```
+
+| | From | Difference |
+|---|---|---|
+| Forecast | [MET Norway](https://api.met.no) | 9 days instead of 14, and 16 for trips. After that a trip shows the usual weather. The chance of rain is only there in Northern Europe |
+| Usual weather for a trip | [Meteostat](https://meteostat.net), the nearest weather station | About 1° apart on average |
+| Finding a town | [GeoNames](https://www.geonames.org), kept on your server | Towns from 500 people, known islands and mountains |
+
+- MET Norway asks every app to say how to reach whoever runs it, so `WEATHER_CONTACT` goes along with each request. It has to be your own: an invented one is refused.
+- The first start downloads the list of towns and stations (about 15 MB) into `towns.db` in the data volume, where it takes 50 MB. It is renewed at a start after 90 days. Until it is there no town is found.
+- All of them ask to be named. Komoda does that under the forecast and in You, Account.
+
 ## The share menu of iPhones
 
 Android has Komoda in its share menu once it is installed. An iPhone needs a Shortcut, and Apple only lets iPhones open one that was signed on a Mac. So each server has its own. On a Mac that is signed in to iCloud, follow the lines at the top of `scripts/shortcut.ts`. They give you `Komoda.shortcut`. Put it into the data folder:
@@ -348,6 +367,7 @@ In the bucket, or in the same volume as long as there is none:
 | `u/<user>/media/` | every picture, originals included |
 | `u/<user>/sized/` | smaller versions, made again when they are missing |
 | `u/<user>/files/` | the manuals of the washing machine and the dryer, and receipts that are still being read |
+| `towns.db` | with `WEATHER=met-norway`: the list of towns and weather stations. It can be deleted; it is downloaded again |
 | `backups/` | a copy of `dresser.db` for each of the last seven nights, without the pictures. Copies from before a restore stay 30 days, at most two for each person. The last three from before an update that changed the database (`before-update-….db`) stay here, also with a bucket, or as many days as `UPDATE_COPY_DAYS` says. |
 | `deleted/` | a mark with the id of each deleted account, so that an old copy does not bring it back |
 
@@ -525,6 +545,7 @@ The server makes these connections, and only in the cases named. This helps if y
 | Address | When |
 |---|---|
 | `api.open-meteo.com` `geocoding-api.open-meteo.com` `archive-api.open-meteo.com` | The weather in your town and on trips, finding a town by its name, and the usual weather for a trip that no forecast reaches yet |
+| `api.met.no` `data.meteostat.net` `bulk.meteostat.net` `download.geonames.org` | The same, instead of Open-Meteo, with `WEATHER=met-norway` |
 | `www.ecb.europa.eu` | Exchange rates, only while a garment, a find or a price alert has a price in another currency than the one chosen, about twice a day at most |
 | `oauth2.googleapis.com` `www.googleapis.com` `gmail.googleapis.com` | Google sign-in, if it is set up, and Gmail and Google Calendar for those who connected them |
 | The push service of a browser, for example of Apple, Google or Mozilla | Alerts, for devices that switched them on |
@@ -536,6 +557,6 @@ The server makes these connections, and only in the cases named. This helps if y
 | `openrouter.ai` `api.openai.com` `api.anthropic.com` `generativelanguage.googleapis.com` `vertexaisearch.cloud.google.com`, or the one in `AI_BASE_URL` | Only the services with a key or address in `.env` |
 | An ntfy server, a mail server or a calendar link | Only when one was set through the [API](ARCHITECTURE.md#api). No screen offers these yet |
 
-The European Central Bank only gets a request for its public list, the same for everybody on the server. Open-Meteo gets the name of the town you search for, and after that a position rounded to about a kilometre.
+The European Central Bank only gets a request for its public list, the same for everybody on the server. Open-Meteo gets the name of the town you search for, and after that a position rounded to about a kilometre. With `WEATHER=met-norway` the name stays on your server, MET Norway gets the rounded position and your `WEATHER_CONTACT`, and Meteostat only the number of a weather station.
 
 The published image comes from `ghcr.io`, and Caddy from Docker Hub. Building the image yourself downloads from Docker Hub, npm, `huggingface.co` and `raw.githubusercontent.com`.

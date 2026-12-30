@@ -1,5 +1,6 @@
 import { AppError } from '../../../../domain/app-error.ts';
-import { type Place, searchPlaces } from '../../planning/open-meteo.ts';
+import type { Place } from '../../planning/weather-request.ts';
+import { searchPlaces } from '../../planning/weather-source.ts';
 import type { Turn } from '../turn.ts';
 
 async function findTown(name: string, country?: string | null): Promise<Place | undefined> {

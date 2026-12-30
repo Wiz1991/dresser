@@ -95,6 +95,19 @@ export function checkServerSettings() {
     throw new Error('UPDATE_COPY_DAYS must be a whole number from 1, or empty to keep the copies.');
   }
 
+  if (!['', 'open-meteo', 'met-norway'].includes(read('WEATHER'))) {
+    throw new Error('WEATHER must be open-meteo or met-norway.');
+  }
+
+  if (
+    read('WEATHER') === 'met-norway' &&
+    !/^(https?:\/\/\S+|\S+@\S+)$/.test(read('WEATHER_CONTACT'))
+  ) {
+    throw new Error(
+      'WEATHER=met-norway needs WEATHER_CONTACT: an email or web address where MET Norway can reach you.',
+    );
+  }
+
   const unknown = getSwitchedOff().filter(name => !(SWITCHES as readonly string[]).includes(name));
 
   if (unknown.length) {

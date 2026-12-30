@@ -4,6 +4,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- The weather can come from MET Norway, Meteostat and GeoNames (`WEATHER=met-norway`), which are also free for a server with subscriptions or ads. Nothing changes unless you set it. See [The weather](docs/DEPLOY.md#the-weather).
+- The forecast and You, Account name where the weather comes from.
+
 ## [0.18.2] - 2026-12-30
 
 ### Changed

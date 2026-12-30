@@ -1,8 +1,13 @@
-import { AppError } from '../../../domain/app-error.ts';
 import type { Forecast, Hour, Sky } from '../../../domain/types.ts';
 import { getLocalTime } from './dates.ts';
-
-export const FORECAST_DAYS = 16;
+import {
+  createWeatherDownError,
+  getJson,
+  PAST,
+  type PastWeather,
+  type Place,
+  roundCoordinate,
+} from './weather-request.ts';
 
 type Columns = Record<string, unknown>;
 
@@ -25,37 +30,9 @@ interface FoundPlace {
 const withoutSlash = (address: string) => address.replace(/\/$/, '');
 const getWeatherAddress = (live: string) => withoutSlash(process.env.OPEN_METEO_BASE_URL || live);
 const getForecastAddress = () => `${getWeatherAddress('https://api.open-meteo.com')}/v1/forecast`;
-export const roundCoordinate = (degrees: number) => +degrees.toFixed(2);
 
 const getCoordinates = (lat: number, lon: number) =>
   `latitude=${roundCoordinate(lat)}&longitude=${roundCoordinate(lon)}`;
-
-const createWeatherDownError = () =>
-  new AppError(
-    502,
-    'weather_down',
-    'The weather service didn’t answer. You see the last forecast.',
-  );
-
-async function getJson<T>(url: string): Promise<T> {
-  let response: Response;
-
-  try {
-    response = await fetch(url, {
-      signal: AbortSignal.timeout(15_000),
-      headers: { accept: 'application/json', 'user-agent': 'dresser' },
-    });
-  } catch {
-    throw createWeatherDownError();
-  }
-
-  const answer = (await response.json().catch(() => null)) as (T & { error?: unknown }) | null;
-  if (!response.ok || !answer || answer.error) {
-    throw createWeatherDownError();
-  }
-
-  return answer;
-}
 
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
@@ -63,15 +40,6 @@ const numbersIn = (column: unknown): (number | null)[] =>
   Array.isArray(column) ? column.map(value => (Number.isFinite(value) ? value : null)) : [];
 
 const roundToTenth = (value: number) => Math.round(value * 10) / 10;
-
-export interface Place {
-  name: string;
-  lat: number;
-  lon: number;
-  country: string;
-  region?: string;
-  code?: string;
-}
 
 export async function searchPlaces(query: string): Promise<Place[]> {
   const name = query.trim();
@@ -255,16 +223,6 @@ function readDays(daily: Columns, timeZone: string): Forecast['days'] {
     ];
   });
 }
-
-const PAST = [
-  'temperature_2m_max',
-  'temperature_2m_min',
-  'apparent_temperature_max',
-  'apparent_temperature_mean',
-  'precipitation_sum',
-] as const;
-
-type PastWeather = Record<(typeof PAST)[number], number[]>;
 
 export async function fetchPast(
   lat: number,

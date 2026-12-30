@@ -30,6 +30,7 @@ export interface Uses {
 
 export interface ServerInfo {
   version: string;
+  weather: 'open-meteo' | 'met-norway';
   url: string | null;
   pictures: { n: number; bytes: number };
   limits?: { isTrial: boolean; uses: Uses[] };

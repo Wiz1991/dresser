@@ -30,6 +30,7 @@ const KINDS: SkyKind[] = [
   { codes: /^4[58]$/, word: 'Fog', icon: CloudFog },
   { codes: /^5\d$/, word: 'Drizzle', icon: CloudDrizzle },
   { codes: /^(6[67])$/, word: 'Freezing rain', icon: CloudHail },
+  { codes: /^6[89]$/, word: 'Sleet', icon: CloudHail },
   { codes: /^(6[1-5]|8[0-2])$/, word: 'Rain', icon: CloudRain },
   { codes: /^(7\d|8[56])$/, word: 'Snow', icon: CloudSnow },
   { codes: /^9\d$/, word: 'Thunderstorm', icon: CloudLightning },
