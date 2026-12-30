@@ -7,6 +7,7 @@ import { getStorage } from '../storage.ts';
 type Row = Record<string, unknown>;
 
 const PAGE = 4096;
+const MANY_ROWS = 50_000;
 const countPages = () =>
   Math.max(1, Math.ceil((getStorage().sql.databaseSize - countStoredBytes()) / PAGE));
 
@@ -42,13 +43,13 @@ class Statement {
     if (this.isRaw || this.isPlucked) {
       const rows = [...cursor.raw()].map(row => row.map(fromSql));
 
-      count(cursor);
+      count(cursor, this.text);
 
       return this.isPlucked ? rows.map(row => row[0]) : rows;
     }
 
     const rows = cursor.toArray() as Row[];
-    count(cursor);
+    count(cursor, this.text);
 
     for (const row of rows) {
       for (const name in row) {
@@ -71,7 +72,7 @@ class Statement {
     const { sql } = getStorage();
     const cursor = sql.exec(this.text, ...values.flat().map(toSql));
     cursor.toArray();
-    count(cursor);
+    count(cursor, this.text);
     const [row] = sql.exec('select changes() c, last_insert_rowid() r').toArray();
     return { changes: Number(row.c), lastInsertRowid: Number(row.r) };
   }
@@ -79,9 +80,14 @@ class Statement {
 
 export const used = { read: 0, written: 0 };
 
-function count(cursor: SqlStorageCursor<any>) {
+function count(cursor: SqlStorageCursor<any>, text: string) {
   used.read += cursor.rowsRead;
   used.written += cursor.rowsWritten;
+
+  if (cursor.rowsRead > MANY_ROWS) {
+    const query = text.slice(0, 300);
+    console.warn({ message: 'a query read many rows', rows: cursor.rowsRead, query });
+  }
 }
 
 const readAll = (file: Memory, text: string) => {

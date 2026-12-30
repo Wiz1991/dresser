@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
+import { consoleLog } from './console-log.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
 import { forgetFilesInDatabase } from './files-in-database.ts';
 import { answerFirst } from './give-way.ts';
@@ -54,7 +55,7 @@ export class Komoda extends DurableObject<Env> {
     }
 
     const { buildApp } = await import('../server/app.ts');
-    this.context = await buildApp();
+    this.context = await buildApp({ logTo: consoleLog });
 
     const { app, jobs } = this.context;
     await app.listen({ port: this.port });

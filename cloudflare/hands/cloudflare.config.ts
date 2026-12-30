@@ -8,7 +8,12 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'out/worker.js',
     workersDev: false,
-    observability: { logs: { enabled: true } },
+    observability: {
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      traces: { enabled: true },
+      issues: { enabled: true },
+    },
     exports: { Hand: exports.durableObject({ storage: 'sqlite' }) },
     env: { IMAGES: bindings.images() },
   },

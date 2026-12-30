@@ -14,7 +14,12 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'worker.ts',
     workersDev: false,
-    observability: { logs: { enabled: true } },
+    observability: {
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+      traces: { enabled: true },
+      issues: { enabled: true },
+    },
     exports: { Voice: exports.durableObject({ storage: 'sqlite', container: voice }) },
   },
   containers: [voice],

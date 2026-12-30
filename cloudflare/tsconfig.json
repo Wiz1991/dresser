@@ -10,6 +10,7 @@
     "home/*.ts",
     "pictures/*.ts",
     "stand-ins/*.ts",
-    "voice/*.ts"
+    "voice/*.ts",
+    "watch/*.ts"
   ]
 }

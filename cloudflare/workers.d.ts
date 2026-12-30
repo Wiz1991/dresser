@@ -23,5 +23,6 @@ declare global {
   type R2Object = Workers.R2Object;
   type SqlStorageCursor<T extends Record<string, Workers.SqlStorageValue>> =
     Workers.SqlStorageCursor<T>;
+  type ScheduledController = Workers.ScheduledController;
   type SqlStorageValue = Workers.SqlStorageValue;
 }
