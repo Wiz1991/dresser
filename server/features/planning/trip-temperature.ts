@@ -10,7 +10,8 @@ import {
 import type { Trip } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getLocalTime, isDaytime } from './dates.ts';
-import { FORECAST_DAYS, fetchForecast, fetchPast, roundCoordinate } from './open-meteo.ts';
+import { roundCoordinate } from './weather-request.ts';
+import { fetchForecast, fetchPast, getForecastDays } from './weather-source.ts';
 
 const YEARS_AVERAGED = 5;
 const WET_DAY = 1;
@@ -68,12 +69,12 @@ async function getForecastFor(stay: Stay, now: number): Promise<TripWeather | nu
   const daysAhead = getDaysBetween(now, start);
   const daysGone = Math.max(0, Math.floor((now - stay.from) / DAY));
   const daysLeft = Math.max(1, stay.days - daysGone);
-  const daysCovered = Math.min(daysLeft, FORECAST_DAYS - daysAhead);
+  const daysCovered = Math.min(daysLeft, getForecastDays() - daysAhead);
   if (daysCovered <= 0 || daysCovered < daysLeft / 2) {
     return null;
   }
 
-  const forecast = await fetchForecast(stay.lat, stay.lon, '', FORECAST_DAYS, now);
+  const forecast = await fetchForecast(stay.lat, stay.lon, '', getForecastDays(), now);
   const { dateOf, hourOf } = getLocalTime(forecast.tz);
   const firstDate = dateOf(start);
   const firstIndex = forecast.days.findIndex(day => day.date === firstDate);

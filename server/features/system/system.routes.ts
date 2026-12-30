@@ -14,6 +14,7 @@ import { PACKAGE_FILE } from '../../paths.ts';
 import { getPersonLimit } from '../../server-settings.ts';
 import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
 import { hasGmail } from '../imports/gmail.ts';
+import { getWeatherSource } from '../planning/weather-source.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
 import { nightly } from './backup/database-copies.ts';
 import { exportZip } from './backup/export.ts';
@@ -66,6 +67,7 @@ export const systemRoutes: FeatureModule = context => {
     return {
       data: {
         version: await version,
+        weather: getWeatherSource(),
         url: process.env.DRESSER_URL || null,
         pictures,
         ...getLimits(store),

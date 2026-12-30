@@ -12,6 +12,7 @@ import { clearStoredData } from '../../../lib/pwa.tsx';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
 import { formatCount } from '../../../lib/words.ts';
+import { WeatherCredit } from '../../weather/WeatherCredit.tsx';
 import { BodyConsentRow } from './BodyConsentRow.tsx';
 import { DeleteAccountRow, RemovedPeople } from './DeleteAccount.tsx';
 import { PasswordField } from './PasswordField.tsx';
@@ -19,6 +20,7 @@ import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
 import { SignedUpPeople } from './SignedUpPeople.tsx';
+import type { ServerInfo } from './setting-types.ts';
 import { useFetched } from './use-fetched.ts';
 
 function PasswordRow() {
@@ -221,7 +223,7 @@ function RemovePersonSheet({ person, close }: { person: Person; close: () => voi
   );
 }
 
-export function AccountSettings({ version }: { version?: string }) {
+export function AccountSettings({ server }: { server: ServerInfo | null }) {
   const { state, showToast } = useApp();
 
   const [unsentCount, setUnsentCount] = useState(0);
@@ -262,7 +264,7 @@ export function AccountSettings({ version }: { version?: string }) {
   return (
     <div className="grid gap-8">
       <SettingRows>
-        <SettingRow title={title} note={version && `Version ${version}`}>
+        <SettingRow title={title} note={server && `Version ${server.version}`}>
           <SettingButton onClick={askOrSignOut}>
             <Icon name="out" />
             {leaveWord}
@@ -281,6 +283,7 @@ export function AccountSettings({ version }: { version?: string }) {
       )}
       {managesPeople && <RemovedPeople round={round} />}
       {legal && <LegalLinks legal={legal} />}
+      {server && <WeatherCredit source={server.weather} />}
       {unsentCount > 0 && (
         <Sheet
           title={`${formatCount(unsentCount, 'change')} not sent`}

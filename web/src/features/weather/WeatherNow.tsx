@@ -15,6 +15,7 @@ import {
 } from './forecast.ts';
 import { SkyIcon } from './SkyIcon.tsx';
 import { describeSky } from './sky-kinds.ts';
+import { WeatherCredit } from './WeatherCredit.tsx';
 
 const HOURS_SHOWN = 36;
 const DAYS_SHOWN = 10;
@@ -53,6 +54,7 @@ function WeatherSheet({ forecast, now, close }: WeatherSheetProps) {
           <DayRow key={day.date} day={day} isToday={day.date === today} scale={scale} />
         ))}
       </ul>
+      <WeatherCredit source={forecast.source} />
     </Sheet>
   );
 }

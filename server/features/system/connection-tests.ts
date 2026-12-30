@@ -6,7 +6,7 @@ import { safeFetch, sendTo } from '../../http/safe-fetch.ts';
 import { getGmailAddress, hasGmail } from '../imports/gmail.ts';
 import { checkMailbox, type MailLogin } from '../imports/mailbox.ts';
 import { sendTestMessage } from '../notifications/delivery.ts';
-import { getTemperature } from '../planning/open-meteo.ts';
+import { getTemperature } from '../planning/weather-source.ts';
 import { getGoogleEvents, isConnected } from '../session/google.ts';
 
 export const CONNECTIONS = ['mail', 'calendar', 'weather', 'push', 'ntfy'] as const;

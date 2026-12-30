@@ -3,8 +3,8 @@ import { addDays, DAY, HOUR, toDayKey } from '../../../domain/time.ts';
 import type { Forecast, Trip, TripSky } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { getLocalTime, isDaytime } from './dates.ts';
-import { FORECAST_DAYS, fetchForecast } from './open-meteo.ts';
 import { hasCoordinates } from './trip-temperature.ts';
+import { fetchForecast, getForecastDays } from './weather-source.ts';
 
 export async function getDailyWeather(
   lat: number,
@@ -13,11 +13,11 @@ export async function getDailyWeather(
   days: number,
   now = Date.now(),
 ): Promise<(TripSky | null)[]> {
-  if (from - now > (FORECAST_DAYS - 1) * DAY || from + days * DAY < now) {
+  if (from - now > (getForecastDays() - 1) * DAY || from + days * DAY < now) {
     return [];
   }
 
-  const forecast = await fetchForecast(lat, lon, '', FORECAST_DAYS, now);
+  const forecast = await fetchForecast(lat, lon, '', getForecastDays(), now);
   const feelsByDate = getDaytimeFeels(forecast);
 
   return Array.from({ length: days }, (_, index) => {
@@ -61,7 +61,7 @@ function getDaytimeFeels(forecast: Forecast & { tz: string }) {
 const isNearEnough = (trip: Trip, now: number) =>
   trip.state !== 'done' &&
   trip.from + trip.days * DAY > now &&
-  trip.from - now < (FORECAST_DAYS - 1) * DAY;
+  trip.from - now < (getForecastDays() - 1) * DAY;
 
 export async function updateTripForecasts(
   { store, log }: AppContext,

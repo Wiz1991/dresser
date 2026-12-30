@@ -20,6 +20,14 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 - `domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
 - A trip that nobody finished does not go on for ever: it ends one day after its last day.
 
+## Weather
+
+- `met-norway.ts` asks again only after the time in `Expires`, and with `If-Modified-Since`: MET Norway blocks who does not. Its forecast starts now, so the hours before are kept from earlier answers, or the lowest and highest of today would change during the day.
+- After about two and a half days MET Norway gives one step for six hours. The hours between are worked out, with the highest or lowest of the six in the middle.
+- `apparent.ts` is the formula of Open-Meteo with the mean effect of the sun instead of the measured one. The value MET Norway sends leaves out wind and damp when it is mild, and outfits would be picked differently with it.
+- `meteostat.ts` takes the nearest station, where 100 m of height count like 10 km, and corrects what is left by 0.65° for 100 m. NASA POWER was tried too: on coasts it was up to 6° too cold.
+- `holiday-places.tsv` has islands, mountains and well-known villages that the list of towns from 500 people lacks. It is made by `scripts/list-holiday-places.ts` from the list of all places of GeoNames (CC BY 4.0), more than 400 MB. An island with a high middle has the position of its largest town, or the weather would be that of the summit.
+
 ## Laundry
 
 - A stain that is still there is never dried with heat, which would set it.
