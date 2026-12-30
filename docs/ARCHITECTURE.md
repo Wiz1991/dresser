@@ -237,6 +237,7 @@ The same server runs in Docker and at Cloudflare. `cloudflare/` holds what is di
 | `home/` | Passes an old address on to the new one |
 
 - Each Worker has a `cloudflare.config.ts` and goes out with `npx cf deploy` in its folder, after `npm run setup` in `cloudflare/`. That also builds it.
+- Cloudflare runs that by itself for each Worker when `package.json` changes on `main`, which every new version does.
 - `cloudflare/tests/app.json` and `hands.json` are for tests only. They have no real sign-in, so they stay out of the folders of the Workers.
 - A new file of the server that needs a native package needs a stand-in in `cloudflare/build/swaps.ts`.
 

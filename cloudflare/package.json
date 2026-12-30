@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npm ci --prefix .. --ignore-scripts --no-audit --no-fund && npm ci --ignore-scripts --no-audit --no-fund",
+    "setup": "mkdir -p ../dist && npm ci --prefix .. --ignore-scripts --no-audit --no-fund && npm ci --ignore-scripts --no-audit --no-fund",
     "build": "node build/build.ts",
     "pretypes": "test -d node_modules || npm ci --ignore-scripts --no-audit --no-fund",
     "types": "tsc -p ."
