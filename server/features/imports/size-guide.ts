@@ -7,7 +7,7 @@ import { quoteUntrustedText } from '../../ai/attachments.ts';
 import { hasSearch } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
 import { PerUser } from '../../current-user.ts';
-import { safeFetch } from '../../http/safe-fetch.ts';
+import { decodePage, safeFetch } from '../../http/safe-fetch.ts';
 import { runInChildProcess } from '../../jobs/child-process.ts';
 import { type Department, getChartPart, getDepartment, hasBodyParts } from './chart-sections.ts';
 import { decodePath, MOST_LINKS } from './guide-links.ts';
@@ -239,7 +239,7 @@ async function openGuide(url: string): Promise<GuidePage | null> {
     });
 
     const isPage = page.status === 200 && /html|xml|^$/i.test(page.type);
-    return isPage ? { url: page.url, html: page.body.toString('utf8') } : null;
+    return isPage ? { url: page.url, html: decodePage(page) } : null;
   } catch (error) {
     if (error instanceof AppError) {
       return null;

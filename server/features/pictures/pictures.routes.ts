@@ -4,6 +4,7 @@ import { AppError } from '../../../domain/app-error.ts';
 import { type BodyPhoto } from '../../../domain/types.ts';
 import type { FeatureModule } from '../../context.ts';
 import { type AppContext, type Req } from '../../context.ts';
+import { requireBodyConsent } from '../session/body-consent.ts';
 import { registerFlatLays } from './flat-lays.ts';
 import { createPictureOrders } from './picture-orders.ts';
 import { registerStudioPhotos } from './studio-photo.ts';
@@ -87,6 +88,8 @@ function bodyPhotos(context: AppContext) {
     const { id } = await media.save(picture, 'body', { max: 3000 });
 
     const saved = store.change(() => {
+      requireBodyConsent(store);
+
       for (const old of store.getAll('bodyphoto')) {
         if (old.kind === kind) {
           store.delete('bodyphoto', old.id);

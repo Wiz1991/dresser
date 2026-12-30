@@ -103,7 +103,8 @@ function mergeCalendars(fetched: FetchedCalendar[]): SharedEvent[] {
   return [...events.values()];
 }
 
-const isShort = ({ at, end, allDay }: CalendarEvent) => end - at < (allDay ? 2 * DAY : DAY);
+const isShort = ({ at, end, allDay }: CalendarEvent) =>
+  allDay ? Math.round((end - at) / DAY) < 2 : end - at < DAY;
 
 async function getWantedPlans(context: AppContext, events: SharedEvent[]): Promise<WantedPlan[]> {
   const unclear = events.filter(event => getOccasion(event.title, event.allDay) === null);

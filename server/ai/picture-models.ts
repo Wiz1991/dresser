@@ -12,7 +12,7 @@ import {
   NOT_HERE,
   USED_UP,
 } from './failures.ts';
-import { takeUse } from './person-uses.ts';
+import { giveBackTakenAt, takeUse } from './person-uses.ts';
 import { getApiKey, readEnv } from './services.ts';
 
 export interface Shot {
@@ -135,6 +135,7 @@ export async function createPicture(
     context.store.change(() => book.save({ ...call, ...change }));
 
   if (before) {
+    giveBackTakenAt(context.store, 'pictures', before.at);
     save({ state: 'failed' });
     throw getLostPictures('The server restarted while this picture was being made.');
   }

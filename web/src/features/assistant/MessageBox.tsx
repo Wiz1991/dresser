@@ -87,7 +87,7 @@ function chooseExample({ subject, isPlanning }: Pick<MessageBoxProps, 'subject' 
     return subject.item ? 'A bit small now' : 'No boots';
   }
 
-  return isPlanning ? 'Lisbon, 3 to 7 January' : "I'm wearing the grey jumper";
+  return isPlanning ? 'Lisbon, 3 to 7 January' : 'I’m wearing the grey jumper';
 }
 
 export function MessageBox({ field, isBusy, onStop, subject, isPlanning }: MessageBoxProps) {

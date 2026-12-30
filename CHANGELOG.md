@@ -4,6 +4,47 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+Photos and pictures
+
+- **Try again** on photos that couldn’t be read no longer deletes them.
+- An exact colour you pick stays, also while the photo is still being measured.
+- After you replace a photo, AI pictures and try-ons no longer show the old one. Try-ons use the shop picture, not your photo of the back.
+- Photos no longer get stuck when the server runs short of memory, and photos you delete and bring back while they are being read are finished.
+- Uploads and restores work again after a connection was cut off. Before, they could hang until Komoda was restarted.
+
+Time zones
+
+- After a flight, Plan shows the right days, and an outfit stays on when you cross the date line.
+- A phone without a connection remembers when you arrived. Restoring a backup keeps you in your present time zone.
+- A wall tablet shows the date that belongs to its clock, and no longer changes your time zone when it updates.
+- A two-day event on the weekend the clocks change no longer becomes a plan.
+
+Accounts and backups
+
+- When the owner removes somebody, their waiting photos are no longer sent to the AI service. They go on if the person comes back.
+- Photos, restores and style advice still in progress are not kept after you withdraw your photos and colours.
+- Restoring a backup with your photos or colours goes on after you agree.
+- A deleted account’s pictures are also deleted when the server’s disk is full.
+- Copies from before a restore keep all their pictures.
+- People on the server’s list are no longer asked for age and terms after an unfinished sign-up.
+- `UPDATE_COPY_DAYS` also works when the disk is nearly full.
+
+Limits for each person
+
+- A new month of AI starts at midnight where you are. What the AI refused, or a restart cut off, no longer counts.
+- Photos sent together stay within the storage, and deleting clothes or replacing photos gives room back within about 15 minutes.
+- You can restore your own backup when your storage is full, and type in your washing machine when your AI is used up.
+- Order emails no longer shows a Gmail that was connected before `SWITCHED_OFF=gmail`.
+
+Everything else
+
+- The app works offline again after a file was cut off on the first visit.
+- Names from shop pages in older Central European encodings are read correctly.
+- Buttons no longer overlap with very large letters, and screen readers get the name of every item in Wardrobe.
+- Several messages say what is true: the limit for a manual, what your photos are used for, what the first outfit still needs, and why an ntfy address on a private network is not used.
+
 ## [0.19.0] - 2026-12-30
 
 ### Added

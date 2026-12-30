@@ -2,6 +2,7 @@ import { createECDH, randomBytes } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
 import {
   type AddressInfo,
+  connect,
   createServer as createTcpServer,
   type Server,
   type Socket,
@@ -395,9 +396,11 @@ describe('servers that somebody else than the owner enters', () => {
     await ben.patch('/api/settings', { ntfy: `http://127.0.0.1:${port}/topic` });
 
     const { body } = await ben.post('/api/integrations/ntfy/test');
-    await ben.post('/api/push/test');
+    const alert = await ben.post('/api/push/test');
 
     expect(body.data.state).toBe('error');
+    expect(body.data.detail).toContain('private network');
+    expect(alert.body.error).toContain('private network');
     expect(connections).toBe(0);
   });
 
@@ -421,6 +424,52 @@ describe('servers that somebody else than the owner enters', () => {
 
     expect(connections).toBeGreaterThan(0);
   });
+});
+
+describe('uploads that are cut off', () => {
+  it.each([
+    ['/api/restore', 3],
+    ['/api/media', 4],
+  ])('leave room for the next one: %s', async (route, times) => {
+    const dresser = await startDresser({ modules: ['system'] });
+
+    try {
+      const { app } = dresser.server;
+      await app.listen({ port: 0, host: '127.0.0.1' });
+      const { port } = app.server.address() as AddressInfo;
+      app.server.prependListener('request', ({ socket }) => socket.destroy());
+
+      for (let count = 0; count < times; count++) {
+        await cutOffUpload(port, dresser.cookie, route);
+      }
+
+      const data = Buffer.from('not a zip');
+      const file = { name: 'dresser.zip', type: 'application/zip', data };
+      const restore = async () => (await dresser.upload('/api/restore', [file])).body.code;
+
+      await expect.poll(restore, { interval: 600, timeout: 3500 }).toBe('bad_backup');
+    } finally {
+      await dresser.close();
+    }
+  });
+
+  const cutOffUpload = (port: number, cookie: string, route: string) =>
+    new Promise<void>(done => {
+      const socket = connect(port, '127.0.0.1', () => {
+        const lines = [
+          `POST ${route} HTTP/1.1`,
+          'Host: localhost',
+          `Cookie: ${cookie}`,
+          'X-Dresser: 1',
+          'Content-Type: multipart/form-data; boundary=cut',
+          'Content-Length: 5000',
+        ];
+
+        socket.write(`${lines.join('\r\n')}\r\n\r\n--cut\r\n`);
+      });
+
+      socket.on('error', () => {}).on('close', () => done());
+    });
 });
 
 describe('connections the owner set up', () => {

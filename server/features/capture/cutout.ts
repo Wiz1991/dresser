@@ -11,6 +11,7 @@ const MOST_TRIES = 3;
 export const CUTOUTS_AT_ONCE = 2;
 
 interface Waiting {
+  asked: ChildProcess;
   resolve: (answer: Cutout) => void;
   reject: (error: Error) => void;
 }
@@ -19,6 +20,7 @@ const markCrashed = (error: Error) => Object.assign(error, { crashed: true });
 const isCrash = (error: unknown) => !!(error as { crashed?: boolean } | null)?.crashed;
 
 let helper: ChildProcess | undefined;
+let plainHelper: ChildProcess | undefined;
 let idle: NodeJS.Timeout | undefined;
 let lastId = 0;
 let crashes = 0;
@@ -38,7 +40,7 @@ export function stopCutout() {
   const stopped = helper;
   helper = undefined;
   stopped?.kill('SIGKILL');
-  rejectAll(new Error('Stopped.'));
+  rejectAll([...waiting], new Error('Stopped.'));
 }
 
 async function send(photo: Buffer, options: Options): Promise<Cutout> {
@@ -50,7 +52,7 @@ async function send(photo: Buffer, options: Options): Promise<Cutout> {
         throw error;
       }
 
-      if (attempt === MOST_TRIES - 1) {
+      if (attempt === MOST_TRIES - 1 && (!helper || helper !== plainHelper)) {
         helper?.kill('SIGKILL');
         helper = startHelper({ plain: true });
       }
@@ -69,11 +71,11 @@ async function askHelper(photo: Buffer, options: Options): Promise<Cutout> {
 
   try {
     return await new Promise<Cutout>((resolve, reject) => {
-      waiting.set(id, { resolve, reject });
+      waiting.set(id, { asked: current, resolve, reject });
 
       tooLate = setTimeout(() => {
         if (waiting.has(id)) {
-          helper?.kill('SIGKILL');
+          current.kill('SIGKILL');
         }
       }, LIMIT);
 
@@ -97,14 +99,19 @@ function startHelper({ plain }: { plain: boolean }): ChildProcess {
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });
 
+  if (plain) {
+    plainHelper = started;
+  }
+
   started.on('message', takeReply);
   started.on('error', () => started.kill());
 
   started.on('exit', () => {
     if (helper === started) {
       helper = undefined;
-      onCrash();
     }
+
+    onCrash(started);
   });
 
   return started;
@@ -143,23 +150,23 @@ function takeReply({ id, ok, error }: Reply) {
   waitForRest();
 }
 
-function onCrash() {
-  if (!waiting.size) {
+function onCrash(crashed: ChildProcess) {
+  const askers = [...waiting].filter(([, { asked }]) => asked === crashed);
+  if (!askers.length) {
     return;
   }
 
   crashes++;
 
   rejectAll(
+    askers,
     markCrashed(new Error('Couldn’t process the picture. The server probably ran out of memory.')),
   );
 }
 
-function rejectAll(error: Error) {
-  const askers = [...waiting.values()];
-  waiting.clear();
-
-  for (const { reject } of askers) {
+function rejectAll(askers: [number, Waiting][], error: Error) {
+  for (const [id, { reject }] of askers) {
+    waiting.delete(id);
     reject(error);
   }
 }

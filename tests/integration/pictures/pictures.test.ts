@@ -226,6 +226,46 @@ test('a photo is cut out when its product picture is ordered, and that cut-out i
   expect(r.store.get('item', tee.id)!.photos.cut).toBe(cut);
 });
 
+test('a new photo takes the cut-out of the old one away', async () => {
+  const tee = await add('tee');
+  const front = await r.media.save(await shirt({ ground: '#ffffff' }), 'photo');
+
+  await call('PATCH', `/api/items/${tee.id}`, { photos: { back: front.id } });
+  expect(r.store.get('item', tee.id)!.photos.cut).toBe(tee.photos.cut);
+
+  await call('PATCH', `/api/items/${tee.id}`, { photos: { front: front.id } });
+  expect(r.store.get('item', tee.id)!.photos.cut).toBeUndefined();
+});
+
+test('a photo of the back is not worn in place of the picture from the shop', async () => {
+  await me();
+  const tee = await add('tee');
+  const { front } = tee.photos;
+  const shop = await r.media.save(await shirt({ ground: '#ffffff' }), 'shop');
+  r.store.change(() => r.store.save('item', { ...tee, photos: { shop: shop.id, back: front } }));
+
+  expect((await wear([tee.id])).state).toBe('ready');
+
+  expect(r.store.get('item', tee.id)!.photos.cut).toBeUndefined();
+});
+
+test('a product picture of a back that was replaced meanwhile is not shown', async () => {
+  await judgedAs(SAME);
+  const tee = await add('tee');
+  const { front: back, cut } = tee.photos;
+  r.store.change(() => r.store.save('item', { ...tee, photos: { back } }));
+  const drawShirt = f.draw;
+
+  f.draw = async (...order) => {
+    await call('PATCH', `/api/items/${tee.id}`, { photos: { back: cut } });
+    return drawShirt(...order);
+  };
+
+  expect((await flat(tee)).state).toBe('ready');
+
+  expect(r.store.get('item', tee.id)!.photos.flat).toBeUndefined();
+});
+
 test('one picture is ordered, and the photo goes along in the request itself', async () => {
   await flat(await add('tee'));
 

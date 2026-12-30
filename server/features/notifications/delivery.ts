@@ -53,8 +53,9 @@ async function sendToTopic(
 
     setIntegrationStatus(context, 'ntfy', 'on');
     return true;
-  } catch {
-    setIntegrationStatus(context, 'ntfy', 'error', 'Couldn’t reach ntfy.');
+  } catch (error) {
+    const detail = error instanceof AppError ? error.message : 'Couldn’t reach ntfy.';
+    setIntegrationStatus(context, 'ntfy', 'error', detail);
     return false;
   }
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TYPES } from '../../../domain/clothes/kinds.ts';
 import { OCCASIONS, toStyle } from '../../../domain/clothes/occasions.ts';
-import type { Occasion } from '../../../domain/types.ts';
+import type { Occasion, ZoneChange } from '../../../domain/types.ts';
 import { findCurrency } from './price-words.ts';
 
 export type ById = { Params: { id: string } };
@@ -38,3 +38,15 @@ function isTimeZone(name: string) {
 }
 
 export const timeZone = z.string().max(60).refine(isTimeZone, 'This time zone isn’t known.');
+
+const getOneName = (zone: string) =>
+  new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
+
+export function addZone(zones: ZoneChange[], zone: string, from: number): ZoneChange[] {
+  const last = zones.at(-1);
+  if (last && getOneName(last.zone) === getOneName(zone)) {
+    return zones;
+  }
+
+  return [...zones, { zone, from }].slice(-MOST_ZONES);
+}

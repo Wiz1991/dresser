@@ -7,6 +7,7 @@ import type { Advice, Item } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
 import { quoteUntrustedText } from '../../ai/attachments.ts';
 import type { AppContext } from '../../context.ts';
+import { getBodyConsent } from '../session/body-consent.ts';
 import { getMostWorn, numberedSheet, readPicture } from '../shop/finds/style-from-pictures.ts';
 import { describePerson } from './describe-person.ts';
 import { readNewPhotos } from './read-photos.ts';
@@ -66,6 +67,7 @@ export async function createAdvice(
   { photos = false }: { photos?: boolean } = {},
 ): Promise<Advice> {
   const { store } = context;
+  const hadConsent = getBodyConsent(store) === 'given';
 
   if (photos) {
     await readWhatIsMissing(context);
@@ -104,7 +106,11 @@ export async function createAdvice(
     ...(reply.sum.trim() && { sum: reply.sum.trim().slice(0, 600) }),
   };
 
-  store.change(() => store.setValue('advice', advice));
+  const isWithdrawn = hadConsent && getBodyConsent(store) === 'needed';
+  if (!isWithdrawn) {
+    store.change(() => store.setValue('advice', advice));
+  }
+
   return advice;
 }
 

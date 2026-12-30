@@ -190,10 +190,14 @@ describe('the first scan', () => {
   });
 
   it('says how much was found, in Settings and in a notice', async () => {
-    expect((await mailState())?.detail).toMatch(/9 new things/);
+    expect((await mailState())?.detail).toMatch(/9 new items/);
 
     const { notices } = await dresser.state();
-    expect(notices.find(notice => notice.kind === 'mail')?.link).toBe('#add');
+
+    expect(notices.find(notice => notice.kind === 'mail')).toMatchObject({
+      title: '9 items from your order emails',
+      link: '#add',
+    });
   });
 
   it('works without a model', () => {

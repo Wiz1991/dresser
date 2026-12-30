@@ -2,7 +2,7 @@ import { getStatusAfterWearing } from '../clothes/cloth.ts';
 import { getOutingEnd } from '../day/outings.ts';
 import { type Outfit, type Scored, toWearing } from '../outfits/outfit.ts';
 import type { OutfitSuggestion } from '../outfits/suggest-outfit.ts';
-import { addDays, getDaysBetween, getLocalDate } from '../time.ts';
+import { addDays, getDaysBetween, getLocalDate, setClock } from '../time.ts';
 import type { Item, Outing, Plan, State, Trip } from '../types.ts';
 import { getPacking } from './packing.ts';
 
@@ -91,7 +91,7 @@ export function countTripsBefore({ state, uses, tripsAhead }: Timeline, at: numb
       id: trip.id,
       title: trip.place,
       at: trip.from,
-      end: getLocalDate(addDays(trip.from, trip.days - 1)).setHours(17, 0, 0, 0),
+      end: setClock(addDays(trip.from, trip.days - 1), 17),
       ids: toLaundry(state.items.filter(item => taken.has(item.id))),
     });
   }

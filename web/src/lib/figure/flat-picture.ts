@@ -250,7 +250,7 @@ export function drawFlatPicture(
   const height = Math.max(garment.height, overlay?.height ?? 0) + 9;
   const label = reference
     ? 'Outline laid over your best-fitting one'
-    : 'Where to measure the garment, laid flat';
+    : 'Where to measure the item, laid flat';
   const cloth = `<path d="${garment.path}" fill="${guide ? '#d9d9d9' : cleanHex(item.hex)}" stroke="#000" stroke-opacity=".35" stroke-width=".5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${format(-half)} -6 ${format(half * 2)} ${format(height + 2)}" role="img" aria-label="${label}">${cloth}${overlay ? drawOverlay(overlay) : ''}${guide ? drawGuide(type, garment, options.active) : ''}</svg>`;
 }

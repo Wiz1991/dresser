@@ -67,6 +67,8 @@ export const openCopy = ({ media }: AppContext, name: string) =>
   isCopy(name) ? media.files.open(FOLDER + name) : null;
 
 export async function nightly(context: AppContext, now = Date.now()) {
+  removeOldUpdateCopies(context.dir, getUpdateCopyDays(), now);
+
   const existing = await getCopies(context);
   const names = existing.map(copy => copy.name).filter(name => name.startsWith(NIGHTLY));
   const tonight = `${NIGHTLY}${toDayKey(now)}.db`;
@@ -82,8 +84,6 @@ export async function nightly(context: AppContext, now = Date.now()) {
     await context.media.files.remove(tooOld.map(name => FOLDER + name));
   }
 
-  removeOldUpdateCopies(context.dir, getUpdateCopyDays(), now);
-
   for (const { name, at } of existing) {
     if (name.startsWith(BEFORE_RESTORE) && now - at > DAYS_KEPT_AFTER_RESTORE * DAY) {
       await removeCopyFromBeforeRestore(context, name);
@@ -92,21 +92,36 @@ export async function nightly(context: AppContext, now = Date.now()) {
 }
 
 async function removeCopyFromBeforeRestore(context: AppContext, name: string) {
-  const { files } = context.media;
+  const gone = new Set(await listGonePictures(context, name));
+  const others = gone.size ? await getCopies(context) : [];
 
-  await getTempFolder(async dir => {
-    const copy = await openCopy(context, name);
-
-    if (copy) {
-      const path = join(dir, name);
-      await pipeline(copy.stream, createWriteStream(path));
-      const gone = getPicturesOnlyIn(context, path);
-      if (gone.length) {
-        await files.remove(gone);
+  for (const other of others) {
+    if (other.name.startsWith(BEFORE_RESTORE) && other.name !== name) {
+      for (const key of await listGonePictures(context, other.name)) {
+        gone.delete(key);
       }
     }
+  }
 
-    await files.remove([FOLDER + name]);
+  await context.media.files.remove([...gone, FOLDER + name]);
+}
+
+async function listGonePictures(context: AppContext, name: string): Promise<string[]> {
+  const copy = await openCopy(context, name);
+  if (!copy) {
+    return [];
+  }
+
+  return getTempFolder(async dir => {
+    const path = join(dir, name);
+    await pipeline(copy.stream, createWriteStream(path));
+
+    try {
+      return getPicturesOnlyIn(context, path);
+    } catch (error) {
+      context.log.warn(error, `could not read ${name}`);
+      return [];
+    }
   });
 }
 

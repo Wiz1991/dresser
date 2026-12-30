@@ -1,3 +1,4 @@
+import { buffer } from 'node:stream/consumers';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -5,13 +6,17 @@ import { getAbilities } from '../../../server/ai/abilities.ts';
 import { askAI } from '../../../server/ai/ask.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { saveUpload } from '../../../server/features/imports/intake/uploads.ts';
+import { exportZip } from '../../../server/features/system/backup/export.ts';
+import { setIntegrationStatus } from '../../../server/integrations.ts';
 import { checkServerSettings } from '../../../server/server-settings.ts';
+import { getUserFolder } from '../../../server/storage/storage.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
 import { type FakePinterest, startFakePinterest } from '../../fakes/pinterest.ts';
 import { converse } from '../../fixtures/assistant.ts';
 import { setClock } from '../../fixtures/december.ts';
+import { multipart } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
@@ -55,6 +60,12 @@ const save = async (person: Person, kind: string) => {
   const picture = await aPicture();
   return runAsUser(person.id, () => home.server.media.save(picture, kind));
 };
+
+function restore(person: Person, zip: Buffer) {
+  const file = { name: 'dresser.zip', type: 'application/zip', data: zip };
+  const { body, type } = multipart([file]);
+  return person.post('/api/restore', body, { headers: { 'content-type': type } });
+}
 
 describe('without limits', () => {
   it('nothing is counted or shown', async () => {
@@ -101,6 +112,34 @@ describe('a limit for a month', () => {
     expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 0 });
   });
 
+  it('gives back what the AI did not take, and keeps what it answered badly', async () => {
+    ai.odd.push({ status: 413, message: 'request too large' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'unreadable' });
+    expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 0 });
+
+    ai.odd.push({ text: '' }, { text: 'no JSON' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'unreadable' });
+    expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 1 });
+  });
+
+  it('never lets more through at once', async () => {
+    const asked = await Promise.allSettled(Array.from({ length: 6 }, () => ask(ben)));
+    expect(asked.filter(({ status }) => status === 'fulfilled')).toHaveLength(2);
+  });
+
+  it.each([
+    { PERSON_READINGS: '0', PERSON_SEARCHES: '5' },
+    { PERSON_READINGS: '5', PERSON_SEARCHES: '1' },
+    { PERSON_READINGS: '1', PERSON_SEARCHES: '5' },
+  ])('saves a machine that is typed in, also with nothing left: %o', async limits => {
+    withEnv(limits);
+    await ask(ben).catch(() => {});
+    await ask(ben, A_SEARCH).catch(() => {});
+
+    const added = await ben.post('/api/machine', { brand: 'Bosch', model: 'WAX32' });
+    expect(added.body.data).toMatchObject({ model: 'WAX32', state: 'ready' });
+  });
+
   it('starts again with the next month, and the app keeps its buttons until then', async () => {
     setClock(NOW);
     await ask(ben);
@@ -118,6 +157,54 @@ describe('a limit for a month', () => {
     const refused = await converse(ben, 'And again');
     expect(refused.raw).toContain('You have used all your messages for this month');
     expect(ai.calls.filter(call => call.what === 'chat')).toHaveLength(1);
+  });
+});
+
+describe('the turn of the month', () => {
+  const HOUR = 36e5;
+  const NEW_YEAR_IN_AUCKLAND = Date.UTC(2026, 11, 31, 11);
+
+  beforeEach(async () => {
+    withEnv({ PERSON_READINGS: '2' });
+    setClock(NEW_YEAR_IN_AUCKLAND - HOUR);
+    await ben.post('/api/zone', { zone: 'Pacific/Auckland' });
+    await ask(ben);
+    await ask(ben);
+  });
+
+  it('comes at midnight where the person is', async () => {
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'person_limit' });
+
+    setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+    await expect(ask(ben)).resolves.toEqual({ name: 'Shirt' });
+  });
+
+  it('comes once, also for somebody who then flies west', async () => {
+    setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+    await ask(ben);
+    await ask(ben);
+
+    await ben.post('/api/zone', { zone: 'America/Los_Angeles' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'person_limit' });
+  });
+
+  it('does not give a use of the old month to the new one', async () => {
+    withEnv({ PERSON_READINGS: '3' });
+
+    ai.answers.shirt = async () => {
+      setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+      ai.answers.shirt = { name: 'Shirt' };
+      await ask(ben);
+
+      ai.odd.push(
+        ...Array.from({ length: 12 }, () => ({ status: 401, type: 'authentication_error' })),
+      );
+
+      return 'nothing that fits';
+    };
+
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'ai_off' });
+    expect((await getSystem(ben)).limits.uses[0]).toMatchObject({ used: 1 });
   });
 });
 
@@ -189,6 +276,27 @@ describe('pictures by AI', () => {
     expect(painter.orders).toHaveLength(0);
   });
 
+  it('gives back the one that a restart cut off', async () => {
+    withEnv({ PERSON_PICTURES: '1' });
+    await addShirt();
+    painter.slow = 60_000;
+    home.server.jobs.start();
+    await orderPicture();
+    await expect.poll(getUsedPictures, { timeout: 20_000 }).toBe(1);
+
+    await home.restart();
+    home.server.jobs.start();
+    await home.server.jobs.waitUntilIdle();
+
+    const [flatLay] = (await ben.state()).flatlays;
+    expect(flatLay.error).toContain('The server restarted');
+    expect(await getUsedPictures()).toBe(0);
+  });
+
+  const getUsedPictures = async () =>
+    (await getSystem(ben)).limits.uses.find(({ name }: { name: string }) => name === 'pictures')
+      .used;
+
   it('end with the last one', async () => {
     withEnv({ PERSON_PICTURES: '1' });
     await addShirt();
@@ -213,11 +321,90 @@ describe('room for pictures', () => {
     expect((await getSystem(ben)).storageMb).toBe(1);
   });
 
+  it('ends for photos that arrive together too', async () => {
+    const sent = await Promise.allSettled(Array.from({ length: 8 }, () => save(ben, 'photo')));
+
+    const used = runAsUser(ben.id, () => home.server.media.getUsedBytes());
+    expect(sent.some(({ status }) => status === 'rejected')).toBe(true);
+    expect(used).toBeLessThanOrEqual(1e6);
+
+    expect(await home.server.media.files.list(getUserFolder(ben.id))).toHaveLength(
+      sent.filter(({ status }) => status === 'fulfilled').length,
+    );
+  });
+
+  it('ends for a photo sent as something made from another one', async () => {
+    const file = { name: 'shirt.jpg', type: 'image/jpeg', data: await aPicture() };
+    const { body, type } = multipart([file], { kind: 'cut' });
+    const send = () => ben.post('/api/media', body, { headers: { 'content-type': type } });
+
+    for (let count = 0; count < 5; count++) {
+      await send();
+    }
+
+    expect((await send()).status).toBe(403);
+    const used = runAsUser(ben.id, () => home.server.media.getUsedBytes());
+    expect(used).toBeGreaterThan(0);
+    expect(used).toBeLessThanOrEqual(1e6);
+  });
+
+  it('comes back soon after clothes are deleted or a photo is replaced', async () => {
+    withEnv({ PERSON_STORAGE_MB: '3' });
+    setClock(NOW);
+    const first = await save(ben, 'photo');
+    const second = await save(ben, 'photo');
+    const kept = await save(ben, 'photo');
+
+    const add = (id: string, front: string) =>
+      runAsUser(ben.id, () => {
+        const { store } = home.server;
+        store.change(() => store.save('item', anItem({ id, photos: { front } })));
+      });
+
+    add('one', first.id);
+    add('two', second.id);
+
+    await ben.delete('/api/items/one');
+    await ben.patch('/api/items/two', { photos: { front: kept.id } });
+    setClock(NOW + 13 * 60_000);
+    home.server.jobs.start();
+    await home.server.jobs.waitUntilIdle();
+
+    const left = runAsUser(ben.id, () => home.server.media.getRows().map(row => row.id));
+    expect(left).toEqual([kept.id]);
+  });
+
   it('counts for receipts and mails as well', async () => {
     const receipt = Buffer.alloc(1_100_000, 'x');
     const save = runAsUser(ben.id, () => saveUpload(home.server, receipt, 'a.pdf', 'pdf'));
 
     await expect(save).rejects.toMatchObject({ code: 'no_room' });
+  });
+
+  it('lets a backup back in that is no larger than what is there already', async () => {
+    withEnv({ PERSON_STORAGE_MB: '3' });
+    const pictures = [await save(ben, 'photo'), await save(ben, 'photo')];
+
+    runAsUser(ben.id, () => {
+      const { store } = home.server;
+      const photos = { front: pictures[0].id, back: pictures[1].id };
+      store.change(() => store.save('item', anItem({ id: 'one', photos })));
+    });
+
+    const { zip } = await runAsUser(ben.id, () => exportZip(home.server));
+    const backup = await buffer(zip);
+    withEnv({ PERSON_STORAGE_MB: '1' });
+    expect((await restore(ben, backup)).status).toBe(200);
+
+    const eve = await home.letIn('eve@example.com');
+    const refused = await restore(eve, backup);
+    expect(refused.body).toMatchObject({ code: 'no_room' });
+    expect(refused.body.error).toMatch(/need 2 MB, and you have 1 MB. Nothing was changed/);
+  });
+
+  it('is not there at all with 0', async () => {
+    withEnv({ PERSON_STORAGE_MB: '0' });
+    await expect(save(ben, 'photo')).rejects.toThrow('Pictures aren’t part of your account.');
   });
 
   it('never ends for the owner', async () => {
@@ -254,6 +441,14 @@ describe('what is switched off', () => {
   it('is off for everybody, also the owner', async () => {
     const owner = await home.enterOwner();
     expect(getCan(owner)).toMatchObject({ gmail: false, googleCalendar: false, pinterest: false });
+  });
+
+  it('leaves nothing of a Gmail that was connected before', async () => {
+    runAsUser(ben.id, () => setIntegrationStatus(home.server, 'mail', 'on', 'Connected'));
+    expect((await ben.state()).integrations).toEqual([]);
+
+    withEnv({ SWITCHED_OFF: undefined });
+    expect((await ben.state()).integrations).toMatchObject([{ id: 'mail', state: 'on' }]);
   });
 
   it('is refused when it is asked for anyway', async () => {

@@ -15,7 +15,12 @@ export function getOutingEnd({ at, end, home }: Pick<Outing, 'at' | 'end' | 'hom
 
 export function isOutingOn(outing: Outing, time: number): boolean {
   const day = getWardrobeDay(time);
-  return day === getWardrobeDay(outing.at) || day === getWardrobeDay(getOutingEnd(outing) - 1);
+
+  return [
+    getWardrobeDay(outing.at),
+    getWardrobeDay(outing.at, time),
+    getWardrobeDay(getOutingEnd(outing) - 1),
+  ].includes(day);
 }
 
 export type Outings = ReturnType<typeof getOutings>;

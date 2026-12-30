@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDay } from '../../../domain/day/day.ts';
+import type { DayStore } from '../../../domain/day/day-store.ts';
+import { HOUR } from '../../../domain/time.ts';
 import type { State } from '../../../domain/types.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { parseTime } from '../../../server/features/assistant/turn.ts';
@@ -72,6 +75,70 @@ describe('the zone of a device', () => {
 
   it.each(['', 'Mars/Olympus', 5])('is refused when it is %j', async zone => {
     expect((await ben.request('POST', '/api/zone', { zone })).status).toBe(400);
+  });
+});
+
+describe('a person who moves', () => {
+  const wear = (person: Person) => person.request('POST', '/api/wear', { ids: ['tee'] });
+
+  const turnDay = (person: Person) =>
+    as(person, () => getDay(household.server.store as DayStore).turn());
+
+  beforeEach(() => as(ben, () => household.server.store.save('item', anItem({ id: 'tee' }))));
+
+  it('keeps an outfit on after landing on the day before', async () => {
+    await moveTo(ben, 'Pacific/Apia');
+    const morning = at('2027-01-06T08:00:00+13:00');
+    setClock(morning);
+    await wear(ben);
+
+    setClock(morning + 4 * HOUR);
+    await moveTo(ben, 'Pacific/Pago_Pago');
+    turnDay(ben);
+    expect((await stateOf(ben)).wearing?.ids).toEqual(['tee']);
+
+    setClock(at('2027-01-07T05:00:00-11:00'));
+    turnDay(ben);
+    expect((await stateOf(ben)).wearing).toBeNull();
+  });
+
+  it('was there since the device noticed, not since it had a connection', async () => {
+    await moveTo(ben, 'Europe/Paris');
+    setClock(NOON_IN_PARIS + 20 * HOUR);
+    await ben.request('POST', '/api/zone', { zone: 'Asia/Tokyo', ago: 12 * HOUR });
+
+    setClock(NOON_IN_PARIS + 21 * HOUR);
+    await ben.request('POST', '/api/zone', { zone: 'Asia/Seoul', ago: 48 * HOUR });
+
+    expect((await stateOf(ben)).zones).toEqual([
+      { zone: 'Europe/Paris', from: NOON_IN_PARIS },
+      { zone: 'Asia/Tokyo', from: NOON_IN_PARIS + 8 * HOUR },
+      { zone: 'Asia/Seoul', from: NOON_IN_PARIS + 8 * HOUR },
+    ]);
+  });
+
+  it('has not moved when another browser has an older name for the zone', async () => {
+    await moveTo(ben, 'Asia/Calcutta');
+    await moveTo(ben, 'Asia/Kolkata');
+
+    expect((await stateOf(ben)).zones).toEqual([{ zone: 'Asia/Calcutta', from: NOON_IN_PARIS }]);
+  });
+
+  it('stays where they were when a change with a move fails', async () => {
+    await moveTo(ben, 'Asia/Tokyo');
+
+    as(ben, () => {
+      const { store } = household.server;
+
+      expect(() =>
+        store.change(() => {
+          store.setZones([{ zone: 'America/New_York', from: 0 }]);
+          throw new Error('disk full');
+        }),
+      ).toThrow('disk full');
+    });
+
+    expect((await stateOf(ben)).zones).toEqual([{ zone: 'Asia/Tokyo', from: NOON_IN_PARIS }]);
   });
 });
 
@@ -165,6 +232,39 @@ describe('two people on one server', () => {
     expect(as(ben, () => household.server.store.getAll('plan').map(({ id }) => id))).toEqual(
       before,
     );
+
+    await calendar.close();
+  });
+
+  it('get no plan for an event of two days over the night the clocks change', async () => {
+    setClock(at('2027-03-20T11:00:00Z'));
+
+    const calendar = await startHttpServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/calendar' });
+
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:two',
+        'SUMMARY:Wedding of Jo',
+        'DTSTART;VALUE=DATE:20270327',
+        'DTEND;VALUE=DATE:20270329',
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ];
+
+      response.end(lines.join('\r\n'));
+    });
+
+    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: '1' });
+
+    await as(ann, async () => {
+      const { store } = household.server;
+      store.change(() => store.setSettings({ calendars: [`${calendar.url}/a.ics`] }));
+      await syncCalendar(household.server);
+      expect(store.getAll('plan')).toEqual([]);
+    });
 
     await calendar.close();
   });

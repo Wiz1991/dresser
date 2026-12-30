@@ -6,6 +6,8 @@ import type { Item } from '../../../domain/types.ts';
 import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import type { Store } from '../../database/store/store.ts';
+import { isShadeChosen } from '../capture/merge-facts.ts';
+import { deletePicturesLater } from '../capture/unused-pictures.ts';
 import { type ItemPatch, itemPatch, optionalField } from './garment-fields.ts';
 import { type ById, itemIds, MOST_PIECES, textField } from './input.ts';
 
@@ -21,7 +23,8 @@ const bulkChange = z.object({
 
 type BulkChange = z.infer<typeof bulkChange>;
 
-export function addGarmentRoutes({ app, store }: AppContext) {
+export function addGarmentRoutes(context: AppContext) {
+  const { app, store } = context;
   const day = getDay(store);
 
   app.post('/api/items', async request => {
@@ -39,28 +42,46 @@ export function addGarmentRoutes({ app, store }: AppContext) {
   app.patch<ById>('/api/items/:id', async request => {
     const patch = itemPatch.parse(request.body);
 
-    return store.change(() => {
+    const before = store.get('item', request.params.id);
+
+    const saved = store.change(() => {
       const item = day.settle(store.getOrFail('item', request.params.id));
       return day.save(withPatch(item, patch));
     }, 'Saved');
+
+    if (patch.photos) {
+      deletePicturesLater(context, before?.photos);
+    }
+
+    return saved;
   });
 
-  app.delete<ById>('/api/items/:id', async request =>
-    store.change(() => {
+  app.delete<ById>('/api/items/:id', async request => {
+    const before = store.get('item', request.params.id);
+
+    const deleted = store.change(() => {
       const item = store.getOrFail('item', request.params.id);
       store.delete('item', item.id);
       day.forget(new Set([item.id]));
-    }, 'Deleted'),
-  );
+    }, 'Deleted');
+
+    deletePicturesLater(context, before?.photos);
+    return deleted;
+  });
 
   app.post('/api/items/bulk', async request => {
     const change = bulkChange.parse(request.body);
     const count = change.ids.length === 1 ? '' : ` ${change.ids.length}`;
 
-    return store.change(
+    const photos = change.remove ? change.ids.map(id => store.get('item', id)?.photos) : [];
+
+    const changed = store.change(
       () => changeMany(store, day, change),
       (change.remove ? 'Deleted' : 'Saved') + count,
     );
+
+    deletePicturesLater(context, ...photos);
+    return changed;
   });
 
   app.post<ById>('/api/items/:id/copy', async request =>
@@ -85,6 +106,8 @@ export function addGarmentRoutes({ app, store }: AppContext) {
   );
 }
 
+const getMainPhoto = ({ photos: { front, shop, back } }: Item) => front ?? shop ?? back;
+
 function withPatch(item: Item, patch: ItemPatch): Item {
   const next = {
     ...item,
@@ -92,6 +115,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
     photos: { ...item.photos, ...patch.photos },
     src: { ...item.src, ...patch.src },
   } as Item;
+
+  if (isShadeChosen(item, patch)) {
+    next.src.colour = 'you';
+  }
 
   for (const field of Object.keys(patch) as (keyof ItemPatch)[]) {
     if (patch[field] === null) {
@@ -101,6 +128,10 @@ function withPatch(item: Item, patch: ItemPatch): Item {
 
   if (patch.photos?.flat === null) {
     delete next.photos.flat;
+  }
+
+  if (!patch.photos?.cut && getMainPhoto(next) !== getMainPhoto(item)) {
+    delete next.photos.cut;
   }
 
   const hasNewPicture = (['front', 'shop'] as const).some(

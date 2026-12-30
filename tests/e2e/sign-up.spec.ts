@@ -56,14 +56,31 @@ test('somebody who signs up says their age, agrees, and decides about photos and
     await ben.getByRole('button', { name: 'Done' }).click();
   });
 
+  const backup = await fetch(`${dresser.url}/api/export`, { headers: { cookie } });
+  const buffer = Buffer.from(await backup.arrayBuffer());
+
   await test.step('the yes can be taken back', async () => {
     await openScreen(ben, 'you-account');
     await expect(ben.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
     await ben.getByRole('button', { name: 'Withdraw and delete' }).click();
-    await ben.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    const sheet = ben.getByRole('dialog');
+    await expect(sheet).toContainText('Backups on the server keep a copy');
+    await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(ben.getByRole('button', { name: 'Withdraw and delete' })).toBeHidden();
     const { settings } = await dresser.call('GET', '/api/state', undefined, cookie);
     expect(settings.look.skin).toBeUndefined();
+  });
+
+  await test.step('a backup with colours needs a yes, then it is restored', async () => {
+    await openScreen(ben, 'you-data');
+    await ben.getByRole('button', { name: 'Restore backup' }).click();
+    const file = { name: 'komoda.zip', mimeType: 'application/zip', buffer };
+    await ben.getByLabel('Backup file').setInputFiles(file);
+    await ben.getByRole('button', { name: 'Replace' }).click();
+    await ben.getByRole('button', { name: 'Yes, keep them' }).click();
+    await expect(ben.getByRole('dialog')).toBeHidden();
+    const { settings } = await dresser.call('GET', '/api/state', undefined, cookie);
+    expect(settings.look.skin).toBeTruthy();
   });
 
   await test.step('the owner sees them and can remove them', async () => {

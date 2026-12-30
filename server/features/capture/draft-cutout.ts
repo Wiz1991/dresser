@@ -30,11 +30,11 @@ export function registerDraftCutouts(context: AppContext) {
   });
 }
 
-const findKept = ({ store }: AppContext, photo: string) =>
-  store.getAll('item').find(item => getOwnPhoto(item.photos) === photo);
+const listKept = ({ store }: AppContext, photo: string) =>
+  store.getAll('item').filter(item => getOwnPhoto(item.photos) === photo);
 
 function drawKept(context: AppContext, photo: string) {
-  const item = findKept(context, photo);
+  const [item] = listKept(context, photo);
   if (item) {
     drawIfNeeded(context, item);
   }
@@ -42,7 +42,7 @@ function drawKept(context: AppContext, photo: string) {
 
 async function cutLater(context: AppContext, { draft: draftId, photo }: CutoutJob) {
   const { store } = context;
-  const isNeeded = !!store.get('draft', draftId) || !!findKept(context, photo);
+  const isNeeded = !!store.get('draft', draftId) || listKept(context, photo).length > 0;
   if (!isNeeded) {
     return;
   }
@@ -62,8 +62,7 @@ async function cutLater(context: AppContext, { draft: draftId, photo }: CutoutJo
       return;
     }
 
-    const kept = findKept(context, photo);
-    if (kept) {
+    for (const kept of listKept(context, photo)) {
       store.save('item', { ...withMeasured(kept, measured), updated: Date.now() });
     }
   });

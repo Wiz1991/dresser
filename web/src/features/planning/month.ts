@@ -1,4 +1,9 @@
-import { createLocalTime, getLocalDate, getWardrobeNoon } from '../../../../domain/time.ts';
+import {
+  createLocalTime,
+  getLocalDate,
+  getWardrobeNoon,
+  setClock,
+} from '../../../../domain/time.ts';
 import type { Item, State } from '../../../../domain/types.ts';
 
 const getNoonOf = (year: number, month: number, date: number) =>
@@ -30,8 +35,8 @@ export interface MonthUse {
 }
 
 export function countWearing(state: State, days: number[]): MonthUse {
-  const start = getLocalDate(days[0]).setHours(0, 0, 0, 0);
-  const end = getLocalDate(days.at(-1)!).setHours(24, 0, 0, 0);
+  const start = setClock(days[0]!, 0);
+  const end = setClock(days.at(-1)!, 24);
   const isInMonth = (noon: number) => noon >= start && noon < end;
   const daysOf = new Map<string, Set<string>>();
 

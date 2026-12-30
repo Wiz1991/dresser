@@ -1,6 +1,6 @@
 import { and, asc, count, eq, getTableColumns, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { AppError } from '../../domain/app-error.ts';
-import { getCurrentUserId, runAsUser } from '../current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '../current-user.ts';
 import { jobs, users } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
@@ -308,12 +308,29 @@ export class Jobs {
       .where(and(eq(jobs.state, 'queued'), lte(jobs.runAt, Date.now())))
       .as('lines');
 
-    return db
+    const next = db
       .select()
       .from(lines)
       .where(lte(lines.place, SHARED_AT_ONCE))
       .orderBy(asc(lines.runAt), asc(lines.created))
       .all();
+
+    return this.#withoutRemovedPeople(next);
+  }
+
+  #withoutRemovedPeople(waiting: Job[]): Job[] {
+    const { db } = this.store;
+    const userIds = [...new Set(waiting.map(({ userId }) => userId))];
+
+    const removed = db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(inArray(users.id, userIds))
+      .all()
+      .filter(user => user.id !== OWNER && !hasAccess(db, user))
+      .map(({ id }) => id);
+
+    return waiting.filter(({ userId }) => !removed.includes(userId));
   }
 
   #startShared(waiting: Job[]) {

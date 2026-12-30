@@ -263,6 +263,16 @@ describe('a backup', () => {
       expect((await dresser.state()).zones).toEqual([{ zone: 'Asia/Tokyo', from: 1000 }]);
     });
 
+    it('leaves the person in the zone they are in now', async () => {
+      await dresser.post('/api/zone', { zone: 'Europe/London' });
+      await restore(backup);
+
+      expect((await dresser.state()).zones).toEqual([
+        { zone: 'Asia/Tokyo', from: 1000 },
+        { zone: 'Europe/London', from: expect.any(Number) },
+      ]);
+    });
+
     it('takes a backup that was unzipped and zipped again inside its folder', async () => {
       const inside = [...(await unzip(backup))].map(
         ([name, content]): ZipEntry => [`dresser-2026-12-29/${name}`, content],
@@ -321,6 +331,23 @@ describe('a backup', () => {
       const kept = filesIn('backups').filter(name => name.startsWith('before-restore-'));
       expect(kept).toHaveLength(3);
       expect(`backups/${kept[0]}`).toBe(ofAnother);
+    });
+
+    it('keeps the pictures that the copies it keeps still need', async () => {
+      const { json } = await takeApart(backup);
+
+      const withoutPictures = edited(json, data => {
+        data.media = [];
+      });
+
+      const other = await getZip(['dresser.json', withoutPictures]);
+
+      for (const zip of [backup, backup, other, other]) {
+        expect((await restore(zip)).status).toBe(200);
+      }
+
+      const key = dresser.server.media.getKey(picture);
+      expect(await dresser.server.media.files.head(key)).toBeTruthy();
     });
 
     it('needs a sign-in of its own', () => {
