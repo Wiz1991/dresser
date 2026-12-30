@@ -4,15 +4,15 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- The log of the server leaves out email addresses, the values of a failed query and what stands after the `?` in an address. An error now names the part of Komoda that failed.
+
 ## [0.21.0] - 2026-12-30
 
 ### Added
 
 - `NIGHTLY_COPIES=off` stops the copy of the database that a server makes every night.
-
-### Changed
-
-- The log of the server leaves out email addresses, the values of a failed query and what stands after the `?` in an address. An error now names the part of Komoda that failed.
 
 ## [0.20.1] - 2026-12-30
 
