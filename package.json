@@ -16,11 +16,11 @@
     "sqlite",
     "docker"
   ],
-  "homepage": "https://github.com/Wiz1991/dresser#readme",
-  "bugs": "https://github.com/Wiz1991/dresser/issues",
+  "homepage": "https://github.com/Wiz1991/komoda#readme",
+  "bugs": "https://github.com/Wiz1991/komoda/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Wiz1991/dresser.git"
+    "url": "git+https://github.com/Wiz1991/komoda.git"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",

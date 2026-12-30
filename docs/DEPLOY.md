@@ -4,7 +4,7 @@ You need a 64-bit Linux machine (Intel/AMD or ARM) with Docker Engine 25 or newe
 
 ```sh
 mkdir dresser && cd dresser
-curl -fsSLO https://raw.githubusercontent.com/Wiz1991/dresser/main/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/Wiz1991/komoda/main/compose.yaml
 docker compose up -d
 ```
 
@@ -14,7 +14,7 @@ Open `http://<the server>:8080` and choose a name and a password. Do it right aw
 
 Settings go in a file called `.env` beside `compose.yaml`. All of them are optional. [.env.example](../.env.example) lists all settings with a comment each. Wash times and reminders use the time zone of each person's device. `TZ` is the zone of the server, for the nightly copies. After a change in `.env` run `docker compose up -d` again.
 
-Komoda is young. Try each service after you set it up, keep a [backup](#backups), and [open an issue](https://github.com/Wiz1991/dresser/issues) when something does not work.
+Komoda is young. Try each service after you set it up, keep a [backup](#backups), and [open an issue](https://github.com/Wiz1991/komoda/issues) when something does not work.
 
 ## Signing in
 
@@ -83,8 +83,8 @@ Use `serve`, not `funnel`: funnel would put it on the public internet.
 For a server the internet can reach on ports 80 and 443. Point the domain's DNS record at the server and fetch two more files into the same folder:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/Wiz1991/dresser/main/compose.https.yaml
-curl -fsSLO https://raw.githubusercontent.com/Wiz1991/dresser/main/Caddyfile
+curl -fsSLO https://raw.githubusercontent.com/Wiz1991/komoda/main/compose.https.yaml
+curl -fsSLO https://raw.githubusercontent.com/Wiz1991/komoda/main/Caddyfile
 ```
 
 Then in `.env`:
@@ -503,14 +503,14 @@ To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wi
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.2 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.2 --repo Wiz1991/komoda
 ```
 
 ## Building it yourself
 
 ```sh
-git clone https://github.com/Wiz1991/dresser.git
-cd dresser
+git clone https://github.com/Wiz1991/komoda.git
+cd komoda
 cp .env.example .env            # then set DRESSER_IMAGE=dresser:local
 docker compose up -d --build
 ```

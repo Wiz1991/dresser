@@ -4,7 +4,7 @@ Komoda holds photos of people, what they own and where they are going. If you fi
 
 ## Reporting a problem
 
-Open the [Security tab](https://github.com/Wiz1991/dresser/security) of this repository and press **Report a vulnerability**, or go [straight to the form](https://github.com/Wiz1991/dresser/security/advisories/new). Only the maintainers can read it.
+Open the [Security tab](https://github.com/Wiz1991/komoda/security) of this repository and press **Report a vulnerability**, or go [straight to the form](https://github.com/Wiz1991/komoda/security/advisories/new). Only the maintainers can read it.
 
 Please do not open an issue or a pull request about it before there is a fix.
 

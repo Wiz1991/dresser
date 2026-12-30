@@ -284,4 +284,4 @@ You, Account, **Delete account** deletes everything you have in Komoda, also the
 | There is no microphone | Open Komoda over HTTPS. It also needs a service for [speech](#what-ai-adds), or a browser that can listen by itself. |
 | Reminders come at the wrong hour | Open Komoda once on the device you have with you. It takes the time zone from there. |
 
-Something else? Ask in the [discussions](https://github.com/Wiz1991/dresser/discussions), or look through the [issues](https://github.com/Wiz1991/dresser/issues) and open a new one. Leave out names, addresses, keys and photos of yourself.
+Something else? Ask in the [discussions](https://github.com/Wiz1991/komoda/discussions), or look through the [issues](https://github.com/Wiz1991/komoda/issues) and open a new one. Leave out names, addresses, keys and photos of yourself.

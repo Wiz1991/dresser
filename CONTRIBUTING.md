@@ -2,9 +2,9 @@
 
 Bug reports, ideas, better words and code are all welcome. Be kind to each other: the [code of conduct](CODE_OF_CONDUCT.md) applies here.
 
-- **Something does not work:** open an [issue](https://github.com/Wiz1991/dresser/issues). Say what you did, what you expected and what happened, and which version it was. Leave out names, addresses, keys and photos of yourself.
+- **Something does not work:** open an [issue](https://github.com/Wiz1991/komoda/issues). Say what you did, what you expected and what happened, and which version it was. Leave out names, addresses, keys and photos of yourself.
 - **A hole in the security:** not in an issue. [SECURITY.md](SECURITY.md) says where.
-- **A question:** ask in the [discussions](https://github.com/Wiz1991/dresser/discussions).
+- **A question:** ask in the [discussions](https://github.com/Wiz1991/komoda/discussions).
 - **An idea or a larger change:** open an issue first, before you spend an evening on it.
 - **A real account or key:** reports on how Gmail, a bucket or an AI service behave are especially useful, because the tests only use stand-ins.
 
@@ -13,8 +13,8 @@ Bug reports, ideas, better words and code are all welcome. Be kind to each other
 You need Node 24 or newer. Docker is only needed for the tests in a browser.
 
 ```sh
-git clone https://github.com/Wiz1991/dresser.git
-cd dresser
+git clone https://github.com/Wiz1991/komoda.git
+cd komoda
 npm install
 npm run models       # background removal, a few hundred MB, once
 ```

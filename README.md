@@ -9,9 +9,9 @@
 
 A self-hosted wardrobe and laundry app.
 
-[![CI](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml/badge.svg)](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Wiz1991/dresser?color=111)](https://github.com/Wiz1991/dresser/releases)
-[![Docker image](https://img.shields.io/badge/ghcr.io-dresser-111?logo=docker&logoColor=white)](https://github.com/Wiz1991/dresser/pkgs/container/dresser)
+[![CI](https://github.com/Wiz1991/komoda/actions/workflows/ci.yml/badge.svg)](https://github.com/Wiz1991/komoda/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Wiz1991/komoda?color=111)](https://github.com/Wiz1991/komoda/releases)
+[![Docker image](https://img.shields.io/badge/ghcr.io-dresser-111?logo=docker&logoColor=white)](https://github.com/Wiz1991/komoda/pkgs/container/dresser)
 [![Licence: PolyForm Noncommercial](https://img.shields.io/badge/licence-PolyForm_Noncommercial-111)](LICENSE)
 
 <picture>
@@ -42,7 +42,7 @@ You need [Docker](https://docs.docker.com/engine/install/) with Compose 2.24 or 
 
    ```sh
    mkdir dresser && cd dresser
-   curl -fsSLO https://raw.githubusercontent.com/Wiz1991/dresser/main/compose.yaml
+   curl -fsSLO https://raw.githubusercontent.com/Wiz1991/komoda/main/compose.yaml
    ```
 
 2. Start it:
@@ -127,7 +127,7 @@ Ollama and other OpenAI-compatible servers work too, with `AI_PROVIDER=other`, `
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to run it from source. Report bugs in [Issues](https://github.com/Wiz1991/dresser/issues), ask in [Discussions](https://github.com/Wiz1991/dresser/discussions), and report security problems [privately](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) to run it from source. Report bugs in [Issues](https://github.com/Wiz1991/komoda/issues), ask in [Discussions](https://github.com/Wiz1991/komoda/discussions), and report security problems [privately](SECURITY.md).
 
 Built with TypeScript, Node, Fastify, SQLite, React and Tailwind.
 

@@ -48,7 +48,7 @@ RUN node scripts/fetch-models.ts
 FROM target
 LABEL org.opencontainers.image.title="Komoda" \
   org.opencontainers.image.description="Self-hosted wardrobe and laundry app: what you own, what is clean, what to wear today and how to wash it" \
-  org.opencontainers.image.source="https://github.com/Wiz1991/dresser" \
+  org.opencontainers.image.source="https://github.com/Wiz1991/komoda" \
   org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data MODELS_DIR=/app/models HOME=/tmp ORT_DISABLE_TELEMETRY=1
