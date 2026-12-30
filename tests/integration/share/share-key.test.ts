@@ -73,8 +73,8 @@ describe('sharing with the key', () => {
   });
 
   it.each([
-    ['words without a link', { text: 'a blue shirt' }, 422, /no link/],
-    ['nothing', undefined, 422, /no link/],
+    ['words without a link', { text: 'a blue shirt' }, 422, /No product link/],
+    ['nothing', undefined, 422, /No product link/],
     ['a place that does not exist', { text: LINK, to: 'bin' }, 400, /\w+/],
   ])('says in words what is wrong with %s', async (_what, body, status, words) => {
     const answer = await share(await makeKey(ann), body);

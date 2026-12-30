@@ -28,7 +28,7 @@ export async function lookUpPlace(
   turn.step(`Looking up ${shownName}`);
   const found = await findTown(name, country);
   if (!found) {
-    throw new AppError(404, 'not_found', `No town called ${shownName} found.`);
+    throw new AppError(404, 'not_found', `Couldn’t find a town called ${shownName}.`);
   }
 
   return found;

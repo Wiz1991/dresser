@@ -109,7 +109,7 @@ describe('Remembering', () => {
 
     await remember('likes one more', 'Likes one more');
 
-    expect(ai.calls.at(-1)!.results[0].output.error).toMatch(/Nothing more/);
+    expect(ai.calls.at(-1)!.results[0].output.error).toMatch(/memory is full/);
     expect(await texts()).toHaveLength(MOST_MEMORIES);
   });
 });

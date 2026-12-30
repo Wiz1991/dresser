@@ -271,7 +271,7 @@ function checkSharpness(add: AddResult, edges: Sharpness, isDark: boolean) {
       add('sharp', 'warn', 'Hard to tell if it is sharp', tip);
     }
   } else if (edges.sharp < SHARP) {
-    add('sharp', 'bad', 'Blurred', 'Hold still, tap the garment to focus, take it again.');
+    add('sharp', 'bad', 'Blurred', 'Hold still, tap the item to focus, take it again.');
   } else {
     add('sharp', 'ok', 'Sharp');
   }
@@ -288,7 +288,7 @@ function checkFrame(add: AddResult, found: Found, search: Search, isDark: boolea
 
   if (isLost) {
     const tip = 'Lay it on a plain sheet in a different colour.';
-    add('frame', 'warn', 'The garment is hard to find', tip);
+    add('frame', 'warn', 'The item is hard to find', tip);
   } else if (fillsPicture && found.plain >= 0.5) {
     const tip = 'Step back until there is space all round it.';
     add('frame', 'bad', 'Not all of it is in the picture', tip);

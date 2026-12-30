@@ -216,7 +216,7 @@ it('Nonsense from the model becomes an answer it can learn from', async () => {
 
   expect(told).toEqual([
     'The trip ends before it starts.',
-    'No town called Nowhereville was found.',
+    'Couldn’t find a town called Nowhereville.',
     'from is not a date.',
     'A new event needs title and date.',
     expect.stringMatching(/invalid/i),
