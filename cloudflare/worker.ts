@@ -6,31 +6,16 @@ import type { AppContext } from '../server/context.ts';
 import { asked } from './ask-home.ts';
 import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
 import { answerFirst } from './give-way.ts';
+import { setHands } from './hands/ask-hand.ts';
 import { holdUntilOpen } from './hold.ts';
 import { isMove, mayMove, move } from './move-in.ts';
-import {
-  askBinding,
-  askServer,
-  used as pictures,
-  setImages,
-} from './pictures/cloudflare-images.ts';
+import { used as pictures } from './pictures/cloudflare-images.ts';
+import { type Env, prepare } from './prepare.ts';
 import { setBucket } from './r2-files.ts';
+import { whenThereIsRoom } from './room.ts';
 import { used } from './stand-ins/better-sqlite3.ts';
 import { setStorage } from './storage.ts';
 import { nameVisitor } from './visitor.ts';
-
-interface Env {
-  KOMODA: DurableObjectNamespace<Komoda>;
-  PICTURES?: R2Bucket;
-  IMAGES?: ImagesBinding;
-  IMAGES_URL?: string;
-  TRY?: string;
-  TRY_KEY?: string;
-  MOVE_KEY?: string;
-  COPY_KEY?: string;
-  FORWARD_KEY?: string;
-  DRESSER_URL?: string;
-}
 
 const IS_OPEN = 'isOpen';
 
@@ -46,25 +31,12 @@ export class Komoda extends DurableObject<Env> {
     super(ctx, env);
     setStorage(ctx.storage);
     setBucket(env.PICTURES);
-    setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
+    prepare(env);
+    setHands(findHands(env));
     this.ready = ctx.blockConcurrencyWhile(() => this.#start());
   }
 
   async #start() {
-    for (const [name, value] of Object.entries(this.env)) {
-      if (typeof value === 'string') {
-        process.env[name] = value;
-      }
-    }
-
-    Object.assign(process.env, {
-      DATA_DIR: '/tmp/data',
-      MODELS_DIR: '/tmp/models',
-      NODE_ENV: 'production',
-      DRESSER_CUTOUT_SIDE: '2200',
-      TRUST_PROXY: '1',
-    });
-
     mkdirSync('/tmp/data', { recursive: true });
     mkdirSync('/tmp/models/supertonic', { recursive: true });
     writeFileSync('/tmp/models/birefnet-lite.onnx', '');
@@ -161,7 +133,7 @@ export class Komoda extends DurableObject<Env> {
     }
 
     const answer = () => handleAsNodeRequest(this.port, request);
-    return isQuick(request, url) ? answerFirst(answer) : answer();
+    return isQuick(request, url) ? answerFirst(answer) : whenThereIsRoom(getSize(request), answer);
   }
 
   async #move(request: Request, url: URL) {
@@ -179,7 +151,27 @@ export class Komoda extends DurableObject<Env> {
   }
 }
 
+function findHands({ HANDS, HANDS_AT }: Env) {
+  if (HANDS_AT) {
+    const addresses = HANDS_AT.split(',');
+
+    return (place: number) => (task: ReadableStream) =>
+      fetch(addresses[place % addresses.length], { method: 'POST', body: task });
+  }
+
+  return (
+    HANDS &&
+    ((place: number) => (task: ReadableStream) =>
+      HANDS.getByName(`hand-${place}`).fetch('http://hand/', {
+        method: 'POST',
+        body: task,
+      }))
+  );
+}
+
 const closed = () => new Response('Not open', { status: 403 });
+
+const getSize = ({ headers }: Request) => Number(headers.get('content-length')) || 0;
 
 const isQuick = ({ headers }: Request, { pathname }: URL) =>
   pathname.startsWith('/api/') && !/multipart|octet/.test(headers.get('content-type') ?? '');

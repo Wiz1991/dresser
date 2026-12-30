@@ -1,4 +1,6 @@
-export function pack(value: unknown): Buffer {
+export const pack = (value: unknown): Buffer => Buffer.concat(packInParts(value));
+
+export function packInParts(value: unknown): Buffer[] {
   const parts: Buffer[] = [];
 
   const text = JSON.stringify(value, function (this: any, key, plain) {
@@ -15,7 +17,7 @@ export function pack(value: unknown): Buffer {
   const head = Buffer.from(text ?? 'null');
   const size = Buffer.alloc(4);
   size.writeUInt32LE(head.length);
-  return Buffer.concat([size, head, ...parts]);
+  return [size, head, ...parts];
 }
 
 export function unpack(data: Buffer): any {
@@ -30,7 +32,7 @@ export function unpack(data: Buffer): any {
     if ('$bytes' in value) {
       const part = data.subarray(at, at + value.$bytes);
       at += value.$bytes;
-      return value.buffer ? Buffer.from(part) : new Uint8Array(part);
+      return value.buffer ? part : new Uint8Array(part.buffer, part.byteOffset, part.length);
     }
 
     for (const key of Object.keys(value)) {

@@ -2,6 +2,7 @@ import { bindings, defineConfig, exports } from 'cf/config';
 
 const isTry = !!process.env.TRY;
 const name = isTry ? 'komoda-try' : 'komoda';
+const hands = isTry ? 'komoda-hands-try' : 'komoda-hands';
 
 const TRY_ONLY = {
   TRY: bindings.text('1'),
@@ -45,6 +46,7 @@ export default defineConfig({
     exports: { Komoda: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       KOMODA: bindings.durableObject({ worker: name, exportName: 'Komoda' }),
+      HANDS: bindings.durableObject({ worker: hands, exportName: 'Hand' }),
       IMAGES: bindings.images(),
       MOVE_KEY: bindings.secret(),
       DRESSER_SECRET: bindings.secret(),

@@ -1,0 +1,37 @@
+import type { Hand } from './hands/hand.ts';
+import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
+import type { Komoda } from './worker.ts';
+
+export interface Env {
+  KOMODA: DurableObjectNamespace<Komoda>;
+  HANDS?: DurableObjectNamespace<Hand>;
+  HANDS_AT?: string;
+  PICTURES?: R2Bucket;
+  IMAGES?: ImagesBinding;
+  IMAGES_URL?: string;
+  TRY?: string;
+  TRY_KEY?: string;
+  MOVE_KEY?: string;
+  COPY_KEY?: string;
+  FORWARD_KEY?: string;
+  DRESSER_URL?: string;
+}
+
+export function prepare(env: Env) {
+  setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
+
+  for (const [name, value] of Object.entries(env)) {
+    if (typeof value === 'string') {
+      process.env[name] = value;
+    }
+  }
+
+  Object.assign(process.env, {
+    DATA_DIR: '/tmp/data',
+    MODELS_DIR: '/tmp/models',
+    NODE_ENV: 'production',
+    DRESSER_CUTOUT_SIDE: '2200',
+    DRESSER_PHOTOS_AT_ONCE: '6',
+    TRUST_PROXY: '1',
+  });
+}

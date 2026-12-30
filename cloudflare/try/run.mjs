@@ -15,6 +15,17 @@ config.vars = { DRESSER_SECRET: 'made-up', ...env, ...(!env.LIVE && { TRY: '1' }
 if (env.NO_BUCKET) delete config.r2_buckets;
 mkdirSync(data, { recursive: true });
 const own = join(dirname(file), 'wrangler.json');
+const handsConfig = JSON.parse(readFileSync(join(root, 'cloudflare/hands/wrangler.jsonc')));
+handsConfig.main = join(root, 'cloudflare/hands/out/worker.js');
+handsConfig.vars = { TRY: '1', IMAGES_URL: config.vars.IMAGES_URL };
+const ownHands = join(dirname(file), 'hands.json');
+writeFileSync(ownHands, JSON.stringify(handsConfig));
+const start = (port, folder, inspector, ...configs) => spawn(process.env.WRANGLER, ['dev', ...configs.flatMap(path => ['-c', path]), '--port', String(port), '--inspector-port', String(inspector), '--persist-to', folder, '--show-interactive-dev-session=false'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+const apart = Array.from({ length: Number(process.env.HANDS_APART ?? 0) }, (_, i) => port + 14000 + i);
+if (apart.length) {
+  config.vars.HANDS_AT = apart.map(port => `http://127.0.0.1:${port}`).join();
+  config.durable_objects.bindings = config.durable_objects.bindings.filter(({ name }) => name !== 'HANDS');
+}
 writeFileSync(own, JSON.stringify(config));
-const wrangler = spawn(process.env.WRANGLER, ['dev', '-c', own, '--port', String(port), '--inspector-port', process.env.INSPECT ?? '0', '--persist-to', data, '--show-interactive-dev-session=false'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { helper.kill('SIGKILL'); images.kill('SIGKILL'); wrangler.kill('SIGTERM'); wrangler.on('exit', () => process.exit(0)); setTimeout(() => process.exit(0), 3000); });
+const running = [start(port, data, process.env.INSPECT ?? 0, own, ...(apart.length ? [] : [ownHands])), ...apart.map(port => start(port, join(data, String(port)), 0, ownHands))];
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { helper.kill('SIGKILL'); images.kill('SIGKILL'); for (const one of running) one.kill('SIGTERM'); running[0].on('exit', () => process.exit(0)); setTimeout(() => process.exit(0), 3000); });

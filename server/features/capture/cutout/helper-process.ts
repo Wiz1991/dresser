@@ -13,7 +13,8 @@ interface Remembered {
 const recent: Remembered[] = [];
 const MOST_REMEMBERED = 3;
 const LONGEST_SIDE = Number(process.env.DRESSER_CUTOUT_SIDE ?? 3200);
-const LONGEST_SIDE_QUICK = 1400;
+const LONGEST_SIDE_QUICK = 1024;
+const SIZE_QUICK = 0.4;
 
 async function work(file: Uint8Array, isQuick: boolean): Promise<Cutout> {
   const photo = await readPhoto(file, isQuick ? LONGEST_SIDE_QUICK : LONGEST_SIDE);
@@ -23,7 +24,8 @@ async function work(file: Uint8Array, isQuick: boolean): Promise<Cutout> {
     throw new Error(EMPTY);
   }
 
-  return { ...(await renderCutout(photo, found)), share, confident, method, ...(why && { why }) };
+  const cutout = await renderCutout(photo, found, isQuick ? { size: SIZE_QUICK } : {});
+  return { ...cutout, share, confident, method, ...(why && { why }) };
 }
 
 async function readPhoto(file: Uint8Array, longest: number): Promise<Photo> {

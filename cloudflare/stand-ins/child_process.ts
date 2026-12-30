@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { askHome } from '../ask-home.ts';
+import { askHand } from '../hands/ask-hand.ts';
 
 type Helper = (question: any) => Promise<unknown>;
 
 const HELPERS: Record<string, Helper> = {
-  cutout: async question =>
-    (await import('../../server/features/capture/cutout/helper-process.ts')).answer(question),
+  cutout: question => askHand('cutout', [question]),
   voice: question => askHome('voice', question),
-  reader: async question => (await import('./read-here.ts')).readHere(question),
+  reader: question => askHand('reader', [question]),
 };
 
 function getHelper(file: string) {

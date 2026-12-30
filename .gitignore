@@ -26,5 +26,6 @@ compose.override.yaml
 
 # The bundle for Cloudflare
 /cloudflare/out
+/cloudflare/hands/out
 .wrangler
 .cloudflare
