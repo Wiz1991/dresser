@@ -1,12 +1,12 @@
 import { EventEmitter } from 'node:events';
-import { askHome } from '../ask-home.ts';
+import { askVoice, wakeVoice } from '../ask-voice.ts';
 import { askHand } from '../hands/ask-hand.ts';
 
 type Helper = (question: any) => Promise<unknown>;
 
 const HELPERS: Record<string, Helper> = {
   cutout: question => askHand('cutout', [question]),
-  voice: question => askHome('voice', question),
+  voice: askVoice,
   reader: question => askHand('reader', [question]),
 };
 
@@ -22,6 +22,10 @@ export type ChildProcess = any;
 
 export function fork(file: string) {
   const help = getHelper(String(file));
+
+  if (help === askVoice) {
+    wakeVoice();
+  }
 
   const child: any = Object.assign(new EventEmitter(), {
     channel: { ref() {}, unref() {} },

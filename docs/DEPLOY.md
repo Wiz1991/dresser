@@ -32,6 +32,26 @@ Komoda is young. Try each service after you set it up, keep a [backup](#backups)
 docker compose exec dresser node server/new-password.ts
 ```
 
+### Email and password
+
+On a server with `SIGN_IN=google` people can also use an email address and a password. Both ways are on one screen, and Google itself becomes optional: leave its two settings out and only the email way is there.
+
+```sh
+SIGN_IN=google
+OWNER_EMAIL=you@example.com
+EMAIL_SIGN_IN=on
+MAIL_FROM=hello@example.com
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_EMAIL_TOKEN=
+```
+
+- **A new account and a forgotten password** go the same way: type the address, get a code of six digits by email, type it with a new password. A code works for ten minutes. A new password signs out the other devices.
+- **The same people get in** as with Google: `OWNER_EMAIL`, `ALLOWED_EMAILS` and, with [open sign-up](#open-sign-up), everybody. For any other address the screen says the same and no email is sent.
+- **One address is one wardrobe**, whichever way somebody signs in.
+- **The emails go through [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/)**, which needs the Workers Paid plan and your domain at Cloudflare. Add the domain there under Email Sending, then make an API token that may only send email. `MAIL_FROM` is an address on that domain.
+- **`MAIL_DAILY_LIMIT`** is the most emails in a day for everybody together, 90 if left out. That stays within the 3,000 a month that come with the plan. One address gets five codes an hour at most.
+- **Bots** are kept away by [Turnstile](https://developers.cloudflare.com/turnstile/), which is free. Make a widget for the address of your server and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Open sign-up with email does not start without them.
+
 **Without a sign-in** everybody who can open Komoda can open every wardrobe, photos included. So it only answers devices on the home network or in your Tailscale network, and only under an IP address, a local name such as `nas.local` or the name in `DRESSER_URL`. It looks at the visitor's address, also the one a proxy or a tunnel passes on. That is a safety net and not a lock: a tunnel that does not say who is asking gets past it, so never put such a server on the internet. If it takes a device at home for a stranger, which can happen with IPv6, open it by its IPv4 address.
 
 **Changing it later** keeps every wardrobe.
@@ -478,7 +498,7 @@ Komoda does not start with a setting here that it does not understand.
 
 ### Open sign-up
 
-For a server that anybody may join. It is off until you set it, and needs [Google sign-in](#signing-in) and two pages of your own on the web:
+For a server that anybody may join. It is off until you set it, and needs `SIGN_IN=google` with [Google](#google-sign-in-and-gmail), [email and password](#email-and-password) or both, and two pages of your own on the web:
 
 ```sh
 SIGN_UP=open
@@ -486,7 +506,7 @@ TERMS_URL=https://example.com/terms
 PRIVACY_URL=https://example.com/privacy
 ```
 
-- Whoever signs in with a Google account that is not on your list first says that they are 18 or older and agrees to the terms. Until then they get nothing else, and what is unfinished after a day is deleted. When they agreed is kept with the account.
+- Whoever signs in with an address that is not on your list first says that they are 18 or older and agrees to the terms. Until then they get nothing else, and what is unfinished after a day is deleted. When they agreed is kept with the account.
 - They are asked once more before Komoda keeps photos of them or their skin, hair and eye colour. You, Account, **Withdraw** deletes those again. You and the people in `ALLOWED_EMAILS` are asked neither.
 - You see them in You, Account, **Signed up**, and can remove them there. They stay out until you delete their data; then they could sign up again.
 - `SIGN_UP=closed`, or nothing, stops new people. Those who signed up stay.
@@ -536,12 +556,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.21.1`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.22.0`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.21.1 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.22.0 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself
@@ -586,6 +606,7 @@ The server makes these connections, and only in the cases named. This helps if y
 | `api.met.no` `data.meteostat.net` `bulk.meteostat.net` `download.geonames.org` | The same, instead of Open-Meteo, with `WEATHER=met-norway` |
 | `www.ecb.europa.eu` | Exchange rates, only while a garment, a find or a price alert has a price in another currency than the one chosen, about twice a day at most |
 | `oauth2.googleapis.com` `www.googleapis.com` `gmail.googleapis.com` | Google sign-in, if it is set up, and Gmail and Google Calendar for those who connected them |
+| `api.cloudflare.com` `challenges.cloudflare.com` | The emails with a code and the check for bots, only with `EMAIL_SIGN_IN=on`. The browser opens the second one too, when somebody asks for a code |
 | The push service of a browser, for example of Apple, Google or Mozilla | Alerts, for devices that switched them on |
 | `widgets.pinterest.com` `i.pinimg.com` `pin.it` `www.pinterest.com` | Only for those who follow a Pinterest board: new pins once a day, their pictures when a screen shows them, and the last two to open a short link |
 | Shops and other web pages | Links you add or check, price alerts, finds, garments from order emails, the manual of a washing machine |

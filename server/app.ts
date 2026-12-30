@@ -22,11 +22,12 @@ import { getAuthSecret, Secrets } from './database/secrets.ts';
 import { Store } from './database/store/store.ts';
 import { MODULES } from './features/index.ts';
 import { makeAuth } from './features/session/auth.ts';
+import { getBotCheck } from './features/session/bot-check.ts';
 import { deleteAgain } from './features/session/delete-again.ts';
 import { People } from './features/session/people.ts';
 import { sessionRoutes } from './features/session/session.routes.ts';
 import { getNetwork } from './http/network-address.ts';
-import { HTTPS_ONLY, SECURITY_HEADERS } from './http/security-headers.ts';
+import { getSecurityHeaders, HTTPS_ONLY } from './http/security-headers.ts';
 import { createTooBigError, MEGABYTE } from './http/upload.ts';
 import { Jobs } from './jobs/jobs.ts';
 import { LOG } from './log.ts';
@@ -172,7 +173,7 @@ const isApi = (request: FastifyRequest) =>
   [request.routeOptions.url, request.url].some(url => url?.startsWith('/api/'));
 
 function addSecurityHeaders(request: FastifyRequest, reply: FastifyReply) {
-  reply.headers(SECURITY_HEADERS);
+  reply.headers(getSecurityHeaders({ hasBotCheck: !!getBotCheck() }));
 
   if (request.protocol === 'https') {
     reply.headers(HTTPS_ONLY);

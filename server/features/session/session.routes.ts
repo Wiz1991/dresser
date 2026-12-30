@@ -14,13 +14,15 @@ import { isDiskFull } from '../../storage/disk-full.ts';
 import { hasAccess } from './access.ts';
 import { getOwnerEmail } from './addresses.ts';
 import { addBodyConsentRoutes } from './body-consent.ts';
+import { getBotCheck } from './bot-check.ts';
 import { addDeleteRoutes } from './delete-person.routes.ts';
+import { addEmailRoutes } from './email.routes.ts';
 import { getRequiredScopes, hasGoogle, isOffered } from './google.ts';
 import { getRefusalReason } from './home-network.ts';
 import { addLocalRoutes } from './local.routes.ts';
 import { CODE_MINUTES } from './pairing-codes.ts';
 import { getHeaders, getOrigin, getSessionCookies, isHttps } from './request.ts';
-import { getSignInWay } from './sign-in-way.ts';
+import { getSignInWay, hasEmailSignIn } from './sign-in-way.ts';
 import { addSignUpRoutes } from './sign-up.routes.ts';
 import { mustAgree } from './sign-up.ts';
 import { readTabletToken, WALL_COOKIE, WALL_COOKIE_AGE } from './tablets.ts';
@@ -33,6 +35,7 @@ export const sessionRoutes: FeatureModule = context => {
   runRequestsAsTheirUser(context);
   addSignInRoutes(context);
   addLocalRoutes(context);
+  addEmailRoutes(context);
   addDeleteRoutes(context);
   addSignUpRoutes(context);
   addBodyConsentRoutes(context);
@@ -207,6 +210,7 @@ function addSignInRoutes({ app, auth, people, log }: AppContext) {
     owner: !!getOwnerEmail(),
     legal: getLegalPages(),
     ...(isSignUpOpen() && { canSignUp: true }),
+    ...(hasEmailSignIn() && { email: true, botCheck: getBotCheck()?.siteKey }),
     ...(request.role === 'owner' && mustAgree(people.db, request.me!) && { mustAgree: true }),
     ...getLocalSession(people, request),
     ...(request.me && { who: request.me, analytics: getAnalyticsAccess()?.key }),

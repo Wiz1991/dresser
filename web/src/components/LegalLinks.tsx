@@ -12,7 +12,7 @@ export const PageLink = ({ href, children }: PageLinkProps) => (
 );
 
 export const LegalLinks = ({ legal }: { legal: LegalPages }) => (
-  <p className="flex justify-center gap-4 text-[13px] text-muted-foreground">
+  <p className="flex justify-center gap-4 text-[13px] text-muted-foreground *:inline-flex *:min-h-11 *:items-center">
     <PageLink href={legal.terms}>Terms of use</PageLink>
     <PageLink href={legal.privacy}>Privacy policy</PageLink>
   </p>

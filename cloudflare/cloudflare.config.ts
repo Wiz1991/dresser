@@ -14,6 +14,7 @@ const TRY_ONLY = {
 };
 
 const LIVE_ONLY = {
+  EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['hello@getkomoda.com'] }),
   SIGN_IN: bindings.text('google'),
   AI_PROVIDER: bindings.text('anthropic,openrouter'),
   IMAGE_PROVIDER: bindings.text('openrouter'),
@@ -30,8 +31,7 @@ const LIVE_ONLY = {
   OPENROUTER_API_KEY: bindings.secret(),
   CHANNEL3_API_KEY: bindings.secret(),
   FORWARD_KEY: bindings.secret(),
-  HELPER_URL: bindings.secret(),
-  HELPER_KEY: bindings.secret(),
+  VOICE: bindings.durableObject({ worker: 'komoda-voice', exportName: 'Voice' }),
 };
 
 export default defineConfig({

@@ -1,14 +1,17 @@
-import type { Hand } from './hands/hand.ts';
+import { setVoice } from './ask-voice.ts';
+import { type MailBinding, setMail } from './mail.ts';
 import { askBinding, askServer, setImages } from './pictures/cloudflare-images.ts';
-import type { Komoda } from './worker.ts';
 
 export interface Env {
-  KOMODA: DurableObjectNamespace<Komoda>;
-  HANDS?: DurableObjectNamespace<Hand>;
+  KOMODA: DurableObjectNamespace;
+  HANDS?: DurableObjectNamespace;
   HANDS_AT?: string;
+  VOICE?: DurableObjectNamespace;
+  VOICE_AT?: string;
   PICTURES?: R2Bucket;
   IMAGES?: ImagesBinding;
   IMAGES_URL?: string;
+  EMAIL?: MailBinding;
   TRY?: string;
   TRY_KEY?: string;
   MOVE_KEY?: string;
@@ -18,6 +21,9 @@ export interface Env {
 
 export function prepare(env: Env) {
   setImages(env.IMAGES_URL ? askServer(env.IMAGES_URL) : env.IMAGES && askBinding(env.IMAGES));
+  setMail(env.EMAIL);
+
+  setVoice(findVoice(env));
 
   for (const [name, value] of Object.entries(env)) {
     if (typeof value === 'string') {
@@ -34,4 +40,17 @@ export function prepare(env: Env) {
     TRUST_PROXY: '1',
     NIGHTLY_COPIES: 'off',
   });
+}
+
+function findVoice({ VOICE, VOICE_AT }: Env) {
+  const ask = (body?: BodyInit) => ({ method: body ? 'POST' : 'GET', body });
+
+  if (VOICE_AT) {
+    return (question?: BodyInit) => fetch(VOICE_AT, ask(question));
+  }
+
+  return (
+    VOICE &&
+    ((question?: BodyInit) => VOICE.getByName('voice').fetch('http://voice/', ask(question)))
+  );
 }

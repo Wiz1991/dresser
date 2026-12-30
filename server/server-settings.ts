@@ -1,7 +1,9 @@
 import type { LegalPages } from '../domain/types.ts';
 import { getCurrentUserId, OWNER } from './current-user.ts';
+import { getBotCheck } from './features/session/bot-check.ts';
 import { hasGoogle } from './features/session/google.ts';
-import { getSignInWay } from './features/session/sign-in-way.ts';
+import { getSignInWay, hasEmailSignIn } from './features/session/sign-in-way.ts';
+import { checkMailSettings } from './mail/mail-settings.ts';
 
 const SWITCHES = ['gmail', 'google-calendar', 'pinterest', 'shared-machines'] as const;
 type Switch = (typeof SWITCHES)[number];
@@ -126,9 +128,16 @@ function checkSignUp() {
     return;
   }
 
-  if (getSignInWay() !== 'google' || !hasGoogle()) {
+  if (getSignInWay() !== 'google' || !(hasGoogle() || hasEmailSignIn())) {
     throw new Error('SIGN_UP=open needs Google sign-in: see SIGN_IN and GOOGLE_CLIENT_ID.');
   }
+
+  if (hasEmailSignIn() && !getBotCheck()) {
+    throw new Error(
+      'SIGN_UP=open with EMAIL_SIGN_IN=on needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, to keep bots out.',
+    );
+  }
+
   if (!getLegalPages()) {
     throw new Error('SIGN_UP=open needs TERMS_URL and PRIVACY_URL, for people to agree to.');
   }
@@ -143,7 +152,24 @@ function checkPlans() {
   PLANS.forEach(getPlanLimits);
 }
 
+function checkEmailSignIn() {
+  if (!['', 'on', 'off'].includes(read('EMAIL_SIGN_IN'))) {
+    throw new Error('EMAIL_SIGN_IN must be on or off.');
+  }
+
+  if (read('EMAIL_SIGN_IN') !== 'on') {
+    return;
+  }
+
+  if (getSignInWay() !== 'google') {
+    throw new Error('EMAIL_SIGN_IN=on belongs to SIGN_IN=google.');
+  }
+
+  checkMailSettings();
+}
+
 export function checkServerSettings() {
+  checkEmailSignIn();
   checkSignUp();
   checkPlans();
 

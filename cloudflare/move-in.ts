@@ -24,7 +24,7 @@ export async function move(request: Request, url: URL): Promise<Response> {
   if (what === 'database') {
     return request.method === 'PUT'
       ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
-      : new Response(makeDatabaseFile());
+      : new Response(makeDatabaseFile() as BodyInit);
   }
 
   if (what === 'files') {

@@ -22,7 +22,7 @@ import { sha256 } from './hash.ts';
 import { cleanName, getSignInName, isLocal, NOBODY } from './local-names.ts';
 import { LocalPeople } from './local-people.ts';
 import { PairingCodes } from './pairing-codes.ts';
-import { getSignInWay, type SignInWay } from './sign-in-way.ts';
+import { getSignInWay, hasEmailSignIn, type SignInWay } from './sign-in-way.ts';
 import { Tablets } from './tablets.ts';
 
 class ShareKeys {
@@ -306,6 +306,7 @@ export class People {
         email: isLocal(email) ? '' : email,
         admin: who === OWNER,
         ...(way !== 'google' && { way }),
+        ...(hasEmailSignIn() && { hasPassword: this.local.hasPassword(who) }),
         legal: getLegalPages(),
         ...(hasAnalytics() && { isCounted: true }),
         bodyConsent: getBodyConsent(this.store),
