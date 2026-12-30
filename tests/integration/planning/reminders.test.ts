@@ -368,7 +368,7 @@ describe('a trip that nobody finished', () => {
     await remindAt(december(23, 11));
 
     expect(await noticesAbout(/^back:/)).toMatchObject([
-      { title: 'Back from Oslo?', body: expect.stringContaining('Nothing is packed any more') },
+      { title: 'Back from Oslo?', body: expect.stringContaining('Nothing is left to unpack') },
     ]);
   });
 });

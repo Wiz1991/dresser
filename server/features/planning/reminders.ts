@@ -100,7 +100,7 @@ function getComingBackFrom(state: State, trip: Trip): Reminder | null {
 
 function describeStillPacked(left: number) {
   if (!left) {
-    return 'Everything is unpacked. Finish the trip to close it.';
+    return 'Nothing is left to unpack. Finish the trip to close it.';
   }
 
   const pieces = left === 1 ? 'One item is' : `${left} items are`;
