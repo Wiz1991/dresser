@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { type AwakeTime, countAwakeTime, hasTimeLeft, SLEEPS_AFTER } from './awake-time.ts';
 
 const PORT = 8080;
-const TRIES = 100;
+const TRIES = 200;
 const BETWEEN_TRIES = 200;
 const SIZE = { vcpu: 1, memoryMib: 1024, diskMb: 4000 };
 
