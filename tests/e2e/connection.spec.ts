@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, mainView, toast } from './support/controls.ts';
+import { button, exactButton, mainView, toast } from './support/controls.ts';
 import { asFile, garment } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';
 import { openItem, openScreen } from './support/screens.ts';
@@ -88,7 +88,7 @@ test('a photo the server refuses stays, and can be sent again', async ({
   await files.setInputFiles(await asFile('front', garment()));
 
   await refused;
-  await button(page, WORDS.adding.done).click();
+  await exactButton(page, WORDS.adding.done).click();
   await openScreen(page, 'add');
 
   await page.unroute('**/api/media');
