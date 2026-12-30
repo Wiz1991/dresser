@@ -29,7 +29,19 @@ const stop = async name => { const f = join(at(name), 'pid'); if (!fs.existsSync
   if (cmd === 'rm') { const n = args.at(-1); if (fs.existsSync(at(n))) { await stop(n); if (args[0] === '-f') fs.rmSync(at(n), { recursive: true, force: true }); } return; }
   if (cmd === 'exec' && args.includes('server/sign-in.ts')) {
     const { port } = JSON.parse(fs.readFileSync(join(at(args[0]), 'conf.json')));
-    const r = await fetch(`http://127.0.0.1:${port}/_sign-in?email=${encodeURIComponent(args.at(-1))}`); return console.log(await r.text());
+    const r = await fetch(`http://127.0.0.1:${port}/_sign-in?email=${encodeURIComponent(args.at(-1))}`); if (!r.ok) { console.error(await r.text()); process.exit(1); } return console.log(await r.text());
+  }
+  if (cmd === 'exec') {
+    const script = args.at(-1); const name = args[0] === '-d' ? args[1] : args[0];
+    if (/require\(["']net["']\)/.test(script)) return;
+    const { port } = JSON.parse(fs.readFileSync(join(at(name), 'conf.json')));
+    const file = /writeFileSync\("\/data\/([\w.]+)", (".*")\)$/.exec(script);
+    if (file) { await fetch(`http://127.0.0.1:${port}/_file?name=${file[1]}`, { method: 'POST', body: JSON.parse(file[2]) }); return; }
+    const email = /get\('([^']+)'\)/.exec(script)?.[1];
+    if (email && script.includes("'sign-up'")) {
+      const r = await fetch(`http://127.0.0.1:${port}/_sql`, { method: 'POST', body: JSON.stringify({ text: "insert into user_values (user_id, key, value) select id, 'sign-up', ? from users where email = ? returning key", values: [JSON.stringify({ at: Date.now() }), email] }) });
+      if ((await r.json()).length === 1) return;
+    }
   }
   console.error('not in this stand-in: ' + cmd + ' ' + args.join(' ').slice(0, 200)); process.exit(1);
 })();

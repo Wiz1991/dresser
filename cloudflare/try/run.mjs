@@ -13,5 +13,5 @@ config.vars = { DRESSER_SECRET: 'made-up', ...env, TRY: '1', HELPER_URL: `http:/
 mkdirSync(data, { recursive: true });
 const own = join(dirname(file), 'wrangler.json');
 writeFileSync(own, JSON.stringify(config));
-const wrangler = spawn(process.env.WRANGLER, ['dev', '-c', own, '--port', String(port), '--inspector-port', '0', '--persist-to', data, '--show-interactive-dev-session=false'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+const wrangler = spawn(process.env.WRANGLER, ['dev', '-c', own, '--port', String(port), '--inspector-port', process.env.INSPECT ?? '0', '--persist-to', data, '--show-interactive-dev-session=false'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { helper.kill('SIGKILL'); wrangler.kill('SIGTERM'); wrangler.on('exit', () => process.exit(0)); setTimeout(() => process.exit(0), 3000); });

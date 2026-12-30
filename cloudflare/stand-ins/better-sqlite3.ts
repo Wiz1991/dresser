@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { Database as Memory } from 'sql.js';
+import { makeDatabaseFile, openDatabaseFile } from '../database-file.ts';
 import { getStorage } from '../storage.ts';
 
 type Row = Record<string, unknown>;
@@ -79,9 +82,42 @@ function count(cursor: SqlStorageCursor<any>) {
   used.written += cursor.rowsWritten;
 }
 
+const readAll = (file: Memory, text: string) => {
+  const statement = file.prepare(text);
+  const rows = [];
+
+  while (statement.step()) {
+    rows.push(statement.getAsObject());
+  }
+
+  statement.free();
+
+  return rows;
+};
+
 export default class Database {
   inTransaction = false;
-  prepare = (text: string) => new Statement(text);
+  copy?: Memory;
+
+  constructor(path?: string, options?: { readonly?: boolean }) {
+    if (path && options?.readonly) {
+      this.copy = openDatabaseFile(readFileSync(path));
+    }
+  }
+
+  prepare(text: string) {
+    const { copy } = this;
+
+    if (copy) {
+      return { all: () => readAll(copy, text) };
+    }
+
+    if (text === 'vacuum into ?') {
+      return { run: (path: string) => writeFileSync(path, makeDatabaseFile()) };
+    }
+
+    return new Statement(text);
+  }
 
   exec(text: string) {
     getStorage().sql.exec(text);
@@ -120,5 +156,7 @@ export default class Database {
     return Object.assign(run, { deferred: run, immediate: run, exclusive: run });
   }
 
-  close() {}
+  close() {
+    this.copy?.close();
+  }
 }

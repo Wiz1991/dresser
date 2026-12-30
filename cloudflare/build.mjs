@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ const swap = {
   undici: at('undici.ts'),
   ...(process.env.TRY && { 'node:dns/promises': join(here, 'try/dns.ts') }),
   'node:child_process': at('child_process.ts'),
+  'node:fs/promises': at('fs-promises.ts'),
 };
 function withoutEval(path) {
   const text = readFileSync(path, 'utf8');
@@ -35,13 +37,15 @@ const result = await build({
   define: { 'import.meta.dirname': '"/app/server"', 'import.meta.filename': '"/app/server/x.ts"', 'import.meta.url': '"file:///app/server/x.ts"' },
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr('/'); const __dirname='/app'; const __filename='/app/x.js';" },
   plugins: [{ name: 'komoda', setup(b) {
-    b.onResolve({ filter: /.*/ }, a => swap[a.path] ? { path: swap[a.path] } : undefined);
+    b.onResolve({ filter: /.*/ }, a => swap[a.path] && !a.importer.includes('stand-ins') ? { path: swap[a.path] } : undefined);
+    b.onResolve({ filter: /\.wasm$/ }, () => ({ path: './sql-wasm.wasm', external: true }));
     b.onResolve({ filter: /s3-settings\.ts$/ }, () => ({ path: join(here, 'r2-files.ts') }));
     b.onLoad({ filter: /find-my-way\/lib\/(handler-storage|node)\.js$/ }, a => ({ contents: withoutEval(a.path), loader: 'js' }));
     b.onResolve({ filter: /^komoda:migrations$/ }, () => ({ path: 'm', namespace: 'm' }));
     b.onLoad({ filter: /.*/, namespace: 'm' }, () => ({ contents: 'export default ' + JSON.stringify(migrations), loader: 'js' }));
   } }],
 });
+copyFileSync(createRequire(import.meta.url).resolve('sql.js/dist/sql-wasm.wasm'), join(here, 'out/sql-wasm.wasm'));
 const sizes = Object.values(result.metafile.outputs)[0].inputs;
 const by = {};
 for (const [f, { bytesInOutput }] of Object.entries(sizes)) { const k = /node_modules\/((@[^/]+\/)?[^/]+)/.exec(f)?.[1] ?? f.split('/')[0]; by[k] = (by[k] ?? 0) + bytesInOutput; }

@@ -1,7 +1,8 @@
 {
   "name": "komoda-try",
   "main": "out/worker.js",
-  "no_bundle": true,
+  "no_bundle": true, "find_additional_modules": true,
+  "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "../dist", "html_handling": "none", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*", "/healthz", "/_*"] },

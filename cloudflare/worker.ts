@@ -1,8 +1,10 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { DurableObject } from 'cloudflare:workers';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { AppContext } from '../server/context.ts';
 import { asked } from './ask-home.ts';
+import { bringIn, makeDatabaseFile, readyDatabaseFiles } from './database-file.ts';
 import { setBucket } from './r2-files.ts';
 import { used } from './stand-ins/better-sqlite3.ts';
 import { setStorage } from './storage.ts';
@@ -45,6 +47,8 @@ export class Komoda extends DurableObject<Env> {
     writeFileSync('/tmp/models/birefnet-lite.onnx', '');
     writeFileSync('/tmp/models/supertonic/vector_estimator.onnx', '');
 
+    await readyDatabaseFiles();
+
     const { buildApp } = await import('../server/app.ts');
     this.context = await buildApp();
 
@@ -69,7 +73,31 @@ export class Komoda extends DurableObject<Env> {
       return Response.json({ sum });
     }
 
+    if (this.env.TRY && url.pathname === '/_database') {
+      return request.method === 'PUT'
+        ? Response.json(bringIn(new Uint8Array(await request.arrayBuffer())))
+        : new Response(makeDatabaseFile());
+    }
+
+    if (this.env.TRY && url.pathname === '/_file') {
+      writeFileSync(join('/tmp/data', url.searchParams.get('name')!), await request.text());
+
+      return new Response();
+    }
+
+    if (this.env.TRY && url.pathname === '/_sql') {
+      const { text, values } = await request.json<{ text: string; values: unknown[] }>();
+
+      return Response.json(this.ctx.storage.sql.exec(text, ...values).toArray());
+    }
+
     if (this.env.TRY && url.pathname === '/_sign-in') {
+      const { isAllowed } = await import('../server/features/session/addresses.ts');
+
+      if (!isAllowed(url.searchParams.get('email')!)) {
+        return new Response('not on the list', { status: 403 });
+      }
+
       const { createOneTimeToken } = await import('../server/features/session/auth.ts');
       const token = await createOneTimeToken(this.context!.auth, url.searchParams.get('email')!);
 
