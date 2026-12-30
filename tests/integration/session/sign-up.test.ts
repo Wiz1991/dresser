@@ -6,6 +6,7 @@ import { DAY } from '../../../domain/time.ts';
 import { runAsUser } from '../../../server/current-user.ts';
 import { deleteUnfinishedSignUps } from '../../../server/features/session/sign-up.routes.ts';
 import { nightly } from '../../../server/features/system/backup/database-copies.ts';
+import { StorageUnavailable } from '../../../server/storage/storage.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -327,7 +328,7 @@ describe('copies from before an update', () => {
       writeFileSync(join(folder, name), 'copy');
     }
 
-    await runAsUser(owner.id, () => nightly(household.server));
+    await runAsUser(owner.id, () => nightly(household.server)).catch(() => {});
     return readdirSync(folder);
   };
 
@@ -345,6 +346,14 @@ describe('copies from before an update', () => {
     expect(left).toEqual(expect.arrayContaining([NEW, 'mine.db']));
     expect(left).not.toContain(OLD);
     expect(existsSync(join(household.server.dir, 'dresser.db'))).toBe(true);
+  });
+
+  it('go also when there is no room for the copy of tonight', async () => {
+    await start({ UPDATE_COPY_DAYS: '30' });
+    const { files } = household.server.media;
+    vi.spyOn(files, 'put').mockRejectedValue(new StorageUnavailable('full', 'ENOSPC'));
+
+    expect(await runNight()).toEqual(expect.not.arrayContaining([OLD]));
   });
 });
 
