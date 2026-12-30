@@ -225,7 +225,7 @@ describe('a file that arrives damaged', () => {
     const { files, media, loggedErrors, old } = await startAndDamage();
 
     expect(files.left).toBe(9);
-    expect(files.error).toContain('did not arrive whole');
+    expect(files.error).toContain('didn’t arrive whole');
     expect(loggedErrors).toHaveLength(1);
     expect(filesIn(old.dir)).toHaveLength(NOT_MOVED_YET);
     const { id, content } = old.pictures[0];

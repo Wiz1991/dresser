@@ -195,7 +195,7 @@ test.describe('with a photo and a key', () => {
     await openScreen(page, 'you-style');
     const looks = page.getByRole('region', { name: 'Looks you like' });
     const removeOvershirts = button(page, 'Remove overshirts');
-    await expect(looks.getByText(/reads them once/), 'who reads them is said before').toBeVisible();
+    await expect(looks.getByText(/They go to Anthropic/), 'who reads them is said before').toBeVisible();
 
     await looks
       .locator('input[type=file]')
