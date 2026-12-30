@@ -65,6 +65,8 @@ const result = await build({
       copyFileSync(file, join(folder, basename(file)));
       return { path: `./${basename(file)}`, external: true };
     });
+    b.onResolve({ filter: /^(unpdf|@cantoo\/pdf-lib)$/ }, () => entry === 'worker.ts' ? { path: at('nothing.ts') } : undefined);
+    b.onResolve({ filter: /^\.\/work\.ts$/ }, a => entry === 'worker.ts' && a.importer.endsWith('/hands/ask-hand.ts') ? { path: at('no-work.ts') } : undefined);
     b.onResolve({ filter: /^\.\/model\.ts$/ }, a => a.importer.includes('/capture/cutout/') ? { path: at('cutout-model.ts') } : undefined);
     b.onResolve({ filter: /\/barcode-engine\.ts$/ }, () => ({ path: at('barcode-engine.ts') }));
     b.onResolve({ filter: /s3-settings\.ts$/ }, () => ({ path: join(here, 'r2-files.ts') }));
