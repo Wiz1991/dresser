@@ -334,6 +334,14 @@ describe('adding a garment from a shop that shows it on somebody', () => {
   describe('when there is none, and a picture service', () => {
     beforeEach(usePictureService);
 
+    it('has a smaller model list its parts, and the usual one check the picture', async () => {
+      await addFromShop();
+
+      const judged = dresser.ai.calls.filter(call => call.what === 'judge');
+
+      expect(judged.map(call => call.model)).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-6']);
+    });
+
     it('has it taken off the person, and keeps the pictures of the shop', async () => {
       const draft = await addFromShop();
 
