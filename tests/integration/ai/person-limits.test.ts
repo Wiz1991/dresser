@@ -101,6 +101,34 @@ describe('a limit for a month', () => {
     expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 0 });
   });
 
+  it('gives back what the AI did not take, and keeps what it answered badly', async () => {
+    ai.odd.push({ status: 413, message: 'request too large' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'unreadable' });
+    expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 0 });
+
+    ai.odd.push({ text: '' }, { text: 'no JSON' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'unreadable' });
+    expect((await getSystem(ben)).limits.uses[1]).toMatchObject({ used: 1 });
+  });
+
+  it('never lets more through at once', async () => {
+    const asked = await Promise.allSettled(Array.from({ length: 6 }, () => ask(ben)));
+    expect(asked.filter(({ status }) => status === 'fulfilled')).toHaveLength(2);
+  });
+
+  it.each([
+    { PERSON_READINGS: '0', PERSON_SEARCHES: '5' },
+    { PERSON_READINGS: '5', PERSON_SEARCHES: '1' },
+    { PERSON_READINGS: '1', PERSON_SEARCHES: '5' },
+  ])('saves a machine that is typed in, also with nothing left: %o', async limits => {
+    withEnv(limits);
+    await ask(ben).catch(() => {});
+    await ask(ben, A_SEARCH).catch(() => {});
+
+    const added = await ben.post('/api/machine', { brand: 'Bosch', model: 'WAX32' });
+    expect(added.body.data).toMatchObject({ model: 'WAX32', state: 'ready' });
+  });
+
   it('starts again with the next month, and the app keeps its buttons until then', async () => {
     setClock(NOW);
     await ask(ben);
@@ -118,6 +146,54 @@ describe('a limit for a month', () => {
     const refused = await converse(ben, 'And again');
     expect(refused.raw).toContain('You have used all your messages for this month');
     expect(ai.calls.filter(call => call.what === 'chat')).toHaveLength(1);
+  });
+});
+
+describe('the turn of the month', () => {
+  const HOUR = 36e5;
+  const NEW_YEAR_IN_AUCKLAND = Date.UTC(2026, 11, 31, 11);
+
+  beforeEach(async () => {
+    withEnv({ PERSON_READINGS: '2' });
+    setClock(NEW_YEAR_IN_AUCKLAND - HOUR);
+    await ben.post('/api/zone', { zone: 'Pacific/Auckland' });
+    await ask(ben);
+    await ask(ben);
+  });
+
+  it('comes at midnight where the person is', async () => {
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'person_limit' });
+
+    setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+    await expect(ask(ben)).resolves.toEqual({ name: 'Shirt' });
+  });
+
+  it('comes once, also for somebody who then flies west', async () => {
+    setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+    await ask(ben);
+    await ask(ben);
+
+    await ben.post('/api/zone', { zone: 'America/Los_Angeles' });
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'person_limit' });
+  });
+
+  it('does not give a use of the old month to the new one', async () => {
+    withEnv({ PERSON_READINGS: '3' });
+
+    ai.answers.shirt = async () => {
+      setClock(NEW_YEAR_IN_AUCKLAND + 60_000);
+      ai.answers.shirt = { name: 'Shirt' };
+      await ask(ben);
+
+      ai.odd.push(
+        ...Array.from({ length: 12 }, () => ({ status: 401, type: 'authentication_error' })),
+      );
+
+      return 'nothing that fits';
+    };
+
+    await expect(ask(ben)).rejects.toMatchObject({ code: 'ai_off' });
+    expect((await getSystem(ben)).limits.uses[0]).toMatchObject({ used: 1 });
   });
 });
 
@@ -188,6 +264,27 @@ describe('pictures by AI', () => {
     expect((await orderPicture()).body).toMatchObject({ code: 'no_images' });
     expect(painter.orders).toHaveLength(0);
   });
+
+  it('gives back the one that a restart cut off', async () => {
+    withEnv({ PERSON_PICTURES: '1' });
+    await addShirt();
+    painter.slow = 60_000;
+    home.server.jobs.start();
+    await orderPicture();
+    await expect.poll(getUsedPictures, { timeout: 20_000 }).toBe(1);
+
+    await home.restart();
+    home.server.jobs.start();
+    await home.server.jobs.waitUntilIdle();
+
+    const [flatLay] = (await ben.state()).flatlays;
+    expect(flatLay.error).toContain('The server restarted');
+    expect(await getUsedPictures()).toBe(0);
+  });
+
+  const getUsedPictures = async () =>
+    (await getSystem(ben)).limits.uses.find(({ name }: { name: string }) => name === 'pictures')
+      .used;
 
   it('end with the last one', async () => {
     withEnv({ PERSON_PICTURES: '1' });
