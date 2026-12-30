@@ -1,0 +1,12 @@
+{
+  "name": "komoda-try",
+  "main": "out/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../dist", "html_handling": "none", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*", "/healthz", "/_*"] },
+  "durable_objects": { "bindings": [{ "name": "KOMODA", "class_name": "Komoda" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Komoda"] }],
+  "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "komoda-try" }],
+  "vars": { "SIGN_IN": "none", "HELPER_URL": "http://127.0.0.1:8790", "HELPER_KEY": "try", "DRESSER_SECRET": "made-up-secret-for-the-test" }
+}

@@ -1,0 +1,97 @@
+import { handleAsNodeRequest } from 'cloudflare:node';
+import { DurableObject } from 'cloudflare:workers';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { AppContext } from '../server/context.ts';
+import { asked } from './ask-home.ts';
+import { setBucket } from './r2-files.ts';
+import { used } from './stand-ins/better-sqlite3.ts';
+import { setStorage } from './storage.ts';
+
+interface Env {
+  KOMODA: DurableObjectNamespace<Komoda>;
+  PICTURES?: R2Bucket;
+  TRY?: string;
+  TRY_KEY?: string;
+}
+
+const PORT = 8080;
+
+export class Komoda extends DurableObject<Env> {
+  ready: Promise<void>;
+  context?: AppContext;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    setStorage(ctx.storage);
+    setBucket(env.PICTURES);
+    this.ready = ctx.blockConcurrencyWhile(() => this.#start());
+  }
+
+  async #start() {
+    for (const [name, value] of Object.entries(this.env)) {
+      if (typeof value === 'string') {
+        process.env[name] = value;
+      }
+    }
+
+    Object.assign(process.env, {
+      DATA_DIR: '/tmp/data',
+      MODELS_DIR: '/tmp/models',
+      NODE_ENV: 'production',
+    });
+
+    mkdirSync('/tmp/data', { recursive: true });
+    mkdirSync('/tmp/models/supertonic', { recursive: true });
+    writeFileSync('/tmp/models/birefnet-lite.onnx', '');
+    writeFileSync('/tmp/models/supertonic/vector_estimator.onnx', '');
+
+    const { buildApp } = await import('../server/app.ts');
+    this.context = await buildApp();
+
+    const { app, jobs } = this.context;
+    await app.listen({ port: PORT });
+    jobs.start();
+  }
+
+  async fetch(request: Request) {
+    await this.ready;
+
+    const url = new URL(request.url);
+
+    if (this.env.TRY && url.pathname === '/_busy') {
+      const until = Number(url.searchParams.get('rounds'));
+      let sum = 0;
+
+      for (let round = 0; round < until; round++) {
+        sum = (sum * 31 + round) % 1000003;
+      }
+
+      return Response.json({ sum });
+    }
+
+    if (this.env.TRY && url.pathname === '/_sign-in') {
+      const { createOneTimeToken } = await import('../server/features/session/auth.ts');
+      const token = await createOneTimeToken(this.context!.auth, url.searchParams.get('email')!);
+
+      return new Response(
+        `http://localhost/api/auth/magic-link/verify?token=${token}&callbackURL=%2F`,
+      );
+    }
+
+    if (url.pathname === '/_used') {
+      return Response.json({ ...used, asked, databaseBytes: this.ctx.storage.sql.databaseSize });
+    }
+
+    return handleAsNodeRequest(PORT, request);
+  }
+}
+
+export default {
+  fetch(request: Request, env: Env) {
+    if (env.TRY_KEY && request.headers.get('x-try-key') !== env.TRY_KEY) {
+      return new Response('Not open', { status: 403 });
+    }
+
+    return env.KOMODA.getByName('home').fetch(request);
+  },
+};

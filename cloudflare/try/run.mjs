@@ -1,0 +1,17 @@
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+const file = process.argv[2];
+const { port, env, data } = JSON.parse(readFileSync(file));
+const root = join(import.meta.dirname, '../..');
+const helperPort = port + 10000;
+const helper = spawn(process.execPath, [join(root, 'cloudflare/home/heavy-work.ts')], { stdio: 'inherit', env: { ...process.env, PORT: String(helperPort), HELPER_KEY: 'try', ...(env.DRESSER_CUTOUT && { DRESSER_CUTOUT: env.DRESSER_CUTOUT }) } });
+const config = JSON.parse(readFileSync(join(root, 'cloudflare/wrangler.jsonc')));
+config.main = join(root, 'cloudflare/out/worker.js');
+config.assets.directory = join(root, 'dist');
+config.vars = { DRESSER_SECRET: 'made-up', ...env, TRY: '1', HELPER_URL: `http://127.0.0.1:${helperPort}`, HELPER_KEY: 'try' };
+mkdirSync(data, { recursive: true });
+const own = join(dirname(file), 'wrangler.json');
+writeFileSync(own, JSON.stringify(config));
+const wrangler = spawn(process.env.WRANGLER, ['dev', '-c', own, '--port', String(port), '--inspector-port', '0', '--persist-to', data, '--show-interactive-dev-session=false'], { stdio: 'inherit', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { helper.kill('SIGKILL'); wrangler.kill('SIGTERM'); wrangler.on('exit', () => process.exit(0)); setTimeout(() => process.exit(0), 3000); });

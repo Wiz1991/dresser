@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { dirname, join } from 'node:path';
+const __dirname = dirname(fs.realpathSync(process.argv[1]));
+const HOME = '/tmp/cfdocker'; fs.mkdirSync(HOME, { recursive: true });
+const [cmd, ...args] = process.argv.slice(2);
+const at = name => join(HOME, name);
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const start = name => {
+  const d = at(name); const log = fs.openSync(join(d, 'log'), 'a');
+  const c = spawn(process.execPath, [join(__dirname, 'run.mjs'), join(d, 'conf.json')], { detached: true, stdio: ['ignore', log, log] });
+  fs.writeFileSync(join(d, 'pid'), String(c.pid)); c.unref();
+};
+const stop = async name => { const f = join(at(name), 'pid'); if (!fs.existsSync(f)) return; const pid = +fs.readFileSync(f); try { process.kill(pid, 'SIGTERM'); } catch {} for (let i = 0; i < 100 && alive(pid); i++) await new Promise(r => setTimeout(r, 50)); try { process.kill(-pid, 'SIGKILL'); } catch {} };
+(async () => {
+  if (cmd === 'image') return console.log('[]');
+  if (cmd === 'ps') { return; }
+  if (cmd === 'volume') return;
+  if (cmd === 'run') {
+    const env = {}; let name, port;
+    args.forEach((a, i) => { if (a === '-e') { const v = args[i + 1]; const k = v.indexOf('='); env[v.slice(0, k)] = v.slice(k + 1); } if (a === '--name') name = args[i + 1]; if (a === '-p') port = +args[i + 1].split(':')[1]; });
+    const d = at(name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(join(d, 'conf.json'), JSON.stringify({ port, env, data: join(d, 'data') })); start(name); return console.log(name);
+  }
+  if (cmd === 'inspect') { const n = args.at(-1); return console.log(String(alive(+fs.readFileSync(join(at(n), 'pid'))))); }
+  if (cmd === 'logs') return process.stdout.write(fs.readFileSync(join(at(args[0]), 'log')));
+  if (cmd === 'stop') return stop(args.at(-1));
+  if (cmd === 'restart') { await stop(args.at(-1)); return start(args.at(-1)); }
+  if (cmd === 'rm') { const n = args.at(-1); if (fs.existsSync(at(n))) { await stop(n); if (args[0] === '-f') fs.rmSync(at(n), { recursive: true, force: true }); } return; }
+  if (cmd === 'exec' && args.includes('server/sign-in.ts')) {
+    const { port } = JSON.parse(fs.readFileSync(join(at(args[0]), 'conf.json')));
+    const r = await fetch(`http://127.0.0.1:${port}/_sign-in?email=${encodeURIComponent(args.at(-1))}`); return console.log(await r.text());
+  }
+  console.error('not in this stand-in: ' + cmd + ' ' + args.join(' ').slice(0, 200)); process.exit(1);
+})();

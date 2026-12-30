@@ -23,3 +23,7 @@ compose.override.yaml
 *.swp
 .idea
 .vscode
+
+# The bundle for Cloudflare
+/cloudflare/out
+.wrangler

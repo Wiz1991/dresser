@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { removeOldStain } from '../../../domain/laundry/availability.ts';
 import { toWearing } from '../../../domain/outfits/outfit.ts';
 import { DAY } from '../../../domain/time.ts';
@@ -127,23 +127,18 @@ const forTablet = (store: Store, items: Item[], settings: Settings): ForRole => 
 });
 
 function listShopPictures(store: Store, items: Item[]): string[] {
-  const pictures = items.flatMap(({ photos }) => photos.more ?? []);
-  if (!pictures.length) {
+  const pictures = new Set(items.flatMap(({ photos }) => photos.more ?? []));
+  if (!pictures.size) {
     return [];
   }
 
   return store.db
     .select({ id: media.id })
     .from(media)
-    .where(
-      and(
-        eq(media.userId, getCurrentUserId()),
-        eq(media.kind, 'shop'),
-        inArray(media.id, pictures),
-      ),
-    )
+    .where(and(eq(media.userId, getCurrentUserId()), eq(media.kind, 'shop')))
     .all()
-    .map(({ id }) => id);
+    .map(({ id }) => id)
+    .filter(id => pictures.has(id));
 }
 
 const withoutThese = (ids: string[], left: Set<string>) =>
