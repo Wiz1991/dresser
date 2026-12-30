@@ -5,6 +5,7 @@ export default defineConfig({
   worker: {
     name: 'komoda-watch',
     compatibilityDate: '2026-12-01',
+    compatibilityFlags: ['global_fetch_strictly_public'],
     entrypoint: 'worker.ts',
     workersDev: false,
     triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
