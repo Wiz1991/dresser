@@ -4,6 +4,7 @@ import type { Draft, Item } from '../../../domain/types.ts';
 import { SERVICE_PROBLEMS } from '../../ai/failures.ts';
 import { hasAI } from '../../ai/language.ts';
 import type { AppContext } from '../../context.ts';
+import type { BroughtBack } from '../../database/store/store.ts';
 import { Retry } from '../../jobs/jobs.ts';
 import { isStorageUnavailable } from '../../storage/storage.ts';
 import { canSearchBy, type LabelClues } from '../imports/product-finder/product-finder.agent.ts';
@@ -96,6 +97,14 @@ export function registerDraftJobs(context: AppContext) {
 
   registerDraftCutouts(context);
 
+  context.store.on('undone', (broughtBack: BroughtBack[]) => {
+    for (const { kind, id } of broughtBack) {
+      if (kind === 'draft') {
+        goOnReading(context, id);
+      }
+    }
+  });
+
   jobs.on('draft.read', ({ id }: ById) => readDraftLabel(context, id), {
     lane: 'label',
     tries: 2,
@@ -121,6 +130,29 @@ export function registerDraftJobs(context: AppContext) {
     tries: 2,
     dead: failed,
   });
+}
+
+function goOnReading(context: AppContext, id: string) {
+  const { store, jobs } = context;
+  const draft = store.get('draft', id);
+  if (draft?.from !== 'photos') {
+    return;
+  }
+
+  const isUnderWay = jobs
+    .getOpenJobs()
+    .some(({ payload }) => payload?.id === id || payload?.draft === id);
+  if (isUnderWay) {
+    return;
+  }
+
+  const photo = getOwnPhoto(draft.item.photos);
+
+  if (draft.state === 'working') {
+    startReading(context, draft);
+  } else if (photo && (isMeasured(draft.item) || !draft.item.colour)) {
+    startCutout(context, id, photo);
+  }
 }
 
 export function startReading(context: AppContext, { id, item }: Draft) {

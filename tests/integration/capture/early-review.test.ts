@@ -142,6 +142,31 @@ describe('a garment whose cut-out has to wait', () => {
     expect(await dresser.item(body.data.id)).toMatchObject({ colour: 'Navy', hex: '#ff00aa' });
   });
 
+  it('gives its shade to a copy too', async () => {
+    const { id, goOn } = await readWhileBusy();
+    const { body } = await dresser.post(`/api/drafts/${id}/accept`, {});
+    const copy = await dresser.post(`/api/items/${body.data.id}/copy`);
+
+    goOn();
+    await dresser.jobsDone();
+
+    const { hex } = await dresser.item(body.data.id);
+    expect(hex).not.toBe('#101a80');
+    expect((await dresser.item(copy.body.data.id)).hex).toBe(hex);
+  });
+
+  it('gets its shade when saving it was undone', async () => {
+    const { id, goOn } = await readWhileBusy();
+    const { body } = await dresser.post(`/api/drafts/${id}/accept`, {});
+    goOn();
+    await dresser.jobsDone();
+
+    expect((await dresser.post(`/api/undo/${body.undo}`)).status).toBe(200);
+    await dresser.jobsDone();
+
+    expect(getDraft(id)!.item.hex).not.toBe('#101a80');
+  });
+
   it('is not cut out any more once it was deleted', async () => {
     const { id, goOn } = await readWhileBusy();
     await dresser.delete(`/api/drafts/${id}`);
@@ -165,4 +190,35 @@ it('a garment with a label waits for its colour, which tells the right product',
   goOn();
   await dresser.jobsDone();
   expect(getDraft(body.data.id)?.state).toBe('ready');
+});
+
+it('a draft deleted while it was being read is read again when that is undone', async () => {
+  const goOn = keepCutoutsWaiting();
+  const photos = { front: await save('front'), label: await save('label') };
+  const { id } = (await dresser.post('/api/drafts', { photos })).body.data;
+  const { body } = await dresser.delete(`/api/drafts/${id}`);
+  goOn();
+  await dresser.jobsDone();
+
+  await dresser.post(`/api/undo/${body.undo}`);
+  await dresser.jobsDone();
+
+  expect(getDraft(id)?.state).toBe('ready');
+});
+
+it('reading failed photos again starts a new draft, so the failed one can be deleted', async () => {
+  const id = await photograph();
+  await dresser.jobsDone();
+  const { store } = dresser.server;
+  const { item } = getDraft(id)!;
+
+  runAsUser('owner', () =>
+    store.change(() => store.save('draft', { ...getDraft(id)!, state: 'failed' })),
+  );
+
+  const again = await dresser.post('/api/drafts', { photos: { front: item.photos!.front } });
+  await dresser.delete(`/api/drafts/${id}`);
+  await dresser.jobsDone();
+
+  expect(getDraft(again.body.data.id)).toMatchObject({ state: 'ready', item: { type: 'tee' } });
 });
