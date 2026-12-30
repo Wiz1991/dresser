@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-30
+
 ### Changed
 
 - The AI costs less. The assistant pays for its long instructions once and not again with every message you send within five minutes. With a key from Claude, order emails, size charts, calendar titles and descriptions of your clothes go to the smaller Claude Haiku, and to Sonnet when Haiku’s answer can’t be used.
@@ -715,6 +717,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.19.3]: https://github.com/Wiz1991/dresser/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Wiz1991/dresser/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Wiz1991/dresser/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Wiz1991/dresser/compare/v0.18.2...v0.19.0
