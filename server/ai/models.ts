@@ -38,7 +38,7 @@ const SMALLER: Partial<Record<Service, Partial<Record<Job, string>>>> = {
     find: `google/${LITE}`,
     search: `google/${LITE}`,
   },
-  anthropic: { label: 'claude-haiku-5-5', words: 'claude-haiku-5-5' },
+  anthropic: { label: 'claude-haiku-5-5', look: 'claude-haiku-5-5', words: 'claude-haiku-5-5' },
   gemini: { look: LITE, find: LITE, search: LITE, words: LITE },
 };
 
@@ -68,6 +68,12 @@ export function getModelChoices(need: Need = {}, job?: Job): Chosen[] {
     (isNamed && first && one.from !== first ? 1 : 0);
 
   return candidates.sort((a, b) => rank(a) - rank(b)).slice(0, isNamed ? undefined : 1);
+}
+
+export function getLargerModel({ from, model, can }: Chosen, job?: Job): Chosen | undefined {
+  const isNamed = !!getConfiguredServices().named[0]?.model;
+  const isSmaller = !isNamed && job && SMALLER[from]?.[job] === model;
+  return isSmaller ? { from, can, model: SERVICES[from].text! } : undefined;
 }
 
 export const canDo = ({ can }: Chosen, need: Need) =>

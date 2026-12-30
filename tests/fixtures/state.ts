@@ -25,6 +25,7 @@ export const someSettings = (details: Partial<Settings> = {}): Settings => ({
   adultConfirmed: false,
   flatAuto: false,
   fitAuto: false,
+  shareUsage: true,
   ...details,
 });
 

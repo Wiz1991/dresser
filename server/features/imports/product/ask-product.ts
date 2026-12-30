@@ -57,6 +57,7 @@ export async function askAboutText(
 ): Promise<Product | null> {
   const facts = await askAI(context, {
     what: 'link:product',
+    job: 'words',
     system: `Read one product from the text of a shop page. ${HOW} The page also lists other products: ignore them. found: false when the text is not about a garment, shoes or an accessory.`,
     text: quoteUntrustedText('page', text.slice(0, 40_000)),
     schema: Facts,

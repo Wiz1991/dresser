@@ -38,6 +38,7 @@ async function readBuild(context: AppContext, front: BodyPhoto): Promise<Build> 
     what: 'style:build',
     system: NAME_BUILD,
     images: [await openPhoto(context, front)],
+    longestSide: 1568,
     text: 'slim, average, athletic (shoulders clearly wider than the waist), broad (solid all over) or full (rounder at the waist). null when the clothes or the pose hide it.',
     schema: BuildReply,
     maxTokens: 1500,

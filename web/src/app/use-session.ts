@@ -22,6 +22,7 @@ export interface Session {
   legal?: LegalPages;
   canSignUp?: boolean;
   mustAgree?: boolean;
+  analytics?: string;
 }
 
 export interface Profile {

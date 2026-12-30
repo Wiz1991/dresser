@@ -234,7 +234,7 @@ docker compose logs dresser        # the line "AI services" names the model for 
 
 Try one photo, one product picture and one spoken sentence first, and compare what OpenRouter shows as spent.
 
-- **Reading** uses `anthropic/claude-sonnet-5.6`. Care labels go to the smaller `anthropic/claude-haiku-5.5`, and searching for a product, describing a garment and looking for finds to `google/gemini-3.5-flash-lite`. `AI_MODEL` names one model for all of it. Adding one garment by a photo and its label costs about 2 cents.
+- **Reading** uses `anthropic/claude-sonnet-5.6`. Care labels, order emails, receipts sent as text, size charts, calendar titles and names go to the smaller `anthropic/claude-haiku-5.5`, and searching for a product, describing a garment and looking for finds to `google/gemini-3.5-flash-lite`. `AI_MODEL` names one model for all of it. Adding one garment by a photo and its label costs about 2 cents.
 - **Pictures.** Leave `IMAGE_MODEL` empty: each job then has a model of its own: Seedream 5.0 Flash (about 2 cents a picture, and 1 more to compare it with the photo) for product pictures, GPT Image 2.5 for trying on your clothes (about 9 cents) and studio photos (about 7 cents), Gemini Nano Banana 3 after a try-on with a wrong colour, and Muse Image 2 (about 1 cent) for a shop find. Setting it uses one model for all of them, for example `google/gemini-nano-banana-3` or `bytedance-seed/seedream-5-5`. It has to take pictures along, up to ten for an outfit, and draw in 1K and 2K. Pictures come from OpenRouter only; a key of another service makes none.
 - **Speech** uses `nvidia/nemotron-3.5-transcribe`, about a tenth of a cent a minute. `VOICE_MODEL` names another one. The recording leaves the server, and so do up to 80 names to listen for, where the model takes them: brands, garments and the places of your trips. Komoda keeps nothing of the recording.
 
@@ -248,7 +248,7 @@ OPENROUTER_API_KEY=...
 AI_PROVIDER=anthropic,openrouter
 ```
 
-- **Who does what.** Claude Sonnet 5.6 runs the assistant, reads photos, receipts, order emails and manuals, describes garments and gives advice. Claude Haiku 5.5 reads care labels. Searching shops for a product or for finds stays on OpenRouter with `google/gemini-3.5-flash-lite`.
+- **Who does what.** Claude Sonnet 5.6 runs the assistant, reads photos of clothes, receipts and manuals, and gives advice. Claude Haiku 5.5, at a twentieth of the price, reads care labels, order emails, receipts sent as text, size charts and calendar titles, and describes garments. When its answer can’t be used, Sonnet is asked. Searching shops for a product or for finds stays on OpenRouter with `google/gemini-3.5-flash-lite`.
 - **When one account is empty**, reaches the limit you set there or refuses the key, the other one answers, and the empty one is left alone for half an hour. That is why the question before photos of a person are sent names both. An outage does not do this.
 - **The credit of a Claude plan.** Max, Ultra and Team plans include [monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). Claim them on claude.ai under Settings, Billing, and make the key in the Console organization you linked. What is left at the end of the billing cycle is lost. When the credit is used up and that organization has bought credit as well, Claude goes on with the bought one.
 
@@ -297,6 +297,29 @@ WEATHER_CONTACT=you@example.com
 - MET Norway asks every app to say how to reach whoever runs it, so `WEATHER_CONTACT` goes along with each request. It has to be your own: an invented one is refused.
 - The first start downloads the list of towns and stations (about 15 MB) into `towns.db` in the data volume, where it takes 50 MB. It is renewed at a start after 90 days. Until it is there no town is found.
 - All of them ask to be named. Komoda does that under the forecast and in You, Account.
+
+## Usage, errors and what the AI costs
+
+Off unless you set a key, and then nothing leaves your server. To see how Komoda is used, make a project at [PostHog](https://posthog.com) and put its token here:
+
+```sh
+POSTHOG_KEY=phc_...
+```
+
+It goes to PostHog in the EU. `POSTHOG_HOST` changes that.
+
+| Sent | What is in it |
+|---|---|
+| Screens and actions | The name of the screen or action, such as "outfit worn", the id of the account, whether it is a tablet, the browser and the version of Komoda |
+| Errors | Where in the code, and the message without emails and values |
+| Each call to an AI | What for, the model, tokens, time, cost, and whether it failed. Shown under AI observability |
+
+- Never sent: names, emails, clothes, photos, notes, and what somebody asks the assistant or gets as an answer.
+- The browser sends through your server, so PostHog does not get anybody's IP address. No cookies, nothing stored in the browser, no recording of the screen.
+- **Share usage** in You, Account switches it off for a person. Errors of the server and the cost of the AI are still counted then, without the account.
+- If others use your server, say so in your privacy policy first.
+
+The line `ai` in the log of the server has the same numbers for each AI call, also without PostHog.
 
 ## The share menu of iPhones
 
@@ -498,12 +521,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.19.2`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.19.3`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.2 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.19.3 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself
@@ -555,6 +578,7 @@ The server makes these connections, and only in the cases named. This helps if y
 | `www.zara.com` `static.zara.net` | The lists of Zara and pictures from them, with `ZARA_PICTURES=1` |
 | The address in `S3_ENDPOINT` | Pictures and other files, when a bucket is set |
 | `openrouter.ai` `api.openai.com` `api.anthropic.com` `generativelanguage.googleapis.com` `vertexaisearch.cloud.google.com`, or the one in `AI_BASE_URL` | Only the services with a key or address in `.env` |
+| `eu.i.posthog.com`, or the one in `POSTHOG_HOST` | Usage, errors and what the AI costs, only with `POSTHOG_KEY` |
 | An ntfy server, a mail server or a calendar link | Only when one was set through the [API](ARCHITECTURE.md#api). No screen offers these yet |
 
 The European Central Bank only gets a request for its public list, the same for everybody on the server. Open-Meteo gets the name of the town you search for, and after that a position rounded to about a kilometre. With `WEATHER=met-norway` the name stays on your server, MET Norway gets the rounded position and your `WEATHER_CONTACT`, and Meteostat only the number of a weather station.
