@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-30
+
 ### Added
 
 - `NIGHTLY_COPIES=off` stops the copy of the database that a server makes every night.
@@ -742,6 +744,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.21.0]: https://github.com/Wiz1991/dresser/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/Wiz1991/dresser/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/Wiz1991/dresser/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/Wiz1991/dresser/compare/v0.19.2...v0.19.3
