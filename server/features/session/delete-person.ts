@@ -66,8 +66,8 @@ export function handleDeletedFiles({ jobs, media, people }: AppContext) {
     DELETE_FILES,
     async ({ userId }: { userId: string }) => {
       if (!people.isRegistered(userId)) {
-        await rememberDeleted(media.files, userId);
         await media.files.removeFolder(getUserFolder(userId));
+        await rememberDeleted(media.files, userId);
       }
     },
     { lane: 'tidy', tries: TRIES },
