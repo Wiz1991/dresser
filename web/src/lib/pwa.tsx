@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getLogoUrl } from '../components/Logo.tsx';
 import { Button } from '../components/ui/button.tsx';
+import { markUnattended } from './time-zone.ts';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -165,6 +166,7 @@ function updateWallByItself() {
       isUntouched &&
       location.hash.startsWith('#wall')
     ) {
+      markUnattended();
       applyUpdate();
     }
   }, MINUTE);

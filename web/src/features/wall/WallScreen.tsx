@@ -1,6 +1,7 @@
 import { clsx } from 'clsx';
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type State } from '../../../../domain/types.ts';
+import { markUnattended } from '../../lib/time-zone.ts';
 import { useScreenAwake } from '../../lib/use-screen-awake.ts';
 import { formatTimeOfDay } from '../../lib/words.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
@@ -94,7 +95,9 @@ function useNewVersion(isQuiet: () => boolean) {
 
       try {
         const latest = await fetchAppScript();
+
         if (latest && latest !== current) {
+          markUnattended();
           location.reload();
         }
       } catch {}

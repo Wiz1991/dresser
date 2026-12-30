@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import { getUpcomingOutfits } from '../../../../domain/planning/timeline.ts';
-import { DAY, getLocalDate } from '../../../../domain/time.ts';
+import { DAY } from '../../../../domain/time.ts';
 import type { Plan, State, Trip } from '../../../../domain/types.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from '../today/home-outfit.ts';
@@ -13,6 +13,7 @@ import {
   countWeeksTo,
   type DayOutfit,
   findOffset,
+  getNoon,
   getWeekDays,
   listOutfitsOn,
   type WeekSource,
@@ -78,7 +79,7 @@ export function useWeek(planId: string) {
     setSpan('week');
     const week = countWeeksTo(saved.now, at);
     setOffset(Math.min(LAST_WEEK, Math.max(FIRST_WEEK, week)));
-    setOpen({ day: getLocalDate(at).setHours(12, 0, 0, 0), key: id });
+    setOpen({ day: getNoon(at), key: id });
   };
 
   useEffect(() => {

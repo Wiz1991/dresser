@@ -2,7 +2,13 @@ import { OCCASION_INFO } from '../../../../domain/clothes/occasions.ts';
 import { getPieces } from '../../../../domain/outfits/outfit.ts';
 import type { Planned } from '../../../../domain/planning/planned-use.ts';
 import { isOnTrip } from '../../../../domain/planning/trip-rules.ts';
-import { addDays, DAY, getLocalDate, getWardrobeNoon } from '../../../../domain/time.ts';
+import {
+  addDays,
+  getDaysBetween,
+  getLocalDate,
+  getWardrobeNoon,
+  setClock,
+} from '../../../../domain/time.ts';
 import type { Item, Occasion, State, Trip } from '../../../../domain/types.ts';
 
 export interface DayOutfit {
@@ -18,7 +24,7 @@ export interface DayOutfit {
   tripId?: string;
 }
 
-const getNoon = (at: number, plus = 0) => getLocalDate(addDays(at, plus)).setHours(12, 0, 0, 0);
+export const getNoon = (at: number, plus = 0) => setClock(addDays(at, plus), 12);
 
 export function getWeekDays(now: number, offset = 0): number[] {
   const today = getWardrobeNoon(now);
@@ -26,7 +32,7 @@ export function getWeekDays(now: number, offset = 0): number[] {
 }
 
 export const countWeeksTo = (now: number, at: number) =>
-  Math.floor(Math.round((getNoon(at) - getWardrobeNoon(now)) / DAY) / 7);
+  Math.floor(getDaysBetween(getWardrobeNoon(now), at) / 7);
 
 export const isSameDay = (one: number, other: number) =>
   getLocalDate(one).toDateString() === getLocalDate(other).toDateString();
@@ -168,7 +174,7 @@ export const findChosenOutfit = (outfits: DayOutfit[], key?: string) =>
   outfits.find(outfit => outfit.kind === 'now') ??
   outfits[0];
 
-const getTimeOn = (day: number, hour: number) => getLocalDate(day).setHours(hour, 0, 0, 0);
+const getTimeOn = (day: number, hour: number) => setClock(day, hour);
 
 export function chooseTimeFor(day: number, now: number, hasOutfit: boolean): number {
   const isAfterMidnight = isToday(day, now) && !isSameDay(day, now);

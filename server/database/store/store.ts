@@ -307,6 +307,9 @@ export class Store extends Records {
       }
 
       return { ok: true, rev: this.getRevision(), undo: undoToken, data };
+    } catch (error) {
+      this.#zones.forget();
+      throw error;
     } finally {
       this.before = null;
     }

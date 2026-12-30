@@ -32,7 +32,13 @@ import {
   useOutbox,
   type WaitingChange,
 } from './offline/outbox.ts';
-import { addDeviceZone, isInOtherZone } from './time-zone.ts';
+import {
+  addDeviceZone,
+  forgetMove,
+  isInOtherZone,
+  noteMove,
+  wasOpenedBySomebody,
+} from './time-zone.ts';
 
 const MINUTE = 60_000;
 const RECONNECT_AFTER = 4000;
@@ -122,18 +128,20 @@ function isOfSomebodyElse(state: State) {
 }
 
 function useOwnZone() {
-  const isInUse = useRef(true);
+  const [isOpenedBySomebody] = useState(wasOpenedBySomebody);
+  const isInUse = useRef(isOpenedBySomebody);
   const movedAt = useRef<number | null>(null);
 
   const settle = () => {
     isInUse.current = false;
     movedAt.current = null;
+    forgetMove();
   };
 
   const follow = (next: State): State => {
     const hasMoved = isInUse.current && isInOtherZone(next);
     if (hasMoved) {
-      movedAt.current ??= Date.now();
+      movedAt.current ??= noteMove();
     }
 
     const placed = hasMoved ? addDeviceZone(next, movedAt.current!) : next;
@@ -147,7 +155,9 @@ function useOwnZone() {
       return;
     }
 
-    api('POST', '/api/zone', { zone: getDeviceZone() })
+    const ago = Math.max(0, Date.now() - (movedAt.current ?? Date.now()));
+
+    api('POST', '/api/zone', { zone: getDeviceZone(), ago })
       .then(settle)
       .catch(() => {});
   };
