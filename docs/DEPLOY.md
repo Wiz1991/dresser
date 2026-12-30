@@ -50,7 +50,7 @@ Browsers only allow these on an `https://` address (or on `localhost`):
 | Keeping the screen on | The tablet on the wall goes dark. You can still set the tablet itself to never sleep. |
 | Opening without a connection | Komoda does not open when the server cannot be reached. |
 | Google sign-in | Google accepts plain `http` only for `localhost`. |
-| Installing | Chrome and Edge do not offer it, and You, Account, Install app says "Needs https on the server". |
+| Installing | Chrome and Edge do not offer it, and You, Account, Install app says "The server needs HTTPS". |
 | Speaking to the assistant | There is no microphone. You type instead. |
 | Use location | You type your town instead. |
 
