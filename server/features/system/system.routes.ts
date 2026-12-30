@@ -10,12 +10,12 @@ import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
-import { getPersonLimit } from '../../server-settings.ts';
 import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
 import { readVersion } from '../../version.ts';
 import { hasGmail } from '../imports/gmail.ts';
 import { getWeatherSource } from '../planning/weather-source.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
+import { getStorageLimit } from '../session/plan.ts';
 import { nightly } from './backup/database-copies.ts';
 import { exportZip } from './backup/export.ts';
 import { LIMITS } from './backup/limits.ts';
@@ -116,7 +116,7 @@ export const systemRoutes: FeatureModule = context => {
     async request =>
       restoreOnce(() =>
         getTempFolder(async dir =>
-          restoreZip(context, await openZip(await receiveBackup(request, dir))),
+          restoreZip(context, await openZip(await receiveBackup(store, request, dir))),
         ),
       ),
   );
@@ -179,7 +179,7 @@ export const systemRoutes: FeatureModule = context => {
 
 function getLimits(store: AppContext['store']) {
   const limits = getLimitedUses(store);
-  const storageMb = getPersonLimit('storageMb');
+  const storageMb = getStorageLimit(store);
   return { ...(limits.uses.length && { limits }), ...(storageMb !== null && { storageMb }) };
 }
 
@@ -211,15 +211,19 @@ function getHost(address: string) {
 
 const ROOM_BESIDE_PICTURES = 100 * MB;
 
-function getLargestBackup() {
-  const storageMb = getPersonLimit('storageMb');
+function getLargestBackup(store: AppContext['store']) {
+  const storageMb = getStorageLimit(store);
 
   return storageMb === null
     ? LIMITS.zip
     : Math.min(LIMITS.zip, storageMb * 1e6 + ROOM_BESIDE_PICTURES);
 }
 
-async function receiveBackup(request: Req, dir: string): Promise<string> {
+async function receiveBackup(
+  store: AppContext['store'],
+  request: Req,
+  dir: string,
+): Promise<string> {
   const announced = +(request.headers['content-length'] ?? 0);
   if (announced + 16 * MB > (await getFreeSpace())) {
     throw createNoSpaceError();
@@ -229,7 +233,7 @@ async function receiveBackup(request: Req, dir: string): Promise<string> {
   }
 
   const path = join(dir, 'backup.zip');
-  const upload = await request.file({ limits: { fileSize: getLargestBackup(), files: 1 } });
+  const upload = await request.file({ limits: { fileSize: getLargestBackup(store), files: 1 } });
   if (!upload) {
     throw new AppError(400, 'no_file', 'Choose a backup first.');
   }

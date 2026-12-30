@@ -477,6 +477,21 @@ PERSON_STORAGE_MB=500
 - With `AI_PROVIDER=anthropic` nothing goes on to another paid account when the credit at Claude is used up.
 - The count is kept with the account. Somebody who gets a new account starts with a new trial.
 
+#### Free and paid plans
+
+With [open sign-up](#open-sign-up) you can give people who signed up themselves limits by plan. You and the people in `ALLOWED_EMAILS` have no plan, and the numbers above go on counting for those in the list. Set both or neither:
+
+```sh
+FREE_LIMITS=pictures:3+27,storage:500
+PAID_LIMITS=readings:60+150,messages:40,recordings:40,searches:5,pictures:20+30,tryons:3,storage:2000
+```
+
+- **`pictures:3+27`** means 3 every month and 27 more once, at the start. What is left of those 27 stays for later months. Whoever pays gets the start amount of the paid plan once.
+- What is not named is off. Without `storage`, which is in MB, pictures have no limit.
+- **`pictures`** are product pictures, and a second try for a better one counts too. **`tryons`** are try-ons and studio photos.
+- Everybody starts on the free plan. You change it in You, Account, **Signed up**, with **Make paid** and **Make free**. Komoda takes no payments.
+- **Keys of their own**: `FREE_OPENROUTER_API_KEY` pays for everybody on the free plan, also for the check of each product picture, so a limit on that key at OpenRouter limits what free people cost. `PAID_` works the same, and so do the names of the other keys. Once a plan has a key of its own, it uses no shared key. If you set `AI_PROVIDER`, it has to name the service of that key too.
+
 **Switch off connections** with `SWITCHED_OFF`, a list of `gmail`, `google-calendar` and `pinterest`. `shared-machines` in it stops offering the washing machine and dryer of one person to the others, which only makes sense in one home. With open sign-up that is always off. That counts for the owner too. Google sign-in goes on working. What was connected before is kept but no longer read.
 
 Komoda does not start with a setting here that it does not understand.
@@ -541,12 +556,12 @@ docker compose up -d
 
 Your data stays in the volume, and the database is brought up to date at the start. When an update changes the database, Komoda first copies it to `backups/before-update-….db` in the volume. An older version can't open the changed database: to go back, put that copy in its place, [as with a nightly copy](#backups). [CHANGELOG.md](../CHANGELOG.md) says what is new, and whether `compose.yaml` has to be fetched again.
 
-To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.22.0`.
+To stay on one version, name it in `.env`, for example `DRESSER_IMAGE=ghcr.io/wiz1991/dresser:0.23.0`.
 
 The images are built by GitHub from this repository. With the GitHub command line you can check that:
 
 ```sh
-gh attestation verify oci://ghcr.io/wiz1991/dresser:0.22.0 --repo Wiz1991/dresser
+gh attestation verify oci://ghcr.io/wiz1991/dresser:0.23.0 --repo Wiz1991/dresser
 ```
 
 ## Building it yourself

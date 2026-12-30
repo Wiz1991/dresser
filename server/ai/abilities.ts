@@ -2,9 +2,10 @@ import { isIP } from 'node:net';
 import type { FlatLay, State, TryOn } from '../../domain/types.ts';
 import type { AppContext } from '../context.ts';
 import { hasReadingVoice } from '../features/assistant/reading-voice/model.ts';
+import { getPlan } from '../features/session/plan.ts';
 import { isPublic } from '../http/network-address.ts';
-import { isSwitchedOff } from '../server-settings.ts';
-import { hasAI, hasChat, hasPictures, hasReader, hasSearch } from './language.ts';
+import { hasPlans, isSwitchedOff, PLANS } from '../server-settings.ts';
+import { hasAI, hasChat, hasPictures, hasReader, hasSearch, hasTryOns } from './language.ts';
 import { type Chosen, getModelChoices } from './models.ts';
 import { isIncluded } from './person-uses.ts';
 import { getProductModel, getTryOnModel, hasPictureService } from './picture-models.ts';
@@ -13,6 +14,7 @@ import {
   getOwnServer,
   getVoiceService,
   readEnv,
+  runWithKeysOf,
   SERVICES,
   type Service,
 } from './services.ts';
@@ -22,10 +24,12 @@ export const getAbilities = (context: Pick<AppContext, 'store'>): State['can'] =
   chat: hasChat(context),
   search: hasSearch(context),
   pictures: hasPictures(context),
-  tryon: hasPictures(context),
-  hear: !!getVoiceService().model && isIncluded(context.store, 'recordings'),
+  tryon: hasTryOns(context),
+  hear:
+    runWithKeysOf(getPlan(context.store), () => !!getVoiceService().model) &&
+    isIncluded(context.store, 'recordings'),
   speak: hasReadingVoice(),
-  assistant: hasChat(context) || !hasReader(),
+  assistant: hasChat(context) || !hasReader(context),
   gmail: !isSwitchedOff('gmail'),
   googleCalendar: !isSwitchedOff('google-calendar'),
   pinterest: !isSwitchedOff('pinterest'),
@@ -61,6 +65,13 @@ export function logAbilities(log: { info: Function; warn: Function }) {
   const { bad, hint } = getConfiguredServices();
   if (bad || hint) {
     log.warn(bad ? `${bad} That part stays off.` : hint);
+  }
+
+  for (const plan of hasPlans() ? PLANS : []) {
+    const { bad } = runWithKeysOf(plan, getConfiguredServices);
+    if (bad) {
+      log.warn(`${bad} So people on the ${plan} plan get no AI that reads or checks pictures.`);
+    }
   }
 
   const pictures = readEnv('IMAGE_PROVIDER')?.toLowerCase();

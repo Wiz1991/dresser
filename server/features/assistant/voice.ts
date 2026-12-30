@@ -7,8 +7,14 @@ import { fetchHere } from '../../ai/connect.ts';
 import { getRefusal, isOutOfCredit, NOT_HERE, USED_UP } from '../../ai/failures.ts';
 import { takeUse } from '../../ai/person-uses.ts';
 import { createUseRecorder, getProblem } from '../../ai/record-use.ts';
-import { getOwnServer, getServiceAccess, getVoiceService } from '../../ai/services.ts';
+import {
+  getOwnServer,
+  getServiceAccess,
+  getVoiceService,
+  runWithKeysOf,
+} from '../../ai/services.ts';
 import type { AppContext } from '../../context.ts';
+import { getPlan } from '../session/plan.ts';
 
 export function getAudioType(b: Buffer): string | null {
   if (b.length < 12) {
@@ -125,11 +131,13 @@ export interface Heard {
   language?: string;
 }
 
-export async function transcribeSpeech(
+export const transcribeSpeech = (
   context: AppContext,
   sound: Buffer,
   languages: string[],
-): Promise<Heard> {
+): Promise<Heard> => runWithKeysOf(getPlan(context.store), () => hear(context, sound, languages));
+
+async function hear(context: AppContext, sound: Buffer, languages: string[]): Promise<Heard> {
   const chosen = getVoiceService();
   if (!chosen.model) {
     throw new AppError(409, 'no_ai', NOT_HERE);

@@ -23,7 +23,7 @@ export interface Sharing {
 }
 
 export interface Uses {
-  name: 'messages' | 'readings' | 'searches' | 'recordings' | 'pictures';
+  name: 'messages' | 'readings' | 'searches' | 'recordings' | 'pictures' | 'tryons';
   used: number;
   most: number;
 }

@@ -10,6 +10,7 @@ interface SignedUpPerson {
   id: string;
   name: string;
   email: string;
+  plan?: 'free' | 'paid';
 }
 
 interface SignedUpPeopleProps {
@@ -17,12 +18,24 @@ interface SignedUpPeopleProps {
   onChange: () => void;
 }
 
+const PLAN_NAMES = { free: 'Free plan', paid: 'Paid plan' };
+
+const describePerson = ({ name, email, plan }: SignedUpPerson) =>
+  [email !== name && email, plan && PLAN_NAMES[plan]].filter(Boolean).join(', ');
+
 export function SignedUpPeople({ round, onChange }: SignedUpPeopleProps) {
+  const { submitChange } = useApp();
   const [chosen, setChosen] = useState<SignedUpPerson | null>(null);
   const people = useFetched<SignedUpPerson[]>('/api/people/signed-up', round);
   if (!people?.length) {
     return null;
   }
+
+  const changePlan = async ({ id, plan }: SignedUpPerson) => {
+    const other = plan === 'paid' ? 'free' : 'paid';
+    await submitChange('PUT', `/api/people/${id}/plan`, { plan: other }, 'Plan changed');
+    onChange();
+  };
 
   const close = () => {
     setChosen(null);
@@ -34,11 +47,15 @@ export function SignedUpPeople({ round, onChange }: SignedUpPeopleProps) {
       <h3 className="text-base font-medium">Signed up</h3>
       <SettingRows>
         {people.map(person => (
-          <SettingRow
-            key={person.id}
-            title={person.name}
-            note={person.email !== person.name && person.email}
-          >
+          <SettingRow key={person.id} title={person.name} note={describePerson(person)}>
+            {person.plan && (
+              <SettingButton
+                label={`Make ${person.name} ${person.plan === 'paid' ? 'free' : 'paid'}`}
+                onClick={() => changePlan(person)}
+              >
+                {person.plan === 'paid' ? 'Make free' : 'Make paid'}
+              </SettingButton>
+            )}
             <SettingButton label={`Remove ${person.name}`} onClick={() => setChosen(person)}>
               Remove
             </SettingButton>

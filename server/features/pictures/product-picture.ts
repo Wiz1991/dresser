@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CheckedVersion, FlatLay, Item } from '../../../domain/types.ts';
 import { askAI } from '../../ai/ask.ts';
-import { hasAI } from '../../ai/language.ts';
+import { hasReader } from '../../ai/language.ts';
 import { type Book, createPicture, Gone, type Model } from '../../ai/picture-models.ts';
 import type { AppContext } from '../../context.ts';
 import { Retry } from '../../jobs/jobs.ts';
@@ -61,7 +61,7 @@ async function judgeSameGarment(
   real: Buffer,
   made: Buffer,
 ): Promise<Judgement> {
-  if (hasAI(context)) {
+  if (hasReader(context)) {
     try {
       const comparison = await askAI(context, {
         what: 'judge',
