@@ -4,9 +4,9 @@ import { cleanMessage } from '../../analytics/private-details.ts';
 import { pack, packInParts, unpack } from './wire.ts';
 import type { Work } from './work.ts';
 
-export const HANDS = 8;
+export const PROCESSORS = 8;
 
-export type Hand = (task: ReadableStream) => Promise<Response>;
+export type ImageProcessor = (task: ReadableStream) => Promise<Response>;
 
 interface Failed {
   message: string;
@@ -14,17 +14,17 @@ interface Failed {
   code?: string;
 }
 
-const insideHand = new AsyncLocalStorage<true>();
+const insideProcessor = new AsyncLocalStorage<true>();
 const busy = new Set<number>();
 const waiting: ((place: number) => void)[] = [];
-let getHand: ((place: number) => Hand) | undefined;
+let getProcessor: ((place: number) => ImageProcessor) | undefined;
 
-export const setHands = (way: typeof getHand) => {
-  getHand = way;
+export const connectImageProcessors = (way: typeof getProcessor) => {
+  getProcessor = way;
 };
 
-export async function askHand(work: Work, args: unknown[]): Promise<any> {
-  if (!getHand || insideHand.getStore()) {
+export async function processImage(work: Work, args: unknown[]): Promise<any> {
+  if (!getProcessor || insideProcessor.getStore()) {
     return perform(work, args);
   }
 
@@ -42,7 +42,7 @@ export async function takeTask(task: Buffer): Promise<Buffer> {
   const { work, args } = unpack(task);
 
   try {
-    return pack({ value: await insideHand.run(true, () => perform(work, args)) });
+    return pack({ value: await insideProcessor.run(true, () => perform(work, args)) });
   } catch (error) {
     const { message, status, code } = error as Failed;
     return pack({ failed: { message: message ?? String(error), status, code } satisfies Failed });
@@ -68,7 +68,7 @@ async function send(task: Buffer[]): Promise<{ value?: unknown; failed?: Failed 
 }
 
 async function sendTo(place: number, task: Buffer[]) {
-  const answer = await getHand!(place)(toStream(task));
+  const answer = await getProcessor!(place)(toStream(task));
 
   if (!answer.ok) {
     throw new Error(`Picture work stopped with ${answer.status}`);
@@ -94,7 +94,7 @@ function toStream(parts: Buffer[]) {
 }
 
 function takePlace(): Promise<number> {
-  for (let place = 0; place < HANDS; place++) {
+  for (let place = 0; place < PROCESSORS; place++) {
     if (!busy.has(place)) {
       busy.add(place);
       return Promise.resolve(place);

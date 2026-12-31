@@ -1,8 +1,8 @@
-import { bindings, defineConfig, exports } from 'cf/config';
+import { bindings, defineConfig, exports, triggers } from 'cf/config';
 
 const isTry = !!process.env.TRY;
 const name = isTry ? 'komoda-try' : 'komoda';
-const hands = isTry ? 'komoda-hands-try' : 'komoda-hands';
+const imageProcessor = isTry ? 'komoda-image-processor-try' : 'komoda-image-processor';
 
 const ADDRESS = 'app.getkomoda.com';
 
@@ -42,6 +42,7 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'out/worker.js',
     ...(!isTry && { domains: [ADDRESS] }),
+    triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     assets: {
       htmlHandling: 'none',
       notFoundHandling: 'single-page-application',
@@ -56,7 +57,10 @@ export default defineConfig({
     exports: { Komoda: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       KOMODA: bindings.durableObject({ worker: name, exportName: 'Komoda' }),
-      HANDS: bindings.durableObject({ worker: hands, exportName: 'Hand' }),
+      IMAGE_PROCESSOR: bindings.durableObject({
+        worker: imageProcessor,
+        exportName: 'ImageProcessor',
+      }),
       PICTURES: bindings.r2({ name: isTry ? 'komoda-photos-try' : 'komoda-photos' }),
       IMAGES: bindings.images(),
       DRESSER_SECRET: bindings.secret(),

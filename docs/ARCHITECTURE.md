@@ -106,7 +106,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 - `getCurrentUserId()` in `apps/server/current-user.ts` is the current user. It is set for each request from the cookie alone (or the key of the share menu, below), for each job from its row, and for each turn of `jobs.every`. Without one, every read and write throws, so a forgotten context is an error and not a leak. `runAsUser(id, fn)` runs something for somebody; `OWNER` is the fixed id of the person who runs the server.
 - Never take a person from a header, an address or a body. Things kept in memory for a person go in a `PerUser<T>`, never in a variable of a file.
 - How people get in is `getSignInWay()` in `features/session/sign-in-way.ts`. `hasAccess()` says who may, and is asked before a session is made and again with every request. With Google it is `OWNER_EMAIL` and `ALLOWED_EMAILS`, and the app only shows the owner who has data here without being on it. Somebody who came in through `SIGN_UP=open` has the value `sign-up` and has access until the owner removes them. Otherwise it is everybody in the database who was not removed (`local-people.ts`).
-- With `EMAIL_SIGN_IN=on` a password is only set by whoever typed the code that was mailed to the address (`features/session/email.routes.ts`). So the database has no account with an unproven address, and Google and a password with the same address are one person. `mail/deliver.ts` hands an email to Cloudflare; `cloudflare/mail.ts` takes its place on Workers and uses the `EMAIL` binding instead of a token.
+- With `EMAIL_SIGN_IN=on` a password is only set by whoever typed the code that was mailed to the address (`features/session/email.routes.ts`). So the database has no account with an unproven address, and Google and a password with the same address are one person. `mail/deliver.ts` hands an email to Cloudflare; `apps/server/worker/stand-ins/deliver.ts` takes its place on Workers and uses the `EMAIL` binding instead of a token.
 - Until somebody who signed up has agreed (`mustAgree()` in `sign-up.ts`), every route is refused but those with `open` or `beforeAgreeing` in their config. Whatever keeps a photo of a person or their colours calls `requireBodyConsent()` first.
 - `deletePerson()` in `features/session/delete-person.ts` is the only way to delete somebody. It deletes the row in `users`, and the database deletes the rest with it. So a new table of a person needs `ownerColumn()`, and a new file of a person belongs in their folder (`getUserFolder()`). `tests/integration/session/delete-person.test.ts` fails for a table without it.
 - `none` is never a fallback. A word `SIGN_IN` does not know stops the start, and no word means Google or a password.
@@ -216,14 +216,14 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 ### Counting and errors
 
 - `apps/server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
-- `apps/server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `cloudflare/app/console-log.ts` hands the lines to Workers Logs with their level, and `cloudflare/watch` opens `/healthz` every five minutes and logs `komoda: up` or `komoda: down`.
+- `apps/server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `apps/server/worker/console-log.ts` hands the lines to Workers Logs with their level, and `apps/server/worker/wake-up.ts` logs `komoda: up` or `komoda: down` every five minutes. An alert is mailed when no `up` came for half an hour.
 - Every AI call is recorded by `apps/server/ai/record-use.ts`, also a failed one, as the log line `ai` and as `$ai_generation`. `feature` is the `what` of the question, `task` the request or job it belongs to, and calls of one task share a trace.
 - The browser loads `apps/web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there.
 - Never put anything a person typed or owns into an event.
 
 ### On Cloudflare
 
-The same server runs in Docker (`apps/server/index.ts`) and at Cloudflare (`apps/server/worker/worker.ts`). Four of the apps are Workers there.
+The same server runs in Docker (`apps/server/index.ts`) and at Cloudflare (`apps/server/worker/worker.ts`). Three of the apps are Workers there.
 
 | Folder | What it is |
 | --- | --- |
@@ -231,16 +231,15 @@ The same server runs in Docker (`apps/server/index.ts`) and at Cloudflare (`apps
 | `apps/server/worker/bindings/` | What the Workers are connected to, how the server asks the others for work, and the format they talk in |
 | `apps/server/worker/stand-ins/` | What takes the place of packages that cannot run there |
 | `apps/server/worker/build/` | Bundles the server and puts the stand-ins in. `swaps.ts` lists them all |
-| `apps/hands/` | Worker `komoda-hands`: heavy picture work |
+| `apps/image-processor/` | Worker `komoda-image-processor`: cut-outs, tiles, barcodes, and reading PDFs and calendars |
 | `apps/voice/` | Worker `komoda-voice`: the reading voice in a container |
-| `apps/watch/` | Worker `komoda-watch`: looks every five minutes whether Komoda answers |
 | `apps/old-address/` | Passes an old address on to the new one |
 | `packages/pictures/` | `sharp` without native code |
 | `tests/workers/` | Runs the tests of Komoda against the Workers on a computer |
 
 - Each Worker has a `cloudflare.config.ts` and goes out with `npm run deploy` in its folder, after `npm ci --ignore-scripts` in the root. That builds what it needs and runs `cf deploy`.
 - Cloudflare runs that by itself for each Worker when `package.json` changes on `main`, which every new version does.
-- `tests/workers/app.json` and `hands.json` are for tests only. They have no real sign-in, so they stay out of the folders of the Workers.
+- `tests/workers/app.json` and `image-processor.json` are for tests only. They have no real sign-in, so they stay out of the folders of the Workers.
 - A new file of the server that needs a native package needs a stand-in in `apps/server/worker/build/swaps.ts`.
 
 ### Pictures from shops

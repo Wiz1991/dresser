@@ -13,13 +13,13 @@ const FIRST_PORT_APART = 14000;
 
 const file = process.argv[2];
 const { port, env, data }: Asked = JSON.parse(readFileSync(file, 'utf8'));
-const { WRANGLER = 'wrangler', INSPECT = '0', HANDS_APART = '0' } = process.env;
+const { WRANGLER = 'wrangler', INSPECT = '0', PROCESSORS_APART = '0' } = process.env;
 
 const voicePort = port + 10000;
 const imagesPort = port + 12000;
 const imagesAddress = `http://127.0.0.1:${imagesPort}`;
 const portsApart = Array.from(
-  { length: Number(HANDS_APART) },
+  { length: Number(PROCESSORS_APART) },
   (_, i) => port + FIRST_PORT_APART + i,
 );
 
@@ -67,10 +67,10 @@ function writeAppConfig() {
 
   if (portsApart.length) {
     const { bindings } = config.durable_objects;
-    config.vars.HANDS_AT = portsApart.map(one => `http://127.0.0.1:${one}`).join();
+    config.vars.IMAGE_PROCESSOR_URLS = portsApart.map(one => `http://127.0.0.1:${one}`).join();
 
     config.durable_objects.bindings = bindings.filter(
-      ({ name }: { name: string }) => name !== 'HANDS',
+      ({ name }: { name: string }) => name !== 'IMAGE_PROCESSOR',
     );
   }
 
@@ -79,11 +79,11 @@ function writeAppConfig() {
   return path;
 }
 
-function writeHandsConfig() {
-  const config = readConfig('hands.json');
-  const path = join(dirname(file), 'hands.json');
+function writeProcessorConfig() {
+  const config = readConfig('image-processor.json');
+  const path = join(dirname(file), 'image-processor.json');
 
-  config.main = join(ROOT, 'apps/hands/out/worker.js');
+  config.main = join(ROOT, 'apps/image-processor/out/worker.js');
   config.vars = { TRY: '1', IMAGES_URL: imagesAddress };
   writeFileSync(path, JSON.stringify(config));
 
@@ -93,15 +93,15 @@ function writeHandsConfig() {
 mkdirSync(data, { recursive: true });
 
 const app = writeAppConfig();
-const hands = writeHandsConfig();
+const imageProcessor = writeProcessorConfig();
 const helpers = [
   startNode('apps/voice/speak.ts', voicePort),
   startNode('tests/workers/images-server.ts', imagesPort),
 ];
 
 const workers: ChildProcess[] = [
-  startWorkers(port, data, INSPECT, portsApart.length ? [app] : [app, hands]),
-  ...portsApart.map(one => startWorkers(one, join(data, String(one)), '0', [hands])),
+  startWorkers(port, data, INSPECT, portsApart.length ? [app] : [app, imageProcessor]),
+  ...portsApart.map(one => startWorkers(one, join(data, String(one)), '0', [imageProcessor])),
 ];
 
 function stop() {

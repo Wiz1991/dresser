@@ -126,10 +126,11 @@ Every one of these protects against paying twice.
 - Cloudflare forbids code made from text, which Fastify's router does for speed. `build/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
 - The headers of the screens are a file (`_headers`), because Cloudflare sends the screens without asking the server.
 - `apps/server/worker/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
-- `apps/hands` and `apps/voice` import code of `apps/server`: they are the same server, doing one job each.
+- `apps/image-processor` and `apps/voice` import code of `apps/server`: they are the same server, doing one job each.
 - In the image the working folder is `/app/apps`, so that `node server/sign-in.ts` stays as people know it.
 - Cloudflare watches `package.json` alone. Watching `apps/` too would send a merge out before its version is made.
 - `npm run deploy` of the server builds the screens before it calls `cf deploy`, which looks for their folder before its own build.
+- A cron trigger asks `/healthz` every five minutes. Cloudflare puts a Durable Object to sleep when nobody asks it anything, whatever timers it has, and then no reminder would go out.
 - One Durable Object for everybody, although Cloudflare advises one for each subject: the server expects one database, and a second one that is always on costs more than the plan includes.
 
 ## Safari and iPhones

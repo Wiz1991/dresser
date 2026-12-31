@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerFirst } from '@komoda/pictures/give-way.ts';
 import type { AppContext } from '../context.ts';
-import { setHands } from './bindings/ask-hand.ts';
+import { connectImageProcessors } from './bindings/image-processors.ts';
 import { type Env, prepare } from './bindings/prepare.ts';
 import { consoleLog } from './console-log.ts';
 import { holdUntilOpen } from './hold.ts';
@@ -16,6 +16,7 @@ import { readBucketSettings, setBucket } from './storage/r2-files.ts';
 import { setStorage } from './storage/storage.ts';
 import { TEST_ROUTES } from './test-routes.ts';
 import { nameVisitor } from './visitor.ts';
+import { wakeUp } from './wake-up.ts';
 
 const IS_OPEN = 'isOpen';
 const SHORTCUT = 'Komoda.shortcut';
@@ -33,7 +34,7 @@ export class Komoda extends DurableObject<Env> {
     setStorage(ctx.storage);
     setBucket(env.PICTURES);
     prepare(env);
-    setHands(findHands(env));
+    connectImageProcessors(findImageProcessors(env));
     this.ready = ctx.blockConcurrencyWhile(() => this.#start());
   }
 
@@ -117,18 +118,18 @@ export class Komoda extends DurableObject<Env> {
   }
 }
 
-function findHands({ HANDS, HANDS_AT }: Env) {
-  if (HANDS_AT) {
-    const addresses = HANDS_AT.split(',');
+function findImageProcessors({ IMAGE_PROCESSOR, IMAGE_PROCESSOR_URLS }: Env) {
+  if (IMAGE_PROCESSOR_URLS) {
+    const addresses = IMAGE_PROCESSOR_URLS.split(',');
 
     return (place: number) => (task: ReadableStream) =>
       fetch(addresses[place % addresses.length], { method: 'POST', body: task });
   }
 
   return (
-    HANDS &&
+    IMAGE_PROCESSOR &&
     ((place: number) => (task: ReadableStream) =>
-      HANDS.getByName(`hand-${place}`).fetch('http://hand/', {
+      IMAGE_PROCESSOR.getByName(`processor-${place}`).fetch('http://processor/', {
         method: 'POST',
         body: task,
       }))
@@ -150,12 +151,17 @@ const getSize = ({ headers }: Request) => Number(headers.get('content-length')) 
 const isQuick = ({ headers }: Request, { pathname }: URL) =>
   pathname.startsWith('/api/') && !/multipart|octet/.test(headers.get('content-type') ?? '');
 
+const getKomoda = ({ KOMODA }: Env) => KOMODA.getByName('home');
+
 export default {
   fetch(request: Request, env: Env) {
     if (env.TRY_KEY && request.headers.get('x-try-key') !== env.TRY_KEY) {
       return closed();
     }
 
-    return env.KOMODA.getByName('home').fetch(nameVisitor(request, env));
+    return getKomoda(env).fetch(nameVisitor(request, env));
   },
+
+  scheduled: (_: ScheduledController, env: Env) =>
+    wakeUp(() => getKomoda(env).fetch('http://komoda/healthz')),
 };
