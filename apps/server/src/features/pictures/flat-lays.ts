@@ -16,7 +16,6 @@ import { getGarmentName } from './garment-name.ts';
 import { liftGarment } from './lift.ts';
 import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
-import { isRedrawn } from './redraw-once.ts';
 import { prepareReferencePhoto } from './reference-photo.ts';
 import { createTile } from './tile.ts';
 import { isWornInPhoto } from './worn-photo.ts';
@@ -251,8 +250,7 @@ function showInstead(
 ) {
   store.change(() => {
     const item = store.get('item', itemId);
-    const isKept = !!item?.photos.flat && !isRedrawn(store, itemId);
-    const isSettled = !item || isKept || hasShopPicture(item);
+    const isSettled = !item || !!item.photos.flat || hasShopPicture(item);
     const hasNewCutout = !!drawnFrom.cut && item?.photos.cut !== drawnFrom.cut;
     const hasNewPhoto = getOwnPhoto(item?.photos) !== getOwnPhoto(drawnFrom);
     if (isSettled || hasNewPhoto || hasNewCutout) {

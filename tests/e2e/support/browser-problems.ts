@@ -7,6 +7,7 @@ export interface Problems {
 
 const OF_THIS_COMPUTER = /ERR_NETWORK_CHANGED/;
 const LEFT_TOO_SOON = /Cache API operation failed: Context is stopped/;
+const SIZE_REPORTED_LATER = /^ResizeObserver loop completed with undelivered notifications/;
 
 export function recordProblems(page: Page, list: string[]) {
   page.on('console', message => {
@@ -17,7 +18,9 @@ export function recordProblems(page: Page, list: string[]) {
   });
 
   page.on('pageerror', error => {
-    list.push(`crash: ${error.message}`);
+    if (!SIZE_REPORTED_LATER.test(error.message)) {
+      list.push(`crash: ${error.message}`);
+    }
   });
 
   page.on('response', response => {

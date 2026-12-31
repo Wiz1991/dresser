@@ -29,9 +29,16 @@ export async function openAssistant(page: Page) {
   await expect(sidebar(page)).toBeVisible();
 }
 
+async function write(page: Page, text: string) {
+  await expect(async () => {
+    await messageBox(page).fill(text);
+    await expect(messageBox(page)).toHaveValue(text, { timeout: 500 });
+  }).toPass({ timeout: 8000 });
+}
+
 export async function say(page: Page, text: string) {
   await openAssistant(page);
-  await messageBox(page).fill(text);
+  await write(page, text);
   await button(sidebar(page), WORDS.assistant.send).click();
   await expect(ownMessage(page, text)).toBeVisible();
   await expect(button(sidebar(page), WORDS.assistant.stop)).toHaveCount(0);
