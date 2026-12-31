@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Your first outfit is simpler: add any clothes in any order, and the outfit appears as soon as they go together. A dress is enough, and shoes can come later.
+
 ## [0.23.2] - 2026-12-31
 
 ### Changed

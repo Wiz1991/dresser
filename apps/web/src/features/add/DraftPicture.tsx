@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../../components/ui/Icon.tsx';
 import { cn } from '../../lib/cn.ts';
 import { drawGarment, findShownPhoto, getMediaUrl } from '../../lib/garment.ts';
 
-const PLAIN: Partial<Item> = {
+export const PLAIN: Partial<Item> = {
   hex: '#8d9096',
   pattern: 'plain',
   texture: 'jersey',

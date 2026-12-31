@@ -336,7 +336,7 @@ test.describe('someone starting from nothing', () => {
     }
   });
 
-  test('three photos make the first outfit, and the questions come after it', async ({
+  test('photos in any order make the first outfit, and the questions can come after it', async ({
     page,
     dresser,
   }) => {
@@ -353,33 +353,27 @@ test.describe('someone starting from nothing', () => {
       await expect(kinds).toHaveCount(0);
     };
 
-    await test.step('it asks for one piece after the other', async () => {
+    await test.step('any item can come first', async () => {
       await openScreen(page, 'today');
       await expect(title).toContainText(STEPS.firstPiece);
+      await addPiece('skirt', '#7a2f2f', 'Skirt');
+      await expect(title).toHaveText('Add something to wear with this skirt');
+      expect(await findFaults(page, 'one item')).toEqual([]);
       await addPiece('top', '#2f4a7a', 'T-shirt');
-      await expect(title).toContainText('trousers or a skirt');
-      await addPiece('trousers', '#7a2f2f', 'Chinos');
-      await expect(title).toContainText('shoes');
-      expect(await findFaults(page, 'two of three pieces')).toEqual([]);
-      await exactButton(page, 'No shoes').click();
     });
 
-    await test.step('and shows the outfit', async () => {
-      await exactButton(page, 'See your outfit').click();
+    await test.step('and the outfit is there', async () => {
       await expect(title).toHaveText('Your first outfit');
       await expect(exactButton(page, WORDS.wearThis)).toBeVisible();
-
-      expect((await dresser.state()).items.map(item => item.type).sort()).toEqual([
-        'chinos',
-        'tee',
-      ]);
-
       expect(await findFaults(page, 'the first outfit')).toEqual([]);
     });
 
     await test.step('the questions are there, and one can go back', async () => {
       await exactButton(page, 'Your fit and style').click();
       await expect(mainView(page)).toContainText('1 of 4');
+
+      expect((await dresser.state()).items.map(item => item.type).sort()).toEqual(['skirt', 'tee']);
+
       await button(page, BODY.back).click();
     });
 
@@ -389,6 +383,41 @@ test.describe('someone starting from nothing', () => {
       const wearing = await dresser.until(state => state.wearing);
       expect(wearing.ids).toHaveLength(2);
       expect((await dresser.state()).settings.onboarded).toBe(true);
+    });
+  });
+
+  test('a dress is an outfit, and a wrong type is changed in the list', async ({
+    page,
+    dresser,
+  }) => {
+    test.setTimeout(120_000);
+    const title = stepTitle(page);
+    const first = page.getByRole('region', { name: 'First outfit' });
+    const choose = (type: string) => page.getByRole('option', { name: type, exact: true }).click();
+
+    await test.step('taken for a skirt', async () => {
+      await openScreen(page, 'today');
+      const photos = first.locator('input[type=file]');
+      await photos.last().setInputFiles(await asFile('dress', garment('#2f6a4a')));
+      const question = page.getByRole('combobox', { name: STEPS.whatIsThis });
+      await expect(question).toBeVisible({ timeout: 60_000 });
+      await question.click();
+      await choose('Skirt');
+      await expect(title).toHaveText('Add something to wear with this skirt');
+    });
+
+    await test.step('and changed to a dress', async () => {
+      await first.getByRole('combobox', { name: /^Type of/ }).click();
+      await choose('Dress');
+      await expect(title).toHaveText('Your first outfit');
+    });
+
+    await test.step('it is worn without shoes', async () => {
+      await exactButton(page, WORDS.wearThis).click();
+      await expect(page).toHaveURL(/#today$/);
+      const wearing = await dresser.until(state => state.wearing);
+      expect(wearing.ids).toHaveLength(1);
+      expect((await dresser.state()).items.map(item => item.type)).toEqual(['dress']);
     });
   });
 

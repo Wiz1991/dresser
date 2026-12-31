@@ -1,6 +1,6 @@
 import type { Item, State } from '@komoda/domain/types.ts';
 import { openFirstOutfit } from '../welcome/welcome-progress.ts';
-import { canMakeOutfit, isStarting } from './places.ts';
+import { canMakeOutfit, isStarting } from './pick-outfit.ts';
 
 export function findPlaceAfterSaving(state: State, saved: Item[]) {
   if (!isStarting(state)) {

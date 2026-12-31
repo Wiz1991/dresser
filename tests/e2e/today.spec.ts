@@ -715,23 +715,27 @@ test.describe('nothing chosen for at home', () => {
 test.describe('the first clothes', () => {
   test.use({ begin: 'empty' });
 
-  test('fill in an outfit, one piece after the other', async ({ page, dresser }) => {
+  test('make an outfit in any order', async ({ page, dresser }) => {
     const first = page.getByRole('region', { name: 'First outfit' });
     await dresser.call('PATCH', '/api/settings', { onboarded: true });
 
     await test.step('Today and Wardrobe say what to begin with', async () => {
       for (const screen of ['wardrobe-outfits', 'wardrobe', 'today']) {
         await openScreen(page, screen);
-        await expect(first.getByRole('heading')).toContainText('Start with a top');
+        await expect(first.getByRole('heading')).toContainText('Add clothes you wear');
         await expect(first.getByRole('link', { name: /shop link/ })).toBeVisible();
       }
     });
 
-    await test.step('a top is there, trousers are next', async () => {
+    await test.step('a top is there, and it says what goes with it', async () => {
       await dresser.call('POST', '/api/items', { type: 'tee', name: 'Plain tee', hex: '#111111' });
       await page.reload();
       await expect(first.getByRole('link', { name: 'Plain tee' })).toBeVisible();
-      await expect(first.getByRole('heading', { name: 'Now trousers or a skirt' })).toBeVisible();
+
+      await expect(
+        first.getByRole('heading', { name: 'Add something to wear with this T-shirt' }),
+      ).toBeVisible();
+
       expect(await findFaults(page, 'first outfit')).toEqual([]);
     });
 

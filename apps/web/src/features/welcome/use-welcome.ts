@@ -93,7 +93,7 @@ export function useWelcome() {
     goNext,
     leave,
     isOnboarded: state.settings.onboarded,
-    isSaving: !!progress.isSaving,
+    savingFor: progress.savingFor,
     savePlace,
     locate,
   };
