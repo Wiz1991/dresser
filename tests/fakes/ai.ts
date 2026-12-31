@@ -246,7 +246,7 @@ export function invent(s: any, key = '', defs: any = s?.$defs): any {
     return [invent(s.items, key.replace(/s$/, ''), defs)];
   }
   if (t === 'boolean') {
-    return !/block|bad|fail|sponsor|return/i.test(key);
+    return !/block|bad|fail|sponsor|return|^worn$/i.test(key);
   }
 
   if (t === 'number' || t === 'integer') {
