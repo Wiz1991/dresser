@@ -4,8 +4,8 @@ import { setVoice } from './ask-voice.ts';
 
 export interface Env {
   KOMODA: DurableObjectNamespace;
-  HANDS?: DurableObjectNamespace;
-  HANDS_AT?: string;
+  IMAGE_PROCESSOR?: DurableObjectNamespace;
+  IMAGE_PROCESSOR_URLS?: string;
   VOICE?: DurableObjectNamespace;
   VOICE_AT?: string;
   PICTURES?: R2Bucket;

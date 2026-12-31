@@ -8,11 +8,10 @@ FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS builder
 FROM builder AS packages
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY apps/hands/package.json ./apps/hands/
+COPY apps/image-processor/package.json ./apps/image-processor/
 COPY apps/old-address/package.json ./apps/old-address/
 COPY apps/server/package.json ./apps/server/
 COPY apps/voice/package.json ./apps/voice/
-COPY apps/watch/package.json ./apps/watch/
 COPY apps/web/package.json ./apps/web/
 COPY packages/domain/package.json ./packages/domain/
 COPY packages/pictures/package.json ./packages/pictures/

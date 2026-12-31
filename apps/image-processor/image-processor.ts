@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-import { takeTask } from '@komoda/server/worker/bindings/ask-hand.ts';
+import { takeTask } from '@komoda/server/worker/bindings/image-processors.ts';
 import { type Env, prepare } from '@komoda/server/worker/bindings/prepare.ts';
 
-export class Hand extends DurableObject<Env> {
+export class ImageProcessor extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     prepare(env);

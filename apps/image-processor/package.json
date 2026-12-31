@@ -1,9 +1,9 @@
 {
-  "name": "@komoda/hands",
+  "name": "@komoda/image-processor",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../server/worker/build/build.ts hands",
+    "build": "node ../server/worker/build/build.ts image-processor",
     "deploy": "cf deploy"
   },
   "dependencies": {

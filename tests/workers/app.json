@@ -15,7 +15,11 @@
   "durable_objects": {
     "bindings": [
       { "name": "KOMODA", "class_name": "Komoda" },
-      { "name": "HANDS", "class_name": "Hand", "script_name": "komoda-hands-try" }
+      {
+        "name": "IMAGE_PROCESSOR",
+        "class_name": "ImageProcessor",
+        "script_name": "komoda-image-processor-try"
+      }
     ]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Komoda"] }],
