@@ -1,3 +1,4 @@
+import { redrawOnce } from '@komoda/server/features/pictures/redraw-once.ts';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
 import { type Call } from '../../fakes/ai.ts';
@@ -48,7 +49,7 @@ const wornAndJudgedAs = async (...verdicts: object[]) => {
     }
 
     if (!text.includes('computer-made')) {
-      return { parts: ['Round collar'] };
+      return { details: ['Round collar'] };
     }
 
     return verdicts.length > 1 ? verdicts.shift() : verdicts[0];
@@ -58,7 +59,7 @@ const wornAndJudgedAs = async (...verdicts: object[]) => {
 const TAKEN_OFF = {
   person: false,
   others: false,
-  parts: [{ part: 'Collar', same: true, note: null }],
+  parts: [{ part: 'Collar', made: 'round', same: true, note: null }],
   overall: 'same',
 };
 
@@ -90,6 +91,46 @@ test('a picture that still shows the person is made again, and never shown', asy
   expect(f.orders).toHaveLength(2);
   expect(flatLay).toMatchObject({ state: 'failed', error: expect.stringContaining('hanger') });
   expect(r.store.get('item', tee.id)!.photos).toEqual(tee.photos);
+});
+
+test('a picture of worn clothes that lost one detail is made again', async () => {
+  const lost = { part: 'Slit on the left', made: 'closed', same: false, note: 'no slit' };
+  await wornAndJudgedAs({ ...TAKEN_OFF, parts: [lost], overall: 'close' }, TAKEN_OFF);
+
+  const flatLay = await flat(await add('tee'));
+
+  expect(f.orders).toHaveLength(2);
+  expect(f.orders[0].prompt).toContain('It has: Round collar.');
+  expect(f.orders[1].prompt).toContain('Slit on the left no slit');
+  expect(flatLay.candidates).toMatchObject([{ score: 1 }]);
+});
+
+test('a detail the comparison did not find again is a mistake, whatever it says overall', async () => {
+  const seen = [{ detail: 'Slit on the left', made: 'closed', same: false }];
+  await judgedAs({ ...SAME, seen });
+
+  const flatLay = await flat(await add('tee'));
+
+  expect(f.orders).toHaveLength(2);
+  expect(f.orders[0].prompt).toContain('It has: Round collar.');
+  expect(f.orders[1].prompt).toContain('Slit on the left closed');
+  expect(flatLay.candidates[0].score).toBe(0.5);
+});
+
+test('the server makes a picture again once, and it takes the place of the old one', async () => {
+  await judgedAs(SAME);
+  const tee = await add('tee');
+  const [old] = (await flat(tee)).candidates;
+
+  for (const _ of [1, 2]) {
+    redrawOnce(r, [tee.id]);
+    await r.jobs.waitUntilIdle();
+  }
+
+  expect(f.orders).toHaveLength(2);
+  const { flat: shown } = r.store.get('item', tee.id)!.photos;
+  expect(shown).toBeTruthy();
+  expect(shown).not.toBe(old.media);
 });
 
 test('a photo is cut out when its product picture is ordered, and that cut-out is kept', async () => {
@@ -214,6 +255,10 @@ test('when the better one has to wait, the first pictures are not judged or orde
   await startJudge(({ text }: Call) => {
     if (text.includes('worn: true')) {
       return { worn: false };
+    }
+
+    if (!text.includes('computer-made')) {
+      return { details: ['Chest pocket'] };
     }
 
     looks++;

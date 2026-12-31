@@ -174,23 +174,30 @@ export const startJudge = async (judge: (question: Call) => unknown) => {
   process.env.ANTHROPIC_API_KEY = 'fake';
 };
 
-export const judgedAs = (...answers: { differences: object[]; overall: string }[]) =>
+export const judgedAs = (
+  ...answers: { seen: object[]; differences: object[]; overall: string }[]
+) =>
   startJudge(({ text }) => {
     if (text.includes('worn: true')) {
       return { worn: false };
+    }
+    if (!text.includes('computer-made')) {
+      return { details: ['Round collar'] };
     }
 
     return answers.length > 1 ? answers.shift() : answers[0];
   });
 
-export const SAME = { differences: [], overall: 'same' };
+export const SAME = { seen: [], differences: [], overall: 'same' };
 
 export const NO_POCKET = {
+  seen: [],
   differences: [{ what: 'The chest pocket is missing.', weight: 'big' }],
   overall: 'different',
 };
 
 export const LOST_BUTTON = {
+  seen: [],
   differences: [{ what: 'One button is missing', weight: 'big' }],
   overall: 'close',
 };

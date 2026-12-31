@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Product pictures keep fine details better. Komoda first notes every detail it sees on your item, up close, and then checks each one in the picture. If one is wrong it tries once more.
+
 ## [0.24.5] - 2026-12-31
 
 ### Fixed
