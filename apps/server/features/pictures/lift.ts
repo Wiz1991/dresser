@@ -19,6 +19,7 @@ import {
   Judgement,
   type LiftedItem,
   PartsAnswer,
+  type Source,
 } from './lift.prompt.ts';
 import { toPlainText } from './plain-text.ts';
 import { addSoftShadow } from './soft-shadow.ts';
@@ -109,6 +110,7 @@ const MOST_PICTURES = 4;
 interface LiftOptions {
   book: Book;
   key: string;
+  source?: Source;
   tint?: Lab | null;
   tell?: (step: string) => void;
 }
@@ -118,6 +120,7 @@ interface Subject {
   name: string;
   pictures: Buffer[];
   parts: string[];
+  source?: Source;
   canJudge: boolean;
 }
 
@@ -136,7 +139,7 @@ export async function liftGarment(
   context: AppContext,
   item: LiftedItem,
   shots: Buffer[],
-  { book, key, tint, tell }: LiftOptions,
+  { book, key, source, tint, tell }: LiftOptions,
 ): Promise<FlatLay['candidates'][number] | null> {
   if (!hasPictures(context) || !shots.length) {
     return null;
@@ -148,8 +151,8 @@ export async function liftGarment(
   );
   const name = toPlainText(item.name ?? getKindName(item as Item), 60);
   const canJudge = hasReader(context);
-  const parts = canJudge ? await listParts(context, name, pictures) : [];
-  const subject: Subject = { item, name, pictures, parts, canJudge };
+  const parts = canJudge ? await listParts(context, name, pictures, source) : [];
+  const subject: Subject = { item, name, pictures, parts, source, canJudge };
   let best: Try | null = null;
   let wrong: string[] = [];
 
@@ -165,7 +168,7 @@ export async function liftGarment(
       model,
       {
         what: 'flatlay',
-        prompt: buildLiftPrompt(item, { views: pictures.length - 1, parts, wrong }),
+        prompt: buildLiftPrompt(item, { source, views: pictures.length - 1, parts, wrong }),
         images: pictures,
         ratio: 5 / 6,
       },
@@ -209,14 +212,19 @@ const toJpeg = (picture: Buffer, longest: number) =>
     .jpeg({ quality: 93 })
     .toBuffer();
 
-async function listParts(context: AppContext, name: string, pictures: Buffer[]): Promise<string[]> {
+async function listParts(
+  context: AppContext,
+  name: string,
+  pictures: Buffer[],
+  source?: Source,
+): Promise<string[]> {
   try {
     const { parts } = await askAI(context, {
       what: 'judge',
       job: 'look',
       images: pictures,
       schema: PartsAnswer,
-      text: buildPartsPrompt(name),
+      text: buildPartsPrompt(name, source),
     });
 
     return parts.map(part => part.replace(/[^\p{L}\p{N} .,'"()°%/-]/gu, '').trim()).filter(Boolean);
@@ -280,7 +288,7 @@ async function matchTint(
 
 async function judge(
   context: AppContext,
-  { item, name, pictures, parts }: Subject,
+  { item, name, pictures, parts, source }: Subject,
   image: Buffer,
 ): Promise<Judged | null> {
   try {
@@ -293,7 +301,7 @@ async function judge(
       what: 'judge',
       images: [...pictures, onPlainGround],
       schema: Judgement,
-      text: buildJudgePrompt(name, pictures.length, parts),
+      text: buildJudgePrompt(name, pictures.length, parts, source),
     });
   } catch {
     return null;

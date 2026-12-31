@@ -145,7 +145,6 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     }
 
     const path = new URL(req.url ?? '/', `http://${req.headers.host}`).pathname;
-    seen.push(`${req.method} ${path}`);
 
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -158,6 +157,8 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     if (req.method !== 'POST' || path !== '/openrouter/v1/images') {
       return no(404, 'not_found');
     }
+
+    seen.push(`${req.method} ${path}`);
     if (!/^Bearer (?!bad)/.test(String(req.headers.authorization))) {
       return no(401, 'invalid_api_key', 'Incorrect API key provided: bad***key');
     }
