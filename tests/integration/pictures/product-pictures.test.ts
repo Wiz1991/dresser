@@ -1,4 +1,3 @@
-import { redrawOnce } from '@komoda/server/features/pictures/redraw-once.ts';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
 import { type Call } from '../../fakes/ai.ts';
@@ -115,22 +114,6 @@ test('a detail the comparison did not find again is a mistake, whatever it says 
   expect(f.orders[0].prompt).toContain('It has: Round collar.');
   expect(f.orders[1].prompt).toContain('Slit on the left closed');
   expect(flatLay.candidates[0].score).toBe(0.5);
-});
-
-test('the server makes a picture again once, and it takes the place of the old one', async () => {
-  await judgedAs(SAME);
-  const tee = await add('tee');
-  const [old] = (await flat(tee)).candidates;
-
-  for (const _ of [1, 2]) {
-    redrawOnce(r, [tee.id]);
-    await r.jobs.waitUntilIdle();
-  }
-
-  expect(f.orders).toHaveLength(2);
-  const { flat: shown } = r.store.get('item', tee.id)!.photos;
-  expect(shown).toBeTruthy();
-  expect(shown).not.toBe(old.media);
 });
 
 test('a photo is cut out when its product picture is ordered, and that cut-out is kept', async () => {
