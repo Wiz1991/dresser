@@ -13,9 +13,12 @@ import { buildProductPicturePrompt, type References } from './product-picture.pr
 import { createTile } from './tile.ts';
 
 const Comparison = z.object({
+  seen: z
+    .array(z.object({ detail: z.string().max(160), made: z.string().max(200), same: z.boolean() }))
+    .max(50),
   differences: z
     .array(z.object({ what: z.string().max(140), weight: z.enum(['small', 'big']) }))
-    .max(20),
+    .max(30),
   overall: z.enum(['same', 'close', 'different']),
 });
 
@@ -25,9 +28,16 @@ const SCORE = { same: 1, close: 0.8, different: 0.3 };
 const WITH_A_BIG_DIFFERENCE = 0.5;
 const NOT_COMPARED = 0.5;
 
-const QUESTION = `Picture 1 is a real garment, cut out of a photo taken at home. Hard shadows, the colour of a lamp, creases, a hanger, a person who wears it, their other clothes and leftover pieces of the background belong to the photo, not to the garment. Picture 2 is computer-made and should show the very same garment, laid out neatly.
-Compare part by part: pattern, print, logo, every visible word, number of buttons, pockets, collar, closure, cuffs, hem, slits, trims, cloth, cut and proportions, colour. How it is laid out, creases and light may differ, and so may what picture 1 does not show.
-Name only real differences of the garment, one each, in at most 12 plain words, with their weight. overall: "same" if its owner would notice nothing, "close" for one or two small differences, "different" otherwise.`;
+function buildQuestion(details: string[]) {
+  const noted = details.length
+    ? ` These were noted on the real one, so take each of them in turn: ${details.join('; ')}.`
+    : '';
+
+  return `Picture 1 is a real garment, cut out of a photo taken at home. Hard shadows, the colour of a lamp, creases, a hanger, a person who wears it, their other clothes and leftover pieces of the background belong to the photo, not to the garment. Picture 2 is computer-made and should show the very same garment, laid out neatly.
+Compare detail by detail, from the top edge to the bottom edge and along both sides, also cloth, colour, pattern, every visible word, cut and proportions.${noted} Add every other detail you see on the real one, and every detail that only picture 2 has. How it is laid out, creases and light may differ, and so may what picture 1 does not show.
+seen: for each detail what it is, then in made what picture 2 shows at that very place, and only then whether it is the same.
+differences: only real differences of the garment, one each, in at most 12 plain words, with their weight: "big" for a detail that is missing, added or in another place, "small" for one that is only a little different. overall: "same" if its owner would notice nothing, "close" for one or two small differences, "different" otherwise.`;
+}
 
 interface Judgement extends Verdict {
   mistakes: string[];
@@ -41,7 +51,19 @@ function noteFor(overall: Comparison['overall'], mistakes: string[]) {
   return overall === 'same' ? 'Every part matches.' : 'It doesn’t look like the same item.';
 }
 
-function getJudgementFrom({ differences, overall }: Comparison): Judgement {
+function listDifferences({ seen, differences }: Comparison): Comparison['differences'] {
+  if (differences.length) {
+    return differences;
+  }
+
+  return seen
+    .filter(({ same }) => !same)
+    .map(({ detail, made }) => ({ what: `${detail}: ${made}`, weight: 'big' }));
+}
+
+function getJudgementFrom(comparison: Comparison): Judgement {
+  const { overall } = comparison;
+  const differences = listDifferences(comparison);
   const hasBigDifference = differences.some(difference => difference.weight === 'big');
   const score = hasBigDifference ? Math.min(SCORE[overall], WITH_A_BIG_DIFFERENCE) : SCORE[overall];
   const mistakes = differences.map(difference => difference.what.replace(/[.\s]+$/, ''));
@@ -57,7 +79,7 @@ function getJudgementFrom({ differences, overall }: Comparison): Judgement {
 
 async function judgeSameGarment(
   context: AppContext,
-  real: Buffer,
+  { real, details }: ProductPictureOrder,
   made: Buffer,
 ): Promise<Judgement> {
   if (hasReader(context)) {
@@ -66,7 +88,7 @@ async function judgeSameGarment(
         what: 'judge',
         images: [real, made],
         schema: Comparison,
-        text: QUESTION,
+        text: buildQuestion(details),
       });
 
       return getJudgementFrom(comparison);
@@ -94,6 +116,7 @@ interface ProductPictureOrder {
   real: Buffer;
   closeup?: Buffer | null;
   back?: Buffer | null;
+  details: string[];
   model: Model;
   book: Book;
   tell: (step: string) => void;
@@ -101,13 +124,14 @@ interface ProductPictureOrder {
 
 async function checkVersion(
   context: AppContext,
-  { real, model }: ProductPictureOrder,
+  order: ProductPictureOrder,
   made: Buffer,
 ): Promise<CheckedVersion> {
+  const { real, model } = order;
   const cut = await createTile(made);
   const matched = await matchClothColour(real, cut);
   const image = matched?.image ?? cut;
-  const { score, checks, mistakes } = await judgeSameGarment(context, real, image);
+  const { score, checks, mistakes } = await judgeSameGarment(context, order, image);
 
   context.log.info(
     {
@@ -143,9 +167,9 @@ async function orderRound(
   order: ProductPictureOrder,
   round: Round,
 ): Promise<void> {
-  const { item, closeup, back, model, book } = order;
+  const { item, closeup, back, details, model, book } = order;
   const images = [await addBackground(order.real, item.hex)];
-  const references: References = { mistakes: round.mistakes };
+  const references: References = { details, mistakes: round.mistakes };
 
   if (closeup) {
     references.closeup = images.push(closeup);
@@ -253,7 +277,7 @@ async function drawBetterOne(context: AppContext, order: ProductPictureOrder, mi
 }
 
 const sortBestFirst = (versions: CheckedVersion[]) =>
-  [...versions].sort((a, b) => b.score - a.score);
+  [...versions].sort((a, b) => b.score - a.score || a.mistakes.length - b.mistakes.length);
 
 export async function drawProductPicture(
   context: AppContext,
@@ -262,7 +286,7 @@ export async function drawProductPicture(
   order.tell('Making the product picture');
   let versions = await drawRound(context, order, { key: 'flat' });
   const best = sortBestFirst(versions)[0];
-  if (best && best.score < GOOD && best.mistakes.length) {
+  if (best?.mistakes.length) {
     versions = [...versions, ...(await drawBetterOne(context, order, best.mistakes.slice(0, 5)))];
   }
 

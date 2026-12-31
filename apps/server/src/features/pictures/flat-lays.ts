@@ -11,9 +11,12 @@ import type { AppContext } from '../../context.ts';
 import { createId } from '../../database/store/id.ts';
 import { getOwnPhoto } from '../capture/draft-cutout.ts';
 import { getWholeCutout } from '../capture/whole-cutout.ts';
+import { noteDetails } from './details.ts';
+import { getGarmentName } from './garment-name.ts';
 import { liftGarment } from './lift.ts';
 import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
+import { isRedrawn } from './redraw-once.ts';
 import { prepareReferencePhoto } from './reference-photo.ts';
 import { createTile } from './tile.ts';
 import { isWornInPhoto } from './worn-photo.ts';
@@ -213,10 +216,13 @@ async function fromOwnPhoto(
   real: Buffer,
   model: Model,
 ) {
+  const closeup = await getExtraPicture(context, item.photos.texture);
+
   const { candidates, problem } = await drawProductPicture(context, {
     item,
     real,
-    closeup: await getExtraPicture(context, item.photos.texture),
+    closeup,
+    details: await noteDetails(context, getGarmentName(item), closeup ? [real, closeup] : [real]),
     back: await getExtraPicture(context, item.photos.back),
     model,
     book: orders.book(key),
@@ -245,7 +251,8 @@ function showInstead(
 ) {
   store.change(() => {
     const item = store.get('item', itemId);
-    const isSettled = !item || !!item.photos.flat || hasShopPicture(item);
+    const isKept = !!item?.photos.flat && !isRedrawn(store, itemId);
+    const isSettled = !item || isKept || hasShopPicture(item);
     const hasNewCutout = !!drawnFrom.cut && item?.photos.cut !== drawnFrom.cut;
     const hasNewPhoto = getOwnPhoto(item?.photos) !== getOwnPhoto(drawnFrom);
     if (isSettled || hasNewPhoto || hasNewCutout) {

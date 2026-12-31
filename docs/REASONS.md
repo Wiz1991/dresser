@@ -47,8 +47,8 @@ Every one of these protects against paying twice.
 - `style/board/`: a pin without clothes is kept too, or it would be read and paid for every day.
 - `style/read-photos.ts` never asks about the same photo twice. It finds nothing new.
 - `imports/size-guide.ts` opens the pages of the shop first, which is free. The address that a search found is kept for 90 days for each brand, department and part of the body, and that nothing was found for a week.
-- A product picture gets one more try only when the check named a mistake.
-- Only listing the parts of a garment goes to the smaller model (`listParts` in `pictures/lift.ts`). The check of the made picture stays with the larger one, because it alone keeps a wrong picture from being shown.
+- A product picture gets one more try only when the check named a mistake, and then always, also for a small one: fine details are what people notice.
+- Only noting the details of a garment goes to the smaller model (`pictures/details.ts`), with close-ups, because a whole photo is made too small to see a slit or a row of stitching. It is asked to look along the garment and not for a list of named parts: what is not on such a list gets lost. The check of the made picture stays with the larger one, because it alone keeps a wrong picture from being shown.
 - The check of a made picture (`judge`) is not counted as a reading of the person. It belongs to the picture, and without it that would be paid for nothing.
 - A person with no pictures left is told when they order, not when the job runs, and a second try is left out then.
 - The month of the limits is the one in UTC for everybody. With the time zone of the person, changing it on the last day would start the count again.

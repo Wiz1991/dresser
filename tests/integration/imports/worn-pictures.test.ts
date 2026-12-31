@@ -10,11 +10,7 @@ import { analysePicture } from '@komoda/server/features/imports/analyse-picture.
 import { choosePicture } from '@komoda/server/features/imports/gallery.ts';
 import { runLift } from '@komoda/server/features/imports/intake/lift-job.ts';
 import { getGarmentPicture } from '@komoda/server/features/imports/product/garment-pictures.ts';
-import {
-  buildJudgePrompt,
-  buildLiftPrompt,
-  buildPartsPrompt,
-} from '@komoda/server/features/pictures/lift.prompt.ts';
+import { buildJudgePrompt, buildLiftPrompt } from '@komoda/server/features/pictures/lift.prompt.ts';
 import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -179,7 +175,7 @@ describe('choosing a picture without a model', () => {
 describe('what the picture service is asked to make', () => {
   const prompt = buildLiftPrompt(
     { type: 'jacket', name: 'Down Parka <b>', colour: 'Olive', pattern: 'check', hex: '#45463c' },
-    { views: 2, parts: ['1 hood'], wrong: ['Hood: missing'] },
+    { views: 2, details: ['1 hood'], wrong: ['Hood: missing'] },
   );
 
   it('names the garment, its pattern and its parts', () => {
@@ -197,10 +193,10 @@ describe('what the picture service is asked to make', () => {
     expect(prompt).toContain('Hood missing');
   });
 
-  it('asks for slits when parts are listed, drawn and compared', () => {
-    for (const text of [prompt, buildPartsPrompt('Dress'), buildJudgePrompt('Dress', 1, [])]) {
-      expect(text).toMatch(/\bslits?\b/);
-    }
+  it('has every noted detail compared, and what was not noted too', () => {
+    const question = buildJudgePrompt('Dress', 1, ['Slit on the left, up to the knee']);
+    expect(question).toContain('Slit on the left, up to the knee');
+    expect(question).toContain('Add every other detail');
   });
 
   it('has no markup from the name of the product', () => {
@@ -219,7 +215,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
   const LOOKS_THE_SAME = {
     person: false,
     others: false,
-    parts: [{ part: 'Collar', same: true, note: null }],
+    parts: [{ part: 'Collar', made: 'round', same: true, note: null }],
     overall: 'same',
   };
 
@@ -227,7 +223,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
 
   const HAS_ANOTHER_COLLAR = {
     ...LOOKS_THE_SAME,
-    parts: [{ part: 'Collar', same: false, note: 'V instead of round' }],
+    parts: [{ part: 'Collar', made: 'a V', same: false, note: 'V instead of round' }],
     overall: 'different',
   };
 
@@ -269,7 +265,7 @@ describe('adding a garment from a shop that shows it on somebody', () => {
     dresser.ai.answers.judge = (call: Call) =>
       call.text.includes('computer-made')
         ? (verdicts.shift() ?? LOOKS_THE_SAME)
-        : { parts: ['Round collar'] };
+        : { details: ['Round collar'] };
   });
 
   afterEach(() => pictures.close());

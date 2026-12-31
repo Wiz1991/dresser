@@ -8,6 +8,7 @@ import { toPlainText } from './plain-text.ts';
 export interface References {
   closeup?: number;
   back?: number;
+  details?: string[];
   mistakes?: string[];
 }
 
@@ -43,8 +44,9 @@ export function buildProductPicturePrompt(item: Item, references: References = {
     describeReferences(references),
     `A product photo for the web shop of a fashion brand, of the ${kind} in the reference photo: the same physical garment, now ${getLayout(item)}, whole garment in frame with an even margin, on an empty, perfectly even ground of colour ${getBackgroundColour(item.hex)}.`,
     "Light it evenly with soft neutral daylight, so that it throws no shadow on the ground. Shadows, glare and colour casts in the reference are the room's light, not the garment: cloth that lies in shadow there has the same colour as the same cloth in the light.",
-    'Keep the exact colour, the weave, knit or pile and its scale, the cut and proportions, the collar, seams, stitching, every button, pocket, zip, slit and trim, in number and place. Copy every print, stripe, check, logo and word exactly, same size, same position. Signs of wear stay, creases from folding, lying or packing go. Where the photo does not show a part, continue the garment plainly: no added pocket, cuff, label, logo or word.',
+    'Keep the exact colour, the weave, knit or pile and its scale, the cut and proportions, and every detail of it, however small, in the same number, size and place. Copy every print, stripe, check, logo and word exactly, same size, same position. Signs of wear stay, creases from folding, lying or packing go. Where the photo does not show a part, continue the garment plainly: no added pocket, cuff, label, logo or word.',
     'Show only the garment, without hanger, person or props. When somebody wears it in the reference, show it taken off, without a body shape in it and without their other clothes.',
+    ...(references.details?.length ? [`It has: ${references.details.join('; ')}.`] : []),
     ...(mistakes.length
       ? [`An earlier version got this wrong, so take special care of it: ${mistakes.join('; ')}.`]
       : []),

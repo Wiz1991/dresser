@@ -12,14 +12,13 @@ import { type Book, createPicture, getProductModel } from '../../ai/picture-mode
 import type { AppContext } from '../../context.ts';
 import { addSoftShadow } from '../../image-processor.ts';
 import type { Check, Verdict } from './check.ts';
+import { noteDetails } from './details.ts';
 import { getBackgroundColour } from './ground.ts';
 import {
   buildJudgePrompt,
   buildLiftPrompt,
-  buildPartsPrompt,
   Judgement,
   type LiftedItem,
-  PartsAnswer,
   type Source,
 } from './lift.prompt.ts';
 import { toPlainText } from './plain-text.ts';
@@ -119,7 +118,7 @@ interface Subject {
   item: LiftedItem;
   name: string;
   pictures: Buffer[];
-  parts: string[];
+  details: string[];
   source?: Source;
   canJudge: boolean;
 }
@@ -151,8 +150,8 @@ export async function liftGarment(
   );
   const name = toPlainText(item.name ?? getKindName(item as Item), 60);
   const canJudge = hasReader(context);
-  const parts = canJudge ? await listParts(context, name, pictures, source) : [];
-  const subject: Subject = { item, name, pictures, parts, source, canJudge };
+  const details = await noteDetails(context, name, shots.slice(0, MOST_PICTURES));
+  const subject: Subject = { item, name, pictures, details, source, canJudge };
   let best: Try | null = null;
   let wrong: string[] = [];
 
@@ -168,7 +167,7 @@ export async function liftGarment(
       model,
       {
         what: 'flatlay',
-        prompt: buildLiftPrompt(item, { source, views: pictures.length - 1, parts, wrong }),
+        prompt: buildLiftPrompt(item, { source, views: pictures.length - 1, details, wrong }),
         images: pictures,
         ratio: 5 / 6,
       },
@@ -188,10 +187,10 @@ export async function liftGarment(
     const failed = checks.filter(check => !check.ok).map(check => check.name);
     context.log.info({ model: model.id, score, failed }, 'extracted garment checked');
 
-    if (!best || score > best.verdict.score) {
+    if (!best || isBetter(made, best)) {
       best = made;
     }
-    if (score >= GOOD) {
+    if (score >= GOOD && !made.wrong?.length) {
       break;
     }
   }
@@ -204,6 +203,12 @@ export async function liftGarment(
   return { media: id, model: model.id, score: best.verdict.score, checks: best.verdict.checks };
 }
 
+const countMistakes = ({ wrong = [] }: Try) => wrong.length;
+
+const isBetter = (made: Try, best: Try) =>
+  made.verdict.score > best.verdict.score ||
+  (made.verdict.score === best.verdict.score && countMistakes(made) < countMistakes(best));
+
 const toJpeg = (picture: Buffer, longest: number) =>
   openImage(picture)
     .rotate()
@@ -211,27 +216,6 @@ const toJpeg = (picture: Buffer, longest: number) =>
     .flatten({ background: '#fff' })
     .jpeg({ quality: 93 })
     .toBuffer();
-
-async function listParts(
-  context: AppContext,
-  name: string,
-  pictures: Buffer[],
-  source?: Source,
-): Promise<string[]> {
-  try {
-    const { parts } = await askAI(context, {
-      what: 'judge',
-      job: 'look',
-      images: pictures,
-      schema: PartsAnswer,
-      text: buildPartsPrompt(name, source),
-    });
-
-    return parts.map(part => part.replace(/[^\p{L}\p{N} .,'"()°%/-]/gu, '').trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
 
 async function checkTry(
   context: AppContext,
@@ -288,7 +272,7 @@ async function matchTint(
 
 async function judge(
   context: AppContext,
-  { item, name, pictures, parts, source }: Subject,
+  { item, name, pictures, details, source }: Subject,
   image: Buffer,
 ): Promise<Judged | null> {
   try {
@@ -301,7 +285,7 @@ async function judge(
       what: 'judge',
       images: [...pictures, onPlainGround],
       schema: Judgement,
-      text: buildJudgePrompt(name, pictures.length, parts, source),
+      text: buildJudgePrompt(name, pictures.length, details, source),
     });
   } catch {
     return null;
