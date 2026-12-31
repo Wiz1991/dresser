@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- Product pictures now keep the slit of a dress or skirt. Before, it could be left out without anybody noticing.
+
 ## [0.24.4] - 2026-12-31
 
 ### Changed
