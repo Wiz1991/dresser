@@ -38,14 +38,12 @@ describe('the first outfit', () => {
     const describe = (types: GarmentType[]) =>
       describePlace('upper', fillPlaces(types.map(aPiece), [])).line;
 
-    expect(describe([])).toBe(
-      'Clothes look best flat or on a hanger. Trousers and shoes come next.',
-    );
-    expect(describe(['sneaker'])).toBe(
-      'Clothes look best flat or on a hanger. Trousers come next.',
-    );
-    expect(describe(['jeans'])).toBe('Clothes look best flat or on a hanger. Shoes come next.');
-    expect(describe(['jeans', 'boot'])).toBe('Clothes look best flat or on a hanger.');
+    const hint = 'Clothes look best flat or on a hanger.';
+
+    expect(describe([])).toBe(`${hint} Trousers and shoes come next.`);
+    expect(describe(['sneaker'])).toBe(`${hint} Trousers come next.`);
+    expect(describe(['jeans'])).toBe(`${hint} Shoes come next.`);
+    expect(describe(['jeans', 'boot'])).toBe(hint);
   });
 
   it('takes photos in the order it asked for them, until they are read', () => {
