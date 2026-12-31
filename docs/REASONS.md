@@ -54,7 +54,7 @@ Every one of these protects against paying twice.
 - The month of the limits is the one in UTC for everybody. With the time zone of the person, changing it on the last day would start the count again.
 - In a trial a use without a number is off. Otherwise a forgotten line would give it away without a limit.
 - Pictures made from a photo are kept also when the room for pictures is full, because they are paid for or needed.
-- Pictures made automatically are off until somebody switches them on.
+- Pictures made automatically are on, because people expect them and waited for pictures nobody had ordered. Whoever wants to save the cost switches them off.
 - An AI call is recorded where it is made, for each step, because one question can be several calls. The price is the one OpenRouter tells; for other services PostHog works it out from the tokens.
 - The SDK leaves the reason out of a failed call when its inputs are kept from telemetry. So they are not, and `record-use.ts` passes on only numbers and codes.
 - Somebody who deletes their account is counted without its id, or PostHog would know them again after it is gone.

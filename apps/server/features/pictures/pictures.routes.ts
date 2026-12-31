@@ -7,6 +7,7 @@ import { type AppContext, type Req } from '../../context.ts';
 import { requireBodyConsent } from '../session/body-consent.ts';
 import { registerFlatLays } from './flat-lays.ts';
 import { createPictureOrders } from './picture-orders.ts';
+import { orderRequestedPictures } from './requested-pictures.ts';
 import { registerStudioPhotos } from './studio-photo.ts';
 import { getPhotoProblems } from './try-on/body-photo.ts';
 import { requireAdult } from './try-on.ts';
@@ -131,4 +132,5 @@ export const pictureRoutes: FeatureModule = context => {
   registerStudioPhotos(context);
   registerTryOns(context, createPictureOrders(context, 'tryon'));
   context.jobs.schedule(TIDY_EVERY, () => deleteUnusedOrders(context), FIRST_TIDY);
+  orderRequestedPictures(context);
 };
