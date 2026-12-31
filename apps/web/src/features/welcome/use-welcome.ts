@@ -107,7 +107,7 @@ export function useWelcome() {
     skip,
     leave,
     isOnboarded,
-    isSaving: !!progress.isSaving,
+    savingFor: progress.savingFor,
     savePlace,
     locate,
   };

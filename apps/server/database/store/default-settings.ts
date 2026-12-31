@@ -41,11 +41,11 @@ export const DEFAULT_SETTINGS: Settings = {
     'grailed.com',
   ],
   notifyAt: 18,
-  morning: false,
+  morning: true,
   calendars: [],
   onboarded: false,
   adultConfirmed: false,
-  flatAuto: false,
+  flatAuto: true,
   fitAuto: true,
   shareUsage: true,
 };

@@ -267,7 +267,7 @@ export const WORDS = {
   firstSteps: {
     skip: 'Skip',
     sampleWardrobe: /sample wardrobe/i,
-    firstPiece: 'Start with a top',
+    firstPiece: 'Add clothes you wear',
     later: 'Later',
     whatIsThis: 'What is this?',
   },

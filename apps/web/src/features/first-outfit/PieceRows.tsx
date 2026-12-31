@@ -1,7 +1,6 @@
 import { SLOT_NAMES, SLOTS, TYPES } from '@komoda/domain/clothes/kinds.ts';
-import type { GarmentType } from '@komoda/domain/types.ts';
+import type { GarmentType, Item } from '@komoda/domain/types.ts';
 import { Button } from '../../components/ui/button.tsx';
-import { Icon } from '../../components/ui/Icon.tsx';
 import { IconButton } from '../../components/ui/IconButton.tsx';
 import { Spinner } from '../../components/ui/Spinner.tsx';
 import { ChoiceSelect } from '../../components/ui/select.tsx';
@@ -11,7 +10,7 @@ import type { Drafts } from '../add/drafts/use-drafts.ts';
 import { HeldPhotoRow } from '../add/ProgressRows.tsx';
 import type { PhotographedPiece } from './use-first-pieces.ts';
 
-const KINDS = SLOTS.map(
+const KINDS = [...SLOTS, 'base' as const].map(
   slot =>
     [
       SLOT_NAMES[slot],
@@ -21,10 +20,28 @@ const KINDS = SLOTS.map(
     ] as const,
 );
 
+interface KindSelectProps {
+  draftId: string;
+  item: Partial<Item>;
+  drafts: Drafts;
+  label: string;
+}
+
 interface PieceProps {
   piece: PhotographedPiece;
   drafts: Drafts;
 }
+
+const KindSelect = ({ draftId, item, drafts, label }: KindSelectProps) => (
+  <ChoiceSelect
+    groups={KINDS}
+    value={item.type ?? ''}
+    placeholder="Choose"
+    aria-label={label}
+    className={item.type ? 'w-32 shrink-0 max-[380px]:w-full' : 'w-full'}
+    onChange={type => drafts.edit(draftId, { type: type as GarmentType })}
+  />
+);
 
 function PieceAnswer({ piece: { item, draft, state }, drafts }: PieceProps) {
   if (state === 'reading' || !draft) {
@@ -42,28 +59,22 @@ function PieceAnswer({ piece: { item, draft, state }, drafts }: PieceProps) {
   }
 
   if (!item.type) {
-    return (
-      <ChoiceSelect
-        groups={KINDS}
-        value=""
-        placeholder="What is this?"
-        aria-label="What is this?"
-        onChange={type => drafts.edit(draft.id, { type: type as GarmentType })}
-      />
-    );
+    return <KindSelect draftId={draft.id} item={item} drafts={drafts} label="What is this?" />;
   }
 
   const name = item.name || suggestDraftName(item);
 
   return (
-    <a
-      href={href}
-      aria-label={`Change ${name}`}
-      className="flex min-h-11 items-center gap-2 text-[15px] underline-offset-4 hover:underline"
-    >
-      <span className="truncate">{name}</span>
-      <Icon name="edit" size={16} stroke="var(--muted-foreground)" />
-    </a>
+    <span className="flex items-center gap-2 max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-0 max-[380px]:py-2">
+      <a
+        href={href}
+        aria-label={`Change ${name}`}
+        className="flex min-h-11 min-w-0 flex-1 items-center text-[15px] underline-offset-4 hover:underline"
+      >
+        <span className="truncate">{name}</span>
+      </a>
+      <KindSelect draftId={draft.id} item={item} drafts={drafts} label={`Type of ${name}`} />
+    </span>
   );
 }
 

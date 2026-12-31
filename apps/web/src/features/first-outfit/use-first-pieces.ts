@@ -2,16 +2,18 @@ import '../add/photo-queue/restore-queue.ts';
 import type { Draft, Item } from '@komoda/domain/types.ts';
 import { useEffect } from 'react';
 import { getAloneUrl } from '../../lib/garment.ts';
-import { findPictureId } from '../add/DraftPicture.tsx';
+import { findPictureId, PLAIN } from '../add/DraftPicture.tsx';
+import { suggestDraftName } from '../add/drafts/draft-words.ts';
 import { isSaveable } from '../add/drafts/save-rules.ts';
 import { useDrafts } from '../add/drafts/use-drafts.ts';
 import { useQueue } from '../add/photo-queue/garment-list.ts';
 import type { QueuedGarment } from '../add/photo-queue/queue-types.ts';
 import { removeSentGarments, sendWaiting } from '../add/photo-queue/send-photos.ts';
 import { findProblemShot, getFirstPicture } from '../add/use-progress.ts';
-import { canMakeOutfit, fillPlaces, type NewPiece } from './places.ts';
+import { canMakeOutfit, pickOutfit } from './pick-outfit.ts';
 
-export interface PhotographedPiece extends NewPiece {
+export interface PhotographedPiece {
+  id: string;
   state: 'reading' | 'held' | 'ready' | 'unclear';
   picture?: string;
   item: Partial<Item>;
@@ -40,13 +42,15 @@ function describeDraft(draft: Draft, item: Partial<Item>): PhotographedPiece {
 
   return {
     id: draft.id,
-    type: item.type,
     state: getDraftState(draft, item),
     picture: pictureId && getAloneUrl(pictureId, 640),
     item,
     draft,
   };
 }
+
+const toItem = ({ id, item }: PhotographedPiece) =>
+  ({ ...PLAIN, ...item, id, name: item.name || suggestDraftName(item) }) as Item;
 
 export function useFirstPieces() {
   const drafts = useDrafts();
@@ -66,14 +70,16 @@ export function useFirstPieces() {
 
   const pieces = [...read, ...queued];
   const ready = pieces.filter(({ state }) => state === 'ready');
-  const readyKinds = ready.flatMap(({ type }) => (type ? [{ type }] : []));
+  const clothes = [...items, ...ready.map(toItem)];
 
   return {
     drafts,
     pieces,
-    filled: fillPlaces(items, pieces),
-    isReading: pieces.some(({ state }) => state === 'reading'),
-    isEnough: canMakeOutfit([...items, ...readyKinds]),
+    clothes,
+    outfit: pickOutfit(clothes),
+    isEnough: canMakeOutfit(clothes),
+    reading: pieces.filter(({ state }) => state === 'reading'),
+    unclear: pieces.find(({ state }) => state === 'unclear'),
     ready: ready.flatMap(({ draft }) => draft ?? []),
   };
 }

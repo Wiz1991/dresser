@@ -1,3 +1,4 @@
+import type { State } from '@komoda/domain/types.ts';
 import { createTabStorage, readStored, writeStored } from '../../lib/stored.ts';
 import type { FitDraft } from './fit-draft.ts';
 
@@ -5,10 +6,12 @@ export const STEP_COUNT = 4;
 export const STEP_NAMES = ['first outfit', 'photos', 'fit', 'style', 'location'];
 const STORAGE_KEY = 'dresser.welcome';
 
+export type SavingFor = 'wear' | 'questions';
+
 export interface WelcomeProgress {
   who: string;
   step: number;
-  isSaving?: boolean;
+  savingFor?: SavingFor;
   fit?: FitDraft;
 }
 
@@ -31,5 +34,8 @@ export const saveProgress = (progress: WelcomeProgress) =>
 
 export const deleteProgress = () => writeStored(STORAGE_KEY, null, createTabStorage);
 
-export const openFirstOutfit = (who: string, isSaving = false) =>
-  saveProgress({ who, step: FIRST_OUTFIT, isSaving });
+export const openFirstOutfit = (who: string, savingFor?: SavingFor) =>
+  saveProgress({ who, step: FIRST_OUTFIT, savingFor });
+
+export const hasAnswers = ({ bodyPhotos, settings: { body, look } }: State) =>
+  bodyPhotos.length > 0 || !!body.height || !!look.note;

@@ -1,4 +1,4 @@
-import type { State } from '@komoda/domain/types.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Logo } from '../../components/Logo.tsx';
 import { PieceNames, Stage, StagePicture } from '../../components/stage/OutfitStage.tsx';
@@ -8,9 +8,10 @@ import { Spinner } from '../../components/ui/Spinner.tsx';
 import { useApp } from '../../lib/store.tsx';
 import { suggestDraftName } from '../add/drafts/draft-words.ts';
 import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
-import { canMakeOutfit, listFirstOutfit } from '../first-outfit/places.ts';
+import { canMakeOutfit, describeOutfit, pickOutfit } from '../first-outfit/pick-outfit.ts';
 import { useFirstPieces } from '../first-outfit/use-first-pieces.ts';
 import type { Welcome } from './use-welcome.ts';
+import { hasAnswers } from './welcome-progress.ts';
 
 interface FrameProps {
   welcome: Welcome;
@@ -37,21 +38,49 @@ const Frame = ({ welcome, action, children }: FrameProps) => (
   </div>
 );
 
+function useWear(welcome: Welcome) {
+  const { submitChange } = useApp();
+
+  return async (items: Item[]) => {
+    const ids = items.map(({ id }) => id);
+    const isWorn = await submitChange('POST', '/api/wear', { ids, occ: 'casual' }, 'Wearing');
+    if (isWorn) {
+      await welcome.leave();
+    }
+
+    return !!isWorn;
+  };
+}
+
 function SavingPieces({ welcome }: { welcome: Welcome }) {
+  const { state } = useApp();
   const { drafts, ready } = useFirstPieces();
+  const wear = useWear(welcome);
   const hasBegun = useRef(false);
 
   const save = async () => {
+    const saved: Item[] = [];
+
     for (const draft of ready) {
       const item = drafts.getItem(draft);
       const name = item.name || suggestDraftName(item);
-      const isSaved = await drafts.accept(draft, { isQuiet: true, extra: { name } });
-      if (!isSaved) {
+      const kept = await drafts.accept(draft, { isQuiet: true, extra: { name } });
+      if (!kept) {
         break;
       }
+
+      saved.push(kept);
     }
 
-    welcome.change({ isSaving: false });
+    const clothes = [...state.items, ...saved];
+    const isAllSaved = saved.length === ready.length && canMakeOutfit(clothes);
+
+    if (isAllSaved && welcome.savingFor === 'wear' && (await wear(pickOutfit(clothes)))) {
+      return;
+    }
+
+    const isAsking = isAllSaved && welcome.savingFor === 'questions';
+    welcome.change({ savingFor: undefined, ...(isAsking && { step: 1 }) });
   };
 
   useEffect(() => {
@@ -69,19 +98,12 @@ function SavingPieces({ welcome }: { welcome: Welcome }) {
   );
 }
 
-const hasAnswers = ({ bodyPhotos, settings: { body, look } }: State) =>
-  bodyPhotos.length > 0 || !!body.height || !!look.note;
-
 function OutfitDone({ welcome }: { welcome: Welcome }) {
-  const { state, submitChange } = useApp();
-  const pieces = listFirstOutfit(state.items).map(item => ({ item }));
-
-  const wear = async () => {
-    const ids = pieces.map(({ item }) => item.id);
-    if (await submitChange('POST', '/api/wear', { ids, occ: 'casual' }, 'Wearing')) {
-      await welcome.leave();
-    }
-  };
+  const { state } = useApp();
+  const wear = useWear(welcome);
+  const outfit = pickOutfit(state.items);
+  const pieces = outfit.map(item => ({ item }));
+  const { line, more } = describeOutfit(outfit);
 
   return (
     <section
@@ -93,28 +115,26 @@ function OutfitDone({ welcome }: { welcome: Welcome }) {
       </Stage>
       <div className="mx-auto grid w-full max-w-md gap-2">
         <h1 className="text-xl font-medium">Your first outfit</h1>
-        <p className="mb-2 text-[15px] text-muted-foreground">
-          Add more clothes and Komoda makes a new one every day.
-        </p>
+        <p className="mb-2 text-[15px] text-muted-foreground">{line}</p>
         <PieceNames pieces={pieces} />
-        <Button className="mt-2" disabled={welcome.isBusy} onClick={wear}>
+        <Button className="mt-2" disabled={welcome.isBusy} onClick={() => wear(outfit)}>
           <Icon name="ok" />
           Wear this
         </Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            className="flex-1"
+            className="flex-auto"
             disabled={welcome.isBusy}
             onClick={() => welcome.leave('add')}
           >
             <Icon name="plus" size={18} />
-            Add more
+            {more}
           </Button>
           {!hasAnswers(state) && (
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-auto"
               disabled={welcome.isBusy}
               onClick={() => welcome.change({ step: 1 })}
             >
@@ -127,10 +147,12 @@ function OutfitDone({ welcome }: { welcome: Welcome }) {
   );
 }
 
+const isWelcomeOpen = () => location.hash === '#welcome';
+
 export function FirstOutfitStep({ welcome }: { welcome: Welcome }) {
   const { state } = useApp();
 
-  if (welcome.isSaving) {
+  if (welcome.savingFor) {
     return (
       <Frame welcome={welcome}>
         <SavingPieces welcome={welcome} />
@@ -144,7 +166,11 @@ export function FirstOutfitStep({ welcome }: { welcome: Welcome }) {
     </Frame>
   ) : (
     <Frame welcome={welcome} action="Later">
-      <FirstOutfit heading="h1" className="lg:-mt-4" />
+      <FirstOutfit
+        heading="h1"
+        className="lg:-mt-4"
+        onSave={isWelcomeOpen() ? savingFor => welcome.change({ savingFor }) : undefined}
+      />
     </Frame>
   );
 }
