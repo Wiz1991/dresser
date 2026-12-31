@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { askHand } from '../bindings/ask-hand.ts';
 import { askVoice, wakeVoice } from '../bindings/ask-voice.ts';
+import { processImage } from '../bindings/image-processors.ts';
 
 type Helper = (question: any) => Promise<unknown>;
 
 const HELPERS: Record<string, Helper> = {
-  cutout: question => askHand('cutout', [question]),
+  cutout: question => processImage('cutout', [question]),
   voice: askVoice,
-  reader: question => askHand('reader', [question]),
+  reader: question => processImage('reader', [question]),
 };
 
 function getHelper(file: string) {

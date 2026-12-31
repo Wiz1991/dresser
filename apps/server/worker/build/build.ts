@@ -7,7 +7,10 @@ import { komoda } from './plugin.ts';
 
 const WORKERS: Record<string, { entry: string; out: string }> = {
   server: { entry: join(WORKER, 'worker.ts'), out: join(SERVER, 'out') },
-  hands: { entry: join(ROOT, 'apps/hands/worker.ts'), out: join(ROOT, 'apps/hands/out') },
+  'image-processor': {
+    entry: join(ROOT, 'apps/image-processor/worker.ts'),
+    out: join(ROOT, 'apps/image-processor/out'),
+  },
 };
 
 const BANNER = [

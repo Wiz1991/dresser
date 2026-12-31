@@ -33,16 +33,16 @@ export const FILES: FileSwap[] = [
   },
 ];
 
-export const ONLY_IN_HANDS: FileSwap[] = [
+export const ONLY_IN_IMAGE_PROCESSOR: FileSwap[] = [
   { filter: /^(unpdf|@cantoo\/pdf-lib)$/, path: standIn('nothing.ts') },
   {
     filter: /^\.\/work\.ts$/,
     path: standIn('no-work.ts'),
-    isMeant: importer => importer.endsWith('/bindings/ask-hand.ts'),
+    isMeant: importer => importer.endsWith('/bindings/image-processors.ts'),
   },
 ];
 
-export const DONE_BY_HANDS: Record<string, string[]> = {
+export const DONE_BY_IMAGE_PROCESSORS: Record<string, string[]> = {
   'storage/prepare-picture.ts': ['preparePicture'],
   'features/capture/codes.ts': ['readCodes'],
   'features/capture/colour.ts': ['measureGarmentColour'],

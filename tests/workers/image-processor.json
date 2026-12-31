@@ -1,12 +1,14 @@
 {
-  "name": "komoda-hands-try",
+  "name": "komoda-image-processor-try",
   "main": "out/worker.js",
   "no_bundle": true,
   "find_additional_modules": true,
   "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "durable_objects": { "bindings": [{ "name": "HANDS", "class_name": "Hand" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hand"] }],
+  "durable_objects": {
+    "bindings": [{ "name": "IMAGE_PROCESSOR", "class_name": "ImageProcessor" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ImageProcessor"] }],
   "images": { "binding": "IMAGES" }
 }

@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { Plugin } from 'esbuild';
 import { ROOT, SERVER, WORKER } from './places.ts';
-import { DONE_BY_HANDS, FILES, ONLY_IN_HANDS, PACKAGES } from './swaps.ts';
+import { DONE_BY_IMAGE_PROCESSORS, FILES, ONLY_IN_IMAGE_PROCESSOR, PACKAGES } from './swaps.ts';
 import { withoutEval } from './without-eval.ts';
 
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
@@ -13,10 +13,10 @@ const migrations = readMigrationFiles({ migrationsFolder: join(SERVER, 'migratio
   ({ folderMillis, hash, sql }) => ({ at: folderMillis, hash, statements: sql }),
 );
 
-function askHandInstead(file: string) {
+function askProcessorInstead(file: string) {
   const path = join(SERVER, file);
   const text = readFileSync(path, 'utf8');
-  const names = DONE_BY_HANDS[file];
+  const names = DONE_BY_IMAGE_PROCESSORS[file];
 
   for (const name of names) {
     if (!text.includes(`export async function ${name}(`)) {
@@ -26,8 +26,8 @@ function askHandInstead(file: string) {
 
   return [
     `export * from ${JSON.stringify(path)};`,
-    `import { askHand } from ${JSON.stringify(join(WORKER, 'bindings/ask-hand.ts'))};`,
-    ...names.map(name => `export const ${name} = (...args) => askHand('${name}', args);`),
+    `import { processImage } from ${JSON.stringify(join(WORKER, 'bindings/image-processors.ts'))};`,
+    ...names.map(name => `export const ${name} = (...args) => processImage('${name}', args);`),
   ].join('\n');
 }
 
@@ -45,7 +45,10 @@ export const komoda = ({ out, isServer }: { out: string; isServer: boolean }): P
       return { path: `./${basename(file)}`, external: true };
     });
 
-    for (const { filter, path, isMeant } of [...(isServer ? ONLY_IN_HANDS : []), ...FILES]) {
+    for (const { filter, path, isMeant } of [
+      ...(isServer ? ONLY_IN_IMAGE_PROCESSOR : []),
+      ...FILES,
+    ]) {
       build.onResolve({ filter }, ({ importer }) =>
         !isMeant || isMeant(importer) ? { path } : undefined,
       );
@@ -60,16 +63,16 @@ export const komoda = ({ out, isServer }: { out: string; isServer: boolean }): P
       { filter: /^\.{1,2}\/.*\.ts$/ },
       ({ path, importer, namespace, resolveDir }) => {
         const file = join(resolveDir, path).split(`${SERVER}/`)[1];
-        const isHandedOver = DONE_BY_HANDS[file] && namespace === 'file';
+        const isHandedOver = DONE_BY_IMAGE_PROCESSORS[file] && namespace === 'file';
 
         return isHandedOver && !importer.endsWith('/bindings/work.ts')
-          ? { path: file, namespace: 'hands' }
+          ? { path: file, namespace: 'image-processor' }
           : undefined;
       },
     );
 
-    build.onLoad({ filter: /.*/, namespace: 'hands' }, ({ path }) => ({
-      contents: askHandInstead(path),
+    build.onLoad({ filter: /.*/, namespace: 'image-processor' }, ({ path }) => ({
+      contents: askProcessorInstead(path),
       loader: 'js',
       resolveDir: WORKER,
     }));
