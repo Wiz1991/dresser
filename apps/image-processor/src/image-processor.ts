@@ -10,13 +10,8 @@ import { preparePicture } from '@komoda/garment-images/prepare-picture.ts';
 import { addSoftShadow } from '@komoda/garment-images/soft-shadow.ts';
 import { makeTile } from '@komoda/garment-images/tile-picture.ts';
 import { receiveFile, type SentFile } from './large-file.ts';
-import { answerOldServer } from './old-protocol.ts';
 
 export class ImageProcessor extends DurableObject {
-  fetch(request: Request) {
-    return answerOldServer(this, request);
-  }
-
   async addSoftShadow(garment: SentFile) {
     return addSoftShadow(await receiveFile(garment));
   }
