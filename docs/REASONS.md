@@ -193,6 +193,8 @@ Every one of these protects against paying twice.
 - `scripts/next-version.ts`: a branch that is older than the last version still writes its lines where "Unreleased" was then. After the merge they stand in that version, so they move up again.
 - The Shortcut takes no HEIC, which the server cannot read, and leaves out where a photo was taken.
 - The browser tests run at noon whenever they are started (`tests/e2e/support/`), because some screens show something else in the evening on purpose.
+- A browser test writes to the assistant until the words stay in the field (`tests/e2e/support/assistant.ts`): on a slow computer Safari was seen to lose words put in within a tenth of a second of opening it, while the page fades to make room.
+- "ResizeObserver loop completed with undelivered notifications" is not a fault in the browser tests (`tests/e2e/support/browser-problems.ts`): the browser only says that it reports a size one frame later.
 - Failing requests are made in the stand-in and not with `page.route()`. In Safari the service worker sends them, which that does not see.
 - In fixtures the app is loaded late, so that mocks and the environment of the test are in place.
 - `makeBucket({ page: 3 })` answers with short pages, so that turning them is tried.
