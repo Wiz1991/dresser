@@ -508,6 +508,19 @@ test('the server orders the product pictures it was asked for, once and no other
   expect(r.store.get('item', other.id)!.photos.flat).toBeUndefined();
 });
 
+test('a picture that failed can be requested once more by the server', async () => {
+  await judgedAs({ ...NO_POCKET, differences: [] });
+  const tee = await add('tee');
+
+  for (const request of [tee.id, `${tee.id}:2`, `${tee.id}:2`]) {
+    process.env.PRODUCT_PICTURES_FOR = request;
+    orderRequestedPictures(r);
+    await r.jobs.waitUntilIdle();
+  }
+
+  expect(f.orders).toHaveLength(2);
+});
+
 test('a picture nobody could compare is only offered, and not drawn again', async () => {
   const tee = await add('tee');
 
