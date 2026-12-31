@@ -1,38 +1,32 @@
-import { createServer, type IncomingMessage } from 'node:http';
-import type { Ask, Reply } from '@komoda/server/features/assistant/reading-voice/helper-process.ts';
-import { loadReadingVoice } from '@komoda/server/features/assistant/reading-voice/model.ts';
-import { pack, unpack } from '@komoda/server/worker/bindings/wire.ts';
+import { createServer } from 'node:http';
+import { json } from 'node:stream/consumers';
+import { loadVoice } from './voice-model.ts';
 
-const say = await loadReadingVoice();
-let line: Promise<unknown> = Promise.resolve();
-
-async function read(request: IncomingMessage) {
-  const chunks: Buffer[] = [];
-
-  for await (const chunk of request) {
-    chunks.push(chunk);
-  }
-
-  return unpack(Buffer.concat(chunks)) as Ask;
+interface Sentence {
+  text: string;
+  language: string;
 }
 
-function speak({ text, language }: Ask): Promise<Reply> {
-  const reply = line
-    .then(() => say(text, language))
-    .then(
-      sound => ({ sound }),
-      error => ({ error: String(error).slice(0, 200) }),
-    );
+const say = await loadVoice();
+let line: Promise<unknown> = Promise.resolve();
 
-  line = reply;
-  return reply;
+function speak({ text, language }: Sentence): Promise<Buffer> {
+  const sound = line.then(() => say(text, language));
+  line = sound.catch(() => {});
+  return sound;
 }
 
 createServer(async (request, response) => {
+  if (request.method !== 'POST') {
+    response.end('ready');
+    return;
+  }
+
   try {
-    response.end(request.method === 'POST' ? pack(await speak(await read(request))) : 'ready');
-  } catch {
-    response.destroy();
+    response.end(await speak((await json(request)) as Sentence));
+  } catch (error) {
+    console.error(String(error).slice(0, 200));
+    response.writeHead(500).end();
   }
 }).listen(Number(process.env.PORT ?? 8080));
 

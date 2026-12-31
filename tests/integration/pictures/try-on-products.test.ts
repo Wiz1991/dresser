@@ -1,20 +1,20 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { Deal, Item, State, TryOn } from '@komoda/domain/types.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { deleteUnusedOrders } from '@komoda/server/features/pictures/pictures.routes.ts';
-import Database from 'better-sqlite3';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
 import { startFakePrices } from '../../fakes/prices.ts';
+import { type Cloud, connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 const { findClothes } = await import('@komoda/server/features/shop/finds/finds.agent.ts');
 let r: AppContext;
-let dir: string;
+let cloud: Cloud;
 let cookie = '';
 let shop: Awaited<ReturnType<typeof startFakePrices>>;
 let claude: FakeAI;
@@ -58,8 +58,7 @@ const start = async () => {
   ]);
 
   r = await buildApp({
-    db: join(dir, 'dresser.db'),
-    dir,
+    storage: cloud.storage,
     quiet: true,
     modules: [
       m[0].wardrobeRoutes,
@@ -83,7 +82,7 @@ beforeEach(async () => {
   shop = await startFakePrices();
   f = await startFakePictures();
   claude.calls.length = 0;
-  dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  cloud = connectCloud();
   cookie = '';
 
   Object.assign(process.env, f.env, {
@@ -127,8 +126,6 @@ afterEach(async () => {
   for (const value of VARS) {
     delete process.env[value];
   }
-
-  rmSync(dir, { recursive: true, force: true });
 });
 
 const me = async () => {
@@ -319,8 +316,8 @@ test('no words from the shop get into the instruction', async () => {
 });
 
 test('try-ons of finds from before 0.11.0 keep their product', () => {
-  const db = new Database(':memory:');
-  db.pragma('foreign_keys = off');
+  const db = new DatabaseSync(':memory:');
+  db.exec('pragma foreign_keys = off');
   const folder = 'apps/server/migrations';
   const files = readdirSync(folder)
     .filter(name => name.endsWith('.sql'))

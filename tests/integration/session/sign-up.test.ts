@@ -1,14 +1,11 @@
-import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { DAY } from '@komoda/domain/time.ts';
 import { runAsUser } from '@komoda/server/current-user.ts';
 import { deleteUnfinishedSignUps } from '@komoda/server/features/session/sign-up.routes.ts';
-import { nightly } from '@komoda/server/features/system/backup/database-copies.ts';
-import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startGoogle } from '../../fakes/google.ts';
 import { MACHINE } from '../../fakes/machine.ts';
+import { makeObjectStorage } from '../../fakes/object-storage.ts';
+import { withDatabaseFile } from '../../fixtures/cloud.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
@@ -34,7 +31,7 @@ let google: ReturnType<typeof startGoogle>;
 let owner: Person;
 
 const start = async (env: Record<string, string | undefined>) => {
-  withEnv({ ...GOOGLE_ENV, OWNER_EMAIL, UPDATE_COPY_DAYS: undefined, ...CLOSED, ...env });
+  withEnv({ ...GOOGLE_ENV, OWNER_EMAIL, ...CLOSED, ...env });
 
   google = startGoogle([
     { sub: '2', email: BEN, name: 'Ben' },
@@ -69,7 +66,7 @@ const getId = async (browser: Browser) => (await browser.open('GET', '/api/sessi
 afterEach(async () => {
   google.close();
   await household.close();
-  withEnv({ ...CLOSED, UPDATE_COPY_DAYS: undefined });
+  withEnv(CLOSED);
 });
 
 describe('a server without sign-up', () => {
@@ -289,71 +286,27 @@ describe('a server with open sign-up', () => {
   it('deletes somebody again when an old copy of the database comes back', async () => {
     const ben = await signUp(BEN);
     const eve = await signUp(EVE);
-    const { dir } = household.server;
-    const copy = join(dir, 'copy.db');
-    household.server.store.db.$client.prepare('vacuum into ?').run(copy);
-
-    await ben.open('DELETE', '/api/account', { confirm: 'delete' });
-    household.server.jobs.start();
-    await household.server.jobs.waitUntilIdle();
-
+    const { cloud } = household;
     const emails = () => household.server.people.getAll().map(({ email }) => email);
 
-    await household.restart({
-      whileStopped: () => {
-        rmSync(join(dir, 'dresser.db-wal'), { force: true });
-        rmSync(join(dir, 'dresser.db-shm'), { force: true });
-        copyFileSync(copy, join(dir, 'dresser.db'));
-      },
+    await withDatabaseFile(cloud, async path => {
+      await ben.open('DELETE', '/api/account', { confirm: 'delete' });
+      household.server.jobs.start();
+      await household.server.jobs.waitUntilIdle();
+
+      await household.restart({
+        whileStopped: () => {
+          cloud.storage = makeObjectStorage(path);
+        },
+      });
+
+      expect(emails()).toEqual([OWNER_EMAIL, EVE]);
+      eve.server = household.server;
+      expect((await eve.open('GET', '/api/state')).status).toBe(200);
+      expect((await signUp(BEN)).isSignedIn).toBe(true);
+      await household.restart();
+      expect(emails()).toEqual([OWNER_EMAIL, EVE, BEN]);
     });
-
-    expect(emails()).toEqual([OWNER_EMAIL, EVE]);
-    eve.server = household.server;
-    expect((await eve.open('GET', '/api/state')).status).toBe(200);
-    expect((await signUp(BEN)).isSignedIn).toBe(true);
-    await household.restart();
-    expect(emails()).toEqual([OWNER_EMAIL, EVE, BEN]);
-  });
-});
-
-describe('copies from before an update', () => {
-  const OLD = 'before-update-2020-01-01T10-00-00-000Z.db';
-  const NEW = `before-update-${new Date().toISOString().replace(/\W/g, '-')}.db`;
-
-  const runNight = async () => {
-    const folder = join(household.server.dir, 'backups');
-    await mkdir(folder, { recursive: true });
-
-    for (const name of [OLD, NEW, 'mine.db']) {
-      writeFileSync(join(folder, name), 'copy');
-    }
-
-    await runAsUser(owner.id, () => nightly(household.server)).catch(() => {});
-    return readdirSync(folder);
-  };
-
-  it('stay when nothing is set', async () => {
-    await start({});
-
-    expect(await runNight()).toEqual(expect.arrayContaining([OLD, NEW, 'mine.db']));
-  });
-
-  it('go after the days that are set', async () => {
-    await start({ UPDATE_COPY_DAYS: '30' });
-
-    const left = await runNight();
-
-    expect(left).toEqual(expect.arrayContaining([NEW, 'mine.db']));
-    expect(left).not.toContain(OLD);
-    expect(existsSync(join(household.server.dir, 'dresser.db'))).toBe(true);
-  });
-
-  it('go also when there is no room for the copy of tonight', async () => {
-    await start({ UPDATE_COPY_DAYS: '30' });
-    const { files } = household.server.media;
-    vi.spyOn(files, 'put').mockRejectedValue(new StorageUnavailable('full', 'ENOSPC'));
-
-    expect(await runNight()).toEqual(expect.not.arrayContaining([OLD]));
   });
 });
 
@@ -362,7 +315,6 @@ it.each([
   [{ SIGN_UP: 'open' }, 'needs TERMS_URL'],
   [{ SIGN_UP: 'open', ...LEGAL, SIGN_IN: 'password' }, 'needs Google'],
   [{ TERMS_URL: 'javascript:alert(1)' }, 'TERMS_URL must be'],
-  [{ UPDATE_COPY_DAYS: '0' }, 'UPDATE_COPY_DAYS must be'],
 ])('does not start with %o', async (env, reason) => {
   await start({});
   const { checkServerSettings } = await import('@komoda/server/server-settings.ts');

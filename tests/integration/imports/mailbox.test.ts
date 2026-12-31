@@ -40,7 +40,7 @@ const mailState = async () =>
   (await dresser.state()).integrations.find(integration => integration.id === 'mail');
 
 const store = () => dresser.server.store;
-const database = () => store().db.$client;
+const database = () => dresser.cloud.storage.database;
 const commandsLike = (pattern: RegExp) => mailbox.commands.filter(command => pattern.test(command));
 
 describe('connecting a mailbox', () => {

@@ -1,6 +1,3 @@
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { AppError } from '@komoda/domain/app-error.ts';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -21,11 +18,13 @@ const SharedText = z.object({
 });
 
 export const shareRoutes: FeatureModule = context => {
-  const { app, store, people, dir } = context;
-  const shortcut = join(dir, SHORTCUT);
+  const { app, store, people, media } = context;
 
   app.get('/api/share-key', async () => ({
-    data: { hasShortcut: existsSync(shortcut), key: people.shareKeys.getInfo(getCurrentUserId()) },
+    data: {
+      hasShortcut: !!(await media.files.head(SHORTCUT)),
+      key: people.shareKeys.getInfo(getCurrentUserId()),
+    },
   }));
 
   app.post('/api/share-key', async () => {
@@ -41,7 +40,7 @@ export const shareRoutes: FeatureModule = context => {
   });
 
   app.get(`/api/shortcut/${SHORTCUT}`, { config: { open: true } }, async (_request, reply) => {
-    const file = await readFile(shortcut).catch(() => null);
+    const file = await media.files.get(SHORTCUT);
     if (!file) {
       throw new AppError(404, 'not_found', 'There is no Shortcut on this server.');
     }

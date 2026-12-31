@@ -1,11 +1,12 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { unlessCutOff } from './unless-cut-off.ts';
 
 export const HUMAN = 'a-person';
 
 export interface SentMail {
   to: string;
-  from: { address: string; name: string };
+  from: { email: string; name: string };
   subject: string;
   text: string;
   html: string;
@@ -13,44 +14,37 @@ export interface SentMail {
 
 export async function startFakeCloudflare() {
   const mails: SentMail[] = [];
-  const calls: { path: string; authorization?: string }[] = [];
   const state = { isDown: false };
 
-  const server = http.createServer(async (request, response) => {
-    let body = '';
+  const server = http.createServer(
+    unlessCutOff(async (request, response) => {
+      let body = '';
 
-    for await (const chunk of request) {
-      body += chunk;
-    }
+      for await (const chunk of request) {
+        body += chunk;
+      }
 
-    const send = (status: number, answer: object) => {
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(answer));
-    };
+      const send = (status: number, answer: object) => {
+        response.writeHead(status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(answer));
+      };
 
-    const path = request.url!;
+      const path = request.url!;
 
-    if (path === '/mails') {
-      send(200, mails);
-      return;
-    }
+      if (path === '/mails') {
+        send(200, mails);
+        return;
+      }
 
-    calls.push({ path, authorization: request.headers.authorization });
+      if (path === '/siteverify') {
+        send(200, { success: JSON.parse(body).response === HUMAN, 'error-codes': [] });
+        return;
+      }
 
-    if (path === '/siteverify') {
-      send(200, { success: JSON.parse(body).response === HUMAN, 'error-codes': [] });
-      return;
-    }
-
-    if (state.isDown) {
-      const errors = [{ code: 10004, message: 'email.sending.error.throttled' }];
-      send(429, { success: false, errors, result: null });
-      return;
-    }
-
-    mails.push(JSON.parse(body));
-    send(200, { success: true, errors: [], result: { message_id: '<1@komoda.test>' } });
-  });
+      mails.push(JSON.parse(body));
+      send(200, {});
+    }),
+  );
 
   await new Promise<void>(ready => {
     server.listen(0, '127.0.0.1', ready);
@@ -62,8 +56,14 @@ export async function startFakeCloudflare() {
     url,
     env: { CLOUDFLARE_BASE_URL: url, TURNSTILE_VERIFY_URL: `${url}/siteverify` },
     mails,
-    calls,
     state,
+    send: async (mail: SentMail) => {
+      if (state.isDown) {
+        throw Object.assign(new Error('Too many emails'), { code: 'E_THROTTLED' });
+      }
+
+      mails.push(mail);
+    },
     getCode: (email: string) => findCode(mails, email),
     close: () =>
       new Promise<void>(done => {

@@ -12,8 +12,10 @@ async function openIn(browser: Browser, dresser: Dresser, timezoneId: string) {
   return page;
 }
 
-const listZones = async (dresser: Dresser) =>
-  (await dresser.state()).zones?.map(({ zone }) => zone) ?? [];
+const listZones = async (dresser: Dresser) => {
+  const [_fromSignIn, ...later] = (await dresser.state()).zones ?? [];
+  return later.map(({ zone }) => zone);
+};
 
 test('the time zone follows the device in use, not one that was left open', async ({
   browser,

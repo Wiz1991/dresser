@@ -32,14 +32,12 @@ export const createNotZipError = () =>
 export interface BackupFiles {
   data: yauzl.Entry;
   pictures: Map<string, yauzl.Entry>;
-  bytes: number;
 }
 
-export async function openZip(path: string): Promise<yauzl.ZipFile> {
+export async function openZip(file: Buffer): Promise<yauzl.ZipFile> {
   try {
-    return await yauzl.openPromise(path, {
+    return await yauzl.fromBufferPromise(file, {
       lazyEntries: true,
-      autoClose: false,
       validateEntrySizes: true,
       strictFileNames: true,
     });
@@ -132,7 +130,7 @@ export async function listFiles(zip: yauzl.ZipFile): Promise<BackupFiles> {
     throw createRefusalError('There is no dresser.json in this zip, so it isn’t a Komoda backup.');
   }
 
-  return { data, pictures, bytes };
+  return { data, pictures };
 }
 
 function getOuterFolder(names: string[]) {

@@ -10,7 +10,6 @@ interface Options {
   begin: 'new' | 'empty' | 'sample';
   keys: boolean;
   env: Record<string, string>;
-  args: string[];
   heavy: boolean;
 }
 
@@ -26,7 +25,6 @@ export const test = base.extend<Options & Fixtures>({
   begin: ['sample', { option: true }],
   keys: [false, { option: true }],
   env: [{}, { option: true }],
-  args: [[], { option: true }],
   heavy: [false, { option: true }],
 
   turn: [
@@ -42,8 +40,8 @@ export const test = base.extend<Options & Fixtures>({
     { timeout: LONGEST_WAIT_FOR_A_TURN },
   ],
 
-  dresser: async ({ begin, keys, env, args, turn: _turn }, use, testInfo) => {
-    const dresser = new Dresser({ keys, env, args });
+  dresser: async ({ begin, keys, env, turn: _turn }, use, testInfo) => {
+    const dresser = new Dresser({ keys, env });
 
     try {
       await dresser.start();
@@ -58,7 +56,7 @@ export const test = base.extend<Options & Fixtures>({
       await use(dresser);
 
       if (testInfo.status !== testInfo.expectedStatus) {
-        const log = await dresser.logs();
+        const log = dresser.logs();
         await testInfo.attach('server log', { body: log, contentType: 'text/plain' });
       }
     } finally {

@@ -5,7 +5,7 @@ import { parseGarmentWords } from './garment-words.ts';
 
 export function addStateRoutes({ app, store, people }: AppContext) {
   app.get('/healthz', { config: { open: true } }, async () => {
-    store.db.$client.prepare('select 1').get();
+    store.db.$client.sql.exec('select 1').one();
     return { ok: true };
   });
 

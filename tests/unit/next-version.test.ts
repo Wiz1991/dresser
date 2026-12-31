@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
   closeChangelog,
@@ -78,17 +78,8 @@ test('the files of this repository can get their next version, twice in a row', 
   const root = mkdtempSync(join(tmpdir(), 'version-'));
   const here = join(import.meta.dirname, '../..');
 
-  for (const file of [
-    'CHANGELOG.md',
-    'package.json',
-    'package-lock.json',
-    'compose.yaml',
-    '.env.example',
-    'docs/DEPLOY.md',
-  ]) {
-    cpSync(join(here, file), join(root, dirname(file), file.split('/').at(-1) as string), {
-      recursive: true,
-    });
+  for (const file of ['CHANGELOG.md', 'package.json', 'package-lock.json']) {
+    cpSync(join(here, file), join(root, file));
   }
 
   const first = giveVersion(root, '2026-02-03');

@@ -10,22 +10,12 @@ interface FileSwap {
 const standIn = (name: string) => join(WORKER, 'stand-ins', name);
 
 export const PACKAGES: Record<string, string> = {
-  'better-sqlite3': standIn('better-sqlite3.ts'),
-  'drizzle-orm/better-sqlite3/migrator': standIn('migrator.ts'),
-  'drizzle-orm/migrator': standIn('migrator.ts'),
   sharp: join(ROOT, 'packages/pictures/sharp.ts'),
-  '@fastify/compress': standIn('compress.ts'),
   'onnxruntime-node': standIn('nothing.ts'),
-  undici: standIn('undici.ts'),
-  ...(process.env.TRY && { 'node:dns/promises': join(ROOT, 'tests/workers/dns.ts') }),
   'node:child_process': standIn('child_process.ts'),
-  'node:fs/promises': standIn('fs-promises.ts'),
 };
 
 export const FILES: FileSwap[] = [
-  { filter: /\/barcode-engine\.ts$/, path: standIn('barcode-engine.ts') },
-  { filter: /s3-settings\.ts$/, path: join(WORKER, 'storage/r2-files.ts') },
-  { filter: /^\.\/deliver\.ts$/, path: standIn('deliver.ts') },
   {
     filter: /^\.\/model\.ts$/,
     path: standIn('cutout-model.ts'),

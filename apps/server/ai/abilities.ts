@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import type { FlatLay, State, TryOn } from '@komoda/domain/types.ts';
 import type { AppContext } from '../context.ts';
-import { hasReadingVoice } from '../features/assistant/reading-voice/model.ts';
+import { hasReadingVoice } from '../features/assistant/reading-voice.ts';
 import { getPlan } from '../features/session/plan.ts';
 import { isPublic } from '../http/network-address.ts';
 import { hasPlans, isSwitchedOff, PLANS } from '../server-settings.ts';

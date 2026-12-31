@@ -1,0 +1,266 @@
+# Tests every pull request and publishes every merge to main.
+#
+# All tests run on the pull request. A merge whose content passed there is only published, which takes about a minute.
+# If main has moved on since, so that nobody has tested the two together, all tests run again, and nothing goes out unless they pass.
+#
+# A merge that changes the app gets the next version (scripts/next-version.ts), a tag, and a release with its part of CHANGELOG.md.
+# A version that a merge brings along is kept. Cloudflare sees the new version in package.json, then builds the Workers and puts them online.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # on main: the same as a merge
+
+permissions:
+  contents: read
+
+# A newer push to a pull request makes the run before it pointless. On main nothing is stopped: an older run sees at "Publish" that it is not the newest.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: What is there to do
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # finds out what was tested before
+    outputs:
+      key: ${{ steps.tested.outputs.key }}
+      tested: ${{ steps.tested.outputs.tested }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A name for everything the tests depend on. Komoda's own version and the documents are not part of it: "Types, style and builds" looks at those every time.
+      - name: Was exactly this tested before?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$({
+            git ls-tree -r HEAD | grep -vE $'\t([^/]*\\.md|docs/.*|package(-lock)?\\.json)$'
+            jq 'del(.version)' package.json
+            jq 'del(.version, .packages[""].version)' package-lock.json
+          } | sha256sum | cut -c1-40)
+          # Only from a branch of this repository, never from a fork.
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$key&per_page=100" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length' || echo 0)
+          tested=false; [ "$found" = 0 ] || tested=true
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          echo "Tested before: $tested ($key)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Which version does this become?
+        id: version
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          git fetch -q origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then say "A newer merge is on its way and takes this along"; exit 0; fi
+          version=$(jq -r .version package.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$version is not a version"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            if git diff --quiet "v$version" HEAD -- apps packages package.json package-lock.json tsconfig.json; then
+              say "Nothing in the app changed since $version"; exit 0
+            fi
+            git show "v$version:CHANGELOG.md" > "$RUNNER_TEMP/released.md"
+            version=$(node scripts/next-version.ts "$RUNNER_TEMP/released.md")
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -qam "Komoda $version"
+          fi
+          git tag "v$version"
+          # The other jobs get the commit from here. It only reaches main at "Publish".
+          git bundle create version.bundle -1 "refs/tags/v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          say "Preparing $version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.version.outputs.version
+        with:
+          name: version
+          path: version.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: Types, style and builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # No install scripts, as at Cloudflare: no package needs its own.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run types
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run build --workspace @komoda/server --workspace @komoda/image-processor
+      - name: The next version can be made
+        run: npx vitest run tests/unit/next-version.test.ts
+
+  unit:
+    name: Unit tests (${{ matrix.shard }}/3)
+    needs: look
+    if: needs.look.outputs.tested != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The tests draw shirts with a word on them, so there has to be a font.
+      - name: Fonts
+        run: grep -q Liberation <<< "$(fc-list)" || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends fonts-liberation; }
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+
+  # Every scenario on every screen size, in parts that take about equally long. GitHub runs 20 jobs at a time.
+  browsers:
+    name: ${{ matrix.screen }} ${{ matrix.part }}
+    needs: look
+    if: needs.look.outputs.tested != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { screen: ipad, part: 1/4 }
+          - { screen: ipad, part: 2/4 }
+          - { screen: ipad, part: 3/4 }
+          - { screen: ipad, part: 4/4 }
+          - { screen: iphone, part: 1/4 }
+          - { screen: iphone, part: 2/4 }
+          - { screen: iphone, part: 3/4 }
+          - { screen: iphone, part: 4/4 }
+          - { screen: ipad-wide, part: 1/3 }
+          - { screen: ipad-wide, part: 2/3 }
+          - { screen: ipad-wide, part: 3/3 }
+          - { screen: laptop, part: 1/3 }
+          - { screen: laptop, part: 2/3 }
+          - { screen: laptop, part: 3/3 }
+          - { screen: iphone-se, part: 1/1 }
+          - { screen: server, part: 1/1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Playwright's own image has the browsers and all they need. Installing them from the package mirror took up to three minutes. It downloads while the rest is made ready.
+      - name: Browsers, in the background
+        run: |
+          playwright=mcr.microsoft.com/playwright:v$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)-noble
+          echo "PLAYWRIGHT_IMAGE=$playwright" >> "$GITHUB_ENV"
+          nohup docker pull -q "$playwright" > "$RUNNER_TEMP/pull.log" 2>&1 &
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Browser tests
+        run: |
+          docker run --rm --init --network host --ipc host -v "$PWD:$PWD" -w "$PWD" -e CI=true -e E2E_WORKERS=3 \
+            "$PLAYWRIGHT_IMAGE" npx playwright test --project=${{ matrix.screen }} --shard=${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ${{ matrix.screen }}-${{ strategy.job-index }}
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # What "Was exactly this tested before?" looks for.
+  tested:
+    name: Remember that this passed
+    needs: [look, check, unit, browsers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "$GITHUB_SHA" > tested
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ needs.look.outputs.key }}
+          path: tested
+          retention-days: 30
+
+  publish:
+    name: Publish
+    needs: [look, check, unit, browsers]
+    # Skipped tests only count when the same content passed before.
+    if: >-
+      !cancelled() && needs.look.outputs.version && needs.check.result == 'success' &&
+      (needs.look.outputs.tested == 'true' || (needs.unit.result == 'success' && needs.browsers.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One at a time and never stopped halfway: two at once would fight over the next version.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: write # the version on main, its tag and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: version
+          path: ${{ runner.temp }}
+      - name: Notes
+        run: |
+          git fetch -q "$RUNNER_TEMP/version.bundle" "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          git checkout -q "v$VERSION"
+          # From the heading of this version to the next heading, without the list of links at the end.
+          awk -v v="$VERSION" '
+            /^## / { if (on) exit; h = $2; gsub(/[][]/, "", h); sub(/^v/, "", h); on = h == v; next }
+            on && !/^\[[^]]+\]: / { if (NF) seen = 1; if (seen) print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
+      - name: Version on main, and its tag
+        id: git
+        run: |
+          # Already there when this job runs a second time.
+          if [ "$(git ls-remote origin "refs/tags/v$VERSION" | cut -f1)" != "$(git rev-parse HEAD)" ]; then
+            if ! git push -q --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"; then
+              [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ] || { echo "::error::v$VERSION could not be pushed"; exit 1; }
+              echo "A newer merge takes this along" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: GitHub release
+        if: steps.git.outputs.ok
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release edit "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            pre=(); [[ $VERSION != *-* ]] || pre=(--prerelease --latest=false)
+            gh release create "v$VERSION" --verify-tag --title "Komoda $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${pre[@]}"
+          fi

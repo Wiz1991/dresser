@@ -1,23 +1,19 @@
 import type { Changed, Item, State } from '@komoda/domain/types.ts';
-import { docker, IMAGE, LABEL, NAME_PREFIX, run } from './docker.ts';
-import { fakes, fromContainer } from './fakes.ts';
+import { fakes } from './fakes.ts';
 import { pause, testZone } from './time.ts';
+import { WorkerProcess } from './worker-process.ts';
 
 export const OWNER = 'ann@example.com';
 
-const STOP_SECONDS = '15';
-const PORT_TRIES = 6;
 const START_TRIES = 1200;
 
 export interface DresserOptions {
   env?: Record<string, string>;
   keys?: boolean;
-  args?: string[];
 }
 
 export class Dresser {
-  name = `${NAME_PREFIX}${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
-  port = 0;
+  worker = new WorkerProcess();
   cookie = '';
   options: DresserOptions;
 
@@ -26,59 +22,18 @@ export class Dresser {
   }
 
   get url() {
-    return `http://localhost:${this.port}`;
+    return `http://localhost:${this.worker.port}`;
   }
 
-  async start(image = IMAGE) {
-    for (let attempt = 1; ; attempt++) {
-      this.port ||= 18100 + Math.floor(Math.random() * 1800);
-
-      try {
-        await this.runContainer(image);
-        break;
-      } catch (error) {
-        await docker('rm', '-f', this.name).catch(() => '');
-        const portIsTaken = /port is already allocated|address already in use/.test(String(error));
-        if (attempt >= PORT_TRIES || !portIsTaken) {
-          throw error;
-        }
-
-        this.port = 0;
-      }
-    }
-
+  async start() {
+    await this.worker.start(this.environment());
     await this.waitUntilReady();
     return this;
   }
 
-  private runContainer(image: string) {
-    const variables = Object.entries(this.environment()).flatMap(([name, value]) => [
-      '-e',
-      `${name}=${value}`,
-    ]);
-
-    return docker(
-      'run',
-      '-d',
-      ...['--name', this.name],
-      ...['--label', LABEL],
-      ...['-p', `127.0.0.1:${this.port}:8080`],
-      ...['-v', `${this.name}:/data`],
-      ...['--add-host', 'host.docker.internal:host-gateway'],
-      '--init',
-      '--read-only',
-      ...['--tmpfs', '/tmp:size=256m,mode=1777'],
-      ...['--cap-drop', 'ALL'],
-      ...['--security-opt', 'no-new-privileges:true'],
-      ...(this.options.args ?? []),
-      ...variables,
-      image,
-    );
-  }
-
   private environment() {
     const env: Record<string, string> = {
-      TZ: testZone(),
+      DRESSER_SECRET: 'made-up-secret-for-the-test',
       OWNER_EMAIL: OWNER,
       DRESSER_ALLOW_PRIVATE_FETCH: '1',
       RATES_URL: 'http://127.0.0.1:9/',
@@ -87,15 +42,9 @@ export class Dresser {
     for (const [name, value] of Object.entries(fakes().env)) {
       const isAddress = /_URL$|_HOST$|_PORT$/.test(name);
 
-      if (isAddress) {
-        env[name] = fromContainer(value);
-      } else if (this.options.keys) {
-        env[name] = name === 'S3_ENDPOINT' ? fromContainer(value) : value;
+      if (isAddress || this.options.keys) {
+        env[name] = value;
       }
-    }
-
-    if (env.S3_BUCKET) {
-      env.S3_PREFIX = this.name;
     }
 
     return { ...env, ...this.options.env };
@@ -110,108 +59,67 @@ export class Dresser {
         }
       } catch {}
 
-      if (attempt % 40 === 0 && !(await this.isRunning())) {
+      if (attempt % 40 === 0 && !this.worker.isRunning) {
         break;
       }
 
       await pause(50);
     }
 
-    throw new Error(`Komoda did not start:\n${await this.logs()}`);
+    throw new Error(`Komoda did not start:\n${this.logs()}`);
   }
 
-  private async isRunning() {
-    return (await docker('inspect', '-f', '{{.State.Running}}', this.name)) === 'true';
-  }
-
-  async logs() {
-    try {
-      const { stdout, stderr } = await run('docker', ['logs', this.name]);
-      return stdout + stderr;
-    } catch (error) {
-      return String(error);
-    }
+  logs() {
+    return this.worker.readLog();
   }
 
   async putFile(name: string, text: string) {
-    const script = `require('node:fs').writeFileSync(${JSON.stringify(`/data/${name}`)}, ${JSON.stringify(text)})`;
-    await docker('exec', this.name, 'node', '-e', script);
+    await this.test(`/_file?name=${name}`, text);
   }
 
   async restart() {
-    await docker('restart', '-t', STOP_SECONDS, this.name);
-    await this.waitUntilReady();
-  }
-
-  async replace(image = IMAGE) {
     await this.stop();
-    await docker('rm', this.name);
-    await this.start(image);
+    await this.start();
   }
 
   async stop() {
-    await docker('stop', '-t', STOP_SECONDS, this.name);
+    await this.worker.stop();
+  }
+
+  async kill() {
+    await this.worker.stop('SIGKILL');
   }
 
   async remove() {
-    await docker('rm', '-f', this.name).catch(() => '');
-    await docker('volume', 'rm', '-f', this.name).catch(() => '');
+    await this.worker.remove();
   }
 
-  private runInside(script: string) {
-    return docker('exec', this.name, 'node', '-e', script);
-  }
+  private async test(path: string, body?: string) {
+    const answer = await fetch(this.url + path, { method: body ? 'POST' : 'GET', body });
+    const text = await answer.text();
 
-  async openPassageTo(port: string) {
-    const passage = `
-      const net = require('net');
-      net.createServer(inside => {
-        const outside = net.connect(${port}, 'host.docker.internal');
-        inside.pipe(outside).pipe(inside);
-        inside.on('error', () => outside.destroy());
-        outside.on('error', () => inside.destroy());
-      }).listen(${port}, '127.0.0.1')`;
-
-    const knock = `
-      require('net').connect(${port}, '127.0.0.1')
-        .on('connect', () => process.exit(0))
-        .on('error', () => process.exit(1))`;
-
-    await docker('exec', '-d', this.name, 'node', '-e', passage);
-
-    for (let attempt = 0; attempt < 60; attempt++) {
-      const isOpen = await this.runInside(knock).then(
-        () => true,
-        () => false,
-      );
-      if (isOpen) {
-        return;
-      }
-
-      await pause(250);
+    if (!answer.ok) {
+      throw new Error(`${path}: ${text}`);
     }
 
-    throw new Error(`The passage to port ${port} did not open`);
+    return text;
+  }
+
+  query(text: string, ...values: unknown[]) {
+    return this.test('/_sql', JSON.stringify({ text, values }));
   }
 
   async signInLink(email = OWNER) {
-    const output = await docker('exec', this.name, 'node', 'server/sign-in.ts', email);
-    const link = /http\S+/.exec(output)![0];
-    const path = link.slice(new URL(link).origin.length);
-    return this.url + path;
+    const link = new URL(await this.test(`/_sign-in?email=${encodeURIComponent(email)}`));
+    return this.url + link.pathname + link.search;
   }
 
   async makeSignedUp(email: string) {
-    const script = `
-      const Database = require('better-sqlite3');
-      import('./server/paths.ts').then(({ getDataDir }) => {
-        const database = new Database(getDataDir() + '/dresser.db');
-        const id = database.prepare('select id from users where email = ?').pluck().get('${email}');
-        database.prepare("insert into user_values (user_id, key, value) values (?, 'sign-up', ?)")
-          .run(id, JSON.stringify({ at: Date.now() }));
-      })`;
-
-    await this.runInside(script);
+    await this.query(
+      "insert into user_values (user_id, key, value) select id, 'sign-up', ? from users where email = ?",
+      JSON.stringify({ at: Date.now() }),
+      email,
+    );
   }
 
   async signIn(email = OWNER) {
@@ -230,6 +138,7 @@ export class Dresser {
 
   async signInAsOwner() {
     this.cookie = await this.signIn();
+    await this.call('POST', '/api/zone', { zone: testZone(), ago: 0 });
   }
 
   async call<T = any>(

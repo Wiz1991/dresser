@@ -8,7 +8,7 @@ import { media } from '../database/schema/index.ts';
 import { createId } from '../database/store/id.ts';
 import type { Store } from '../database/store/store.ts';
 import { getStorageLimit } from '../features/session/plan.ts';
-import { type MovingStorage } from './move-to-bucket.ts';
+import type { Files } from './files.ts';
 import { type PreparedPicture, preparePicture } from './prepare-picture.ts';
 import type { Served } from './serve.ts';
 import { getUserFolder, isStorageUnavailable } from './storage.ts';
@@ -72,13 +72,13 @@ function getPictureCache() {
 
 export class Media {
   store: Store;
-  files: MovingStorage;
+  files: Files;
   #cache = getPictureCache();
   #making = new Map<string, Promise<Buffer>>();
   #storing = new Map<string, Promise<void>>();
   #aFewAtOnce = pLimit(8);
 
-  constructor(store: Store, files: MovingStorage) {
+  constructor(store: Store, files: Files) {
     this.store = store;
     this.files = files;
   }
@@ -210,7 +210,7 @@ export class Media {
         await this.files.put(key, picture.data, picture.mime);
         return;
       } catch (error) {
-        if (!isStorageUnavailable(error) || Date.now() > end) {
+        if (!isStorageUnavailable(error) || Date.now() >= end) {
           throw error;
         }
 
@@ -305,8 +305,7 @@ export class Media {
 
     const making = this.#aFewAtOnce(async () => {
       const picture =
-        (await this.#storedSize(key, sizeKey)) ??
-        (await this.#makeSize(key, sizeKey, width, resize));
+        (await this.files.get(sizeKey)) ?? (await this.#makeSize(key, sizeKey, width, resize));
 
       this.#cache.set(sizeKey, picture);
       return picture;
@@ -314,10 +313,6 @@ export class Media {
 
     this.#making.set(sizeKey, making);
     return making;
-  }
-
-  async #storedSize(key: string, sizeKey: string) {
-    return this.files.isWaiting(key) ? null : this.files.get(sizeKey);
   }
 
   async #makeSize(key: string, sizeKey: string, width: number, resize: Resize) {

@@ -335,8 +335,8 @@ describe('a label', () => {
 
 describe('pictures nobody uses', () => {
   const isThere = (id: string) => !!dresser.server.media.getRow(id);
-  const run = (sql: string, ...values: unknown[]) =>
-    dresser.server.store.db.$client.prepare(sql).run(...values);
+  const run = (sql: string, ...values: (string | number)[]) =>
+    dresser.cloud.storage.database.prepare(sql).run(...values);
 
   it('go after a week, but not while anything can still show them', async () => {
     const { server } = dresser;

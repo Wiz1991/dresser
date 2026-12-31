@@ -3,8 +3,7 @@ import { z } from 'zod';
 import type { FeatureModule } from '../../context.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { MEGABYTE, readUpload } from '../../http/upload.ts';
-import { hasReadingVoice } from './reading-voice/model.ts';
-import { readOut, startReadingVoice } from './reading-voice.ts';
+import { hasReadingVoice, readOut, wakeReadingVoice } from './reading-voice.ts';
 import { transcribeSpeech } from './voice.ts';
 
 const MOST = 5 * MEGABYTE;
@@ -23,7 +22,7 @@ export const voiceRoutes: FeatureModule = context => {
       throw new AppError(400, 'no_file', 'Nothing was recorded.');
     }
 
-    startReadingVoice();
+    wakeReadingVoice();
     const sound = await readUpload(f, MOST);
 
     const languages = (req.headers['accept-language'] ?? '')
@@ -51,9 +50,6 @@ export const voiceRoutes: FeatureModule = context => {
       throw new AppError(502, 'voice_down', 'The voice isn’t working right now.');
     });
 
-    return reply
-      .type('audio/wav')
-      .header('cache-control', 'no-store')
-      .send(sound && Buffer.from(sound));
+    return reply.type('audio/wav').header('cache-control', 'no-store').send(sound);
   });
 };

@@ -6,22 +6,28 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { passage } from '../fakes/all.ts';
-import { docker, IMAGE, removeLeftovers } from './support/docker.ts';
 import { RATES } from './support/fakes.ts';
+import { createImagesServer } from './workers/images-server.ts';
 
-async function checkImage() {
-  await docker('image', 'inspect', IMAGE).catch(() => {
-    throw new Error('Build the image first: scripts/e2e.sh does it for you.');
-  });
+async function buildWorkers() {
+  if (!process.env.E2E_NO_BUILD) {
+    await import('./workers/build.ts');
+  }
+}
+
+async function startImagesServer() {
+  const server = createImagesServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
 }
 
 async function startFakes() {
   const script = join(import.meta.dirname, '../fakes/all.ts');
+  const modules = join(import.meta.dirname, 'run-worker-modules.ts');
 
-  const fakes = spawn(process.execPath, [script], {
+  const fakes = spawn(process.execPath, ['--import', modules, script], {
     stdio: ['pipe', 'pipe', 'inherit'],
-    env: { ...process.env, FAKES_HOST: 'host.docker.internal' },
   });
 
   const firstLine = once(createInterface(fakes.stdout), 'line');
@@ -50,33 +56,27 @@ async function startBank() {
   await once(server, 'listening');
 
   const { port } = server.address() as AddressInfo;
-  const { url, close } = await passage(`http://127.0.0.1:${port}`);
 
-  return {
-    url,
-    close: () => {
-      close();
-      server.close();
-    },
-  };
+  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
 }
 
 export default async function setup() {
-  await checkImage();
-  await removeLeftovers();
+  await buildWorkers();
 
   const turns = mkdtempSync(join(tmpdir(), 'dresser-e2e-'));
   process.env.E2E_SLOTS = turns;
 
   const fakes = await startFakes();
   const bank = await startBank();
+  const images = await startImagesServer();
+  process.env.E2E_IMAGES_URL = images.url;
   fakes.addresses.env.RATES_URL = bank.url;
   process.env.E2E_FAKES = JSON.stringify(fakes.addresses);
 
   return async function tearDown() {
     bank.close();
+    images.close();
     fakes.close();
     rmSync(turns, { recursive: true, force: true });
-    await removeLeftovers();
   };
 }

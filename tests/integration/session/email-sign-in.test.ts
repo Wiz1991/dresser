@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { checkServerSettings } from '@komoda/server/server-settings.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HUMAN, startFakeCloudflare } from '../../fakes/cloudflare.ts';
@@ -16,8 +17,6 @@ const YES = { adult: true, terms: true };
 const EMAIL = {
   EMAIL_SIGN_IN: 'on',
   MAIL_FROM: 'hello@komoda.test',
-  CLOUDFLARE_ACCOUNT_ID: 'account',
-  CLOUDFLARE_EMAIL_TOKEN: 'mail-token',
 };
 
 const OPEN = {
@@ -39,9 +38,10 @@ let household: Household;
 let google: ReturnType<typeof startGoogle>;
 let cloudflare: Awaited<ReturnType<typeof startFakeCloudflare>>;
 
-const start = async (env: Record<string, string>) => {
+const start = async (settings: Record<string, string>) => {
   cloudflare = await startFakeCloudflare();
-  withEnv({ ...GOOGLE_ENV, OWNER_EMAIL, ...NOTHING, ...cloudflare.env, ...env });
+  env.EMAIL = { send: cloudflare.send };
+  withEnv({ ...GOOGLE_ENV, OWNER_EMAIL, ...NOTHING, ...cloudflare.env, ...settings });
   google = startGoogle([{ sub: '2', email: BEN, name: 'Ben' }]);
   household = await startHousehold();
 };
@@ -75,6 +75,7 @@ afterEach(async () => {
   google.close();
   await household.close();
   await cloudflare.close();
+  delete env.EMAIL;
 });
 
 describe('signing up with an email address', () => {
@@ -101,13 +102,8 @@ describe('signing up with an email address', () => {
 
     expect(cloudflare.mails[0]).toMatchObject({
       to: BEN,
-      from: { address: 'hello@komoda.test', name: 'Komoda' },
+      from: { email: 'hello@komoda.test', name: 'Komoda' },
       subject: expect.stringMatching(/^\d{6} is your Komoda code$/),
-    });
-
-    expect(cloudflare.calls.at(-1)).toEqual({
-      path: '/accounts/account/email/sending/send',
-      authorization: 'Bearer mail-token',
     });
   });
 
@@ -326,14 +322,14 @@ describe('a server without open sign-up', () => {
 
 it.each([
   [{ EMAIL_SIGN_IN: 'yes' }, 'must be on or off'],
-  [{ EMAIL_SIGN_IN: 'on' }, 'needs MAIL_FROM, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_TOKEN'],
+  [{ EMAIL_SIGN_IN: 'on' }, 'needs MAIL_FROM'],
   [{ ...EMAIL, SIGN_IN: 'password' }, 'belongs to SIGN_IN=google'],
   [{ ...EMAIL, MAIL_FROM: 'Komoda <a@b.c>' }, 'MAIL_FROM must be'],
   [{ ...EMAIL, MAIL_DAILY_LIMIT: '0' }, 'MAIL_DAILY_LIMIT must be'],
   [{ ...EMAIL, ...OPEN, TURNSTILE_SECRET_KEY: '' }, 'needs TURNSTILE_SITE_KEY'],
-])('does not start with %o', async (env, reason) => {
+])('does not start with %o', async (settings, reason) => {
   await start({});
-  withEnv(env);
+  withEnv(settings);
 
   expect(checkServerSettings).toThrow(reason);
 });

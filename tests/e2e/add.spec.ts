@@ -270,7 +270,6 @@ test.describe('from the mailbox', () => {
 
     await test.step('connect the mailbox', async () => {
       const { port } = new URL(fakes().urls.imap);
-      await dresser.openPassageTo(port);
 
       await dresser.call('PUT', '/api/mail', {
         host: '127.0.0.1',

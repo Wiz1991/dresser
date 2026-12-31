@@ -253,7 +253,7 @@ describe('A manual that is sent', () => {
     });
 
     expect(services.ai.calls.at(-1)!.images).toBe(2);
-    const database = dresser.server.store.db.$client;
+    const { database } = dresser.cloud.storage;
     const stored = database.prepare("select count(*) n from media where kind='manual'").get();
     expect(stored).toEqual({ n: 0 });
   });

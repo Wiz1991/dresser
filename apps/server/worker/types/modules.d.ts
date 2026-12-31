@@ -11,16 +11,13 @@ declare module 'cloudflare:workers' {
     protected ctx: DurableObjectState;
     protected env: Env;
   }
+
+  export const env: Cloudflare.Env;
 }
 
 declare module 'cloudflare:node' {
   export function handleAsNodeRequest(port: number, request: Request): Promise<Response>;
   export function httpServerHandler(options: { port: number }): unknown;
-}
-
-declare module 'komoda:migrations' {
-  const migrations: { at: number; hash: string; statements: string[] }[];
-  export default migrations;
 }
 
 declare module 'sql.js' {
@@ -50,4 +47,14 @@ declare module 'sql.js' {
   }
 
   export default function start(options?: object): Promise<SqlJsStatic>;
+}
+
+declare module '*.sql' {
+  const text: string;
+  export default text;
+}
+
+declare module '*.tsv' {
+  const text: string;
+  export default text;
 }

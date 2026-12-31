@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { readProduct } from '@komoda/server/features/imports/product/read-product.ts';
 import { toItem } from '@komoda/server/features/imports/product/to-item.ts';
@@ -168,11 +165,9 @@ describe('the picture lists of Zara', () => {
       .join(' ')} </url>`;
 
   const asked = (name: string) => dresser.shop.seen.filter(path => path.endsWith(name)).length;
-  let folder: string;
 
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'lists-'));
-    withEnv({ ZARA_PICTURES: '1', ZARA_LISTS_URL: `${dresser.shop.url}/lists`, DATA_DIR: folder });
+    withEnv({ ZARA_PICTURES: '1', ZARA_LISTS_URL: `${dresser.shop.url}/lists` });
 
     const list = (name: string, text: string) => {
       dresser.shop.pages[`/lists/${name}`] = [200, 'application/octet-stream', gzipSync(text)];
@@ -191,8 +186,6 @@ describe('the picture lists of Zara', () => {
       entry('spodnie-p05755403', '05755403717-p', '05755403800-e1', '05755403717-e1'),
     );
   });
-
-  afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
   it('show the garment alone first, then the other colours, in any language of the country', async () => {
     const found = await getZaraPictures(PRODUCT);

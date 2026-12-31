@@ -1,7 +1,3 @@
-import { createWriteStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import { AppError } from '@komoda/domain/app-error.ts';
 import pLimit from 'p-limit';
 import { z } from 'zod';
@@ -10,13 +6,12 @@ import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { getCurrentUserId, OWNER } from '../../current-user.ts';
 import { rateLimit } from '../../http/route-options.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
-import { deleteOldTempFiles, getFreeSpace, getTempFolder } from '../../storage/temp-folder.ts';
-import { readVersion } from '../../version.ts';
+import { VERSION } from '../../version.ts';
 import { hasGmail } from '../imports/gmail.ts';
 import { getWeatherSource } from '../planning/weather-source.ts';
 import { hasGoogle, isConnected } from '../session/google.ts';
 import { getStorageLimit } from '../session/plan.ts';
-import { nightly } from './backup/database-copies.ts';
+import { removeOldCopies } from './backup/database-copies.ts';
 import { exportZip } from './backup/export.ts';
 import { LIMITS } from './backup/limits.ts';
 import { openZip } from './backup/read-zip.ts';
@@ -64,7 +59,7 @@ export const systemRoutes: FeatureModule = context => {
 
     return {
       data: {
-        version: readVersion(),
+        version: VERSION,
         weather: getWeatherSource(),
         url: process.env.DRESSER_URL || null,
         pictures,
@@ -110,14 +105,12 @@ export const systemRoutes: FeatureModule = context => {
   app.post(
     '/api/restore',
     {
-      bodyLimit: LIMITS.zip + MB,
+      bodyLimit: MOST_PART_BYTES + MB,
       config: { rateLimit: { max: 10, timeWindow: '5 minutes' } },
     },
     async request =>
-      restoreOnce(() =>
-        getTempFolder(async dir =>
-          restoreZip(context, await openZip(await receiveBackup(store, request, dir))),
-        ),
+      restoreOnce(async () =>
+        restoreZip(context, await openZip(await receiveBackup(store, request))),
       ),
   );
 
@@ -160,21 +153,15 @@ export const systemRoutes: FeatureModule = context => {
     },
   );
 
-  void deleteOldTempFiles();
-  void rm(join(files.root, 'restore-tmp'), { recursive: true, force: true });
-
   jobs.schedule(
     HOUR,
     () => {
       if (getCurrentUserId() === OWNER) {
-        return nightly(context);
+        return removeOldCopies(context);
       }
     },
     20_000,
   );
-
-  files.start(log);
-  app.addHook('onClose', () => files.stop());
 };
 
 function getLimits(store: AppContext['store']) {
@@ -219,28 +206,18 @@ function getLargestBackup(store: AppContext['store']) {
     : Math.min(LIMITS.zip, storageMb * 1e6 + ROOM_BESIDE_PICTURES);
 }
 
-async function receiveBackup(
-  store: AppContext['store'],
-  request: Req,
-  dir: string,
-): Promise<string> {
-  const announced = +(request.headers['content-length'] ?? 0);
-  if (announced + 16 * MB > (await getFreeSpace())) {
-    throw createNoSpaceError();
-  }
+async function receiveBackup(store: AppContext['store'], request: Req): Promise<Buffer> {
   if (request.raw.destroyed) {
     throw new AppError(400, 'cut_off', 'The upload was cut off. Nothing was changed.');
   }
 
-  const path = join(dir, 'backup.zip');
-  const upload = await request.file({ limits: { fileSize: getLargestBackup(store), files: 1 } });
+  const fileSize = Math.min(getLargestBackup(store), MOST_PART_BYTES);
+  const upload = await request.file({ limits: { fileSize, files: 1 }, throwFileSizeLimit: false });
   if (!upload) {
     throw new AppError(400, 'no_file', 'Choose a backup first.');
   }
 
-  await pipeline(upload.file, createWriteStream(path, { mode: 0o600 })).catch(error => {
-    throw error?.code === 'ENOSPC' ? createNoSpaceError() : error;
-  });
+  const file = await upload.toBuffer();
 
   if (upload.file.truncated) {
     throw new AppError(
@@ -250,12 +227,5 @@ async function receiveBackup(
     );
   }
 
-  return path;
+  return file;
 }
-
-const createNoSpaceError = () =>
-  new AppError(
-    507,
-    'no_space',
-    'There isn’t enough free space on the server for this file. Nothing was changed.',
-  );

@@ -5,7 +5,25 @@ interface Picture {
   output(options: Workers.ImageOutputOptions): Promise<{ response(): Response }>;
 }
 
+interface MailSender {
+  send(mail: {
+    from: { email: string; name: string };
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  }): Promise<unknown>;
+}
+
 declare global {
+  namespace Cloudflare {
+    interface Env {
+      EMAIL?: MailSender;
+      PICTURES: R2Bucket;
+      VOICE?: DurableObjectNamespace;
+    }
+  }
+
   interface DurableObjectNamespace {
     getByName(name: string): { fetch: typeof fetch };
   }
@@ -21,6 +39,7 @@ declare global {
   type ImageTransform = Workers.ImageTransform;
   type R2Bucket = Workers.R2Bucket;
   type R2Object = Workers.R2Object;
+  type SqlStorage = Workers.SqlStorage;
   type SqlStorageCursor<T extends Record<string, Workers.SqlStorageValue>> =
     Workers.SqlStorageCursor<T>;
   type ScheduledController = Workers.ScheduledController;

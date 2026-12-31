@@ -1,0 +1,56 @@
+{
+  "name": "komoda-test",
+  "main": "out/app/worker.js",
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": ["**/*.wasm"],
+      "fallthrough": true
+    }
+  ],
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../../../apps/web/dist",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*", "/healthz", "/_*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "KOMODA",
+        "class_name": "Komoda"
+      },
+      {
+        "name": "IMAGE_PROCESSOR",
+        "class_name": "ImageProcessor",
+        "script_name": "komoda-image-processor-test"
+      },
+      {
+        "name": "VOICE",
+        "class_name": "Voice"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Komoda", "Voice"]
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PICTURES",
+      "bucket_name": "komoda-photos"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "allowed_sender_addresses": ["hello@getkomoda.com"]
+    }
+  ]
+}

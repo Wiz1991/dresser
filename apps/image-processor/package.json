@@ -2,8 +2,11 @@
   "name": "@komoda/image-processor",
   "private": true,
   "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
   "scripts": {
-    "build": "node ../server/worker/build/build.ts image-processor",
+    "build": "node build.ts",
     "deploy": "cf deploy"
   },
   "dependencies": {

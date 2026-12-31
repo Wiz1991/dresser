@@ -5,14 +5,14 @@ import { openSignedInDevice } from './support/devices.ts';
 import { Dresser, itemIn } from './support/dresser.ts';
 import { asForm, garment } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';
-import { openScreen, waitForServiceWorker } from './support/screens.ts';
+import { openScreen, waitForServiceWorker, waitUntilKept } from './support/screens.ts';
 import { expect, test } from './support/test.ts';
 import { WORDS } from './support/words.ts';
 
 const nameWhiteTee = (dresser: Dresser, name: string) =>
   dresser.call('PATCH', `/api/items/${CLOTHES.whiteTee}`, { name });
 
-test('the browser stays signed in and catches up after a restart and an update', async ({
+test('the browser stays signed in and catches up after a restart', async ({
   page,
   dresser,
   problems,
@@ -23,7 +23,6 @@ test('the browser stays signed in and catches up after a restart and an update',
   await openScreen(page, 'wardrobe');
 
   await dresser.restart();
-  await dresser.replace();
   await nameWhiteTee(dresser, 'Changed since');
 
   const newName = page.getByText('Changed since').first();
@@ -219,6 +218,7 @@ test('a change made without a connection is kept and sent later', async ({
   await dresser.call('POST', '/api/laundry/basket', { ids: [CLOTHES.whiteTee], on: false });
   await openScreen(page, `item-${CLOTHES.whiteTee}`);
   await waitForServiceWorker(page);
+  await waitUntilKept(page);
 
   await dresser.stop();
   await page.locator('button:not([aria-pressed])', { hasText: /^Laundry$/ }).click();

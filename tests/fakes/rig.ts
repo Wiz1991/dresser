@@ -1,13 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { env } from 'cloudflare:workers';
 import type { Draft, State } from '@komoda/domain/types.ts';
+import { connectCloud } from '../fixtures/cloud.ts';
 import { signIn } from '../fixtures/session.ts';
 import { startFakeAI } from './ai.ts';
 import { startFakeShop } from './shop.ts';
 
 export async function rig() {
-  const dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  const cloud = connectCloud();
+  env.PICTURES = cloud.bucket;
   const was = { ...process.env };
   const claude = await startFakeAI();
   const shop = await startFakeShop();
@@ -15,7 +15,6 @@ export async function rig() {
   Object.assign(process.env, {
     DRESSER_ALLOW_PRIVATE_FETCH: 'only',
     ANTHROPIC_BASE_URL: claude.url,
-    MODELS_DIR: join(dir, 'none'),
   });
 
   delete process.env.ANTHROPIC_API_KEY;
@@ -26,8 +25,7 @@ export async function rig() {
   const { captureRoutes } = await import('@komoda/server/features/capture/capture.routes.ts');
 
   const context = await buildApp({
-    db: ':memory:',
-    dir,
+    storage: cloud.storage,
     quiet: true,
     modules: [wardrobeRoutes, importRoutes, captureRoutes],
   });
@@ -59,7 +57,7 @@ export async function rig() {
 
   return {
     r: context,
-    dir,
+    cloud,
     claude,
     shop,
     call,
@@ -101,12 +99,10 @@ export async function rig() {
       await context.app.close();
       await claude.close();
       await shop.close();
-      rmSync(dir, { recursive: true, force: true });
 
       for (const key of [
         'DRESSER_ALLOW_PRIVATE_FETCH',
         'ANTHROPIC_BASE_URL',
-        'MODELS_DIR',
         'ANTHROPIC_API_KEY',
         'ANTHROPIC_AUTH_TOKEN',
       ]) {

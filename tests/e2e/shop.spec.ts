@@ -1,10 +1,8 @@
 import type { State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import { passage } from '../fakes/all.ts';
 import { startFakePrices } from '../fakes/prices.ts';
 import { button, chooseFromMenu, exactButton, mainView, undo } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
-import { fromContainer } from './support/fakes.ts';
 import { asForm, person } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';
 import { openItem, openScreen } from './support/screens.ts';
@@ -26,9 +24,7 @@ interface Shop {
 const test = base.extend<{ shop: Shop }>({
   shop: async ({}, use) => {
     const prices = await startFakePrices();
-    const { url, close } = await passage(prices.url);
-    await use({ goods: prices.goods, url: fromContainer(url) });
-    close();
+    await use({ goods: prices.goods, url: prices.url });
     await prices.close();
   },
 });

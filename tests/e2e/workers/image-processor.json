@@ -1,0 +1,21 @@
+{
+  "name": "komoda-image-processor-test",
+  "main": "out/image-processor/worker.js",
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": ["**/*.wasm"],
+      "fallthrough": true
+    }
+  ],
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ImageProcessor"]
+    }
+  ]
+}

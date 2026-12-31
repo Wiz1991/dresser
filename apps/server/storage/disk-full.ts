@@ -1,10 +1,9 @@
-const CODES = ['SQLITE_FULL', 'ENOSPC', 'EDQUOT'];
+const FULL = /SQLITE_FULL|database or disk is full/;
 
 export function isDiskFull(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
   }
 
-  const { code } = error as NodeJS.ErrnoException;
-  return CODES.includes(code ?? '') || isDiskFull(error.cause);
+  return FULL.test(error.message) || isDiskFull(error.cause);
 }

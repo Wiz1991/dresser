@@ -1,13 +1,9 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import { DAY } from '@komoda/domain/time.ts';
-import Database from 'better-sqlite3';
 import * as yauzl from 'yauzl';
-import { getDataDir } from '../../paths.ts';
+import holidayPlaces from './holiday-places.tsv';
 import { createWeatherDownError, type Place } from './weather-request.ts';
 
 type Spot = Pick<Place, 'lat' | 'lon'>;
@@ -31,51 +27,59 @@ const LOWEST_TOWN = -430;
 const OWN_NAME_WEIGHT = 5000;
 const OTHER_NAME_WEIGHT = 50;
 const GEONAMES_COLUMNS = [0, 1, 3, 4, 5, 8, 10, 14, 16, 17];
-const HOLIDAY_PLACES = join(import.meta.dirname, 'holiday-places.tsv');
 
 const SCHEMA = `
-  CREATE TABLE town (
+  CREATE TABLE IF NOT EXISTS town (
     id INTEGER PRIMARY KEY, name TEXT, region TEXT, country TEXT, population INTEGER,
     lat REAL, lon REAL, elevation INTEGER, zone TEXT
   );
-  CREATE TABLE town_name (
+  CREATE TABLE IF NOT EXISTS town_name (
     name TEXT, town INTEGER, is_own INTEGER, PRIMARY KEY (name, town)
   ) WITHOUT ROWID;
-  CREATE TABLE station (id TEXT PRIMARY KEY, lat REAL, lon REAL, elevation INTEGER);
+  CREATE TABLE IF NOT EXISTS station (id TEXT PRIMARY KEY, lat REAL, lon REAL, elevation INTEGER);
+  CREATE TABLE IF NOT EXISTS towns_read (at INTEGER);
+  CREATE INDEX IF NOT EXISTS town_lat ON town (lat);
+  CREATE INDEX IF NOT EXISTS station_lat ON station (lat);
 `;
 
-let opened: { path: string; towns: Promise<Database.Database> } | undefined;
+const EMPTY =
+  'DELETE FROM towns_read; DELETE FROM town; DELETE FROM town_name; DELETE FROM station';
 
-export function openTowns(): Promise<Database.Database> {
-  const path = join(getDataDir(), 'towns.db');
+let storage: DurableObjectStorage;
+let reading: Promise<void> | undefined;
 
-  if (opened?.path !== path) {
-    const next = { path, towns: findTowns(path) };
-    opened = next;
+export async function prepareTowns(opened: DurableObjectStorage) {
+  storage = opened;
+  reading = undefined;
+  storage.sql.exec(SCHEMA);
+  await readTownsWhenOld();
+}
 
-    next.towns.catch(() => {
+function readTownsWhenOld(): Promise<void> {
+  if (!reading) {
+    reading = refreshTowns();
+
+    reading.catch(() => {
       setTimeout(() => {
-        if (opened === next) {
-          opened = undefined;
-        }
+        reading = undefined;
       }, RETRY_AFTER).unref();
     });
   }
 
-  return opened!.towns;
+  return reading;
 }
 
-async function findTowns(path: string): Promise<Database.Database> {
-  if (!existsSync(path)) {
-    await downloadTowns(path);
-  } else if (statSync(path).mtimeMs < Date.now() - KEPT_FOR) {
-    await downloadTowns(path).catch(() => {});
+async function refreshTowns() {
+  const [read] = storage.sql.exec<{ at: number }>('SELECT at FROM towns_read').toArray();
+
+  if (!read) {
+    await downloadTowns();
+  } else if (read.at < Date.now() - KEPT_FOR) {
+    await downloadTowns().catch(() => {});
   }
-
-  return new Database(path, { readonly: true });
 }
 
-async function downloadTowns(path: string) {
+async function downloadTowns() {
   const geonames = getBase('GEONAMES_BASE_URL', 'https://download.geonames.org');
   const meteostat = getBase('METEOSTAT_STATIONS_URL', 'https://bulk.meteostat.net');
 
@@ -85,21 +89,10 @@ async function downloadTowns(path: string) {
     download(`${meteostat}/v2/stations/lite.json.gz`),
   ]);
 
-  const unfinished = `${path}.new`;
-  await rm(unfinished, { force: true });
-  const database = new Database(unfinished);
-
-  try {
-    database.pragma('journal_mode = OFF');
-    database.exec(SCHEMA);
-    await addTowns(database, cities, readRegions(regions.toString()));
-    addStations(database, stations);
-    database.exec('CREATE INDEX town_lat ON town (lat); CREATE INDEX station_lat ON station (lat)');
-  } finally {
-    database.close();
-  }
-
-  await rename(unfinished, path);
+  storage.sql.exec(EMPTY);
+  await addTowns(cities, readRegions(regions.toString()));
+  addStations(stations);
+  storage.sql.exec('INSERT INTO towns_read VALUES (?)', Date.now());
 }
 
 const getBase = (name: string, live: string) => (process.env[name] || live).replace(/\/$/, '');
@@ -122,34 +115,38 @@ async function download(url: string): Promise<Buffer> {
 const readRegions = (text: string) =>
   new Map(text.split('\n').map(line => line.split('\t').slice(0, 2) as [string, string]));
 
-async function addTowns(database: Database.Database, zipped: Buffer, regions: Map<string, string>) {
-  const addTown = database.prepare('INSERT OR IGNORE INTO town VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  const addName = database.prepare('INSERT OR IGNORE INTO town_name VALUES (?, ?, ?)');
+const ADD_TOWN = 'INSERT OR IGNORE INTO town VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+const ADD_NAME = 'INSERT OR IGNORE INTO town_name VALUES (?, ?, ?)';
+const ADD_STATION = 'INSERT OR IGNORE INTO station VALUES (?, ?, ?, ?)';
 
-  const addAll = database.transaction((rows: string[][]) => {
-    for (const [id, name, others, lat, lon, country, area, population, elevation, zone] of rows) {
-      const region = regions.get(`${country}.${area}`) ?? null;
-      const names = [name, ...(+population >= MAJOR_TOWN ? others.split(',') : [])];
+async function addTowns(zipped: Buffer, regions: Map<string, string>) {
+  const { sql } = storage;
 
-      addTown.run(
-        +id,
-        name,
-        region,
-        country,
-        +population,
-        +lat,
-        +lon,
-        Math.max(+elevation, LOWEST_TOWN),
-        zone,
-      );
+  const add = ([
+    id,
+    name,
+    others,
+    lat,
+    lon,
+    country,
+    area,
+    population,
+    elevation,
+    zone,
+  ]: string[]) => {
+    const region = regions.get(`${country}.${area}`) ?? null;
+    const height = Math.max(+elevation, LOWEST_TOWN);
+    sql.exec(ADD_TOWN, +id, name, region, country, +population, +lat, +lon, height, zone);
+    const names = [name, ...(+population >= MAJOR_TOWN ? others.split(',') : [])];
 
-      for (const simple of new Set(names.map(simplifyName))) {
-        if (simple) {
-          addName.run(simple, +id, +(simple === simplifyName(name)));
-        }
+    for (const simple of new Set(names.map(simplifyName))) {
+      if (simple) {
+        sql.exec(ADD_NAME, simple, +id, +(simple === simplifyName(name)));
       }
     }
-  });
+  };
+
+  const addAll = (rows: string[][]) => storage.transactionSync(() => rows.forEach(add));
 
   let waiting: string[][] = [];
 
@@ -180,7 +177,7 @@ async function* readTowns(zipped: Buffer) {
     yield GEONAMES_COLUMNS.map(column => cells[column]);
   }
 
-  for await (const line of createInterface({ input: createReadStream(HOLIDAY_PLACES) })) {
+  for (const line of holidayPlaces.trimEnd().split('\n')) {
     yield line.split('\t');
   }
 }
@@ -190,15 +187,15 @@ interface ListedStation {
   location: { latitude: number; longitude: number; elevation: number | null };
 }
 
-function addStations(database: Database.Database, zipped: Buffer) {
+function addStations(zipped: Buffer) {
   const list = JSON.parse(gunzipSync(zipped).toString()) as ListedStation[];
-  const addStation = database.prepare('INSERT OR IGNORE INTO station VALUES (?, ?, ?, ?)');
 
-  database.transaction(() => {
+  storage.transactionSync(() => {
     for (const { id, location } of list) {
-      addStation.run(id, location.latitude, location.longitude, location.elevation ?? 0);
+      const { latitude, longitude, elevation } = location;
+      storage.sql.exec(ADD_STATION, id, latitude, longitude, elevation ?? 0);
     }
-  })();
+  });
 }
 
 const simplifyName = (name: string) =>
@@ -222,11 +219,11 @@ const PLAIN_LETTERS: Record<string, string> = {
 
 const countries = new Intl.DisplayNames('en', { type: 'region' });
 
-interface FoundTown extends Spot {
+type FoundTown = Spot & {
   name: string;
   region: string | null;
   country: string;
-}
+};
 
 export async function searchTowns(query: string): Promise<Place[]> {
   const name = simplifyName(query);
@@ -234,22 +231,28 @@ export async function searchTowns(query: string): Promise<Place[]> {
     return [];
   }
 
-  const found = (await openTowns())
-    .prepare(`
+  await readTownsWhenOld();
+
+  const found = storage.sql
+    .exec<FoundTown>(
+      `
       SELECT town.*, MAX(
         CASE
-          WHEN town_name.name <> :name THEN 1
+          WHEN town_name.name <> ?1 THEN 1
           WHEN is_own THEN ${OWN_NAME_WEIGHT}
           ELSE ${OTHER_NAME_WEIGHT}
         END
       ) AS weight
       FROM town_name JOIN town ON town.id = town_name.town
-      WHERE town_name.name >= :name AND town_name.name < :end
+      WHERE town_name.name >= ?1 AND town_name.name < ?2
       GROUP BY town.id
       ORDER BY (population + 1) * weight DESC
       LIMIT 8
-    `)
-    .all({ name, end: `${name}\u{10ffff}` }) as FoundTown[];
+    `,
+      name,
+      `${name}\u{10ffff}`,
+    )
+    .toArray();
 
   return found.map(({ name, lat, lon, region, country }) => ({
     name,
@@ -269,9 +272,12 @@ export function getDistance(from: Spot, to: Spot) {
 }
 
 async function findNear<T extends Spot>(table: 'town' | 'station', spot: Spot, degrees: number) {
-  const rows = (await openTowns())
-    .prepare(`SELECT * FROM ${table} WHERE lat BETWEEN ? AND ?`)
-    .all(spot.lat - degrees, spot.lat + degrees) as T[];
+  await readTownsWhenOld();
+  const query = `SELECT * FROM ${table} WHERE lat BETWEEN ? AND ?`;
+
+  const rows = storage.sql
+    .exec(query, spot.lat - degrees, spot.lat + degrees)
+    .toArray() as unknown as T[];
 
   return rows
     .map(row => ({ row, distance: getDistance(spot, row) }))

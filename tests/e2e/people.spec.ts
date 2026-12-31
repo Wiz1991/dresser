@@ -68,7 +68,7 @@ test('somebody on the list of the server gets a wardrobe of their own, and is ou
 
   await test.step('off the list he is out, and the owner keeps everything', async () => {
     dresser.options.env = { ...dresser.options.env, ALLOWED_EMAILS: '' };
-    await dresser.replace();
+    await dresser.restart();
     await bensPhone.goto('/#today');
     const signInScreen = bensPhone.getByText(WORDS.signIn.noGoogle);
     await expect(signInScreen, 'out with the next start').toBeVisible({ timeout: 30_000 });

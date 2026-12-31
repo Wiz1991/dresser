@@ -1,16 +1,15 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { getVoiceService } from '@komoda/server/ai/services.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { getAudioType } from '@komoda/server/features/assistant/voice.ts';
 import { SpeechDetector } from '@komoda/web/src/features/assistant/record-speech.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
+import { type Cloud, connectCloud, withDatabaseFile } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 let r: AppContext;
-let dir: string;
+let cloud: Cloud;
 let cookie = '';
 let ai: FakeAI;
 let logged: string[] = [];
@@ -56,11 +55,6 @@ const send = async (
   return { status: x.statusCode, body: x.json() };
 };
 
-const files = (d: string): string[] =>
-  readdirSync(d).flatMap(f =>
-    statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)],
-  );
-
 beforeAll(async () => {
   ai = await startFakeAI();
 });
@@ -86,7 +80,7 @@ beforeEach(async () => {
   ai.heard.length = 0;
   ai.odd.length = 0;
   ai.speech = '  I am wearing the Uniqlo\n sweatpants ';
-  dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  cloud = connectCloud();
   const { buildApp } = await import('@komoda/server/app.ts');
 
   const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
@@ -94,7 +88,12 @@ beforeEach(async () => {
     import('@komoda/server/features/assistant/voice.routes.ts'),
   ]);
 
-  r = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });
+  r = await buildApp({
+    storage: cloud.storage,
+    quiet: true,
+    modules: [wardrobeRoutes, voiceRoutes],
+  });
+
   logged = [];
 
   for (const k of ['info', 'warn', 'error'] as const) {
@@ -112,7 +111,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await r.app.close();
-  rmSync(dir, { recursive: true, force: true });
   process.env = { ...keep };
 });
 
@@ -206,9 +204,9 @@ test('nothing of the recording stays, and neither it nor the words are logged', 
   expect(logged.length).toBeGreaterThan(0);
   expect(logged.join()).not.toMatch(/sweatpants|Uniqlo/i);
 
-  for (const f of files(dir)) {
-    expect(readFileSync(f).includes('a voice that nobody else'), f).toBe(false);
-  }
+  expect(cloud.bucket.files.size).toBe(0);
+  const stored = await withDatabaseFile(cloud, path => readFileSync(path));
+  expect(stored.includes('a voice that nobody else')).toBe(false);
 });
 
 test.each([

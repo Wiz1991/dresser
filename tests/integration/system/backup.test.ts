@@ -1,9 +1,6 @@
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { State } from '@komoda/domain/types.ts';
 import { runAsUser } from '@komoda/server/current-user.ts';
 import { addMemory, listMemories } from '@komoda/server/features/assistant/memory.ts';
-import { nightly } from '@komoda/server/features/system/backup/database-copies.ts';
 import { toCsv } from '@komoda/server/features/system/backup/export.ts';
 import type { MediaRow } from '@komoda/server/storage/media.ts';
 import { ZipArchive } from 'archiver';
@@ -94,10 +91,10 @@ const exportBackup = async () => (await download('/api/export')).bytes;
 const restore = (zip: Buffer) =>
   dresser.upload('/api/restore', [{ name: 'dresser.zip', type: 'application/zip', data: zip }]);
 
-const filesIn = (folder: string) => {
-  const path = join(dresser.dir, folder);
-  return existsSync(path) ? readdirSync(path) : [];
-};
+const filesIn = (folder: string) =>
+  [...dresser.cloud.bucket.files.keys()]
+    .filter(key => key.startsWith(`${folder}/`))
+    .map(key => key.slice(folder.length + 1));
 
 const furnish = async (): Promise<MediaRow> => {
   const { media, secrets, store } = dresser.server;
@@ -623,49 +620,6 @@ describe('a zip that is not a good backup', () => {
     expect(answer.body.error).toMatch(/Nothing was changed/);
     expect(await stateNow()).toEqual(before);
     expect(filesIn('backups')).toEqual([]);
-  });
-});
-
-describe('nightly copies of the database', () => {
-  const atFour = (day: number) => new Date(2026, 5, day, 4).getTime();
-
-  const makeCopies = async (firstDay: number, lastDay: number) => {
-    for (let day = firstDay; day <= lastDay; day++) {
-      await nightly(dresser.server, atFour(day));
-    }
-  };
-
-  it('are kept for seven nights, one for each', async () => {
-    await makeCopies(1, 9);
-    await nightly(dresser.server, atFour(9));
-
-    const lastSeven = [3, 4, 5, 6, 7, 8, 9].map(day => `dresser-2026-06-0${day}.db`);
-    expect(filesIn('backups').sort()).toEqual(lastSeven);
-  });
-
-  it('are not made before three', async () => {
-    await makeCopies(1, 9);
-    const before = filesIn('backups').sort();
-
-    await nightly(dresser.server, new Date(2026, 5, 10, 1).getTime());
-
-    expect(before).toHaveLength(7);
-    expect(filesIn('backups').sort()).toEqual(before);
-  });
-
-  it('leave files of somebody else alone', async () => {
-    await makeCopies(1, 9);
-    writeFileSync(join(dresser.dir, 'backups', 'mine.txt'), 'x');
-
-    await nightly(dresser.server, atFour(11));
-
-    expect(filesIn('backups')).toContain('mine.txt');
-  });
-
-  it('are not mentioned in the app', async () => {
-    await makeCopies(1, 1);
-
-    expect((await dresser.get('/api/system')).body.data.backups).toBeUndefined();
   });
 });
 

@@ -1,16 +1,16 @@
 import * as metNorway from './met-norway.ts';
 import { fetchStationPast } from './meteostat.ts';
 import * as openMeteo from './open-meteo.ts';
-import { openTowns, searchTowns } from './towns.ts';
+import { prepareTowns, searchTowns } from './towns.ts';
 
 export const getWeatherSource = () =>
   process.env.WEATHER?.trim() === 'met-norway' ? 'met-norway' : 'open-meteo';
 
 const isMetNorway = () => getWeatherSource() === 'met-norway';
 
-export async function prepareWeather() {
+export async function prepareWeather(storage: DurableObjectStorage) {
   if (isMetNorway()) {
-    await openTowns();
+    await prepareTowns(storage);
   }
 }
 

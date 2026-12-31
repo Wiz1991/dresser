@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { getLocation } from '@komoda/domain/laundry/availability.ts';
 import { getDryHours } from '@komoda/domain/laundry/wash-time.ts';
 import type { State } from '@komoda/domain/types.ts';
-import { docker, IMAGE } from './support/docker.ts';
 import { Dresser, itemIn, outingsIn } from './support/dresser.ts';
+import { fakes } from './support/fakes.ts';
 import { asForm, garment } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';
 import { makePairingCode } from './support/tablet.ts';
@@ -86,61 +86,16 @@ async function listenForChanges(dresser: Dresser) {
   return { answer, close: () => connection.abort() };
 }
 
-test('tells Docker it is healthy, runs without rights, and writes only to its own folder', async ({
-  dresser,
-}) => {
-  await test.step('healthy', async () => {
-    const health = () => docker('inspect', '-f', '{{.State.Health.Status}}', dresser.name);
-    await expect.poll(health, { timeout: 15_000 }).toBe('healthy');
-    const answer = await dresser.get('/healthz');
-    expect(await answer.json()).toEqual({ ok: true });
-  });
-
-  await test.step('without rights', async () => {
-    expect(await docker('exec', dresser.name, 'id', '-u')).toBe('1000');
-
-    const capabilities = await docker(
-      'exec',
-      dresser.name,
-      'sh',
-      '-c',
-      'grep CapEff /proc/1/status',
-    );
-
-    expect(capabilities).toMatch(/0{16}$/);
-  });
-
-  await test.step('writes only to its own folder', async () => {
-    const write = docker('exec', dresser.name, 'touch', '/app/x');
-    await expect(write).rejects.toThrow(/read-only/i);
-  });
+test('says that it is healthy', async ({ dresser }) => {
+  const answer = await dresser.get('/healthz');
+  expect(await answer.json()).toEqual({ ok: true });
 });
 
-test('the image says nothing secret about how it was built', async () => {
-  const history = await docker('history', '--no-trunc', '--format', '{{.CreatedBy}}', IMAGE);
-
-  expect(history).not.toMatch(/sk-ant|password|secret|api[_-]?key/i);
-});
-
-test('the sign-in link names the port outside the container, and signs in once', async ({
-  dresser,
-}) => {
-  const { port, hostname } = new URL(dresser.url);
-
-  const output = await docker(
-    'exec',
-    '-e',
-    `DRESSER_PORT=${port}`,
-    dresser.name,
-    'node',
-    'server/sign-in.ts',
-  );
-
-  const link = /https?:\S+/.exec(output)![0];
-  expect(new URL(link).port).toBe(port);
+test('a sign-in link signs in once', async ({ dresser }) => {
+  const link = await dresser.signInLink();
 
   const openLink = async () => {
-    const answer = await fetch(link.replace('localhost', hostname), { redirect: 'manual' });
+    const answer = await fetch(link, { redirect: 'manual' });
     return answer.headers.getSetCookie();
   };
 
@@ -151,27 +106,7 @@ test('the sign-in link names the port outside the container, and signs in once',
   expect((await openLink()).join(), 'a second time').not.toContain('session_token=');
 });
 
-test('stops quickly and cleanly while a browser is connected', async ({ dresser }) => {
-  const { answer, close } = await listenForChanges(dresser);
-  expect(answer.headers.get('content-type')).toContain('text/event-stream');
-
-  const begin = Date.now();
-  await dresser.stop();
-
-  expect(Date.now() - begin, 'milliseconds to stop').toBeLessThan(6000);
-
-  const end = await docker(
-    'inspect',
-    '-f',
-    '{{.State.ExitCode}} {{.State.OOMKilled}}',
-    dresser.name,
-  );
-
-  expect(end).toBe('0 false');
-  close();
-});
-
-test('a restart and an update keep everything', async ({ dresser }) => {
+test('a restart keeps everything', async ({ dresser }) => {
   test.slow();
   const { photoId, tabletCookie } = await furnish(dresser);
   const before = await dresser.state();
@@ -179,9 +114,6 @@ test('a restart and an update keep everything', async ({ dresser }) => {
   expect(outingsIn(before)).toHaveLength(2);
 
   await dresser.restart();
-  expectSame(before, await dresser.state());
-
-  await dresser.replace();
   expectSame(before, await dresser.state());
   expect(await dresser.call('GET', '/api/secrets')).toEqual(secrets);
 
@@ -192,7 +124,7 @@ test('a restart and an update keep everything', async ({ dresser }) => {
   expect((await photo.arrayBuffer()).byteLength).toBeGreaterThan(1000);
 });
 
-test('a container that is killed in the middle loses nothing that was confirmed', async ({
+test('a Worker that is killed in the middle loses nothing that was confirmed', async ({
   dresser,
 }) => {
   test.slow();
@@ -201,9 +133,8 @@ test('a container that is killed in the middle loses nothing that was confirmed'
     await nameWhiteTee(dresser, `Change ${change}`);
   }
 
-  await docker('kill', dresser.name);
-  await docker('start', dresser.name);
-  await dresser.waitUntilReady();
+  await dresser.kill();
+  await dresser.start();
 
   expect((await dresser.item(whiteTee)).name).toBe('Change 5');
 });
@@ -265,24 +196,18 @@ test('a backup restores on a new server, and a damaged one changes nothing', asy
   }
 });
 
-test('copies itself every day into the data folder', async ({ dresser }) => {
-  const listCopies = () => docker('exec', dresser.name, 'ls', '/data/backups').catch(() => '');
-
-  await expect.poll(listCopies, { timeout: 40_000 }).toMatch(/dresser-\d{4}-\d\d-\d\d\.db/);
-});
-
 test('only the list decides who comes in, also for those who are in already', async ({
   dresser,
 }) => {
   await expect(dresser.signIn(BEN)).rejects.toThrow(NOT_ON_THE_LIST);
 
   dresser.options.env = { ALLOWED_EMAILS: `${BEN}, zoe@example.com` };
-  await dresser.replace();
+  await dresser.restart();
   const bensCookie = await dresser.signIn(BEN);
   expect((await dresser.state(bensCookie)).items).toEqual([]);
 
   dresser.options.env = {};
-  await dresser.replace();
+  await dresser.restart();
   await expect(dresser.state(bensCookie)).rejects.toMatchObject(SIGNED_OUT);
   await expect(dresser.signIn(BEN)).rejects.toThrow(NOT_ON_THE_LIST);
 });
@@ -294,7 +219,7 @@ test('another OWNER_EMAIL takes the wardrobe over, and the one before is out', a
   expect(itemCount).toBeGreaterThan(20);
 
   dresser.options.env = { OWNER_EMAIL: 'new@example.com' };
-  await dresser.replace();
+  await dresser.restart();
 
   await expect(dresser.state()).rejects.toMatchObject(SIGNED_OUT);
   const newCookie = await dresser.signIn('new@example.com');
@@ -469,46 +394,25 @@ test('a whole day: two outfits, one tap per piece, and a wash that finishes by t
   });
 });
 
-test('keys are encrypted on disk and nothing private is in the log', async ({ dresser }) => {
-  const PASSWORD = 'sk-ant-very-secret';
-  const mailbox = { host: 'imap.example.com', port: 993, user: 'sam@example.com', pass: PASSWORD };
-  await dresser.call('PUT', '/api/mail', mailbox).catch(() => null);
+test('keys are encrypted in the database and nothing private is in the log', async ({
+  dresser,
+}) => {
+  const PASSWORD = 'app-password';
+  const { port } = new URL(fakes().urls.imap);
 
-  expect(await dresser.logs()).not.toMatch(
-    /sk-ant-very-secret|session_token|magic-link\/verify\?token/,
-  );
+  await dresser.call('PUT', '/api/mail', {
+    host: '127.0.0.1',
+    port: +port,
+    user: 'me@example.com',
+    pass: PASSWORD,
+    tls: false,
+  });
+
+  expect(dresser.logs()).not.toMatch(/app-password|session_token|magic-link\/verify\?token/);
 
   const secrets = await dresser.call('GET', '/api/secrets');
-  expect(JSON.stringify(secrets)).not.toContain('very-secret');
-  const search = docker('exec', dresser.name, 'grep', '-rl', PASSWORD, '/data');
-  await expect(search).rejects.toThrow();
-});
-
-test.describe('a server with little memory', () => {
-  test.use({ begin: 'empty', args: ['--memory', '450m', '--memory-swap', '450m'] });
-
-  test('still adds a photo: the simple background removal takes over and the original stays', async ({
-    dresser,
-  }) => {
-    test.slow();
-    const photoId = await uploadPhoto(dresser);
-    const { data: added } = await dresser.change('POST', '/api/drafts', {
-      photos: { front: photoId },
-    });
-
-    const draft = await dresser.until(
-      ({ drafts }) => drafts.find(({ id, state }) => id === added.id && state !== 'working'),
-      80_000,
-    );
-
-    expect(draft.state).toBe('ready');
-
-    const { data: item } = await dresser.change('POST', `/api/drafts/${added.id}/accept`, {
-      item: { type: 'tee', name: 'Kept' },
-    });
-
-    expect(item.photos.front).toBe(photoId);
-    const photo = await dresser.get(`/media/${photoId}`, { cookie: dresser.cookie });
-    expect(photo.status).toBe(200);
-  });
+  expect(JSON.stringify(secrets)).not.toContain(PASSWORD);
+  const stored = await dresser.query("select value from user_values where key like 'secret:%'");
+  expect(stored).not.toContain(PASSWORD);
+  expect(JSON.parse(stored).length).toBeGreaterThan(0);
 });

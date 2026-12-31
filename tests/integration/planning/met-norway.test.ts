@@ -1,15 +1,14 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { getTripWeather } from '@komoda/server/features/planning/trip-temperature.ts';
 import {
   fetchForecast,
   getForecastDays,
+  prepareWeather,
   searchPlaces,
 } from '@komoda/server/features/planning/weather-source.ts';
 import { checkServerSettings } from '@komoda/server/server-settings.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startFakeMetNorway } from '../../fakes/met-norway.ts';
+import { makeObjectStorage } from '../../fakes/object-storage.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -17,20 +16,18 @@ import { withEnv } from '../../fixtures/environment.ts';
 const HOUR = 36e5;
 
 let weather: Awaited<ReturnType<typeof startFakeMetNorway>>;
-let folder: string;
 let latitude = 51;
 
 beforeEach(async () => {
   setClock(december(22, 9));
   latitude += 0.05;
-  folder = mkdtempSync(join(tmpdir(), 'dresser-towns-'));
   weather = await startFakeMetNorway();
-  withEnv({ ...weather.env, DATA_DIR: folder });
+  withEnv(weather.env);
+  await prepareWeather(makeObjectStorage());
 });
 
 afterEach(async () => {
   await weather.close();
-  rmSync(folder, { recursive: true, force: true });
 });
 
 const getForecast = () => fetchForecast(latitude, -0.12, 'London');

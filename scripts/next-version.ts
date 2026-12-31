@@ -96,9 +96,6 @@ const NAMED_IN: [file: string, find: (version: string) => string, times: number]
   ['package.json', value => `"version": "${value}"`, 1],
   ['package-lock.json', value => `"name": "dresser",\n  "version": "${value}"`, 1],
   ['package-lock.json', value => `"name": "dresser",\n      "version": "${value}"`, 1],
-  ['compose.yaml', value => `DRESSER_VERSION:-${value}}`, 1],
-  ['.env.example', value => `ghcr.io/wiz1991/dresser:${value}`, 1],
-  ['docs/DEPLOY.md', value => `ghcr.io/wiz1991/dresser:${value}`, 2],
 ];
 
 export function giveVersion(root: string, day: string, released?: string) {

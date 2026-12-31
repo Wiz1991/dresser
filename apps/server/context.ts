@@ -14,7 +14,6 @@ export interface AppContext {
   jobs: Jobs;
   media: Media;
   secrets: Secrets;
-  dir: string;
   log: FastifyInstance['log'];
   people: People;
   auth: Auth;

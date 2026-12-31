@@ -1,5 +1,5 @@
 name: Something does not work
-description: The app does something wrong, or does not start.
+description: The app does something wrong.
 labels: [bug]
 body:
   - type: markdown
@@ -25,34 +25,12 @@ body:
     id: version
     attributes:
       label: Version
-      description: In the app under Settings, Account, or the tag of the image.
+      description: In the app under You, Account.
       placeholder: 0.1.0
     validations:
       required: true
-  - type: dropdown
-    id: setup
-    attributes:
-      label: How does it run?
-      options:
-        - Docker, the published image
-        - Docker, built myself
-        - Without Docker
-    validations:
-      required: true
-  - type: input
-    id: server
-    attributes:
-      label: Server
-      description: The system and the processor, and what stands in front if you use a proxy.
-      placeholder: Debian 13 on a Raspberry Pi 5, Caddy
   - type: input
     id: device
     attributes:
       label: Device and browser
       placeholder: iPhone 15, installed from Safari
-  - type: textarea
-    id: log
-    attributes:
-      label: Log
-      description: The last lines of `docker compose logs dresser`. Look through them for addresses and keys first.
-      render: text

@@ -1,6 +1,4 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Store } from './store/store.ts';
 
 type SecretName = 'mail' | 'calendar' | 'vapid' | 'ntfy';
@@ -9,34 +7,26 @@ const CIPHER = 'aes-256-gcm';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-function getMasterSecret(dir: string) {
-  const fromEnvironment = process.env.DRESSER_SECRET;
-  if (fromEnvironment) {
-    return fromEnvironment;
+function getMasterSecret() {
+  const secret = process.env.DRESSER_SECRET;
+  if (!secret) {
+    throw new Error('DRESSER_SECRET is missing. Everything private is encrypted with it.');
   }
 
-  const file = join(dir, 'secret.key');
-  mkdirSync(dir, { recursive: true });
-
-  if (!existsSync(file)) {
-    writeFileSync(file, randomBytes(32).toString('hex'), { mode: 0o600 });
-  }
-
-  return readFileSync(file, 'utf8').trim();
+  return secret;
 }
 
-const deriveKey = (use: string, dir: string) =>
-  createHash('sha256').update(`${use}:${getMasterSecret(dir)}`);
+const deriveKey = (use: string) => createHash('sha256').update(`${use}:${getMasterSecret()}`);
 
-export const getAuthSecret = (dir: string) => deriveKey('dresser-auth', dir).digest('hex');
+export const getAuthSecret = () => deriveKey('dresser-auth').digest('hex');
 
 export class Secrets {
   #key: Buffer;
   store: Store;
 
-  constructor(store: Store, dir: string) {
+  constructor(store: Store) {
     this.store = store;
-    this.#key = deriveKey('dresser', dir).digest();
+    this.#key = deriveKey('dresser').digest();
   }
 
   get(name: SecretName): string | null {

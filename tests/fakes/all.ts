@@ -1,5 +1,4 @@
 import { readdirSync } from 'node:fs';
-import net from 'node:net';
 import { basename, join } from 'node:path';
 
 const VARS: Record<string, string[]> = {
@@ -15,28 +14,6 @@ export interface Fake {
   url: string;
   env: Record<string, string>;
   close: () => unknown;
-}
-
-export async function passage(url: string) {
-  if (process.platform !== 'linux') {
-    return { url, close: () => {} };
-  }
-
-  const to = +new URL(url).port;
-
-  const s = net.createServer(a => {
-    const b = net.connect(to, '127.0.0.1');
-    a.pipe(b).pipe(a);
-    a.on('error', () => b.destroy());
-    b.on('error', () => a.destroy());
-  });
-
-  await new Promise<void>(ok => s.listen(0, '0.0.0.0', ok));
-
-  return {
-    url: url.replace(`:${to}`, `:${(s.address() as net.AddressInfo).port}`),
-    close: () => s.close(),
-  };
 }
 
 export async function startAll(): Promise<{
@@ -67,9 +44,7 @@ export async function startAll(): Promise<{
         ? [
             Object.values(m.LETTERS),
             {
-              shop: fakes
-                .find(fake => fake.name === 'shop')
-                ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1'),
+              shop: fakes.find(fake => fake.name === 'shop')?.url,
             },
           ]
         : []),
@@ -96,33 +71,27 @@ export async function startAll(): Promise<{
     }
 
     x.url ??= `imap://127.0.0.1:${x.port}`;
-    const p = await passage(x.url);
     const env: Record<string, string> = {};
 
     if (x.env) {
       for (const [key, value] of Object.entries(x.env as Record<string, string>)) {
-        env[key] = String(value).replaceAll(x.url, p.url);
+        env[key] = String(value);
       }
     } else {
       for (const key of VARS[name] ?? []) {
-        env[key] = key.endsWith('_URL') ? p.url : 'fake';
+        env[key] = key.endsWith('_URL') ? x.url : 'fake';
       }
     }
 
     fakes.push({
       name,
-      url: p.url,
+      url: x.url,
       env,
-      close: () => {
-        p.close();
-        return x.close?.();
-      },
+      close: () => x.close?.(),
     });
   }
 
-  const at = fakes
-    .find(fake => fake.name === 'prices')
-    ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1');
+  const at = fakes.find(fake => fake.name === 'prices')?.url;
   const what = { trousers: /trouser|chino|jean/i, crew: /jumper|knit|polo|crew/i };
 
   if (answers && at) {
@@ -150,9 +119,7 @@ export async function startAll(): Promise<{
     answers['style:board'] = pinterest.see;
   }
 
-  const maker = fakes
-    .find(fake => fake.name === 'machine')
-    ?.url.replace('127.0.0.1', process.env.FAKES_HOST ?? '127.0.0.1');
+  const maker = fakes.find(fake => fake.name === 'machine')?.url;
   if (answers && maker) {
     Object.assign(answers, (await import('./machine.ts')).answersFor(maker));
   }

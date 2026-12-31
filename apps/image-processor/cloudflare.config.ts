@@ -3,7 +3,7 @@ import { bindings, defineConfig, exports } from 'cf/config';
 export default defineConfig({
   accountId: 'ff31069bdda3bb42e94b997891c07854',
   worker: {
-    name: process.env.TRY ? 'komoda-image-processor-try' : 'komoda-image-processor',
+    name: 'komoda-image-processor',
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'out/worker.js',

@@ -8,6 +8,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - On a tablet, **Back home** pressed right after **Wear this** sometimes did nothing.
 
+### Removed
+
+- Komoda now runs on Cloudflare only. The Docker image, `compose.yaml` and everything for a server at home are gone, and there are no new images. [DEPLOY.md](docs/DEPLOY.md) says how it runs now. Version 0.23.4 is the last one for Docker.
+
 ## [0.23.4] - 2026-12-31
 
 ### Changed

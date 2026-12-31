@@ -60,7 +60,10 @@ type JobName = 'weather' | 'rates' | 'calendar' | 'reminders';
 const queueOnce = ({ jobs }: AppContext, name: JobName) => jobs.add(name, {}, { key: name });
 
 function addPlanningJobs(context: AppContext) {
-  prepareWeather().catch(error => context.log.warn({ err: error.message }, 'towns'));
+  prepareWeather(context.store.db.$client).catch(error =>
+    context.log.warn({ err: error.message }, 'towns'),
+  );
+
   handleJobs(context);
   repeatJobs(context);
   followSettings(context);

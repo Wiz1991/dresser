@@ -2,6 +2,7 @@ import type { State } from '@komoda/domain/types.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { listRuns } from '@komoda/web/src/features/laundry/loads.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 let r: AppContext;
@@ -23,7 +24,7 @@ const state = async (): Promise<State> => (await call('GET', '/api/state')).body
 beforeEach(async () => {
   const { buildApp } = await import('@komoda/server/app.ts');
   const { wardrobeRoutes } = await import('@komoda/server/features/wardrobe/wardrobe.routes.ts');
-  r = await buildApp({ db: ':memory:', dir: '/tmp', quiet: true, modules: [wardrobeRoutes] });
+  r = await buildApp({ storage: connectCloud().storage, quiet: true, modules: [wardrobeRoutes] });
   cookie = await signIn(r);
 });
 

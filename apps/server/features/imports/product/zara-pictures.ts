@@ -1,12 +1,9 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import { capitalise } from '@komoda/domain/clothes/names.ts';
 import { DAY } from '@komoda/domain/time.ts';
 import { safeFetch } from '../../../http/safe-fetch.ts';
-import { getDataDir } from '../../../paths.ts';
+import { openFiles } from '../../../storage/files.ts';
 import { getShopByUrl } from './shops.ts';
 
 const unzip = promisify(gunzip);
@@ -142,10 +139,16 @@ function getPicturesIn(entry: string): string[] {
   return pictures.sort((a, b) => rank(a) - rank(b)).slice(0, MOST_PICTURES);
 }
 
-const getFolder = () => join(getDataDir(), 'cache', 'zara');
+const FOLDER = 'shops/zara/';
 
-const readList = async (file: string) =>
-  (await unzip(await readFile(file), { maxOutputLength: LARGEST_LIST })).toString('utf8');
+async function readList(key: string) {
+  const zipped = await openFiles().get(key);
+  if (!zipped) {
+    throw new Error(`no list ${key}`);
+  }
+
+  return (await unzip(zipped, { maxOutputLength: LARGEST_LIST })).toString('utf8');
+}
 
 const onTheirWay = new Map<string, Promise<string[]>>();
 
@@ -183,10 +186,11 @@ function getNamesFor(place: string, index: string): string[] {
 }
 
 async function getKeptFile(name: string, keep: number): Promise<string> {
-  const file = join(getFolder(), name);
-  const info = await stat(file).catch(() => null);
-  if (info && info.mtimeMs > Date.now() - keep) {
-    return file;
+  const files = openFiles();
+  const key = FOLDER + name;
+  const kept = await files.head(key);
+  if (kept && kept.at > Date.now() - keep) {
+    return key;
   }
 
   const { status, body } = await safeFetch(`${getListsAddress()}/${name}`, { timeout: 60_000 });
@@ -194,9 +198,6 @@ async function getKeptFile(name: string, keep: number): Promise<string> {
     throw new Error(`no list ${name}`);
   }
 
-  await mkdir(getFolder(), { recursive: true });
-  const half = `${file}.${randomUUID()}.new`;
-  await writeFile(half, body);
-  await rename(half, file);
-  return file;
+  await files.put(key, body);
+  return key;
 }

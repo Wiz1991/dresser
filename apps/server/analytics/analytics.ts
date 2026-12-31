@@ -2,7 +2,7 @@ import { type EventMessage, PostHog } from 'posthog-node';
 import type { AppContext } from '../context.ts';
 import { findCurrentUserId } from '../current-user.ts';
 import type { Store } from '../database/store/store.ts';
-import { readVersion } from '../version.ts';
+import { VERSION } from '../version.ts';
 import { getAnalyticsAccess } from './analytics-access.ts';
 import { removePrivateDetails } from './private-details.ts';
 
@@ -14,7 +14,7 @@ type Properties = Record<string, string | number | boolean | null | undefined>;
 export class Analytics {
   #client?: PostHog;
   store: Store;
-  version = readVersion();
+  version = VERSION;
 
   constructor(store: Store, log: AppContext['log']) {
     this.store = store;

@@ -1,32 +1,19 @@
 import { randomBytes } from 'node:crypto';
-import { readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { DAY } from '@komoda/domain/time.ts';
 import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
+import { readDatabaseFile } from '@komoda/server/database/database-file.ts';
 import {
+  copyBeforeRestore,
   getCopies,
-  nightly,
-  openCopy,
+  removeOldCopies,
 } from '@komoda/server/features/system/backup/database-copies.ts';
 import { exportZip } from '@komoda/server/features/system/backup/export.ts';
 import { openZip } from '@komoda/server/features/system/backup/read-zip.ts';
 import { restoreZip } from '@komoda/server/features/system/backup/restore.ts';
-import Database from 'better-sqlite3';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import type { FakeS3 } from '../../fakes/s3.ts';
-import {
-  ANN,
-  aFolder,
-  aPicture,
-  filesIn,
-  readAll,
-  startBucket,
-  startStorage,
-  type TestStorage,
-} from '../../fixtures/storage.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { ANN, aPicture, readAll, startStorage } from '../../fixtures/storage.ts';
 
-const DAY = 864e5;
 const PICTURES = 9;
 
 const OWN_WORDS = {
@@ -43,153 +30,112 @@ const aLargePicture = () =>
     .jpeg({ quality: 95 })
     .toBuffer();
 
-describe.each(['disk', 'bucket'])('with files in the %s', kind => {
-  async function start() {
-    const bucket = kind === 'bucket' ? await startBucket({ page: 3 }) : undefined;
-    return { ...(await startStorage({ env: bucket?.env })), bucket };
+describe('a backup of one person', () => {
+  async function startWithWardrobe() {
+    const started = startStorage({ page: 3 });
+    const { media, store } = started;
+    const ids: string[] = [];
+
+    for (let number = 0; number < PICTURES; number++) {
+      ids.push((await media.save(await aLargePicture(), 'front')).id);
+    }
+
+    store.markHandled('mail:1');
+    store.setValue('finds:style', OWN_WORDS);
+    store.setValue('finds:forgotten', { 'colour:burgundy': 5 });
+    await runAsUser(ANN, async () => media.save(await aPicture(), 'front'));
+    return { ...started, ids };
   }
 
-  describe('a backup of one person', () => {
-    async function startWithWardrobe() {
-      const started = await start();
-      const { media, store } = started;
-      const ids: string[] = [];
+  it('goes out a few pictures at a time, only as fast as it is read', async () => {
+    const { dresser: context, bucket } = await startWithWardrobe();
+    const read = vi.spyOn(bucket, 'get');
 
-      for (let number = 0; number < PICTURES; number++) {
-        ids.push((await media.save(await aLargePicture(), 'front')).id);
-      }
+    const { zip } = await exportZip(context);
+    await new Promise(resolve => setTimeout(resolve, 300));
 
-      store.markHandled('mail:1');
-      store.setValue('finds:style', OWN_WORDS);
-      store.setValue('finds:forgotten', { 'colour:burgundy': 5 });
-      await runAsUser(ANN, async () => media.save(await aPicture(), 'front'));
-      return { ...started, ids };
-    }
-
-    async function writeBackup({ dresser: context }: Pick<TestStorage, 'dresser'>) {
-      const { zip } = await exportZip(context);
-      const path = join(aFolder(), 'b.zip');
-      writeFileSync(path, await readAll(zip));
-      return path;
-    }
-
-    const picturesRead = (bucket: FakeS3) => bucket.calls.filter(call => call.op === 'GET').length;
-
-    it('goes out a few pictures at a time, only as fast as it is read', async () => {
-      const { dresser: context, bucket } = await startWithWardrobe();
-      const readBefore = bucket ? picturesRead(bucket) : 0;
-
-      const { zip } = await exportZip(context);
-
-      if (bucket) {
-        await new Promise(resolve => setTimeout(resolve, 700));
-        expect(picturesRead(bucket) - readBefore, 'nobody reads yet').toBeLessThan(PICTURES);
-      }
-
-      const path = join(aFolder(), 'b.zip');
-      writeFileSync(path, await readAll(zip));
-      expect(filesIn(dirname(path))).toHaveLength(1);
-    });
-
-    it('comes back on another server for somebody else, whose neighbour keeps everything', async () => {
-      const from = await startWithWardrobe();
-      const backup = await writeBackup(from);
-      const to = await start();
-      const ofOwner = await to.media.save(await aPicture(), 'front');
-      await runAsUser(ANN, async () => to.media.save(await aPicture(), 'front'));
-
-      const restored = await runAsUser(ANN, async () =>
-        restoreZip(to.dresser, await openZip(backup)),
-      );
-
-      expect(restored).toMatchObject({ pictures: PICTURES });
-      expect(restored.safety).toMatch(/^before-restore-/);
-
-      await runAsUser(ANN, async () => {
-        const ids = to.media.getRows().map(row => row.id);
-        expect(ids.sort()).toEqual([...from.ids].sort());
-        const original = await runAsUser(OWNER, () => from.media.read(from.ids[0]));
-        expect((await to.media.read(from.ids[0])).equals(original)).toBe(true);
-        expect(to.store.markHandled('mail:1')).toBe(false);
-        expect(to.store.getValue('finds:style')).toEqual(OWN_WORDS);
-        expect(to.store.getValue('finds:forgotten')).toEqual({ 'colour:burgundy': 5 });
-      });
-
-      expect(await runAsUser(OWNER, () => to.media.exists(ofOwner.id))).toBe(true);
-    });
-
-    it('is broken off, not quietly incomplete, when a picture is lost while it is made', async () => {
-      const { dresser: context, files, ids } = await startWithWardrobe();
-
-      const { zip } = await exportZip(context);
-      zip.on('error', () => {});
-      await files.remove(ids.map(id => `u/${OWNER}/media/${id}.jpg`));
-
-      await expect(readAll(zip)).rejects.toThrow('gone');
-    });
+    expect(read.mock.calls.length, 'nobody reads yet').toBeLessThan(PICTURES);
+    await readAll(zip);
+    expect(read).toHaveBeenCalledTimes(PICTURES);
   });
 
-  describe('the nightly copies', () => {
-    const nightOfJune = (day: number) => new Date(2026, 5, day, 4).getTime();
-    const copyNames = async ({ dresser: context }: Pick<TestStorage, 'dresser'>) =>
-      (await getCopies(context)).map(copy => copy.name).sort();
-    const leftInTempFolder = () =>
-      readdirSync(tmpdir()).filter(name => name.startsWith(`dresser-tmp-${process.pid}-`));
+  it('comes back on another server for somebody else, whose neighbour keeps everything', async () => {
+    const from = await startWithWardrobe();
+    const backup = await readAll((await exportZip(from.dresser)).zip);
+    const to = startStorage({ page: 3 });
+    const ofOwner = await to.media.save(await aPicture(), 'front');
+    await runAsUser(ANN, async () => to.media.save(await aPicture(), 'front'));
 
-    async function startAfterOneNight() {
-      const started = await start();
-      const picture = await runAsUser(ANN, async () =>
-        started.media.save(await aPicture(), 'front'),
-      );
+    const restored = await runAsUser(ANN, async () =>
+      restoreZip(to.dresser, await openZip(backup)),
+    );
 
-      await nightly(started.dresser, nightOfJune(9));
-      const opened = await openCopy(started.dresser, 'dresser-2026-06-09.db');
-      const copy = join(aFolder(), 'copy.db');
-      writeFileSync(copy, await readAll(opened!.stream));
-      return { ...started, picture, pictureKey: `u/${ANN}/media/${picture.id}.jpg`, copy };
+    expect(restored).toMatchObject({ pictures: PICTURES });
+    expect(restored.safety).toMatch(/^before-restore-/);
+
+    await runAsUser(ANN, async () => {
+      const ids = to.media.getRows().map(row => row.id);
+      expect(ids.sort()).toEqual([...from.ids].sort());
+      const original = await runAsUser(OWNER, () => from.media.read(from.ids[0]));
+      expect((await to.media.read(from.ids[0])).equals(original)).toBe(true);
+      expect(to.store.markHandled('mail:1')).toBe(false);
+      expect(to.store.getValue('finds:style')).toEqual(OWN_WORDS);
+      expect(to.store.getValue('finds:forgotten')).toEqual({ 'colour:burgundy': 5 });
+    });
+
+    expect(await runAsUser(OWNER, () => to.media.exists(ofOwner.id))).toBe(true);
+  });
+
+  it('is broken off, not quietly incomplete, when a picture is lost while it is made', async () => {
+    const { dresser: context, files, ids } = await startWithWardrobe();
+
+    const { zip } = await exportZip(context);
+    zip.on('error', () => {});
+    await files.remove(ids.map(id => `u/${OWNER}/media/${id}.jpg`));
+
+    await expect(readAll(zip)).rejects.toThrow('gone');
+  });
+});
+
+describe('the copies from before a restore', () => {
+  async function startWithCopy() {
+    const started = startStorage({ page: 3 });
+    const { dresser: context, media } = started;
+    const picture = await runAsUser(ANN, async () => media.save(await aPicture(), 'front'));
+    await copyBeforeRestore(context);
+    return { ...started, picture, pictureKey: `u/${ANN}/media/${picture.id}.jpg` };
+  }
+
+  it('hold everybody in one file', async () => {
+    const { files, picture } = await startWithCopy();
+    const [{ key }] = await files.list('backups/');
+
+    const database = await readDatabaseFile((await files.get(key))!);
+    const rows = database.select('select user_id, id from media');
+    database.close();
+
+    expect(rows).toEqual([{ user_id: ANN, id: picture.id }]);
+  });
+
+  it('are the last two of each person', async () => {
+    const { dresser: context } = startStorage();
+
+    for (const person of [OWNER, OWNER, OWNER, ANN]) {
+      await runAsUser(person, () => copyBeforeRestore(context));
     }
 
-    it('are kept for seven nights, one for each', async () => {
-      const started = await start();
+    expect(await getCopies(context)).toHaveLength(3);
+  });
 
-      for (const day of [1, 2, 3, 4, 5, 6, 7, 8, 9, 9]) {
-        await nightly(started.dresser, nightOfJune(day));
-      }
+  it('go after 30 days, with the pictures only they knew', async () => {
+    const { dresser: context, files, media, picture, pictureKey } = await startWithCopy();
+    runAsUser(ANN, () => media.deleteRow(picture.id));
 
-      const lastSeven = [3, 4, 5, 6, 7, 8, 9].map(day => `dresser-2026-06-0${day}.db`);
-      expect(await copyNames(started)).toEqual(lastSeven);
-      expect(leftInTempFolder()).toEqual([]);
-    });
+    await removeOldCopies(context, Date.now() + 29 * DAY);
+    expect(await files.head(pictureKey)).not.toBeNull();
 
-    it('hold everybody in one file', async () => {
-      const { copy, picture } = await startAfterOneNight();
-
-      const database = new Database(copy, { readonly: true });
-      const rows = database.prepare('select user_id, id from media').all();
-      database.close();
-
-      expect(rows).toEqual([{ user_id: ANN, id: picture.id }]);
-    });
-
-    it.each(['../dresser.db', 'dresser-2020-01-01.db'])('do not open %s', async name => {
-      const { dresser: context } = await startAfterOneNight();
-
-      expect(await openCopy(context, name)).toBeNull();
-    });
-
-    it('from before a restore go after 30 days, with the pictures only they knew', async () => {
-      const started = await startAfterOneNight();
-      const { dresser: context, files, media, picture, pictureKey, copy } = started;
-      await files.put('backups/before-restore-2026-06-09-abcde.db', { file: copy });
-      runAsUser(ANN, () => media.deleteRow(picture.id));
-
-      await nightly(context, Date.now() + 29 * DAY);
-      expect(await files.head(pictureKey)).not.toBeNull();
-
-      await nightly(context, Date.now() + 31 * DAY);
-      expect(await files.head(pictureKey)).toBeNull();
-      expect((await copyNames(started)).filter(name => name.startsWith('before'))).toEqual([]);
-      expect(leftInTempFolder()).toEqual([]);
-    });
+    await removeOldCopies(context, Date.now() + 31 * DAY);
+    expect(await files.head(pictureKey)).toBeNull();
+    expect(await getCopies(context)).toEqual([]);
   });
 });

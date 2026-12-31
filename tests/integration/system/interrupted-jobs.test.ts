@@ -1,24 +1,16 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { runAsUser } from '@komoda/server/current-user.ts';
 import { jobs } from '@komoda/server/database/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
-let dir: string;
 let dresser: TestDresser;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'dresser-jobs-'));
-  dresser = await startDresser({ dir, onDisk: true });
+  dresser = await startDresser();
 });
 
-afterEach(async () => {
-  await dresser.close();
-  rmSync(dir, { recursive: true, force: true });
-});
+afterEach(() => dresser.close());
 
 const getJob = () => dresser.server.store.db.select().from(jobs).where(eq(jobs.id, 'paid')).get()!;
 
