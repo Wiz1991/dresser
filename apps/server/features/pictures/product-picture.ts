@@ -26,7 +26,7 @@ const SCORE = { same: 1, close: 0.8, different: 0.3 };
 const WITH_A_BIG_DIFFERENCE = 0.5;
 const NOT_COMPARED = 0.5;
 
-const QUESTION = `Picture 1 is a real garment, cut out of a photo taken at home. Hard shadows, the colour of a lamp, creases, a hanger and leftover pieces of the background belong to the photo, not to the garment. Picture 2 is computer-made and should show the very same garment, laid out neatly.
+const QUESTION = `Picture 1 is a real garment, cut out of a photo taken at home. Hard shadows, the colour of a lamp, creases, a hanger, a person who wears it, their other clothes and leftover pieces of the background belong to the photo, not to the garment. Picture 2 is computer-made and should show the very same garment, laid out neatly.
 Compare part by part: pattern, print, logo, every visible word, number of buttons, pockets, collar, closure, cuffs, hem, trims, cloth, cut and proportions, colour. How it is laid out, creases and light may differ, and so may what picture 1 does not show.
 Name only real differences of the garment, one each, in at most 12 plain words, with their weight. overall: "same" if its owner would notice nothing, "close" for one or two small differences, "different" otherwise.`;
 

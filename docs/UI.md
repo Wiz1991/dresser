@@ -76,4 +76,4 @@ Finished examples to copy from: `features/wardrobe/WardrobeScreen.tsx`, `feature
 - Toasts: one to three words ("Saved", "Planned", "Deleted"); Undo is added for you.
 - Icons through `Icon` names in `components/ui/Icon.tsx`; add a lucide icon there when one is missing.
 - The only stylesheet is `apps/web/src/theme.css` (tokens and a few base rules).
-- Photos are taken with the camera of the phone itself, never with a camera screen of our own. An empty box for a photo of the person shows the pose, `PosePicture` from `features/body/BodyPhotos.tsx`.
+- Photos are taken with the camera of the phone itself, never with a camera screen of our own. An empty box for a photo of the person shows the pose, `PosePicture` from `features/body/BodyPhotos.tsx`. An empty box for the front of an item shows it flat and on a hanger (`ShotOutline`), and the line beside it says that this is best. A photo of clothes on somebody is accepted all the same.

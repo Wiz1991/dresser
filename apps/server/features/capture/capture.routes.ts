@@ -1,12 +1,9 @@
 import type { MultipartFile } from '@fastify/multipart';
 import { AppError } from '@komoda/domain/app-error.ts';
-import sharp from 'sharp';
-import { hasAI } from '../../ai/language.ts';
 import type { AppContext, FeatureModule, Req } from '../../context.ts';
 import { readCode } from './codes.ts';
 import { registerDraftJobs } from './draft-jobs.ts';
 import { draftRoutes } from './drafts.routes.ts';
-import { findPieces } from './find-pieces.ts';
 import { itemPhotoRoutes } from './item-photos.routes.ts';
 import { getUnusedPictures } from './unused-pictures.ts';
 
@@ -35,16 +32,6 @@ function checkRoutes(context: AppContext) {
     const picture = await receivePicture(req);
     const code = await readCode(picture, 1300).catch(unreadable);
     return { data: code && { text: code.text, format: code.format } };
-  });
-
-  app.post('/api/capture/pieces', async req => {
-    if (!hasAI(context)) {
-      throw new AppError(409, 'no_ai', 'This server can’t find clothes in photos');
-    }
-
-    const picture = await receivePicture(req);
-    await sharp(picture).metadata().catch(unreadable);
-    return { data: await findPieces(context, picture) };
   });
 }
 

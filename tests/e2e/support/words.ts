@@ -178,7 +178,6 @@ export const WORDS = {
     receiptText: 'Or paste the text',
     read: 'Find clothes',
     takePhoto: 'Take photo',
-    found: 'items found',
   },
   productPicture: {
     make: 'Make product picture',

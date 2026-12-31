@@ -8,6 +8,16 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 - With **Share usage** on, Komoda also counts where people stop in the first steps, whether the outfit of the day is worn, changed or passed over, how often a photo was read wrong, and which limits are met. As before without names, clothes, photos or chats.
 
+## [0.23.2] - 2026-12-31
+
+### Changed
+
+- Komoda now shows how to photograph clothes: lay them flat or hang them up. A photo of you wearing them still works.
+
+### Removed
+
+- **Several** is gone. Take one photo of each item instead. You can still choose many photos at once.
+
 ## [0.23.1] - 2026-12-31
 
 ### Changed
@@ -774,6 +784,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.23.2]: https://github.com/Wiz1991/dresser/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/Wiz1991/dresser/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/Wiz1991/dresser/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/Wiz1991/dresser/compare/v0.21.2...v0.22.0

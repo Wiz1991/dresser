@@ -14,7 +14,6 @@ export const EVENTS: Record<string, string> = {
   'POST /api/lookup': 'link added',
   'POST /api/receipts': 'receipt added',
   'POST /api/capture/code': 'code scanned',
-  'POST /api/capture/pieces': 'outfit photo read',
   'POST /api/mail/scan': 'mail searched',
   'POST /api/share/:key': 'shared from phone',
   'POST /api/drafts/:id/accept': 'garment added',
