@@ -6,11 +6,11 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ### Changed
 
-- Where you add photos of clothes, Komoda now shows and says what works best: flat or on a hanger. A photo of clothes on you still works, and Komoda is now told to look only at the item itself.
+- Komoda now shows how to photograph clothes: lay them flat or hang them up. A photo of you wearing them still works.
 
 ### Removed
 
-- **Several**, which looked for many clothes in one photo. Take one photo for each item. You can still choose many photos at once.
+- **Several** is gone. Take one photo of each item instead. You can still choose many photos at once.
 
 ## [0.23.1] - 2026-12-31
 

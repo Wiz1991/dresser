@@ -39,10 +39,16 @@ const DRAWINGS: Record<ShotKind, ReactNode> = {
   ),
 };
 
-export const ShotOutline = ({ kind, className }: { kind: ShotKind; className: string }) => (
+interface ShotOutlineProps {
+  kind: ShotKind;
+  className: string;
+  isSmall?: boolean;
+}
+
+export const ShotOutline = ({ kind, className, isSmall }: ShotOutlineProps) => (
   <svg
-    viewBox={kind === 'front' ? '0 0 250 120' : '0 0 120 120'}
-    className={cn('text-neutral-400', className, kind === 'front' && 'w-4/5 max-w-72')}
+    viewBox={kind === 'front' && !isSmall ? '0 0 250 120' : '0 0 120 120'}
+    className={cn('text-neutral-400', className, kind === 'front' && !isSmall && 'w-4/5 max-w-72')}
     fill="none"
     stroke="currentColor"
     strokeWidth="2"

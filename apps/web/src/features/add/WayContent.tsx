@@ -188,7 +188,7 @@ function PhotoHeader({ garment, isInPanel, isAtHome, isPhone, take }: PhotoHeade
       <div className="ml-auto flex gap-2">
         {!isPhone && !hasPhotos && (
           <FileButton isMultiple variant="outline" onFiles={take}>
-            Several photos
+            Choose photos
           </FileButton>
         )}
         {(hasPhotos || isLater) && (

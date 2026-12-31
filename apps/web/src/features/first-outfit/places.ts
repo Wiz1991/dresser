@@ -49,10 +49,10 @@ export function fillPlaces<T extends NewPiece>(items: Item[], pieces: T[]): Fill
 export const findNextPlace = (filled: Filled<NewPiece>) => PLACES.find(place => !filled[place]);
 
 export const ASKING: Record<FirstPlace, { title: string; line: string }> = {
-  upper: { title: 'Start with a top', line: 'Clothes look best flat or on a hanger.' },
+  upper: { title: 'Start with a top', line: 'Lay it flat or hang it up, then take a photo.' },
   bottom: {
     title: 'Now trousers or a skirt',
-    line: 'Clothes look best flat or on a hanger.',
+    line: 'Lay them flat or hang them up, then take a photo.',
   },
   shoes: { title: 'Now shoes', line: 'The last item. You can skip it.' },
 };

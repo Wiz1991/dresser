@@ -38,7 +38,7 @@ describe('the first outfit', () => {
     const describe = (types: GarmentType[]) =>
       describePlace('upper', fillPlaces(types.map(aPiece), [])).line;
 
-    const hint = 'Clothes look best flat or on a hanger.';
+    const hint = 'Lay it flat or hang it up, then take a photo.';
 
     expect(describe([])).toBe(`${hint} Trousers and shoes come next.`);
     expect(describe(['sneaker'])).toBe(`${hint} Trousers come next.`);
