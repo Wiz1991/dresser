@@ -195,12 +195,6 @@ const ANSWERS: Record<string, Answer> = {
     onYou: ['Keep the jacket short', 'Cream and navy near your face'],
   },
   words: { garments: [] },
-  pieces: {
-    pieces: [
-      { name: 'Navy jumper', left: 40, top: 60, right: 460, bottom: 900 },
-      { name: 'Selvedge jeans', left: 540, top: 80, right: 940, bottom: 940 },
-    ],
-  },
   identify: {
     type: 'shirt',
     name: 'Oxford shirt',

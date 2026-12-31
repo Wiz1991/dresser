@@ -63,6 +63,7 @@ const howIn = (language: Language) => `Identify one garment from its pictures.
 - type: ${Object.entries(TYPES)
   .map(([key, t]) => `${key} (${t.label})`)
   .join(', ')}. ${KIND_NOTES} ${UNDER}: socks, tights, bras, briefs and other underwear.
+- When somebody wears it, identify the piece the pictures are mostly about, never the whole outfit, and take its colour from the cloth, not from skin or other clothes.
 - name: two to five plain words as a good shop would write it, sentence case, without brand, colour or fibre. "Cable jumper", "Slim jeans", "Chelsea boots".
 - colour: the main colour in one or two plain words ("Navy", "Grey marl", "Ecru and navy" for two equal colours). hex: that main colour as #rrggbb, corrected for the light in the room.
 - pattern and texture: judge from the close-up when there is one. Texture is the look of the surface, not the fibre.

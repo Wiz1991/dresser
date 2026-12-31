@@ -8,7 +8,7 @@ export const WayLinks = ({ open }: { open?: Way }) => {
 
   return (
     <nav aria-label="Ways to add">
-      <ul className="grid grid-cols-3 gap-2">
+      <ul className={cn('grid gap-2', ways.length === 4 ? 'grid-cols-2' : 'grid-cols-3')}>
         {ways.map(way => (
           <li key={way.id} className={cn(ways.length === 5 && 'first:col-span-2')}>
             <a
@@ -31,7 +31,7 @@ export const OtherWayLinks = () => {
 
   return (
     <nav aria-label="Ways to add">
-      <ul className={cn('grid gap-2', ways.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}>
+      <ul className={cn('grid gap-2', ways.length > 3 ? 'grid-cols-4' : 'grid-cols-3')}>
         {ways.map(way => (
           <li key={way.id}>
             <a

@@ -75,10 +75,10 @@ export function PictureZoom(props: PictureZoomProps) {
 }
 
 const PHOTOS: { kind: PhotoKind; name: string; tip: string }[] = [
-  { kind: 'front', name: 'Front', tip: 'The whole item, flat or on a hanger' },
+  { kind: 'front', name: 'Front', tip: 'Lay it flat or hang it up' },
   { kind: 'back', name: 'Back', tip: 'Turned over' },
   { kind: 'texture', name: 'Close-up', tip: 'Fabric, sharp' },
-  { kind: 'label', name: 'Label', tip: 'The whole label, flat and sharp' },
+  { kind: 'label', name: 'Label', tip: 'Get the whole label in the photo' },
 ];
 
 interface AddPhotosSheetProps {

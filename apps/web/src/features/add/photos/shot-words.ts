@@ -10,9 +10,9 @@ import {
 } from '../photo-queue/queue-types.ts';
 
 export const SHOT_WORDS: Record<ShotKind, { name: string; tip: string }> = {
-  front: { name: 'Front', tip: 'Flat on a plain sheet, in daylight' },
+  front: { name: 'Front', tip: 'Lay it flat or hang it up' },
   texture: { name: 'Fabric', tip: 'Hold the phone a hand’s width away' },
-  label: { name: 'Label', tip: 'The whole label, flat and sharp' },
+  label: { name: 'Label', tip: 'Get the whole label in the photo' },
   back: { name: 'Back', tip: 'Optional' },
 };
 
