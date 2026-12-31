@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-31
+
 ### Fixed
 
 - A change that waited for a connection and could not be saved is always named when Komoda opens. On a fast connection the message was sometimes lost.
@@ -819,6 +821,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.24.1]: https://github.com/Wiz1991/dresser/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/Wiz1991/dresser/compare/v0.23.6...v0.24.0
 [0.23.6]: https://github.com/Wiz1991/dresser/compare/v0.23.5...v0.23.6
 [0.23.5]: https://github.com/Wiz1991/dresser/compare/v0.23.4...v0.23.5
