@@ -5,6 +5,7 @@ import type { FlatLay, Item, PictureCall, State, TryOn } from '@komoda/domain/ty
 import type { AppContext } from '@komoda/server/context.ts';
 import { drawIfNeeded } from '@komoda/server/features/capture/order-product-picture.ts';
 import { deleteUnusedOrders } from '@komoda/server/features/pictures/pictures.routes.ts';
+import { orderRequestedPictures } from '@komoda/server/features/pictures/requested-pictures.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
@@ -28,6 +29,7 @@ const VARS = [
   'OPENROUTER_API_KEY',
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_API_KEY',
+  'PRODUCT_PICTURES_FOR',
 ];
 
 const start = async (db: string) => {
@@ -402,8 +404,9 @@ test('a garment the shop only shows on a model can still be drawn from your phot
   expect((await flat(tee)).state).toBe('ready');
 });
 
-test('no product picture is ordered by itself until that is switched on', async () => {
+test('no product picture is ordered by itself once that is switched off', async () => {
   const tee = await add('tee');
+  r.store.change(() => r.store.setSettings({ flatAuto: false }));
 
   drawIfNeeded(r, tee);
   await r.jobs.waitUntilIdle();
@@ -412,16 +415,31 @@ test('no product picture is ordered by itself until that is switched on', async 
   expect(r.store.getAll('flatlay')).toHaveLength(0);
 });
 
-test('once switched on, a new garment gets its product picture by itself', async () => {
+test('a new garment gets its product picture by itself', async () => {
   await judgedAs(SAME);
   const tee = await add('tee');
-  r.store.change(() => r.store.setSettings({ flatAuto: true }));
 
   drawIfNeeded(r, tee);
   await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(1);
   expect(r.store.get('item', tee.id)!.photos.shown).toBe('flat');
+});
+
+test('the server orders the product pictures it was asked for, once and no others', async () => {
+  await judgedAs(SAME);
+  const asked = await add('tee');
+  const other = await add('shirt');
+  process.env.PRODUCT_PICTURES_FOR = `${asked.id}, gone`;
+
+  orderRequestedPictures(r);
+  await r.jobs.waitUntilIdle();
+  orderRequestedPictures(r);
+  await r.jobs.waitUntilIdle();
+
+  expect(f.orders).toHaveLength(1);
+  expect(r.store.get('item', asked.id)!.photos.shown).toBe('flat');
+  expect(r.store.get('item', other.id)!.photos.flat).toBeUndefined();
 });
 
 test('a picture nobody could compare is only offered, and not drawn again', async () => {
