@@ -21,3 +21,6 @@ scripts/*.sh
 **/*.log
 **/.env*
 **/node_modules
+# The voice for Cloudflare is built with this list too.
+!apps/voice/speak.ts
+!apps/server/worker/bindings/wire.ts
