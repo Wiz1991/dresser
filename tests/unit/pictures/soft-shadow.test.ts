@@ -1,6 +1,6 @@
+import { addSoftShadow } from '@komoda/server/features/pictures/soft-shadow.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { addSoftShadow } from '../../../server/features/pictures/soft-shadow.ts';
 
 const square = () =>
   sharp({ create: { width: 1000, height: 1200, channels: 4, background: '#0000' } })

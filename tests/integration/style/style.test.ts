@@ -1,9 +1,9 @@
+import { buildOutfits } from '@komoda/domain/outfits/build-outfits.ts';
+import { getOutfitContext } from '@komoda/domain/planning/weather.ts';
+import type { State } from '@komoda/domain/types.ts';
+import { createAdvice } from '@komoda/server/features/style/advise.ts';
+import { describePerson } from '@komoda/server/features/style/describe-person.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
-import { getOutfitContext } from '../../../domain/planning/weather.ts';
-import type { State } from '../../../domain/types.ts';
-import { createAdvice } from '../../../server/features/style/advise.ts';
-import { describePerson } from '../../../server/features/style/describe-person.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

@@ -1,5 +1,5 @@
+import type { State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import type { State } from '../../domain/types.ts';
 import { button, exactButton, undo } from './support/controls.ts';
 import { openSignedOutDevice, WALL_SCREEN } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';

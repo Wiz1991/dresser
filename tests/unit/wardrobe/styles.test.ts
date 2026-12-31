@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
 import {
   findEvent,
   findStyle,
   OCCASION_INFO,
   OCCASIONS,
   toStyle,
-} from '../../../domain/clothes/occasions.ts';
-import { getPieces } from '../../../domain/outfits/outfit.ts';
-import { getStyles, suitsStyle } from '../../../domain/outfits/style-match.ts';
-import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
-import type { Occasion } from '../../../domain/types.ts';
+} from '@komoda/domain/clothes/occasions.ts';
+import { getPieces } from '@komoda/domain/outfits/outfit.ts';
+import { getStyles, suitsStyle } from '@komoda/domain/outfits/style-match.ts';
+import { suggestOutfit } from '@komoda/domain/outfits/suggest-outfit.ts';
+import type { Occasion } from '@komoda/domain/types.ts';
+import { describe, expect, it } from 'vitest';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const oxfordShirt = anItem({ id: 'oxford shirt', type: 'shirt', hex: '#e8edf5' });

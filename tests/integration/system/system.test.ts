@@ -1,10 +1,10 @@
 import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo, createServer as createTcpServer, type Server } from 'node:net';
+import { getAbilities, logAbilities } from '@komoda/server/ai/abilities.ts';
+import { aiRoutes } from '@komoda/server/ai/ai.routes.ts';
+import type { AppContext } from '@komoda/server/context.ts';
 import fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { getAbilities, logAbilities } from '../../../server/ai/abilities.ts';
-import { aiRoutes } from '../../../server/ai/ai.routes.ts';
-import type { AppContext } from '../../../server/context.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';

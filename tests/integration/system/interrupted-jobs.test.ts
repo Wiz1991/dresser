@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { jobs } from '@komoda/server/database/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { runAsUser } from '../../../server/current-user.ts';
-import { jobs } from '../../../server/database/schema/index.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
 let dir: string;

@@ -1,6 +1,6 @@
+import { findItems } from '@komoda/domain/clothes/find-items.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { findItems } from '../../../domain/clothes/find-items.ts';
-import { runAsUser } from '../../../server/current-user.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

@@ -1,6 +1,6 @@
+import { convertPrice } from '@komoda/domain/prices.ts';
+import { clearRates, readRates } from '@komoda/server/features/planning/rates.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { convertPrice } from '../../../domain/prices.ts';
-import { clearRates, readRates } from '../../../server/features/planning/rates.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';

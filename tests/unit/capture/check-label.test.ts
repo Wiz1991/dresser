@@ -1,6 +1,6 @@
+import type { LabelAnswer } from '@komoda/server/features/capture/care-label.schema.ts';
+import { checkLabel } from '@komoda/server/features/capture/check-label.ts';
 import { describe, expect, it } from 'vitest';
-import type { LabelAnswer } from '../../../server/features/capture/care-label.schema.ts';
-import { checkLabel } from '../../../server/features/capture/check-label.ts';
 import { aLabelAnswer } from '../../fixtures/label.ts';
 
 const read = (details: Partial<LabelAnswer>) => checkLabel(aLabelAnswer(details));

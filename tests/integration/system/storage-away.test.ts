@@ -1,6 +1,6 @@
+import { exportZip } from '@komoda/server/features/system/backup/export.ts';
+import { isStorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { describe, expect, it } from 'vitest';
-import { exportZip } from '../../../server/features/system/backup/export.ts';
-import { isStorageUnavailable } from '../../../server/storage/storage.ts';
 import { aPicture, startBucket, startStorage } from '../../fixtures/storage.ts';
 
 async function start() {

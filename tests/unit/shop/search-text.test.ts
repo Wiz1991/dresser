@@ -1,10 +1,10 @@
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import type { Settings } from '@komoda/domain/types.ts';
+import { DEFAULT_SETTINGS } from '@komoda/server/database/store/default-settings.ts';
+import { searchText } from '@komoda/server/features/shop/finds/finds.prompt.ts';
+import { whatToLookFor } from '@komoda/server/features/shop/finds/search-ideas.ts';
+import type { SeenStyle } from '@komoda/server/features/shop/finds/style-from-pictures.ts';
 import { describe, expect, it } from 'vitest';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import type { Settings } from '../../../domain/types.ts';
-import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
-import { searchText } from '../../../server/features/shop/finds/finds.prompt.ts';
-import { whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
-import type { SeenStyle } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { NOW } from '../../fixtures/wardrobe.ts';
 
 const settings: Settings = {

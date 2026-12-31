@@ -134,6 +134,6 @@ Built with TypeScript, Node, Fastify, SQLite, React and Tailwind.
 
 ## Licence
 
-[PolyForm Noncommercial 1.0.0](LICENSE): free to use, change and share, but not commercially. Parts made by others keep their own licences, such as [shadcn/ui](web/src/components/ui/LICENSE.md) (MIT).
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, change and share, but not commercially. Parts made by others keep their own licences, such as [shadcn/ui](apps/web/src/components/ui/LICENSE.md) (MIT).
 
 Komoda was called Dresser until version 0.2.1. The repository, the image and the settings keep that name.

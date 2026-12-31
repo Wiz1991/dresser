@@ -1,4 +1,4 @@
-import type { LabelAnswer } from '../../server/features/capture/care-label.schema.ts';
+import type { LabelAnswer } from '@komoda/server/features/capture/care-label.schema.ts';
 
 export const aLabelAnswer = (details: Partial<LabelAnswer> = {}): LabelAnswer => ({
   text: null,

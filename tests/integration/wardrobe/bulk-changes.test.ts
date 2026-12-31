@@ -1,5 +1,5 @@
+import { getColourFamily, getColourHex } from '@komoda/web/src/lib/colour.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getColourFamily, getColourHex } from '../../../web/src/lib/colour.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES } from '../../fixtures/nothing-on.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';

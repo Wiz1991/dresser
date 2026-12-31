@@ -1,5 +1,5 @@
+import { hexToLab } from '@komoda/domain/clothes/lab.ts';
 import sharp from 'sharp';
-import { hexToLab } from '../../domain/clothes/lab.ts';
 
 export const SKIN = '#c89f7f';
 export const HAIR = '#3a2a22';

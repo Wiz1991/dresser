@@ -1,0 +1,67 @@
+import { NOT_KEPT } from '@komoda/domain/clothes/kinds.ts';
+import { listOf } from '@komoda/domain/text.ts';
+import { z } from 'zod';
+import type { AssistantAction } from '../actions/action.ts';
+import type { Piece } from '../actions/choose-garment.ts';
+import { type Outcome, proposeAction } from '../actions.ts';
+import { optional, optionalText, type Turn } from '../turn.ts';
+
+export const SaidPieces = z
+  .array(
+    z.object({
+      words: optionalText(120).describe(
+        'Exactly what the person called it: "the green shirt". "it" when they mean the garment being talked about',
+      ),
+      ids: optional(z.array(optionalText(60)).max(6)).describe(
+        'Every garment it could be, best first. One id only when no other fits',
+      ),
+    }),
+  )
+  .min(1)
+  .max(12);
+
+export type SaidPieces = z.output<typeof SaidPieces>;
+
+export const toPieces = (said: SaidPieces): Piece[] =>
+  said.map(({ words, ids }) => ({ words, ids: ids ?? undefined }));
+
+const whichOne = (candidates: number) => (candidates > 1 ? 'Which one?' : 'This one?');
+export const UNKEPT = { not_done: `${NOT_KEPT} Say only that.` };
+
+export function describeOutcome(turn: Turn, outcome: Outcome) {
+  if ('unkept' in outcome) {
+    return UNKEPT;
+  }
+
+  if ('did' in outcome) {
+    return {
+      done: outcome.did,
+      garments: outcome.items.map(item => item.name),
+      can_be_undone: true,
+    };
+  }
+
+  if ('asked' in outcome) {
+    const { asked } = outcome;
+
+    if (turn.spoken) {
+      return {
+        not_done_yet:
+          'They do not see the pictures. Ask which one, and name each in this order, with only what tells them apart. When they have answered use answer_which_one.',
+        garments: asked.map(({ id, name, colour, brand }) => ({ id, name, colour, brand })),
+      };
+    }
+
+    return {
+      not_done_yet: `The app shows what could be meant as pictures and does it when the person taps one. Answer only: ${whichOne(asked.length)}`,
+    };
+  }
+
+  const words = outcome.missing.map(missing => `"${missing.slice(0, 60)}"`);
+  return { not_done: `Nothing in the wardrobe fits ${listOf(words)}.` };
+}
+
+export function runAction(turn: Turn, action: AssistantAction, said: SaidPieces) {
+  turn.step(action.do === 'wear' ? 'Checking the wardrobe' : 'Looking for it');
+  return describeOutcome(turn, proposeAction(turn, action, toPieces(said)));
+}

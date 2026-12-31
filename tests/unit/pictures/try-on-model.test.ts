@@ -1,7 +1,7 @@
+import type { Item, TryOn } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { pickModel } from '@komoda/server/features/pictures/try-on-model.ts';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Item, TryOn } from '../../../domain/types.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { pickModel } from '../../../server/features/pictures/try-on-model.ts';
 
 const SUNBURST = 'openai/gpt-image-2.5-sunburst';
 const NANO_BANANA = 'google/gemini-nano-banana-3';

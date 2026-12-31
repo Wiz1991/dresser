@@ -1,8 +1,8 @@
+import { getBodyShape } from '@komoda/domain/stylist/shape.ts';
+import type { Look } from '@komoda/domain/types.ts';
+import { getMostWorn } from '@komoda/server/features/shop/finds/style-from-pictures.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBodyShape } from '../../../domain/stylist/shape.ts';
-import type { Look } from '../../../domain/types.ts';
-import { getMostWorn } from '../../../server/features/shop/finds/style-from-pictures.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { garment } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

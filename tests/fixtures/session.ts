@@ -1,5 +1,5 @@
-import type { AppContext } from '../../server/context.ts';
-import { createOneTimeToken } from '../../server/features/session/auth.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { createOneTimeToken } from '@komoda/server/features/session/auth.ts';
 
 export const OWNER_EMAIL = 'ann@example.com';
 

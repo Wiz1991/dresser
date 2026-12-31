@@ -1,7 +1,7 @@
+import type { Item } from '@komoda/domain/types.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { SHARED_AT_ONCE } from '@komoda/server/jobs/jobs.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Item } from '../../../domain/types.ts';
-import { runAsUser } from '../../../server/current-user.ts';
-import { SHARED_AT_ONCE } from '../../../server/jobs/jobs.ts';
 import { shirtPhoto } from '../../fixtures/photo.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 

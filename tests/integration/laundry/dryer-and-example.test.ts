@@ -1,5 +1,5 @@
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

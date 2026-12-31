@@ -1,8 +1,8 @@
+import type { Wash } from '@komoda/domain/laundry/washes.ts';
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import type { State } from '@komoda/domain/types.ts';
+import { findDeadlines, sortIntoLoads } from '@komoda/web/src/features/laundry/loads.ts';
 import { expect, type Page } from '@playwright/test';
-import type { Wash } from '../../../domain/laundry/washes.ts';
-import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
-import type { State } from '../../../domain/types.ts';
-import { findDeadlines, sortIntoLoads } from '../../../web/src/features/laundry/loads.ts';
 import { button } from './controls.ts';
 import { WORDS } from './words.ts';
 

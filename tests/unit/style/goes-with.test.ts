@@ -1,11 +1,11 @@
+import { calculateClash, getVisibleColours } from '@komoda/domain/clothes/colour-harmony.ts';
+import { getMatches } from '@komoda/domain/outfits/goes-with.ts';
+import { getPieces } from '@komoda/domain/outfits/outfit.ts';
+import { scoreOutfit } from '@komoda/domain/outfits/score.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { Item, State, WearLog } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { calculateClash, getVisibleColours } from '../../../domain/clothes/colour-harmony.ts';
-import { getMatches } from '../../../domain/outfits/goes-with.ts';
-import { getPieces } from '../../../domain/outfits/outfit.ts';
-import { scoreOutfit } from '../../../domain/outfits/score.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { Item, State, WearLog } from '../../../domain/types.ts';
 
 const NOW = new Date(2026, 11, 22, 11).getTime();
 const SETTINGS = { sizes: {}, body: {}, look: {}, dept: 'men', likes: {}, warm: 0 };

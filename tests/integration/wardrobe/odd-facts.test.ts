@@ -1,6 +1,6 @@
+import type { Item } from '@komoda/domain/types.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { Item } from '../../../domain/types.ts';
-import { runAsUser } from '../../../server/current-user.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
 let dresser: TestDresser;

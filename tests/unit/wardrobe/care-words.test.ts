@@ -1,5 +1,5 @@
+import { parseCare } from '@komoda/server/features/wardrobe/care-words.ts';
 import { describe, expect, it } from 'vitest';
-import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
 
 describe('washing words on a shop page', () => {
   it.each([

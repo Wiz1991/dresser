@@ -1,6 +1,6 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import { deleteUnusedMedia } from '@komoda/server/features/imports/intake/uploads.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Draft } from '../../../domain/types.ts';
-import { deleteUnusedMedia } from '../../../server/features/imports/intake/uploads.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';

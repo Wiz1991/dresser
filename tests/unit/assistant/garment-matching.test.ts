@@ -1,5 +1,5 @@
+import { findItems } from '@komoda/domain/clothes/find-items.ts';
 import { describe, expect, it } from 'vitest';
-import { findItems } from '../../../domain/clothes/find-items.ts';
 import { LABELLED_GARMENTS } from '../../fixtures/labelled-garments.ts';
 
 const idsFor = (words: string) => findItems(words, LABELLED_GARMENTS).hits.map(hit => hit.item.id);

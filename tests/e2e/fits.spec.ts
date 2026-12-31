@@ -1,5 +1,5 @@
+import { DAY } from '@komoda/domain/time.ts';
 import type { Page } from '@playwright/test';
-import { DAY } from '../../domain/time.ts';
 import { button, exactButton, mainView } from './support/controls.ts';
 import { openSignedOutDevice } from './support/devices.ts';
 import type { Dresser } from './support/dresser.ts';

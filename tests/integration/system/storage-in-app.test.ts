@@ -1,6 +1,6 @@
+import { OWNER } from '@komoda/server/current-user.ts';
+import { nightly } from '@komoda/server/features/system/backup/database-copies.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { OWNER } from '../../../server/current-user.ts';
-import { nightly } from '../../../server/features/system/backup/database-copies.ts';
 import { startDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { signIn } from '../../fixtures/session.ts';

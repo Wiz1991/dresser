@@ -1,7 +1,7 @@
+import { getPicturesOfColour } from '@komoda/server/features/imports/product/garment-pictures.ts';
+import { parseProduct } from '@komoda/server/features/imports/product/parse-product.ts';
+import { toItem } from '@komoda/server/features/imports/product/to-item.ts';
 import { describe, expect, it } from 'vitest';
-import { getPicturesOfColour } from '../../../server/features/imports/product/garment-pictures.ts';
-import { parseProduct } from '../../../server/features/imports/product/parse-product.ts';
-import { toItem } from '../../../server/features/imports/product/to-item.ts';
 import { GROUP, LISTING, MICRO, STATE } from '../../fakes/shop.ts';
 
 const productOn = (html: string, url: string) => parseProduct(html, url)!.product;

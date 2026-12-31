@@ -1,4 +1,4 @@
-import type { Settings, State } from '../../domain/types.ts';
+import type { Settings, State } from '@komoda/domain/types.ts';
 import { NOW } from './wardrobe.ts';
 
 export const someSettings = (details: Partial<Settings> = {}): Settings => ({

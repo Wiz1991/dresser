@@ -1,6 +1,6 @@
+import { getWashStart } from '@komoda/domain/laundry/wash-time.ts';
+import { DAY, HOUR } from '@komoda/domain/time.ts';
 import { describe, expect, it } from 'vitest';
-import { getWashStart } from '../../../domain/laundry/wash-time.ts';
-import { DAY, HOUR } from '../../../domain/time.ts';
 
 const [SUNDAY, MONDAY, TUESDAY, , THURSDAY, , SATURDAY] = [0, 1, 2, 3, 4, 5, 6];
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];

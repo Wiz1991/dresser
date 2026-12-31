@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { State } from '../../../domain/types.ts';
+import type { State } from '@komoda/domain/types.ts';
 import {
   applyChange,
   applyChanges,
   type Method,
   type SentChange,
-} from '../../../web/src/lib/offline/everyday-changes.ts';
+} from '@komoda/web/src/lib/offline/everyday-changes.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

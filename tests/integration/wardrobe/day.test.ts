@@ -1,7 +1,7 @@
+import { getDay } from '@komoda/domain/day/day.ts';
+import { getWardrobeDay } from '@komoda/domain/time.ts';
+import type { Did, Item, Outing, Trip } from '@komoda/domain/types.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDay } from '../../../domain/day/day.ts';
-import { getWardrobeDay } from '../../../domain/time.ts';
-import type { Did, Item, Outing, Trip } from '../../../domain/types.ts';
 import { type Answer, startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

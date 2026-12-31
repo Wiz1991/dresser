@@ -1,6 +1,6 @@
+import { createContactSheet } from '@komoda/server/features/shop/finds/contact-sheet.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { createContactSheet } from '../../../server/features/shop/finds/contact-sheet.ts';
 
 const aPicture = (background: string) =>
   sharp({ create: { width: 60, height: 90, channels: 3, background } })

@@ -1,0 +1,177 @@
+import type { State } from '@komoda/domain/types.ts';
+import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import { GarmentPile } from '../../components/outfit/GarmentPile.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
+import { cn } from '../../lib/cn.ts';
+import { MovingList, Reveal } from '../../lib/motion/moving.tsx';
+import { LoadDeadline } from '../planning/LoadDeadline.tsx';
+import type { LaundryEntry } from './laundry-entries.ts';
+import { describeRun } from './run-text.ts';
+import { describeSetting } from './wash-text.ts';
+
+function measureTop(element: Element) {
+  let { y } = element.getBoundingClientRect();
+
+  for (let box: Element | null = element; box; box = box.parentElement) {
+    y -= new DOMMatrix(getComputedStyle(box).transform).m42;
+  }
+
+  return y;
+}
+
+function useScrollOnOpen(isOpen: boolean) {
+  const row = useRef<HTMLLIElement>(null);
+  const wasOpen = useRef(isOpen);
+  const top = useRef(0);
+
+  useLayoutEffect(() => {
+    const element = row.current;
+    const hasOpened = isOpen && !wasOpen.current;
+    wasOpen.current = isOpen;
+
+    if (!hasOpened || !element) {
+      return;
+    }
+
+    const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
+    const highest = Number.parseFloat(scrollMarginTop);
+    const lowest = innerHeight - Number.parseFloat(scrollMarginBottom) - element.offsetHeight;
+    const requested = Math.max(highest, Math.min(top.current, lowest));
+    scrollBy({ top: measureTop(element) - requested, behavior: 'instant' });
+  }, [isOpen]);
+
+  const noteTop = () => {
+    top.current = row.current ? measureTop(row.current) : 0;
+  };
+
+  return { row, noteTop };
+}
+
+interface LoadListProps {
+  entries: LaundryEntry[];
+  open?: LaundryEntry;
+  state: State;
+  isWide: boolean;
+  onChoose: (id: string) => void;
+  renderDetails: (entry: LaundryEntry) => ReactNode;
+}
+
+const ROWS_WITH_LINES = '[&>li:not([data-leaving])~li]:border-t';
+
+export function LoadList({ entries, open, state, isWide, onChoose, renderDetails }: LoadListProps) {
+  return (
+    <MovingList className={isWide ? 'divide-y border-y' : ROWS_WITH_LINES} aria-label="Loads">
+      {entries.map(entry => {
+        const isOpen = entry === open;
+        const status = <EntryStatus entry={entry} state={state} isLong={isOpen && !isWide} />;
+        const row = { entry, isOpen, status };
+
+        if (isWide) {
+          return <WideRow key={entry.id} {...row} onOpen={() => onChoose(entry.id)} />;
+        }
+
+        return (
+          <PhoneRow key={entry.id} {...row} onToggle={() => onChoose(isOpen ? '' : entry.id)}>
+            {isOpen && renderDetails(entry)}
+          </PhoneRow>
+        );
+      })}
+      {!state.machine && <AddMachineRow />}
+    </MovingList>
+  );
+}
+
+const AddMachineRow = () => (
+  <li className="flex min-h-15 items-center gap-3 py-2 text-sm">
+    <Icon name="washing" />
+    <span className="flex-1">Washing machine</span>
+    <Button variant="outline" href="#laundry-machine" aria-label="Add washing machine">
+      Add
+    </Button>
+  </li>
+);
+
+interface EntryStatusProps {
+  entry: LaundryEntry;
+  state: State;
+  isLong?: boolean;
+}
+
+function EntryStatus({ entry, state, isLong }: EntryStatusProps) {
+  if (entry.run) {
+    return <span className="text-[13px]">{describeRun(entry.run, state)}</span>;
+  }
+
+  const { due } = entry.load;
+  return <LoadDeadline load={entry.wash} by={due?.by} reason={isLong ? due?.for : undefined} />;
+}
+
+interface RowProps {
+  entry: LaundryEntry;
+  isOpen: boolean;
+  status: ReactNode;
+}
+
+const WideRow = ({ entry, isOpen, status, onOpen }: RowProps & { onOpen: () => void }) => (
+  <li>
+    <button
+      type="button"
+      aria-pressed={isOpen}
+      onClick={onOpen}
+      className={cn(
+        'grid min-h-[103px] w-full press-row grid-cols-[minmax(150px,240px)_minmax(0,1fr)_auto] items-center gap-x-4 px-3 py-3 text-left hover:bg-card',
+        isOpen && 'bg-card',
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-medium">{entry.name}</span>
+        <span className="block text-sm text-muted-foreground">{describeSetting(entry.wash)}</span>
+      </span>
+      <GarmentPile items={entry.items} max={4} width={240} className="h-20 w-full max-w-72" />
+      <span className="max-w-32 text-right">{status}</span>
+    </button>
+  </li>
+);
+
+function PhoneRow({
+  entry,
+  isOpen,
+  status,
+  onToggle,
+  children,
+}: RowProps & { onToggle: () => void; children: ReactNode }) {
+  const { row, noteTop } = useScrollOnOpen(isOpen);
+
+  const toggle = () => {
+    noteTop();
+    onToggle();
+  };
+
+  return (
+    <li ref={row} className="scroll-mt-16 scroll-mb-4 max-lg:scroll-mb-20">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={toggle}
+        className="relative flex min-h-[72px] w-full press-row items-center justify-between gap-3 py-2 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-medium">{entry.name}</span>
+          {status}
+        </span>
+        <span
+          aria-hidden={isOpen}
+          className={cn(
+            'transition-opacity duration-200',
+            isOpen && 'pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 opacity-0',
+          )}
+        >
+          <GarmentPile items={entry.items} className="h-16 w-26" />
+        </span>
+      </button>
+      <Reveal isText>{children && <div className="pb-5">{children}</div>}</Reveal>
+    </li>
+  );
+}

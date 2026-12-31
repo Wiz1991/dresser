@@ -1,7 +1,7 @@
+import type { State } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import type { Part } from '@komoda/server/features/session/google.ts';
 import { expect } from 'vitest';
-import type { State } from '../../domain/types.ts';
-import type { AppContext } from '../../server/context.ts';
-import type { Part } from '../../server/features/session/google.ts';
 import type { startGoogle } from '../fakes/google.ts';
 import { cookieIn, send } from './requests.ts';
 

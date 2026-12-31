@@ -2,18 +2,18 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import Database from 'better-sqlite3';
-import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import {
   getCopies,
   nightly,
   openCopy,
-} from '../../../server/features/system/backup/database-copies.ts';
-import { exportZip } from '../../../server/features/system/backup/export.ts';
-import { openZip } from '../../../server/features/system/backup/read-zip.ts';
-import { restoreZip } from '../../../server/features/system/backup/restore.ts';
+} from '@komoda/server/features/system/backup/database-copies.ts';
+import { exportZip } from '@komoda/server/features/system/backup/export.ts';
+import { openZip } from '@komoda/server/features/system/backup/read-zip.ts';
+import { restoreZip } from '@komoda/server/features/system/backup/restore.ts';
+import Database from 'better-sqlite3';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
 import type { FakeS3 } from '../../fakes/s3.ts';
 import {
   ANN,

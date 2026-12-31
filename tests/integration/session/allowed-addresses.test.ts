@@ -1,7 +1,7 @@
+import { OWNER } from '@komoda/server/current-user.ts';
+import * as schema from '@komoda/server/database/schema/index.ts';
+import { createOneTimeToken } from '@komoda/server/features/session/auth.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER } from '../../../server/current-user.ts';
-import * as schema from '../../../server/database/schema/index.ts';
-import { createOneTimeToken } from '../../../server/features/session/auth.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';

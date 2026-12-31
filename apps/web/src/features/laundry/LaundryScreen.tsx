@@ -1,0 +1,341 @@
+import { getStatusAfterWearing } from '@komoda/domain/clothes/cloth.ts';
+import { getLocation, isWorn } from '@komoda/domain/laundry/availability.ts';
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { getLocalDate } from '@komoda/domain/time.ts';
+import type { Item, State } from '@komoda/domain/types.ts';
+import { useEffect, useMemo, useState } from 'react';
+import { GarmentPicture } from '../../components/GarmentPicture.tsx';
+import { LaundryButton } from '../../components/LaundryButton.tsx';
+import { Page } from '../../components/Page.tsx';
+import { HeaderAction, ScreenHeader } from '../../components/ScreenHeader.tsx';
+import { SIDE_COLUMN, TWO_COLUMNS } from '../../components/SidePanel.tsx';
+import { Stage } from '../../components/stage/OutfitStage.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { EmptyState } from '../../components/ui/EmptyState.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
+import { cn } from '../../lib/cn.ts';
+import { MovingList } from '../../lib/motion/moving.tsx';
+import { getPictureName } from '../../lib/motion/shared-picture.ts';
+import { useApp } from '../../lib/store.tsx';
+import { useWide } from '../../lib/use-is-wide.ts';
+import { formatFullDate, getStatusText } from '../../lib/words.ts';
+import { useLiveState, useNow } from '../planning/use-live-state.ts';
+import { PickSheet } from '../wardrobe/PickSheet.tsx';
+import { LoadDetails } from './LoadDetails.tsx';
+import { LoadList } from './LoadList.tsx';
+import { type LaundryEntry, listEntries } from './laundry-entries.ts';
+import { findDeadlines, listRuns, listWornPile, type Run, sortIntoLoads } from './loads.ts';
+import { MachineScreen } from './MachineScreen.tsx';
+import { RunDetails } from './RunDetails.tsx';
+import { findRunEnd } from './run-text.ts';
+
+const PLAN_DAYS = 10;
+
+const usesMachine = (run: Run) => !['clean', 'hand', 'wipe'].includes(run.w.k);
+
+function useLaundry() {
+  const clock = useNow();
+  const live = useLiveState(clock);
+  const now = Math.max(clock, live.now);
+  const state = useMemo(() => ({ ...live, now }), [live, now]);
+
+  const { due, neededAt } = useMemo(() => {
+    const coming = getUpcomingOutfits(live, PLAN_DAYS);
+    const promised = coming.flatMap(planned =>
+      planned.reserve.map(id => [id, planned.plan.at] as const),
+    );
+
+    return {
+      due: findDeadlines(live, coming),
+      neededAt: new Map(promised.reverse()),
+    };
+  }, [live]);
+
+  const loads = useMemo(() => sortIntoLoads(state, due), [state, due]);
+  const runs = useMemo(() => listRuns(state, now), [state, now]);
+  const worn = useMemo(() => listWornPile(state), [state]);
+  const ends = runs
+    .filter(run => run.k === 'washing' && usesMachine(run))
+    .map(run => findRunEnd(run, state));
+
+  return {
+    state,
+    loads,
+    worn,
+    neededAt,
+    entries: listEntries(runs, loads),
+    machineFreeAt: ends.length ? Math.max(...ends) : undefined,
+  };
+}
+
+type Laundry = ReturnType<typeof useLaundry>;
+
+const countOf = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+function describeLoads(loads: Laundry['loads']) {
+  if (!loads.length) {
+    return 'Laundry';
+  }
+
+  const pieces = loads.reduce((count, load) => count + load.w.items.length, 0);
+  return `${countOf(pieces, 'item', 'items')}, ${countOf(loads.length, 'load', 'loads')}`;
+}
+
+function LaundryHeader({
+  laundry: { state, loads },
+  isWide,
+  onAdd,
+}: {
+  laundry: Laundry;
+  isWide: boolean;
+  onAdd: () => void;
+}) {
+  const isWashDay = state.settings.washDays.includes(getLocalDate(state.now).getDay());
+
+  return (
+    <ScreenHeader>
+      <h1 className="truncate text-base font-medium">{describeLoads(loads)}</h1>
+      {isWide && isWashDay && <p className="text-sm text-muted-foreground">Wash day</p>}
+      <HeaderAction icon="sliders" label="Machine" href="#laundry-settings" className="ml-auto" />
+      <HeaderAction
+        icon="plus"
+        label="Add clothes"
+        text="Add"
+        disabled={!state.items.length}
+        onClick={onAdd}
+      />
+    </ScreenHeader>
+  );
+}
+
+const FEW = 6;
+
+function WornItems({ items, describe }: { items: Item[]; describe: (item: Item) => string }) {
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = showsAll ? items : items.slice(0, FEW);
+
+  return (
+    <section aria-label="Worn, not in the laundry">
+      <h2 className="mb-3 text-base font-medium">Worn, not in the laundry</h2>
+      <Stage className="py-4">
+        <MovingList className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+          {shown.map(item => (
+            <WornItem key={item.id} item={item} note={describe(item)} />
+          ))}
+        </MovingList>
+      </Stage>
+      {items.length > FEW && !showsAll && (
+        <Button variant="outline" className="mt-5" onClick={() => setShowsAll(true)}>
+          Show all
+        </Button>
+      )}
+    </section>
+  );
+}
+
+const WornItem = ({ item, note }: { item: Item; note: string }) => (
+  <li className="min-w-0 text-[13px] leading-[18px]">
+    <a href={`#item-${encodeURIComponent(item.id)}`} className="block press-picture no-underline">
+      <span {...getPictureName(item.id)} className="mb-2 block h-32 bg-tile p-2.5 lg:h-[150px]">
+        <GarmentPicture item={item} width={480} alt="" className="size-full object-contain" />
+      </span>
+      <span dir="auto" className="block truncate lg:text-sm">
+        {item.name}
+      </span>
+    </a>
+    <span className="mb-2 block truncate text-muted-foreground">{note}</span>
+    <LaundryButton item={item} size="default" className="w-full px-0!" />
+  </li>
+);
+
+function EntryDetails({
+  entry,
+  laundry,
+  hasDeadline,
+  onDone,
+  onEmptied,
+}: {
+  entry: LaundryEntry;
+  laundry: Laundry;
+  hasDeadline: boolean;
+  onDone: () => void;
+  onEmptied: () => void;
+}) {
+  if (entry.run) {
+    return (
+      <RunDetails
+        key={entry.id}
+        run={entry.run}
+        state={laundry.state}
+        onEmptied={onEmptied}
+        onDone={onDone}
+      />
+    );
+  }
+
+  return (
+    <LoadDetails
+      key={entry.id}
+      load={entry.wash}
+      due={hasDeadline ? entry.load.due : undefined}
+      worn={laundry.worn}
+      machineFreeAt={laundry.machineFreeAt}
+      onDone={onDone}
+    />
+  );
+}
+
+function listWashable({ items, now, settings }: State) {
+  const rankWorn = (item: Item) => Number(isWorn(item, now, settings));
+
+  return items
+    .filter(
+      item =>
+        getLocation(item, now, settings).k === 'ready' &&
+        getStatusAfterWearing(item) !== 'wardrobe',
+    )
+    .sort((a, b) => rankWorn(b) - rankWorn(a) || (b.last ?? 0) - (a.last ?? 0));
+}
+
+function AddToLaundry({
+  state,
+  describe,
+  close,
+}: {
+  state: State;
+  describe: (item: Item) => string;
+  close: () => void;
+}) {
+  const { submitChange } = useApp();
+
+  return (
+    <PickSheet
+      title="Add to laundry"
+      items={listWashable(state)}
+      describe={item => ({ text: describe(item) })}
+      close={close}
+      onSave={ids => submitChange('POST', '/api/laundry/basket', { ids, on: true }, 'In laundry')}
+    />
+  );
+}
+
+export function LaundryScreen({ id }: { id: string }) {
+  if (id === 'settings' || id === 'machine') {
+    return <MachineScreen />;
+  }
+  if (id === 'dryer') {
+    return <MachineScreen of="dryer" />;
+  }
+
+  return <LoadsPage key={id} first={id} />;
+}
+
+function describeWorn(item: Item, { state, neededAt }: Laundry) {
+  const plannedAt = neededAt.get(item.id);
+  if (plannedAt !== undefined) {
+    return `Needed ${formatFullDate(plannedAt)}`;
+  }
+
+  return item.wears > 0 ? `Worn ${item.wears}×` : getStatusText(item, state.settings);
+}
+
+function findOpenEntry(entries: LaundryEntry[], chosen: string | null) {
+  if (chosen === '') {
+    return undefined;
+  }
+
+  return entries.find(entry => entry.id === chosen) ?? entries[0];
+}
+
+function LoadsPage({ first }: { first: string }) {
+  const isWide = useWide();
+  const laundry = useLaundry();
+  const [chosen, setChosen] = useState<string | null>(first || null);
+  const [isAdding, setIsAdding] = useState(false);
+  const { state, entries, worn } = laundry;
+  const open = findOpenEntry(entries, chosen);
+
+  useEffect(() => {
+    if (open && open.id !== chosen) {
+      setChosen(open.id);
+    }
+  }, [open?.id, chosen]);
+
+  const renderDetails = (entry: LaundryEntry) => (
+    <EntryDetails
+      entry={entry}
+      laundry={laundry}
+      hasDeadline={isWide}
+      onDone={() => setChosen(null)}
+      onEmptied={() => setChosen(entry.id)}
+    />
+  );
+
+  return (
+    <Page>
+      <div className={isWide && open ? TWO_COLUMNS : ''}>
+        <LaundryHeader laundry={laundry} isWide={isWide} onAdd={() => setIsAdding(true)} />
+        <div className="grid min-w-0 gap-8">
+          {!entries.length && !worn.length && <NothingToWash state={state} />}
+          {entries.length > 0 && (
+            <div>
+              <LoadList
+                entries={entries}
+                open={open}
+                state={state}
+                isWide={isWide}
+                onChoose={setChosen}
+                renderDetails={renderDetails}
+              />
+              {!isWide && <div className="border-t" />}
+            </div>
+          )}
+          {worn.length > 0 && (
+            <WornItems items={worn} describe={item => describeWorn(item, laundry)} />
+          )}
+        </div>
+        {isWide && open && (
+          <section className={cn(SIDE_COLUMN, 'grid gap-3')} aria-label={open.name}>
+            <h2 className="flex min-h-11 items-center text-lg font-medium">{open.name}</h2>
+            {renderDetails(open)}
+          </section>
+        )}
+      </div>
+      {isAdding && (
+        <AddToLaundry
+          state={state}
+          describe={item =>
+            laundry.neededAt.has(item.id)
+              ? describeWorn(item, laundry)
+              : getStatusText(item, state.settings)
+          }
+          close={() => setIsAdding(false)}
+        />
+      )}
+    </Page>
+  );
+}
+
+function NothingToWash({ state }: { state: State }) {
+  const hasClothes = state.items.length > 0;
+
+  return (
+    <EmptyState
+      title={hasClothes ? 'All clean' : 'No clothes yet'}
+      drawing={hasClothes ? 'folded' : 'empty'}
+    >
+      <p className="max-w-xs text-[15px] text-muted-foreground">
+        {hasClothes
+          ? 'Clothes in the laundry are sorted into loads here.'
+          : 'Clothes in the laundry are sorted into loads here, each with a programme.'}
+      </p>
+      {!hasClothes && (
+        <Button href="#add">
+          <Icon name="plus" />
+          Add clothes
+        </Button>
+      )}
+    </EmptyState>
+  );
+}

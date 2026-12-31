@@ -1,10 +1,10 @@
-import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
 import {
   getPhotoFaults,
   getPhotoProblems,
-} from '../../../server/features/pictures/try-on/body-photo.ts';
-import { framePhoto } from '../../../server/features/pictures/try-on/person-photo.ts';
+} from '@komoda/server/features/pictures/try-on/body-photo.ts';
+import { framePhoto } from '@komoda/server/features/pictures/try-on/person-photo.ts';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
 import { posed } from '../../fakes/drawn.ts';
 
 const BODY_POSES = ['front', 'threequarter', 'side', 'back'] as const;

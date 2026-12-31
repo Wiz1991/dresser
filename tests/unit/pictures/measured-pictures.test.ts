@@ -1,15 +1,15 @@
+import { type Lab, rgbToLab } from '@komoda/domain/clothes/lab.ts';
+import type { GarmentType } from '@komoda/domain/types.ts';
+import { getColourDifference } from '@komoda/server/features/capture/colour-space.ts';
+import type { Check } from '@komoda/server/features/pictures/check.ts';
+import { matchClothColour } from '@komoda/server/features/pictures/cloth-colour.ts';
+import { cutFromPlainBackground } from '@komoda/server/features/pictures/plain-ground.ts';
+import { getPhotoProblems } from '@komoda/server/features/pictures/try-on/body-photo.ts';
+import { getDrift } from '@komoda/server/features/pictures/try-on/check-result.ts';
+import { framePhoto } from '@komoda/server/features/pictures/try-on/person-photo.ts';
+import { getHemAt } from '@komoda/server/features/pictures/try-on/try-on.prompt.ts';
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { type Lab, rgbToLab } from '../../../domain/clothes/lab.ts';
-import type { GarmentType } from '../../../domain/types.ts';
-import { getColourDifference } from '../../../server/features/capture/colour-space.ts';
-import type { Check } from '../../../server/features/pictures/check.ts';
-import { matchClothColour } from '../../../server/features/pictures/cloth-colour.ts';
-import { cutFromPlainBackground } from '../../../server/features/pictures/plain-ground.ts';
-import { getPhotoProblems } from '../../../server/features/pictures/try-on/body-photo.ts';
-import { getDrift } from '../../../server/features/pictures/try-on/check-result.ts';
-import { framePhoto } from '../../../server/features/pictures/try-on/person-photo.ts';
-import { getHemAt } from '../../../server/features/pictures/try-on/try-on.prompt.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 

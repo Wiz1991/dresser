@@ -1,11 +1,11 @@
+import { parseCare } from '@komoda/server/features/wardrobe/care-words.ts';
+import { findColour, getColourHex } from '@komoda/server/features/wardrobe/colour-words.ts';
+import { parseFibres } from '@komoda/server/features/wardrobe/fabric-words.ts';
+import { parseGarmentWords } from '@komoda/server/features/wardrobe/garment-words.ts';
+import { findType, isNotClothing } from '@komoda/server/features/wardrobe/kind-words.ts';
+import { findPrices } from '@komoda/server/features/wardrobe/price-words.ts';
+import { findSize } from '@komoda/server/features/wardrobe/size-words.ts';
 import { describe, expect, it } from 'vitest';
-import { parseCare } from '../../../server/features/wardrobe/care-words.ts';
-import { findColour, getColourHex } from '../../../server/features/wardrobe/colour-words.ts';
-import { parseFibres } from '../../../server/features/wardrobe/fabric-words.ts';
-import { parseGarmentWords } from '../../../server/features/wardrobe/garment-words.ts';
-import { findType, isNotClothing } from '../../../server/features/wardrobe/kind-words.ts';
-import { findPrices } from '../../../server/features/wardrobe/price-words.ts';
-import { findSize } from '../../../server/features/wardrobe/size-words.ts';
 
 describe('the name of a garment', () => {
   it.each([

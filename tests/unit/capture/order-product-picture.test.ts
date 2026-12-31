@@ -1,6 +1,6 @@
+import { needsDrawing } from '@komoda/server/features/capture/order-product-picture.ts';
+import { isSameColour } from '@komoda/server/features/capture/shade.ts';
 import { describe, expect, it } from 'vitest';
-import { needsDrawing } from '../../../server/features/capture/order-product-picture.ts';
-import { isSameColour } from '../../../server/features/capture/shade.ts';
 
 describe('making a picture of a new garment', () => {
   it.each([

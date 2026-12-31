@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
 import {
   LONGEST_ANSWER,
   limitAnswerText,
   OFF_TOPIC,
-} from '../../../server/features/assistant/assistant.ts';
+} from '@komoda/server/features/assistant/assistant.ts';
+import { describe, expect, it } from 'vitest';
 
 async function pass(...pieces: string[]) {
   let taken = 0;

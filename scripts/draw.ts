@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import { DRAWING_HEIGHT, DRAWING_WIDTH, drawAll } from './drawings/index.ts';
 
-const out = join(import.meta.dirname, '..', 'web/src/components/drawings');
+const out = join(import.meta.dirname, '..', 'apps/web/src/components/drawings');
 const browser = await chromium.launch();
 
 const page = await browser.newPage({

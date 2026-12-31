@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
+import type { Media } from '@komoda/server/storage/media.ts';
+import { readBucketSettings } from '@komoda/server/storage/s3-settings.ts';
+import { sendFile } from '@komoda/server/storage/serve.ts';
+import { getUserFolder } from '@komoda/server/storage/storage.ts';
 import Fastify from 'fastify';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
-import type { Media } from '../../../server/storage/media.ts';
-import { readBucketSettings } from '../../../server/storage/s3-settings.ts';
-import { sendFile } from '../../../server/storage/serve.ts';
-import { getUserFolder } from '../../../server/storage/storage.ts';
 import type { FakeS3 } from '../../fakes/s3.ts';
 import {
   ANN,

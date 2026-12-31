@@ -1,8 +1,8 @@
+import { isWideLeg } from '@komoda/domain/outfits/score.ts';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
+import * as schema from '@komoda/server/database/schema/index.ts';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isWideLeg } from '../../../domain/outfits/score.ts';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
-import * as schema from '../../../server/database/schema/index.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';

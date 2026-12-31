@@ -1,11 +1,11 @@
+import { getAbilities, getServiceName, logAbilities } from '@komoda/server/ai/abilities.ts';
+import { askAI } from '@komoda/server/ai/ask.ts';
+import type { Job } from '@komoda/server/ai/models.ts';
+import { getConfiguredServices } from '@komoda/server/ai/services.ts';
+import { streamAnswer } from '@komoda/server/ai/talk.ts';
 import { type ToolSet, tool } from 'ai';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { getAbilities, getServiceName, logAbilities } from '../../../server/ai/abilities.ts';
-import { askAI } from '../../../server/ai/ask.ts';
-import type { Job } from '../../../server/ai/models.ts';
-import { getConfiguredServices } from '../../../server/ai/services.ts';
-import { streamAnswer } from '../../../server/ai/talk.ts';
 import type { Odd } from '../../fakes/ai.ts';
 import { type AgentService, answers, startAgentService, uses } from '../../fixtures/agents.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

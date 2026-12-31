@@ -1,0 +1,18 @@
+import type { BodyPhoto } from '@komoda/domain/types.ts';
+import { type Kind } from '../../lib/photo/outlines.ts';
+
+export const PHOTO_KINDS: Kind[] = ['front', 'threequarter', 'side', 'back', 'face'];
+
+export const PHOTO_NAMES: Record<Kind, string> = {
+  front: 'Front',
+  threequarter: 'Half turned',
+  side: 'Side',
+  back: 'Back',
+  face: 'Face',
+};
+
+export const findLatestPhoto = (
+  photos: BodyPhoto[],
+  kind: BodyPhoto['kind'],
+): BodyPhoto | undefined =>
+  photos.filter(photo => photo.kind === kind).sort((one, other) => other.at - one.at)[0];

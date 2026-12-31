@@ -1,6 +1,6 @@
+import type { Plan } from '@komoda/domain/types.ts';
+import { syncCalendar } from '@komoda/server/features/planning/calendar.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Plan } from '../../../domain/types.ts';
-import { syncCalendar } from '../../../server/features/planning/calendar.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

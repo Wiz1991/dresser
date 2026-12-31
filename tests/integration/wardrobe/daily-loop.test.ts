@@ -1,14 +1,14 @@
+import { getStatusAfterWearing } from '@komoda/domain/clothes/cloth.ts';
+import { isWorn } from '@komoda/domain/laundry/availability.ts';
+import { findGaps } from '@komoda/domain/outfits/gaps.ts';
+import { suggestOutfit } from '@komoda/domain/outfits/suggest-outfit.ts';
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { getWashTasks } from '@komoda/domain/planning/wash-tasks.ts';
+import { getOutfitContext } from '@komoda/domain/planning/weather.ts';
+import { createSampleWardrobe, getSampleIdeas } from '@komoda/domain/sample.ts';
+import type { Item, State } from '@komoda/domain/types.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
-import { isWorn } from '../../../domain/laundry/availability.ts';
-import { findGaps } from '../../../domain/outfits/gaps.ts';
-import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
-import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
-import { planTripOutfits } from '../../../domain/planning/trips.ts';
-import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
-import { getOutfitContext } from '../../../domain/planning/weather.ts';
-import { createSampleWardrobe, getSampleIdeas } from '../../../domain/sample.ts';
-import type { Item, State } from '../../../domain/types.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { pairTablet } from '../../fixtures/tablet.ts';
 

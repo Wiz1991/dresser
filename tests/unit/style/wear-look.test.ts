@@ -1,6 +1,6 @@
+import { countReady, getLookPieceName, matchLook } from '@komoda/domain/outfits/match-look.ts';
+import type { LookPiece, SavedLook } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { countReady, getLookPieceName, matchLook } from '../../../domain/outfits/match-look.ts';
-import type { LookPiece, SavedLook } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 

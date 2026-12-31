@@ -1,7 +1,7 @@
+import type { State } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { listRuns } from '@komoda/web/src/features/laundry/loads.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { State } from '../../../domain/types.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { listRuns } from '../../../web/src/features/laundry/loads.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 let r: AppContext;
@@ -21,8 +21,8 @@ const call = async (method: any, url: string, body?: unknown) => {
 const state = async (): Promise<State> => (await call('GET', '/api/state')).body;
 
 beforeEach(async () => {
-  const { buildApp } = await import('../../../server/app.ts');
-  const { wardrobeRoutes } = await import('../../../server/features/wardrobe/wardrobe.routes.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
+  const { wardrobeRoutes } = await import('@komoda/server/features/wardrobe/wardrobe.routes.ts');
   r = await buildApp({ db: ':memory:', dir: '/tmp', quiet: true, modules: [wardrobeRoutes] });
   cookie = await signIn(r);
 });

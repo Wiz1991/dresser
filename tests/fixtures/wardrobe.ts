@@ -1,4 +1,4 @@
-import type { Care, GarmentType, Item, Plan, Trip } from '../../domain/types.ts';
+import type { Care, GarmentType, Item, Plan, Trip } from '@komoda/domain/types.ts';
 
 export const NOW = new Date(2026, 11, 22, 11).getTime();
 

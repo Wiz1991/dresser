@@ -1,7 +1,7 @@
+import { cleanLines } from '@komoda/server/features/imports/clean-lines.ts';
+import { toPrice } from '@komoda/server/features/imports/product/page-values.ts';
+import { formatMoney } from '@komoda/web/src/lib/words.ts';
 import { describe, expect, it } from 'vitest';
-import { cleanLines } from '../../../server/features/imports/clean-lines.ts';
-import { toPrice } from '../../../server/features/imports/product/page-values.ts';
-import { formatMoney } from '../../../web/src/lib/words.ts';
 
 describe('the currency a receipt is said to be in', () => {
   it.each([

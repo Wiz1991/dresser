@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
+import type { Ask } from '@komoda/server/features/capture/cutout/helper-process.ts';
+import { createCutout, stopCutout } from '@komoda/server/features/capture/cutout.ts';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Ask } from '../../../server/features/capture/cutout/helper-process.ts';
-import { createCutout, stopCutout } from '../../../server/features/capture/cutout.ts';
 
 const { started } = vi.hoisted(() => ({ started: [] as { isPlain: boolean }[] }));
 

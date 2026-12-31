@@ -1,7 +1,7 @@
+import { getStatusAfterWearing } from '@komoda/domain/clothes/cloth.ts';
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import type { Item, State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import { getStatusAfterWearing } from '../../domain/clothes/cloth.ts';
-import { getSlot } from '../../domain/clothes/kinds.ts';
-import type { Item, State } from '../../domain/types.ts';
 import { button, chooseFromMenu, exactButton, mainView, toast, undo } from './support/controls.ts';
 import { openSignedInDevice } from './support/devices.ts';
 import { homeOutfitIn, itemIn, outingsIn } from './support/dresser.ts';

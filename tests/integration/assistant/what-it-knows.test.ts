@@ -1,7 +1,7 @@
+import type { Item, Machine, Plan, Trip } from '@komoda/domain/types.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { getManualFile } from '@komoda/server/features/laundry/machine.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Item, Machine, Plan, Trip } from '../../../domain/types.ts';
-import { runAsUser } from '../../../server/current-user.ts';
-import { getManualFile } from '../../../server/features/laundry/machine.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { MACHINE, manualPdf } from '../../fakes/machine.ts';
 import { getMessages, say } from '../../fixtures/conversation.ts';

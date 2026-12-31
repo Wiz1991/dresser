@@ -1,5 +1,5 @@
+import { getCurrentUserId, OWNER } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getCurrentUserId, OWNER } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';

@@ -1,5 +1,5 @@
+import { evenOutLight, findLight } from '@komoda/server/features/capture/lighting.ts';
 import { describe, expect, it } from 'vitest';
-import { evenOutLight, findLight } from '../../../server/features/capture/lighting.ts';
 
 const SIZE = 200;
 type Shade = (x: number) => number;

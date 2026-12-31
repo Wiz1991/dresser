@@ -1,6 +1,6 @@
+import type { ChatAsk, ChatDone, Outing } from '@komoda/domain/types.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ChatAsk, ChatDone, Outing } from '../../../domain/types.ts';
-import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

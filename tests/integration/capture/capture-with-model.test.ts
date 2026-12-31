@@ -1,8 +1,8 @@
+import type { Fibre, Item, ItemPhotos } from '@komoda/domain/types.ts';
+import type { LabelAnswer } from '@komoda/server/features/capture/care-label.schema.ts';
+import { stopCutout } from '@komoda/server/features/capture/cutout.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Fibre, Item, ItemPhotos } from '../../../domain/types.ts';
-import type { LabelAnswer } from '../../../server/features/capture/care-label.schema.ts';
-import { stopCutout } from '../../../server/features/capture/cutout.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

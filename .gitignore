@@ -1,6 +1,6 @@
 # Installed and built
 node_modules
-/dist
+/apps/web/dist
 *.tsbuildinfo
 
 # Your own data, models, settings and keys
@@ -25,7 +25,7 @@ compose.override.yaml
 .vscode
 
 # The bundle for Cloudflare
-/cloudflare/*/out
+/apps/*/out
 .wrangler
 .cloudflare
-/cloudflare/**/worker-startup.cpuprofile
+worker-startup.cpuprofile

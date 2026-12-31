@@ -1,7 +1,7 @@
+import { getLocation } from '@komoda/domain/laundry/availability.ts';
+import { formatSetting } from '@komoda/domain/laundry/wash-words.ts';
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { getLocation } from '../../../domain/laundry/availability.ts';
-import { formatSetting } from '../../../domain/laundry/wash-words.ts';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { manualPdf, PROGRAMMES } from '../../fakes/machine.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

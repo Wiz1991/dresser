@@ -1,11 +1,11 @@
+import { askAI, type ModelRequest } from '@komoda/server/ai/ask.ts';
+import { quoteUntrustedText } from '@komoda/server/ai/attachments.ts';
+import { hasAI, hasSearch } from '@komoda/server/ai/language.ts';
+import { getModelChoices } from '@komoda/server/ai/models.ts';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { askAI, type ModelRequest } from '../../../server/ai/ask.ts';
-import { quoteUntrustedText } from '../../../server/ai/attachments.ts';
-import { hasAI, hasSearch } from '../../../server/ai/language.ts';
-import { getModelChoices } from '../../../server/ai/models.ts';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import { type FakeAI, type Service, startFakeAI } from '../../fakes/ai.ts';
 import { pdf } from '../../fakes/rig.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

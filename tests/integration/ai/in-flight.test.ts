@@ -1,6 +1,6 @@
+import { askAI } from '@komoda/server/ai/ask.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { askAI } from '../../../server/ai/ask.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { startHttpServer } from '../../fixtures/http-server.ts';

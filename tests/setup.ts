@@ -1,4 +1,4 @@
-import { OWNER, setTestUser } from '../server/current-user.ts';
+import { OWNER, setTestUser } from '@komoda/server/current-user.ts';
 import { OWNER_EMAIL } from './fixtures/session.ts';
 
 process.env.OWNER_EMAIL = OWNER_EMAIL;

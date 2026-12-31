@@ -118,7 +118,7 @@ export function mirror(x: number, bottom: number) {
 }
 
 const logo = readFileSync(
-  join(import.meta.dirname, '..', '..', 'web/src/components/logo.svg'),
+  join(import.meta.dirname, '..', '..', 'apps/web/src/components/logo.svg'),
   'utf8',
 );
 

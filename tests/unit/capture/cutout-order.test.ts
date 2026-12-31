@@ -1,6 +1,6 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import { addIdentified } from '@komoda/server/features/capture/draft-cutout.ts';
 import { expect, it } from 'vitest';
-import type { Draft } from '../../../domain/types.ts';
-import { addIdentified } from '../../../server/features/capture/draft-cutout.ts';
 
 const before: Draft = {
   id: 'd1',

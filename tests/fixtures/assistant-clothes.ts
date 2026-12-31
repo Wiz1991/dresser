@@ -1,4 +1,4 @@
-import type { GarmentType, Item } from '../../domain/types.ts';
+import type { GarmentType, Item } from '@komoda/domain/types.ts';
 import { anItem } from './wardrobe.ts';
 
 const aGarment = (id: string, type: GarmentType, details: Partial<Item> = {}) =>

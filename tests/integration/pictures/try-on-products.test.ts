@@ -1,18 +1,18 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Deal, Item, State, TryOn } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { deleteUnusedOrders } from '@komoda/server/features/pictures/pictures.routes.ts';
 import Database from 'better-sqlite3';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import type { Deal, Item, State, TryOn } from '../../../domain/types.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { deleteUnusedOrders } from '../../../server/features/pictures/pictures.routes.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
 import { startFakePrices } from '../../fakes/prices.ts';
 import { signIn } from '../../fixtures/session.ts';
 
-const { findClothes } = await import('../../../server/features/shop/finds/finds.agent.ts');
+const { findClothes } = await import('@komoda/server/features/shop/finds/finds.agent.ts');
 let r: AppContext;
 let dir: string;
 let cookie = '';
@@ -47,14 +47,14 @@ const call = async (method: any, url: string, body?: unknown) => {
 const state = async () => (await call('GET', '/api/state')).body as State;
 
 const start = async () => {
-  const { buildApp } = await import('../../../server/app.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
 
   const m = await Promise.all([
-    import('../../../server/features/wardrobe/wardrobe.routes.ts'),
-    import('../../../server/features/shop/shop.routes.ts'),
-    import('../../../server/features/pictures/pictures.routes.ts'),
-    import('../../../server/features/system/system.routes.ts'),
-    import('../../../server/features/imports/imports.routes.ts'),
+    import('@komoda/server/features/wardrobe/wardrobe.routes.ts'),
+    import('@komoda/server/features/shop/shop.routes.ts'),
+    import('@komoda/server/features/pictures/pictures.routes.ts'),
+    import('@komoda/server/features/system/system.routes.ts'),
+    import('@komoda/server/features/imports/imports.routes.ts'),
   ]);
 
   r = await buildApp({
@@ -294,7 +294,7 @@ test('the picture and the one from the shop stay when the find is gone', async (
   await me();
   const deal = await findWithPicture();
   const tried = await tryOn(deal);
-  const { deletePicture } = await import('../../../server/features/shop/product-page.ts');
+  const { deletePicture } = await import('@komoda/server/features/shop/product-page.ts');
 
   r.store.change(() => {
     deletePicture(r, deal);
@@ -321,7 +321,7 @@ test('no words from the shop get into the instruction', async () => {
 test('try-ons of finds from before 0.11.0 keep their product', () => {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = off');
-  const folder = 'server/migrations';
+  const folder = 'apps/server/migrations';
   const files = readdirSync(folder)
     .filter(name => name.endsWith('.sql'))
     .sort();

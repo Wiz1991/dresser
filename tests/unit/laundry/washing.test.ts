@@ -1,9 +1,9 @@
+import { getCareRules } from '@komoda/domain/laundry/care.ts';
+import { getCloth, getWashAction } from '@komoda/domain/laundry/cloths.ts';
+import { getSafeProgrammes } from '@komoda/domain/laundry/programmes.ts';
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
+import type { Item, Machine, Programme } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getCareRules } from '../../../domain/laundry/care.ts';
-import { getCloth, getWashAction } from '../../../domain/laundry/cloths.ts';
-import { getSafeProgrammes } from '../../../domain/laundry/programmes.ts';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
-import type { Item, Machine, Programme } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
   getMade,

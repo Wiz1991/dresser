@@ -1,5 +1,5 @@
+import { OWNER, setTestUser } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER, setTestUser } from '../../../server/current-user.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

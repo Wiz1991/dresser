@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AppContext } from '@komoda/server/context.ts';
+import { prepareText, toWav } from '@komoda/server/features/assistant/reading-voice/model.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AppContext } from '../../../server/context.ts';
-import { prepareText, toWav } from '../../../server/features/assistant/reading-voice/model.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 describe('Words for the model', () => {
@@ -51,11 +51,11 @@ describe('A server without the model', () => {
 
   beforeAll(async () => {
     process.env.MODELS_DIR = join(dir, 'none');
-    const { buildApp } = await import('../../../server/app.ts');
+    const { buildApp } = await import('@komoda/server/app.ts');
 
     const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
-      import('../../../server/features/wardrobe/wardrobe.routes.ts'),
-      import('../../../server/features/assistant/voice.routes.ts'),
+      import('@komoda/server/features/wardrobe/wardrobe.routes.ts'),
+      import('@komoda/server/features/assistant/voice.routes.ts'),
     ]);
 
     context = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });

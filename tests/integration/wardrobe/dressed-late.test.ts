@@ -1,8 +1,8 @@
+import { type Day, getDay } from '@komoda/domain/day/day.ts';
+import { isOutingOn } from '@komoda/domain/day/outings.ts';
+import { getUsesToday } from '@komoda/domain/planning/planned-use.ts';
+import { applyChanges } from '@komoda/web/src/lib/offline/everyday-changes.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Day, getDay } from '../../../domain/day/day.ts';
-import { isOutingOn } from '../../../domain/day/outings.ts';
-import { getUsesToday } from '../../../domain/planning/planned-use.ts';
-import { applyChanges } from '../../../web/src/lib/offline/everyday-changes.ts';
 import { type TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

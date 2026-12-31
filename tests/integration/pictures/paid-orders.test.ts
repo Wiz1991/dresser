@@ -24,8 +24,8 @@ async function rig(o: { sample?: boolean; jobs?: boolean } = {}) {
   const x: any = { claude, f, shop, dir };
 
   x.start = async () => {
-    const { buildApp } = await import('../../../server/app.ts');
-    const { MODULES: m } = await import('../../../server/features/index.ts');
+    const { buildApp } = await import('@komoda/server/app.ts');
+    const { MODULES: m } = await import('@komoda/server/features/index.ts');
 
     x.context = await buildApp({
       db: join(dir, 'dresser.db'),

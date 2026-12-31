@@ -1,0 +1,50 @@
+import { capitalise } from '@komoda/domain/clothes/names.ts';
+import { getLanguageName, type Language } from '@komoda/domain/languages.ts';
+import type { GarmentType } from '@komoda/domain/types.ts';
+import { z } from 'zod';
+import { askAI } from '../../ai/ask.ts';
+import type { AppContext } from '../../context.ts';
+import { buildNamerPrompt, buildNamerQuestion } from './namer.prompt.ts';
+
+const wordings = z.object({
+  garments: z.array(
+    z.object({ n: z.number().int(), name: z.string().nullable(), colour: z.string().nullable() }),
+  ),
+});
+
+export interface ToWord {
+  type?: GarmentType;
+  name?: string;
+  colour?: string;
+}
+
+const LONGEST = { name: 120, colour: 60 };
+
+export async function nameGarments(
+  context: AppContext,
+  garments: ToWord[],
+  language: Language,
+): Promise<ToWord[]> {
+  const answer = await askAI(context, {
+    what: 'words',
+    job: 'words',
+    system: buildNamerPrompt(getLanguageName(language)),
+    text: buildNamerQuestion(garments),
+    schema: wordings,
+  });
+
+  return garments.map((garment, index) => {
+    const said = answer.garments.find(({ n }) => n === index + 1);
+
+    const worded = (fact: 'name' | 'colour') => {
+      const text = said?.[fact]?.replace(/\s+/g, ' ').trim();
+      return text && text.length <= LONGEST[fact] ? capitalise(text) : garment[fact];
+    };
+
+    return {
+      ...garment,
+      ...(garment.name && { name: worded('name') }),
+      ...(garment.colour && { colour: worded('colour') }),
+    };
+  });
+}

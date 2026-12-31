@@ -1,7 +1,7 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import { isMailScanDue } from '@komoda/server/features/imports/mail.ts';
+import { checkMailbox, getMailHost } from '@komoda/server/features/imports/mailbox.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Draft } from '../../../domain/types.ts';
-import { isMailScanDue } from '../../../server/features/imports/mail.ts';
-import { checkMailbox, getMailHost } from '../../../server/features/imports/mailbox.ts';
 import { type FakeImap, LETTERS, startFakeImap } from '../../fakes/imap.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';

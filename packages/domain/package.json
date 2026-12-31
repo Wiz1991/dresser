@@ -1,0 +1,11 @@
+{
+  "name": "@komoda/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@date-fns/tz": "^1.5.0"
+  }
+}

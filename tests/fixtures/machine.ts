@@ -1,4 +1,4 @@
-import type { Machine } from '../../domain/types.ts';
+import type { Machine } from '@komoda/domain/types.ts';
 import { startFakeAI } from '../fakes/ai.ts';
 import { answersFor, startMaker } from '../fakes/machine.ts';
 import { startDresser, type TestDresser } from './dresser.ts';

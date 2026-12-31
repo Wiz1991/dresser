@@ -1,0 +1,11 @@
+{
+  "name": "@komoda/old-address",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "start": "node old-address.ts"
+  }
+}

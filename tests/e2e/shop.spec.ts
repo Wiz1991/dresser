@@ -1,5 +1,5 @@
+import type { State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import type { State } from '../../domain/types.ts';
 import { passage } from '../fakes/all.ts';
 import { startFakePrices } from '../fakes/prices.ts';
 import { button, chooseFromMenu, exactButton, mainView, undo } from './support/controls.ts';

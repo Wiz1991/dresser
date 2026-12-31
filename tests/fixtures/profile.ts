@@ -1,6 +1,6 @@
-import { createSampleWardrobe } from '../../domain/sample.ts';
-import { getPerson } from '../../domain/stylist/person.ts';
-import type { Item, Settings } from '../../domain/types.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { getPerson } from '@komoda/domain/stylist/person.ts';
+import type { Item, Settings } from '@komoda/domain/types.ts';
 import { someSettings } from './state.ts';
 import { NOW } from './wardrobe.ts';
 

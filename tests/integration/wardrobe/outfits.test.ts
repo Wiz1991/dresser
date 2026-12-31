@@ -1,9 +1,9 @@
+import { getDay } from '@komoda/domain/day/day.ts';
+import { createOutfit, getLookKey, getRestingOutfits } from '@komoda/domain/outfits/outfit.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { State } from '@komoda/domain/types.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDay } from '../../../domain/day/day.ts';
-import { createOutfit, getLookKey, getRestingOutfits } from '../../../domain/outfits/outfit.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { State } from '../../../domain/types.ts';
-import { runAsUser } from '../../../server/current-user.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 
 const OFFICE = ['s12', 's6', 's16', 's19'];

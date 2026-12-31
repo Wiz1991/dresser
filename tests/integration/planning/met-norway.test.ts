@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getTripWeather } from '../../../server/features/planning/trip-temperature.ts';
+import { getTripWeather } from '@komoda/server/features/planning/trip-temperature.ts';
 import {
   fetchForecast,
   getForecastDays,
   searchPlaces,
-} from '../../../server/features/planning/weather-source.ts';
-import { checkServerSettings } from '../../../server/server-settings.ts';
+} from '@komoda/server/features/planning/weather-source.ts';
+import { checkServerSettings } from '@komoda/server/server-settings.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startFakeMetNorway } from '../../fakes/met-norway.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser } from '../../fixtures/dresser.ts';

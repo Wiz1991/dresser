@@ -9,13 +9,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openDb } from '@komoda/server/database/db.ts';
+import journal from '@komoda/server/migrations/meta/_journal.json' with { type: 'json' };
+import { MIGRATIONS_DIR } from '@komoda/server/paths.ts';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { openDb } from '../../../server/database/db.ts';
-import journal from '../../../server/migrations/meta/_journal.json' with { type: 'json' };
-import { MIGRATIONS_DIR } from '../../../server/paths.ts';
 
 let folder: string;
 

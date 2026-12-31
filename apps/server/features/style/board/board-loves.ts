@@ -1,0 +1,97 @@
+import { randomUUID } from 'node:crypto';
+import { getRuleName } from '@komoda/domain/stylist/rules.ts';
+import { getTone, isSameColour, TONES } from '@komoda/domain/stylist/tones.ts';
+import type { Cut, GarmentType, LookPiece, SavedLook, StyleRule } from '@komoda/domain/types.ts';
+
+type Taste = Pick<StyleRule, 'type' | 'tone' | 'cut' | 'pattern'>;
+
+const MOST_LOVES = 5;
+const MOST_REFUSED = 60;
+const LEAST_LOOKS = 3;
+const LEAST_SHARE = 0.25;
+const CUT_SHARE = 0.6;
+const EVERYDAY: GarmentType[] = ['tee', 'sneaker'];
+const isWhite = (hex: string) => isSameColour(hex, TONES.white.hex);
+
+const isFromBoard = (rule: StyleRule) => rule.from === 'board';
+export const withoutBoard = (rules: StyleRule[] = []) => rules.filter(rule => !isFromBoard(rule));
+
+function getUsualCut(pieces: LookPiece[]): Cut | undefined {
+  return (['slim', 'straight', 'wide'] as const).find(
+    cut => pieces.filter(piece => piece.cut === cut).length >= CUT_SHARE * pieces.length,
+  );
+}
+
+function getWhatRepeats(looks: SavedLook[]): Taste[] {
+  const least = Math.max(LEAST_LOOKS, LEAST_SHARE * looks.length);
+  const seen = new Map<string, { taste: Taste; pieces: LookPiece[]; looks: Set<string> }>();
+
+  const note = (taste: Taste, piece: LookPiece, look: string) => {
+    const key = JSON.stringify(taste);
+    const entry = seen.get(key) ?? { taste, pieces: [], looks: new Set() };
+    entry.pieces.push(piece);
+    entry.looks.add(look);
+    seen.set(key, entry);
+  };
+
+  for (const { id, pieces } of looks) {
+    for (const piece of pieces) {
+      note({ type: piece.type }, piece, id);
+
+      if (!isWhite(piece.hex)) {
+        note({ tone: getTone(piece.hex) }, piece, id);
+      }
+      if (piece.pattern !== 'plain') {
+        note({ pattern: piece.pattern }, piece, id);
+      }
+    }
+  }
+
+  return [...seen.values()]
+    .filter(entry => entry.looks.size >= least)
+    .sort((one, other) => other.looks.size - one.looks.size)
+    .flatMap(({ taste, pieces }) => {
+      const cut = taste.type && getUsualCut(pieces);
+      const isEveryday = !!taste.type && EVERYDAY.includes(taste.type) && !cut;
+      return isEveryday ? [] : [{ ...taste, ...(cut && { cut }) }];
+    });
+}
+
+const isRuledOut = (taste: Taste, own: StyleRule[]) =>
+  own.some(
+    rule =>
+      rule.say === 'never' &&
+      !rule.slot &&
+      (['type', 'tone', 'cut', 'pattern'] as const).every(
+        part => !rule[part] || rule[part] === taste[part],
+      ),
+  );
+
+interface Before {
+  loves: string[];
+  refused: string[];
+}
+
+export function withBoardLoves(rules: StyleRule[], looks: SavedLook[], before: Before) {
+  const others = withoutBoard(rules);
+  const earlier = new Map(rules.filter(isFromBoard).map(rule => [getRuleName(rule), rule]));
+  const takenAway = before.loves.filter(name => !earlier.has(name));
+  const refused = [...new Set([...before.refused, ...takenAway])].slice(-MOST_REFUSED);
+  const known = new Set([...others.map(getRuleName), ...refused]);
+
+  const loves = getWhatRepeats(looks)
+    .filter(taste => !known.has(getRuleName(taste)) && !isRuledOut(taste, others))
+    .slice(0, MOST_LOVES)
+    .map(
+      (taste): StyleRule =>
+        earlier.get(getRuleName(taste)) ?? {
+          id: randomUUID().slice(0, 12),
+          say: 'love',
+          at: Date.now(),
+          from: 'board',
+          ...taste,
+        },
+    );
+
+  return { rules: [...others, ...loves], loves: loves.map(getRuleName), refused };
+}

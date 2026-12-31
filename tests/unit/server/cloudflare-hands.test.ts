@@ -1,9 +1,9 @@
+import { AppError } from '@komoda/domain/app-error.ts';
+import { askHand, HANDS, setHands, takeTask } from '@komoda/server/worker/bindings/ask-hand.ts';
+import { whenThereIsRoom } from '@komoda/server/worker/room.ts';
 import { afterEach, expect, it, vi } from 'vitest';
-import { askHand, HANDS, setHands, takeTask } from '../../../cloudflare/hands/ask-hand.ts';
-import { whenThereIsRoom } from '../../../cloudflare/app/room.ts';
-import { AppError } from '../../../domain/app-error.ts';
 
-vi.mock('../../../cloudflare/hands/work.ts', () => ({
+vi.mock('@komoda/server/worker/bindings/work.ts', () => ({
   WORK: {
     makeTile: async (picture: Buffer, width: number) => Buffer.from(`${picture} at ${width}`),
     readCodes: async () => {

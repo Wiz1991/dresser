@@ -1,0 +1,95 @@
+import { getKindName } from '@komoda/domain/clothes/names.ts';
+import type { Item } from '@komoda/domain/types.ts';
+import { type ReactNode, useMemo, useState } from 'react';
+import { GarmentPicture } from './GarmentPicture.tsx';
+import { SearchField } from './SearchField.tsx';
+import { EmptyState } from './ui/EmptyState.tsx';
+import { Sheet } from './ui/Sheet.tsx';
+import { StateIcon } from './ui/StateIcon.tsx';
+
+type MarkState = Parameters<typeof StateIcon>[0]['state'];
+
+const MOST_SHOWN = 90;
+
+interface PickGarmentSheetProps {
+  title: string;
+  items: Item[];
+  describe?: (item: Item) => string;
+  getMark?: (item: Item) => MarkState | undefined;
+  selectedId?: string;
+  onPick: (item: Item) => void;
+  close: () => void;
+  children?: ReactNode;
+}
+
+export function PickGarmentSheet(props: PickGarmentSheetProps) {
+  const { title, items, selectedId, close, children } = props;
+  const [query, setQuery] = useState('');
+  const found = useMemo(() => findItems(items, query), [items, query]);
+
+  return (
+    <Sheet title={title} close={close} isWide>
+      {children}
+      <SearchField
+        className="block"
+        inputClassName="h-11 pl-10 font-normal pointer-fine:h-9"
+        value={query}
+        onChange={setQuery}
+      />
+      <div className="-m-1 grid max-h-[calc(92dvh-13rem)] grid-cols-3 content-start gap-x-2 gap-y-5 overflow-y-auto p-1 sm:grid-cols-5 lg:grid-cols-6">
+        {found.slice(0, MOST_SHOWN).map(item => (
+          <GarmentButton
+            key={item.id}
+            item={item}
+            line={props.describe ? props.describe(item) : item.colour}
+            mark={props.getMark?.(item)}
+            isSelected={selectedId === undefined ? undefined : selectedId === item.id}
+            onPick={props.onPick}
+          />
+        ))}
+      </div>
+      {!found.length && <EmptyState title="No items" drawing="searched" />}
+    </Sheet>
+  );
+}
+
+function findItems(items: Item[], query: string) {
+  const words = query.trim().toLowerCase();
+  if (!words) {
+    return items;
+  }
+
+  return items.filter(item =>
+    `${item.name} ${item.colour} ${item.brand} ${getKindName(item)}`.toLowerCase().includes(words),
+  );
+}
+
+interface GarmentButtonProps {
+  item: Item;
+  line: string;
+  mark?: MarkState;
+  isSelected?: boolean;
+  onPick: (item: Item) => void;
+}
+
+const GarmentButton = ({ item, line, mark, isSelected, onPick }: GarmentButtonProps) => (
+  <button
+    type="button"
+    aria-pressed={isSelected}
+    className="grid content-start text-left aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-foreground"
+    onClick={() => onPick(item)}
+  >
+    <span className="relative mb-1.5 block aspect-[4/5] overflow-hidden bg-tile">
+      <GarmentPicture item={item} width={240} alt="" isTile />
+    </span>
+    <span dir="auto" className="truncate text-[13px]">
+      {item.name}
+    </span>
+    {line && (
+      <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
+        {mark && <StateIcon state={mark} />}
+        <span className="truncate">{line}</span>
+      </span>
+    )}
+  </button>
+);

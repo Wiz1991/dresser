@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Machine, Programme } from '../../domain/types.ts';
-import type { Read } from '../../server/features/laundry/manual-reader/manual-reader.schema.ts';
+import type { Machine, Programme } from '@komoda/domain/types.ts';
+import type { Read } from '@komoda/server/features/laundry/manual-reader/manual-reader.schema.ts';
 
 const p = (name: string, o: Partial<Programme>): Programme => ({
   id: name.toLowerCase().replace(/\W+/g, '-'),

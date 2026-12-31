@@ -1,5 +1,5 @@
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { planTripOutfits } from '../../../domain/planning/trips.ts';
 import { aState } from '../../fixtures/state.ts';
 import { aTrip } from '../../fixtures/wardrobe.ts';
 

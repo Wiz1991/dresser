@@ -1,5 +1,5 @@
+import { readPieces } from '@komoda/server/features/capture/find-pieces.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readPieces } from '../../../server/features/capture/find-pieces.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 

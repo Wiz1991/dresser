@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseReceiptLines } from '@komoda/server/features/imports/intake/receipt-lines.ts';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
 import { eml, LETTERS } from '../../fakes/imap.ts';
 import { pdf } from '../../fakes/rig.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';

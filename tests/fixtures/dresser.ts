@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { State } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import type { ModuleName } from '@komoda/server/features/index.ts';
 import type { InjectOptions } from 'fastify';
-import type { State } from '../../domain/types.ts';
-import type { AppContext } from '../../server/context.ts';
-import type { ModuleName } from '../../server/features/index.ts';
 import { signIn } from './session.ts';
 
 export interface StartOptions {
@@ -34,8 +34,8 @@ export type TestDresser = Awaited<ReturnType<typeof startDresser>>;
 
 export async function startDresser(options: StartOptions = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'dresser-'));
-  const { buildApp } = await import('../../server/app.ts');
-  const { MODULES } = await import('../../server/features/index.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
+  const { MODULES } = await import('@komoda/server/features/index.ts');
   const names: ModuleName[] = [...new Set<ModuleName>(['core', ...getNames(options.modules)])];
 
   const server: AppContext = await buildApp({

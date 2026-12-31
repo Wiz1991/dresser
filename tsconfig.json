@@ -16,5 +16,6 @@
     "types": ["node", "vite/client"],
     "noUncheckedIndexedAccess": false
   },
-  "include": ["domain", "server", "web/src", "tests", "*.ts"]
+  "include": ["apps", "packages", "tests", "*.ts"],
+  "exclude": ["**/node_modules", "**/out", "**/dist", "**/.cloudflare"]
 }

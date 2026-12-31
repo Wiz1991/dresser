@@ -1,0 +1,213 @@
+import { OCCASION_INFO } from '@komoda/domain/clothes/occasions.ts';
+import { needsDryCleaning } from '@komoda/domain/laundry/care.ts';
+import { getOutfitName } from '@komoda/domain/outfits/outfit.ts';
+import { suggestOutfit } from '@komoda/domain/outfits/suggest-outfit.ts';
+import { findUsualOccasion } from '@komoda/domain/outfits/usual-style.ts';
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { isOnTrip, isTripOver } from '@komoda/domain/planning/trip-rules.ts';
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { getOutfitContext } from '@komoda/domain/planning/weather.ts';
+import { DAY, formatClock, getLocalDate, HOUR, toDayKey } from '@komoda/domain/time.ts';
+import type { Item, State, Trip } from '@komoda/domain/types.ts';
+import type { AppContext } from '../../context.ts';
+import { addNotice, isNight, removeNotice, sendWaiting } from '../notifications/notifications.ts';
+
+import { formatDay } from './reminder-words.ts';
+import {
+  getEveningBefore,
+  type Reminder,
+  remindOfFullBasket,
+  remindOfLastClean,
+  remindOfPlans,
+  remindOfWetLoads,
+} from './wash-reminders.ts';
+
+function reminders(
+  state: State,
+  options: {
+    usualWashDay?: number | null;
+  } = {},
+): Reminder[] {
+  const isAway = state.trips.some(trip => isOnTrip(trip, state.now));
+
+  const aboutLaundry = isAway
+    ? []
+    : [
+        ...remindOfPlans(state),
+        ...remindOfLastClean(state),
+        ...remindOfWetLoads(state),
+        ...remindOfFullBasket(state, options.usualWashDay),
+      ];
+
+  const aboutPacking = state.trips.flatMap(trip => packingFor(state, trip) ?? []);
+  const aboutComingBack = state.trips.flatMap(trip => getComingBackFrom(state, trip) ?? []);
+  const forTheMorning = isAway ? null : getMorningOutfit(state);
+
+  return [
+    ...aboutLaundry,
+    ...aboutPacking,
+    ...aboutComingBack,
+    ...(forTheMorning ? [forTheMorning] : []),
+  ];
+}
+
+function packingFor(state: State, trip: Trip): Reminder | null {
+  const { now, settings } = state;
+  const isPlanned = (trip.state ?? 'planned') === 'planned';
+  if (!isPlanned || trip.from <= now || now < getEveningBefore(trip.from, settings.notifyAt)) {
+    return null;
+  }
+
+  const { list } = planTripOutfits(state, trip);
+  const packed = new Set(trip.packed);
+  const left = list.filter(item => !packed.has(item.id)).length;
+  if (!left) {
+    return null;
+  }
+
+  const things = left === list.length ? `${left} items` : `${left} of ${list.length} items left`;
+  const weather =
+    trip.temp === undefined ? '' : `, ${Math.round(trip.temp)}° and ${trip.rain ? 'rain' : 'dry'}`;
+
+  return {
+    key: `pack:${trip.id}`,
+    kind: 'trip',
+    title: `Pack for ${trip.place}`,
+    body: `${things}${weather}. You leave ${formatDay(trip.from, now)} at ${formatClock(trip.from)}.`,
+    link: `#trip-${trip.id}`,
+    due: trip.from,
+    push: true,
+  };
+}
+
+function getComingBackFrom(state: State, trip: Trip): Reminder | null {
+  if (trip.state !== 'away' || !isTripOver(trip, state.now)) {
+    return null;
+  }
+
+  const isPacked = (item: Item) => item.status === 'packed' && trip.packed.includes(item.id);
+  const left = state.items.filter(isPacked).length;
+
+  return {
+    key: `back:${trip.id}`,
+    kind: 'trip',
+    title: `Back from ${trip.place}?`,
+    body: describeStillPacked(left),
+    link: `#trip-${trip.id}`,
+    push: true,
+  };
+}
+
+function describeStillPacked(left: number) {
+  if (!left) {
+    return 'Nothing is left to unpack. Finish the trip to close it.';
+  }
+
+  const pieces = left === 1 ? 'One item is' : `${left} items are`;
+  return `${pieces} still packed. Finish the trip and they can be washed and worn again.`;
+}
+
+const MORNING_FROM = 7 * 60 + 30;
+const MORNING_UNTIL = 11 * 60;
+
+function getMorningOutfit(state: State): Reminder | null {
+  const { now } = state;
+  const today = getLocalDate(now);
+  const minute = today.getHours() * 60 + today.getMinutes();
+  const isMorning = minute >= MORNING_FROM && minute < MORNING_UNTIL;
+  if (!state.settings.morning || state.wearing || !isMorning) {
+    return null;
+  }
+
+  const next = getUpcomingOutfits(state, 1).find(
+    ({ plan }) => toDayKey(plan.at) === toDayKey(now) && plan.at > now,
+  );
+  const occasion = next?.plan.occ ?? findUsualOccasion(state.log, now);
+  const pick = next
+    ? next.pick
+    : suggestOutfit(state.items, getOutfitContext(state, occasion), { n: 1 }).ready[0];
+  if (!pick) {
+    return null;
+  }
+
+  const weather = state.forecast ? getOutfitContext(state, occasion, next?.plan.at) : null;
+  const reason = next
+    ? `${next.plan.title} at ${formatClock(next.plan.at)}.`
+    : `For ${OCCASION_INFO[occasion].label.toLowerCase()}.`;
+
+  return {
+    key: `morning:${toDayKey(now)}`,
+    kind: 'plan',
+    title: getOutfitName(pick.o),
+    body: weather
+      ? `${Math.round(weather.temp)}° and ${weather.rain ? 'rain' : 'dry'}. ${reason}`
+      : reason,
+    link: '#today',
+    due: getLocalDate(now).setHours(12, 0, 0, 0),
+    push: true,
+  };
+}
+
+const OUR_KEYS = /^(wash1|wash2|clean1|clean2|last|hang|hang2|basket|pack|back|morning):/;
+
+function learnWashDay({ store }: AppContext, state: State) {
+  const history = store.getValue<{ days: number[]; last: string }>('washdays') ?? {
+    days: [],
+    last: '',
+  };
+
+  const lastWash = Math.max(
+    0,
+    ...state.items
+      .filter(item => item.status === 'washing' && !needsDryCleaning(item))
+      .map(item => item.washAt ?? 0),
+  );
+
+  if (lastWash && toDayKey(lastWash) > history.last) {
+    history.days = [...history.days, getLocalDate(lastWash).getDay()].slice(-10);
+    history.last = toDayKey(lastWash);
+    store.setValue('washdays', history);
+  }
+
+  const timesOn = (weekday: number) => history.days.filter(day => day === weekday).length;
+  const favourite = [0, 1, 2, 3, 4, 5, 6].sort((one, other) => timesOn(other) - timesOn(one))[0];
+  const isClear = history.days.length >= 4 && timesOn(favourite) >= history.days.length / 2;
+  return isClear ? favourite : null;
+}
+
+export async function updateReminders(context: AppContext, onlyTakeBack = false) {
+  const state = context.store.getState('owner');
+  const ours = state.notices.filter(notice => OUR_KEYS.test(notice.key));
+  if (onlyTakeBack && !ours.length) {
+    return;
+  }
+
+  const due = reminders(state, { usualWashDay: learnWashDay(context, state) });
+  const dueKeys = new Set(due.map(reminder => reminder.key));
+
+  for (const notice of ours) {
+    if (!dueKeys.has(notice.key)) {
+      removeNotice(context, notice.key);
+    }
+  }
+
+  if (onlyTakeBack) {
+    return;
+  }
+
+  for (const notice of state.notices) {
+    const isOver = !!notice.due && notice.due < state.now - 12 * HOUR;
+    const isOld = notice.at < state.now - 30 * DAY;
+    if (!dueKeys.has(notice.key) && (isOver || isOld)) {
+      removeNotice(context, notice.key);
+    }
+  }
+
+  if (!isNight(state.now)) {
+    for (const { push, ...notice } of due.sort((one, other) => (one.due ?? 0) - (other.due ?? 0))) {
+      await addNotice(context, notice, { push });
+    }
+  }
+
+  await sendWaiting(context);
+}

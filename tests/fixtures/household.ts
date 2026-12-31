@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AppContext } from '../../server/context.ts';
-import { setTestUser } from '../../server/current-user.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { setTestUser } from '@komoda/server/current-user.ts';
 import { withEnv } from './environment.ts';
 import { type Client, clientWith, cookieIn } from './requests.ts';
 import { OWNER_EMAIL, signIn } from './session.ts';
@@ -39,7 +39,7 @@ export async function startHousehold() {
     GEOCODE_BASE_URL: 'http://127.0.0.1:9',
   });
 
-  const { buildApp } = await import('../../server/app.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
   const start = () => buildApp({ db: join(dir, 'dresser.db'), dir, quiet: true });
   let server: AppContext | undefined = await start();
 

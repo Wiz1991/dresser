@@ -1,0 +1,232 @@
+import { type Readable, Transform } from 'node:stream';
+import { TYPES } from '@komoda/domain/clothes/kinds.ts';
+import { toDayKey } from '@komoda/domain/time.ts';
+import type { Settings } from '@komoda/domain/types.ts';
+import { type Item } from '@komoda/domain/types.ts';
+import { ZipArchive } from 'archiver';
+import { eq } from 'drizzle-orm';
+import type { AppContext } from '../../../context.ts';
+import { getCurrentUserId } from '../../../current-user.ts';
+import { seen } from '../../../database/schema/index.ts';
+import { getStoredBoard } from '../../../database/store/board.ts';
+import type { Store } from '../../../database/store/store.ts';
+import { FILE_ENDINGS, type MediaRow } from '../../../storage/media.ts';
+import { getUserFolder } from '../../../storage/storage.ts';
+import { listMemories } from '../../assistant/memory.ts';
+import { FORGOTTEN } from '../../shop/finds/lessons.ts';
+import { STYLE } from '../../shop/finds/style-from-pictures.ts';
+import { CSV_FILE, DATA_FILE, MB, PICTURES_FOLDER, README_FILE } from './limits.ts';
+import { KINDS } from './records.ts';
+
+const BYTE_ORDER_MARK = '\ufeff';
+
+const COLUMNS: [title: string, value: (item: Item) => unknown][] = [
+  ['Name', item => item.name],
+  ['Type', item => TYPES[item.type]?.label ?? item.type],
+  ['Brand', item => item.brand],
+  ['Colour', item => item.colour],
+  ['Size', item => item.size],
+  ['Material', item => item.comp.map(({ pct, fibre }) => `${pct}% ${fibre}`).join(', ')],
+  ['Price', item => item.price],
+  ['Currency', item => (item.price === undefined ? '' : item.currency)],
+  ['Shop', item => item.store],
+  ['Bought', item => item.bought && toDayKey(item.bought)],
+  ['Times worn', item => item.total],
+  ['Last worn', item => item.last && toDayKey(item.last)],
+  ['Status', item => item.status],
+  ['Tags', item => item.tags.join(', ')],
+  ['Product code', item => item.code],
+  ['Link', item => item.url],
+  ['Notes', item => item.notes],
+];
+
+function toCell(value: unknown): string {
+  const text = toPlainText(value === undefined || value === null ? '' : String(value));
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function toPlainText(text: string): string {
+  const isFormula = /^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text);
+  return isFormula ? "'" + text : text;
+}
+
+export function toCsv(items: Item[]): string {
+  const titles = COLUMNS.map(([title]) => title);
+  const rows = items.map(item => COLUMNS.map(([, value]) => value(item)));
+  const lines = [titles, ...rows].map(row => row.map(toCell).join(','));
+  return BYTE_ORDER_MARK + lines.join('\r\n') + '\r\n';
+}
+
+const README = `This is a Komoda backup. Restore it in You, Data.
+dresser.json holds every fact, items.csv opens in a spreadsheet, pictures/ holds the originals.
+Keys, passwords and private addresses are not included.
+`;
+
+const MOST_INSIDE = 8 * MB;
+const FETCHED_AHEAD = 3;
+
+type Files = AppContext['media']['files'];
+
+interface PictureFile {
+  key: string;
+  bytes: number;
+  name: string;
+}
+
+export async function exportZip(context: AppContext): Promise<{ zip: Readable; name: string }> {
+  const { store, media } = context;
+  const stored = await media.files.list(getUserFolder(getCurrentUserId()) + 'media/');
+  const bytesOf = new Map(stored.map(file => [file.key, file.bytes]));
+  const rows = media.getRows().filter(row => bytesOf.get(media.getKey(row)) === row.bytes);
+
+  const texts: TextFile[] = [
+    [DATA_FILE, JSON.stringify(getFacts(context, rows))],
+    [CSV_FILE, toCsv(store.getAll('item'))],
+    [README_FILE, README],
+  ];
+
+  const pictures = rows.map(row => ({
+    key: media.getKey(row),
+    bytes: row.bytes,
+    name: `${PICTURES_FOLDER}${row.id}.${FILE_ENDINGS[row.mime]}`,
+  }));
+
+  return { zip: streamZip(texts, pictures, media.files), name: `dresser-${toDayKey()}.zip` };
+}
+
+function getFacts(context: AppContext, media: MediaRow[]) {
+  const { store } = context;
+
+  const {
+    calendars: _calendars,
+    ntfy: _ntfy,
+    ...settings
+  } = store.getValue<Partial<Settings>>('settings') ?? {};
+
+  return {
+    format: 'dresser',
+    version: 1,
+    made: Date.now(),
+    settings,
+    day: store.getValue('day'),
+    again: store.getValue('again'),
+    skips: store.getValue('skips'),
+    homeAt: store.getValue('homeAt'),
+    emptied: store.getValue('emptied'),
+    zones: store.getValue('zones'),
+    machine: store.getValue('machine'),
+    dryer: store.getValue('dryer'),
+    findsStyle: store.getValue(STYLE),
+    forgotten: store.getValue(FORGOTTEN),
+    board: getStoredBoard(store),
+    memories: listMemories(context),
+    docs: getFinishedRecords(store),
+    log: store.getWearLog(0),
+    media,
+    seen: seenBy(store),
+  };
+}
+
+function getFinishedRecords(store: Store) {
+  const isUnfinished = (record: object) => 'state' in record && record.state === 'working';
+
+  const records: Record<string, object[]> = {};
+
+  for (const kind of KINDS) {
+    records[kind] = (store.getAll(kind) as object[]).filter(record => !isUnfinished(record));
+  }
+
+  return records;
+}
+
+const seenBy = ({ db }: Store) =>
+  db
+    .select({ key: seen.key, at: seen.at })
+    .from(seen)
+    .where(eq(seen.userId, getCurrentUserId()))
+    .all()
+    .map(({ key, at }) => [key, at]);
+
+type TextFile = [name: string, content: string];
+
+function streamZip(texts: TextFile[], pictures: PictureFile[], files: Files): Readable {
+  const zip = new ZipArchive({ zlib: { level: 6 } });
+  let bytesIn = 0;
+  let bytesOut = 0;
+  let wake = () => {};
+
+  const out = new Transform({
+    transform(chunk: Buffer, _encoding, next) {
+      bytesOut += chunk.length;
+      wake();
+      next(null, chunk);
+    },
+  });
+
+  const fail = (error: unknown) => {
+    out.destroy(error as Error);
+  };
+
+  zip.on('warning', fail);
+  zip.on('error', fail);
+
+  out.on('close', () => {
+    zip.destroy();
+    wake();
+  });
+
+  zip.pipe(out);
+
+  const roomInside = async () => {
+    while (bytesIn - bytesOut > MOST_INSIDE && !out.destroyed) {
+      await new Promise<void>(resolve => {
+        wake = resolve;
+      });
+    }
+  };
+
+  const fill = async () => {
+    for (const [name, content] of texts) {
+      zip.append(content, { name });
+    }
+
+    const nextPicture = fetchAhead(pictures, files);
+
+    for (const { name, bytes } of pictures) {
+      await roomInside();
+
+      if (out.destroyed) {
+        return;
+      }
+
+      const picture = await nextPicture();
+      if (picture?.length !== bytes) {
+        throw new Error(`${name} is gone`);
+      }
+
+      bytesIn += picture.length;
+      const options = { name, store: true };
+      zip.append(picture, options);
+    }
+
+    await zip.finalize();
+  };
+
+  void fill().catch(fail);
+  return out;
+}
+
+function fetchAhead(pictures: PictureFile[], files: Files) {
+  const onTheirWay: Promise<Buffer | null>[] = [];
+  let fetched = 0;
+
+  return () => {
+    while (onTheirWay.length < FETCHED_AHEAD && fetched < pictures.length) {
+      const picture = files.get(pictures[fetched++].key);
+      picture.catch(() => {});
+      onTheirWay.push(picture);
+    }
+
+    return onTheirWay.shift()!;
+  };
+}

@@ -1,16 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { findLink, getFactsFromUrl } from '../../../server/features/imports/intake/shared-link.ts';
-import { cleanProductName } from '../../../server/features/imports/product/names.ts';
+import { findLink, getFactsFromUrl } from '@komoda/server/features/imports/intake/shared-link.ts';
+import { cleanProductName } from '@komoda/server/features/imports/product/names.ts';
 import {
   getCodeFromUrl,
   removeTrackingParameters,
-} from '../../../server/features/imports/product/product-address.ts';
+} from '@komoda/server/features/imports/product/product-address.ts';
 import {
   getLargerPictureUrls,
   isPictureUrl,
-} from '../../../server/features/imports/product/shop-pictures.ts';
-import { findShopByName, getShopByUrl } from '../../../server/features/imports/product/shops.ts';
-import { getProductCode } from '../../../server/features/imports/product-code.ts';
+} from '@komoda/server/features/imports/product/shop-pictures.ts';
+import { findShopByName, getShopByUrl } from '@komoda/server/features/imports/product/shops.ts';
+import { getProductCode } from '@komoda/server/features/imports/product-code.ts';
+import { describe, expect, it } from 'vitest';
 
 describe('the name of a product', () => {
   it('loses the brand, the shop, the colour and who it is for', () => {

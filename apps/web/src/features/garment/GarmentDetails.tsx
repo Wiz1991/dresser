@@ -1,0 +1,281 @@
+import { checkFit, compareFit } from '@komoda/domain/clothes/fit.ts';
+import { OCCASION_INFO } from '@komoda/domain/clothes/occasions.ts';
+import { isSimilar } from '@komoda/domain/outfits/gaps.ts';
+import type { Item } from '@komoda/domain/types.ts';
+import { useMemo, useState } from 'react';
+import { FileButton } from '../../components/FileButton.tsx';
+import { GarmentPicture } from '../../components/GarmentPicture.tsx';
+import { OutfitThumb } from '../../components/outfit/OutfitPicture.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
+import { Textarea } from '../../components/ui/input.tsx';
+import { getColourFamily } from '../../lib/colour.ts';
+import { findReference } from '../../lib/fitcheck/reference.ts';
+import { getGarmentLink } from '../../lib/garment.ts';
+import { useApp } from '../../lib/store.tsx';
+import { useUnsavedText } from '../../lib/use-unsaved-text.ts';
+import { formatFullDate, hasAbility } from '../../lib/words.ts';
+import { OwnFit } from '../fit/OwnFit.tsx';
+import { GarmentWash } from '../laundry/GarmentWash.tsx';
+import { GoesWith } from '../wardrobe/GoesWith.tsx';
+import type { Look } from '../wardrobe/looks.ts';
+import { PieceActions } from '../wardrobe/PieceActions.tsx';
+import { PieceFacts } from '../wardrobe/PieceFacts.tsx';
+import { AfterWearing } from './AfterWearing.tsx';
+import { CareLabel } from './CareLabel.tsx';
+import { FlatLays } from './FlatLays.tsx';
+import { GarmentSection } from './GarmentSection.tsx';
+import { GarmentTags } from './GarmentTags.tsx';
+import { GarmentViews } from './GarmentViews.tsx';
+import { canMeasure, listMeasurements } from './measurements.ts';
+import { PurchaseSection } from './PurchaseSection.tsx';
+import type { GarmentPictures } from './use-garment-views.ts';
+import { usePhotoUpload } from './use-photo-upload.ts';
+import { ViewStrip } from './ViewStrip.tsx';
+
+const AT_FIRST = 3;
+
+function WearHistory({ item }: { item: Item }) {
+  const { state, getItem } = useApp();
+  const [isAllShown, setIsAllShown] = useState(false);
+
+  const outings = useMemo(
+    () => state.log.filter(outing => outing.ids.includes(item.id)),
+    [state.log, item.id],
+  );
+  if (!outings.length) {
+    return null;
+  }
+
+  const findOthers = (ids: string[]) =>
+    ids
+      .filter(id => id !== item.id)
+      .map(getItem)
+      .filter(other => !!other);
+
+  return (
+    <GarmentSection title="Worn with">
+      <ul className="divide-y border-y">
+        {(isAllShown ? outings : outings.slice(0, AT_FIRST)).map(outing => (
+          <li key={outing.id} className="flex items-center justify-between gap-4 py-2">
+            <span className="w-24 text-sm">
+              {formatFullDate(outing.at)}
+              <span className="block text-[13px] text-muted-foreground">
+                {OCCASION_INFO[outing.occ]?.label}
+              </span>
+            </span>
+            <OutfitThumb
+              items={[item, ...findOthers(outing.ids)]}
+              label={findOthers(outing.ids)
+                .map(({ name }) => name)
+                .join(', ')}
+              className="h-20 w-16"
+            />
+          </li>
+        ))}
+      </ul>
+      {outings.length > AT_FIRST && !isAllShown && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => setIsAllShown(true)}
+        >
+          Show all
+        </Button>
+      )}
+    </GarmentSection>
+  );
+}
+
+const MOST = 6;
+
+function SimilarGarments({ item }: { item: Item }) {
+  const { state } = useApp();
+
+  const twins = useMemo(() => {
+    const isTwin = (other: Item) =>
+      other.id !== item.id &&
+      isSimilar(item, other) &&
+      getColourFamily(item.hex) === getColourFamily(other.hex);
+
+    return state.items.filter(isTwin).slice(0, MOST);
+  }, [state.items, item]);
+  if (!twins.length) {
+    return null;
+  }
+
+  return (
+    <GarmentSection title="Similar">
+      <ul className="flex flex-wrap gap-2">
+        {twins.map(twin => (
+          <li key={twin.id}>
+            <a
+              href={getGarmentLink(twin)}
+              aria-label={twin.name}
+              title={twin.name}
+              className="block h-20 w-17 bg-tile p-1"
+            >
+              <GarmentPicture item={twin} width={240} alt="" className="size-full object-contain" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </GarmentSection>
+  );
+}
+
+function FitSection({ item, onMeasure }: { item: Item; onMeasure: () => void }) {
+  const { state } = useApp();
+  const measurements = listMeasurements(item);
+  const verdict =
+    checkFit(item, state.settings.body) ?? compareFit(item, findReference(state, item));
+
+  return (
+    <GarmentSection id="part-fit" title="Fit">
+      {!verdict && measurements.length > 0 && (
+        <ul className="grid gap-1.5 text-sm">
+          {measurements.map(({ name, size }) => (
+            <li key={name} className="grid grid-cols-[96px_minmax(0,1fr)]">
+              <span className="text-muted-foreground">{name}</span>
+              <span className="tabular-nums">{size} cm</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <OwnFit item={item}>
+        <Button variant="outline" size="sm" onClick={onMeasure}>
+          {measurements.length ? 'Edit measurements' : 'Add measurements'}
+        </Button>
+      </OwnFit>
+    </GarmentSection>
+  );
+}
+
+function ScanLabelButton({ item }: { item: Item }) {
+  const { state } = useApp();
+  const { step, upload } = usePhotoUpload(item);
+
+  if (step) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        {step}
+      </p>
+    );
+  }
+
+  const isRead = item.src.comp === 'label' && item.comp.length > 0;
+  if (item.photos.label || isRead || !hasAbility(state, 'read')) {
+    return null;
+  }
+
+  return (
+    <FileButton
+      variant="outline"
+      size="sm"
+      className="justify-self-start"
+      isMultiple
+      label="Scan label"
+      onFiles={files => upload('label', files)}
+    >
+      <Icon name="camera" size={16} />
+      Scan label
+    </FileButton>
+  );
+}
+
+function GarmentNotes({ item }: { item: Item }) {
+  const { submitChange } = useApp();
+
+  const { text, change, finish } = useUnsavedText(item.notes ?? '', notes =>
+    submitChange('PATCH', `/api/items/${item.id}`, { notes }, 'Saved'),
+  );
+
+  return (
+    <Textarea
+      aria-label="Notes"
+      rows={2}
+      maxLength={2000}
+      placeholder="Notes"
+      value={text}
+      onChange={event => change(event.target.value)}
+      onBlur={finish}
+    />
+  );
+}
+
+interface GarmentDetailsProps {
+  item: Item;
+  pictures: GarmentPictures;
+  isFitAsked: boolean;
+  onMeasure: () => void;
+}
+
+const LookText = ({ item }: { item: Item }) => item.look && <p className="text-sm">{item.look}</p>;
+
+function Facts({ item, isFitAsked, onMeasure }: Omit<GarmentDetailsProps, 'pictures'>) {
+  const isMeasured = listMeasurements(item).length > 0;
+
+  return (
+    <>
+      <CareLabel item={item}>
+        <ScanLabelButton item={item} />
+        <GarmentWash item={item} />
+        <AfterWearing item={item} />
+      </CareLabel>
+      {canMeasure(item) && (isMeasured || isFitAsked) && (
+        <FitSection item={item} onMeasure={onMeasure} />
+      )}
+      <PurchaseSection item={item} />
+      <SimilarGarments item={item} />
+    </>
+  );
+}
+
+const OwnRecords = ({ item }: { item: Item }) => (
+  <>
+    <GarmentTags key={`tags-${item.id}`} item={item} />
+    <WearHistory item={item} />
+    <GarmentNotes key={`notes-${item.id}`} item={item} />
+  </>
+);
+
+export const WideDetails = ({ pictures, ...facts }: GarmentDetailsProps) => (
+  <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,10fr)_minmax(0,11fr)]">
+    <div className="group/pics grid content-start gap-4">
+      <div className="grid gap-2">
+        <GarmentViews item={facts.item} pictures={pictures} />
+        <ViewStrip item={facts.item} pictures={pictures} />
+      </div>
+      <LookText item={facts.item} />
+      <OwnRecords item={facts.item} />
+      <FlatLays item={facts.item} />
+    </div>
+    <div className="grid content-start gap-5">
+      <Facts {...facts} />
+    </div>
+  </div>
+);
+
+interface PhoneDetailsProps extends GarmentDetailsProps {
+  onOpenLook: (look: Look) => void;
+}
+
+export const PhoneDetails = ({ pictures, onOpenLook, ...facts }: PhoneDetailsProps) => (
+  <div className="grid gap-6">
+    <div className="group/pics grid gap-2">
+      <GarmentViews item={facts.item} pictures={pictures} />
+      <FlatLays item={facts.item} phonePlace="top" />
+      <ViewStrip item={facts.item} pictures={pictures} />
+    </div>
+    <div className="grid gap-3">
+      <PieceFacts item={facts.item} />
+      <LookText item={facts.item} />
+      <PieceActions item={facts.item} />
+    </div>
+    <Facts {...facts} />
+    <GoesWith item={facts.item} onOpen={onOpenLook} />
+    <OwnRecords item={facts.item} />
+    <FlatLays item={facts.item} phonePlace="end" />
+  </div>
+);

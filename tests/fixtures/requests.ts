@@ -1,6 +1,6 @@
+import type { State } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
 import type { InjectOptions } from 'fastify';
-import type { State } from '../../domain/types.ts';
-import type { AppContext } from '../../server/context.ts';
 
 export interface RequestOptions {
   headers?: Record<string, string>;

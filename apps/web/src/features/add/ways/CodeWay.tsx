@@ -1,0 +1,178 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import { type ClipboardEvent, useState } from 'react';
+import { FileButton } from '../../../components/FileButton.tsx';
+import { Button } from '../../../components/ui/button.tsx';
+import { Icon } from '../../../components/ui/Icon.tsx';
+import { Input } from '../../../components/ui/input.tsx';
+import { Spinner } from '../../../components/ui/Spinner.tsx';
+import { api } from '../../../lib/api.ts';
+import { readCode } from '../../../lib/photo/codes.ts';
+import { BadPicture, prepareUpload } from '../../../lib/photo/files.ts';
+import { useApp } from '../../../lib/store.tsx';
+import { useBusy } from '../../../lib/use-busy.ts';
+import { getHost } from '../get-host.ts';
+
+type CodeKind = 'barcode' | 'link';
+
+const typedText: Record<CodeKind, string> = { barcode: '', link: '' };
+
+async function readBarcode(file: File) {
+  const code = await readCode(file).catch(error => {
+    if (error instanceof BadPicture) {
+      throw error;
+    }
+
+    return null;
+  });
+  if (code) {
+    return code.text;
+  }
+
+  const form = new FormData();
+  form.append('file', await prepareUpload(file), 'tag.jpg');
+
+  const answer = await api<{ data: { text: string; format: string } | null }>(
+    'POST',
+    '/api/capture/code',
+    form,
+  );
+
+  return answer.data?.text;
+}
+
+function useProductSearch(kind: CodeKind) {
+  const { submitChange, showToast } = useApp();
+  const [text, setText] = useState(typedText[kind]);
+  const [scanning, setScanning] = useState('');
+  const [isBusy, run] = useBusy();
+
+  const keepText = (typed: string) => {
+    typedText[kind] = typed;
+    setText(typed);
+  };
+
+  const find = async (query = text) => {
+    const asked = query.trim();
+    if (!asked) {
+      return;
+    }
+    if (await run(() => submitChange('POST', '/api/lookup', { text: asked }))) {
+      keepText('');
+    }
+  };
+
+  const scan = async ([file]: File[]) => {
+    setScanning('Reading barcode');
+
+    try {
+      const code = await readBarcode(file);
+
+      if (code === undefined) {
+        showToast('No barcode found, move closer', { bad: true });
+      } else {
+        keepText(code);
+        setScanning('');
+        await find(code);
+      }
+    } catch (error) {
+      showToast((error as Error).message, { bad: true });
+    }
+
+    setScanning('');
+  };
+
+  return { text, setText: keepText, find, scan, scanning, isBusy };
+}
+
+interface CodeWayProps {
+  kind: CodeKind;
+  drafts: Draft[];
+}
+
+export function CodeWay({ kind, drafts }: CodeWayProps) {
+  const search = useProductSearch(kind);
+  const isLink = kind === 'link';
+  const searching = drafts.filter(
+    ({ from, state }) => (from === 'code' || from === 'link') && state === 'working',
+  );
+
+  return (
+    <div className="grid gap-10">
+      <form
+        className="grid max-w-xl gap-4"
+        onSubmit={event => {
+          event.preventDefault();
+          search.find();
+        }}
+      >
+        {!isLink && (
+          <FileButton isCamera className="justify-self-start" onFiles={search.scan}>
+            <Icon name="code" size={18} />
+            Scan
+          </FileButton>
+        )}
+        <SearchField search={search} isLink={isLink} />
+        {search.scanning && <Spinner label={search.scanning} />}
+      </form>
+      {searching.length > 0 && (
+        <div className="grid gap-2">
+          {searching.map(draft => (
+            <Spinner key={draft.id} label={describeSearch(draft)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function describeSearch({ step, item }: Draft) {
+  const what = item.name ?? item.code ?? (item.url && getHost(item.url));
+  return [step ?? 'Searching', what].filter(Boolean).join(' · ');
+}
+
+interface SearchFieldProps {
+  search: ReturnType<typeof useProductSearch>;
+  isLink: boolean;
+}
+
+function SearchField({ search, isLink }: SearchFieldProps) {
+  const findPastedPage = (event: ClipboardEvent) => {
+    const pasted = event.clipboardData.getData('text').trim();
+
+    if (/\n/.test(pasted)) {
+      event.preventDefault();
+      search.find(pasted);
+    }
+  };
+
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor="add-find" className="block text-sm">
+        {isLink ? 'Product page' : 'Number or name'}
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id="add-find"
+          type="text"
+          inputMode={isLink ? 'url' : 'text'}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          className="h-11 md:text-base pointer-fine:h-10 md:pointer-fine:text-sm"
+          value={search.text}
+          onChange={event => search.setText(event.target.value)}
+          onPaste={findPastedPage}
+          placeholder={isLink ? 'https://' : 'Uniqlo 450531'}
+        />
+        <Button
+          type="submit"
+          variant={isLink ? 'default' : 'outline'}
+          disabled={search.isBusy || !search.text.trim()}
+        >
+          Find
+        </Button>
+      </div>
+    </div>
+  );
+}

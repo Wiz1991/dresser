@@ -1,12 +1,12 @@
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DAY } from '@komoda/domain/time.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { deleteUnfinishedSignUps } from '@komoda/server/features/session/sign-up.routes.ts';
+import { nightly } from '@komoda/server/features/system/backup/database-copies.ts';
+import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DAY } from '../../../domain/time.ts';
-import { runAsUser } from '../../../server/current-user.ts';
-import { deleteUnfinishedSignUps } from '../../../server/features/session/sign-up.routes.ts';
-import { nightly } from '../../../server/features/system/backup/database-copies.ts';
-import { StorageUnavailable } from '../../../server/storage/storage.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -365,7 +365,7 @@ it.each([
   [{ UPDATE_COPY_DAYS: '0' }, 'UPDATE_COPY_DAYS must be'],
 ])('does not start with %o', async (env, reason) => {
   await start({});
-  const { checkServerSettings } = await import('../../../server/server-settings.ts');
+  const { checkServerSettings } = await import('@komoda/server/server-settings.ts');
   withEnv({ SIGN_IN: undefined, ...env });
 
   expect(checkServerSettings).toThrow(reason);

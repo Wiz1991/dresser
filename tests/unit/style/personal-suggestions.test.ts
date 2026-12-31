@@ -1,13 +1,13 @@
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { getOutfitReason } from '@komoda/domain/outfits/advice.ts';
+import { buildOutfits } from '@komoda/domain/outfits/build-outfits.ts';
+import { findGaps } from '@komoda/domain/outfits/gaps.ts';
+import { getIdeasForWardrobe } from '@komoda/domain/sample.ts';
+import { getMainReasons } from '@komoda/domain/stylist/judge.ts';
+import { getCut } from '@komoda/domain/stylist/rules.ts';
+import { getTone } from '@komoda/domain/stylist/tones.ts';
+import type { Look } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getSlot } from '../../../domain/clothes/kinds.ts';
-import { getOutfitReason } from '../../../domain/outfits/advice.ts';
-import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
-import { findGaps } from '../../../domain/outfits/gaps.ts';
-import { getIdeasForWardrobe } from '../../../domain/sample.ts';
-import { getMainReasons } from '../../../domain/stylist/judge.ts';
-import { getCut } from '../../../domain/stylist/rules.ts';
-import { getTone } from '../../../domain/stylist/tones.ts';
-import type { Look } from '../../../domain/types.ts';
 import {
   aPerson,
   aProfile,

@@ -1,15 +1,15 @@
+import { getStatusAfterWearing } from '@komoda/domain/clothes/cloth.ts';
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { learnChoice } from '@komoda/domain/day/learn-choice.ts';
+import { getLoad } from '@komoda/domain/laundry/loads.ts';
+import { buildOutfits } from '@komoda/domain/outfits/build-outfits.ts';
+import type { OutfitContext } from '@komoda/domain/outfits/context.ts';
+import { getPieces } from '@komoda/domain/outfits/outfit.ts';
+import { suggestOutfit } from '@komoda/domain/outfits/suggest-outfit.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { Item, Occasion } from '@komoda/domain/types.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
-import { getSlot } from '../../../domain/clothes/kinds.ts';
-import { learnChoice } from '../../../domain/day/learn-choice.ts';
-import { getLoad } from '../../../domain/laundry/loads.ts';
-import { buildOutfits } from '../../../domain/outfits/build-outfits.ts';
-import type { OutfitContext } from '../../../domain/outfits/context.ts';
-import { getPieces } from '../../../domain/outfits/outfit.ts';
-import { suggestOutfit } from '../../../domain/outfits/suggest-outfit.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { Item, Occasion } from '../../../domain/types.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

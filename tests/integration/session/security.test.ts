@@ -1,7 +1,7 @@
 import { type AddressInfo, connect } from 'node:net';
+import { createOneTimeToken } from '@komoda/server/features/session/auth.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOneTimeToken } from '../../../server/features/session/auth.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { aPhoto } from '../../fixtures/photo.ts';

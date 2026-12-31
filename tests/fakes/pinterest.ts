@@ -1,8 +1,8 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { LookPiece, Occasion, SavedLook } from '@komoda/domain/types.ts';
+import { drawGarmentArt } from '@komoda/web/src/lib/art/draw.ts';
 import sharp from 'sharp';
-import type { LookPiece, Occasion, SavedLook } from '../../domain/types.ts';
-import { drawGarmentArt } from '../../web/src/lib/art/draw.ts';
 
 export interface FakePin extends SavedLook {
   ground?: string;

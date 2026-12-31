@@ -1,0 +1,51 @@
+import type { Item } from '@komoda/domain/types.ts';
+import type { ReactNode } from 'react';
+import { GarmentThumb } from '../../components/GarmentThumb.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
+
+export const GarmentTile = ({ item, width = 240 }: { item: Item; width?: number }) => (
+  <GarmentThumb item={item} width={width} className="aspect-[4/5] overflow-hidden p-1" />
+);
+
+export const NamedTile = ({ item, note }: { item: Item; note: string }) => (
+  <>
+    <GarmentTile item={item} />
+    <span dir="auto" className="mt-1.5 block truncate text-[13px]">
+      {item.name}
+    </span>
+    <span className="block truncate text-[13px] text-muted-foreground">{note}</span>
+  </>
+);
+
+export const CardLink = ({
+  href,
+  title,
+  lines,
+}: {
+  href: string;
+  title: string;
+  lines: string[];
+}) => (
+  <a
+    href={href}
+    className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 no-underline hover:bg-muted/50"
+  >
+    <span className="text-sm font-medium">
+      {title}
+      {lines.filter(Boolean).map(line => (
+        <span key={line} className="block text-[13px] font-normal text-muted-foreground">
+          {line}
+        </span>
+      ))}
+    </span>
+    <Icon name="next" size={16} />
+  </a>
+);
+
+export const NoOutfit = () => <span className="text-[13px] text-muted-foreground">No outfit</span>;
+
+export const LabelledNote = ({ label, children }: { label: string; children: ReactNode }) => (
+  <>
+    <span className="text-muted-foreground">{label}</span> {children}
+  </>
+);

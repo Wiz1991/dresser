@@ -1,0 +1,167 @@
+import { checkAvailability, getLocation, isWorn } from '@komoda/domain/laundry/availability.ts';
+import { planDrying } from '@komoda/domain/laundry/dryer.ts';
+import { getLoad, type LoadKey } from '@komoda/domain/laundry/loads.ts';
+import { getWashStart } from '@komoda/domain/laundry/wash-time.ts';
+import { sortIntoWashes, type Wash } from '@komoda/domain/laundry/washes.ts';
+import type { Planned } from '@komoda/domain/planning/planned-use.ts';
+import { getRunningOut } from '@komoda/domain/planning/running-out.ts';
+import { getWashTasks } from '@komoda/domain/planning/wash-tasks.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { Item, State } from '@komoda/domain/types.ts';
+import type { useApp } from '../../lib/store.tsx';
+
+const PLAN_DAYS = 10;
+
+export interface Due {
+  by: number;
+  for: string;
+}
+
+export interface Load {
+  w: Wash;
+  due?: Due;
+}
+
+export interface Run {
+  id: string;
+  items: Item[];
+  w: Wash;
+  name: string;
+  k: 'washing' | 'drying';
+  full: boolean;
+}
+
+export function findLoadMates(all: Item[], items: Item[]): Item[] {
+  const loads = new Set<LoadKey>(items.map(getLoad));
+  const ids = new Set(items.map(item => item.id));
+
+  if (loads.has('clean')) {
+    return [];
+  }
+
+  return all.filter(
+    item => item.status === 'basket' && !ids.has(item.id) && loads.has(getLoad(item)),
+  );
+}
+
+export function listWornPile(state: State): Item[] {
+  const outings = state.day.filter(outing => !outing.end);
+  const wornNow = new Set(outings.flatMap(outing => outing.ids.filter(id => !outing.did[id])));
+
+  return state.items
+    .filter(item => isWorn(item, state.now, state.settings) && !wornNow.has(item.id))
+    .sort((one, other) => (other.last ?? 0) - (one.last ?? 0));
+}
+
+type Act = ReturnType<typeof useApp>['submitChange'];
+
+export function startLoad(act: Act, load: Pick<Wash, 'k' | 'items' | 'set'>, minutesAgo = 0) {
+  const ids = load.items.map(item => item.id);
+
+  if (load.k === 'wipe') {
+    return act('POST', '/api/laundry/dry', { ids }, 'Clean');
+  }
+
+  const minutes = load.set?.programme.minutes;
+
+  return act(
+    'POST',
+    '/api/laundry/start',
+    { ids, ...(minutesAgo && { minutesAgo }), ...(minutes && { minutes }) },
+    load.k === 'clean' ? 'At the cleaner' : 'Washing',
+  );
+}
+
+export function findDeadlines(
+  state: State,
+  coming: Planned[],
+  within = PLAN_DAYS * DAY,
+): Map<string, Due> {
+  const { now, settings } = state;
+  const end = now + within;
+  const isInTime = (deadline: number) =>
+    deadline < end || (getWashStart(deadline, now, settings.washDays) ?? Infinity) < end;
+  const deadlines = new Map<string, Due>();
+
+  for (const task of getWashTasks(state, PLAN_DAYS, coming)) {
+    for (const item of task.items) {
+      const deadline = checkAvailability(item, task.at, now, settings).by ?? task.by;
+      if (!deadlines.has(item.id) && isInTime(deadline)) {
+        deadlines.set(item.id, { by: deadline, for: task.title });
+      }
+    }
+  }
+
+  for (const { items, by: deadline, many } of getRunningOut(state)) {
+    for (const item of items) {
+      if (!deadlines.has(item.id)) {
+        deadlines.set(item.id, { by: deadline, for: `clean ${many}` });
+      }
+    }
+  }
+
+  return deadlines;
+}
+
+const compareDeadlines = (one?: Due, other?: Due) => {
+  const deadline = one?.by ?? Infinity;
+  const otherBy = other?.by ?? Infinity;
+  return deadline === otherBy ? 0 : deadline - otherBy;
+};
+
+const isInBasket = (item: Item, state: State) =>
+  getLocation(item, state.now, state.settings).k === 'basket';
+
+export function sortIntoLoads(
+  state: State,
+  deadlines: Map<string, Due>,
+  items = state.items.filter(item => isInBasket(item, state)),
+): Load[] {
+  const urgentFirst = [...items].sort((one, other) =>
+    compareDeadlines(deadlines.get(one.id), deadlines.get(other.id)),
+  );
+
+  const findFirstDeadline = (wash: Wash) =>
+    wash.items
+      .map(item => deadlines.get(item.id))
+      .filter(due => !!due)
+      .sort(compareDeadlines)[0];
+
+  return sortIntoWashes(urgentFirst, state.machine, state.settings)
+    .map(wash => ({ w: wash, due: findFirstDeadline(wash) }))
+    .sort(
+      (one, other) =>
+        compareDeadlines(one.due, other.due) || other.w.items.length - one.w.items.length,
+    );
+}
+
+export function listRuns(state: State, now = state.now): Run[] {
+  const getPlace = (item: Item) => getLocation(item, now, state.settings).k;
+  const wet = state.items.filter(item => ['washing', 'drying'].includes(getPlace(item)));
+  const groups = Map.groupBy(wet, item => item.load ?? String(item.washAt));
+
+  return [...groups]
+    .sort(([, [one]], [, [other]]) => one.washAt! - other.washAt!)
+    .map(([id, items]) => {
+      const isWashing = items.some(item => getPlace(item) === 'washing');
+
+      return {
+        id,
+        items,
+        ...describeRun(state, items),
+        k: isWashing ? 'washing' : 'drying',
+        full: !isWashing && !state.emptied?.includes(id),
+      };
+    });
+}
+
+function describeRun(state: State, items: Item[]): Pick<Run, 'w' | 'name'> {
+  const sorted = sortIntoWashes(items, state.machine, state.settings);
+  const [first] = sorted;
+
+  if (sorted.length > 1) {
+    return { w: { ...first, items, ...planDrying(items, state.settings) }, name: 'Mixed' };
+  }
+
+  return { w: first, name: first.name.replace(/ \d+$/, '') };
+}

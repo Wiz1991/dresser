@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Draft, State } from '../../domain/types.ts';
+import type { Draft, State } from '@komoda/domain/types.ts';
 import { signIn } from '../fixtures/session.ts';
 import { startFakeAI } from './ai.ts';
 import { startFakeShop } from './shop.ts';
@@ -20,10 +20,10 @@ export async function rig() {
 
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_AUTH_TOKEN;
-  const { buildApp } = await import('../../server/app.ts');
-  const { wardrobeRoutes } = await import('../../server/features/wardrobe/wardrobe.routes.ts');
-  const { importRoutes } = await import('../../server/features/imports/imports.routes.ts');
-  const { captureRoutes } = await import('../../server/features/capture/capture.routes.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
+  const { wardrobeRoutes } = await import('@komoda/server/features/wardrobe/wardrobe.routes.ts');
+  const { importRoutes } = await import('@komoda/server/features/imports/imports.routes.ts');
+  const { captureRoutes } = await import('@komoda/server/features/capture/capture.routes.ts');
 
   const context = await buildApp({
     db: ':memory:',

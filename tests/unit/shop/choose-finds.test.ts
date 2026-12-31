@@ -1,7 +1,7 @@
+import type { Deal, GarmentType } from '@komoda/domain/types.ts';
+import { type Compared, chooseFinds } from '@komoda/server/features/shop/finds/finds.agent.ts';
+import type { Verdict } from '@komoda/server/features/shop/finds/finds.schema.ts';
 import { describe, expect, it } from 'vitest';
-import type { Deal, GarmentType } from '../../../domain/types.ts';
-import { type Compared, chooseFinds } from '../../../server/features/shop/finds/finds.agent.ts';
-import type { Verdict } from '../../../server/features/shop/finds/finds.schema.ts';
 import { aFind } from '../../fixtures/shop.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 

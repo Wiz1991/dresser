@@ -1,0 +1,19 @@
+import { getDryingText } from '@komoda/domain/laundry/availability.ts';
+import type { State } from '@komoda/domain/types.ts';
+import { useMemo } from 'react';
+import { formatTimeOfDay } from '../../lib/words.ts';
+import { findDeadlines, listRuns, type Run, sortIntoLoads } from '../laundry/loads.ts';
+import { findRunEnd } from '../laundry/run-text.ts';
+import type { CurrentSuggestion } from '../today/use-suggestion.ts';
+
+export function useWallLaundry(state: State, { coming: plans }: CurrentSuggestion) {
+  const runs = useMemo(() => listRuns(state), [state]);
+  const due = useMemo(() => findDeadlines(state, plans), [state, plans]);
+  const loads = useMemo(() => sortIntoLoads(state, due), [state, due]);
+  return { runs, due, loads };
+}
+
+export const describeReadyTime = (run: Run, state: State) =>
+  run.w.k === 'clean'
+    ? getDryingText(run.items, state.now, state.settings)
+    : formatTimeOfDay(findRunEnd(run, state));
