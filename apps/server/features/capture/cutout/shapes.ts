@@ -187,7 +187,6 @@ export const countTouchedSides = (blob: Blob, width: number, height: number) =>
 export const isEnclosed = (blob: Blob, width: number, height: number) =>
   blob.x0 > 0 && blob.y0 > 0 && blob.x1 < width - 1 && blob.y1 < height - 1;
 
-// A plain loop: Uint8Array.from takes many times as long on a whole photo.
 function getPlace(values: Float32Array, isOn: (value: number) => boolean) {
   const place = new Uint8Array(values.length);
 

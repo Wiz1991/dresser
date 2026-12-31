@@ -76,6 +76,7 @@ Every one of these protects against paying twice.
 ## Pictures
 
 - `capture/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
+- `cutout/shapes.ts` makes its masks in plain loops. `Uint8Array.from` with a function took 17 times as long on a whole photo.
 - The cut-out and the reading voice each run in a process of their own. They need several hundred MB, which are given back when nobody uses them.
 - The model of the cut-out keeps its memory (about 1.3 GB) from one photo to the next. Asking the system for it again each time took a fifth of the work. The process closes after five idle minutes, which gives it back.
 - Its threads sleep while they wait (`allow_spinning`). Waiting awake took a quarter more of the processor and was not faster.
