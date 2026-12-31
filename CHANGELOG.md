@@ -4,6 +4,14 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- Komoda now shows how to photograph clothes: lay them flat or hang them up. A photo of you wearing them still works.
+
+### Removed
+
+- **Several** is gone. Take one photo of each item instead. You can still choose many photos at once.
+
 ## [0.23.1] - 2026-12-31
 
 ### Changed
