@@ -4,6 +4,12 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.23.3] - 2026-12-31
+
+### Changed
+
+- Your first outfit is simpler: add any clothes in any order, and the outfit appears as soon as they go together. A dress is enough, and shoes can come later.
+
 ## [0.23.2] - 2026-12-31
 
 ### Changed
@@ -780,6 +786,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.23.3]: https://github.com/Wiz1991/dresser/compare/v0.23.2...v0.23.3
 [0.23.2]: https://github.com/Wiz1991/dresser/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/Wiz1991/dresser/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/Wiz1991/dresser/compare/v0.22.0...v0.23.0

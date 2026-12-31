@@ -22,7 +22,7 @@ import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { hasAbility } from '../../lib/words.ts';
 import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
-import { canMakeOutfit } from '../first-outfit/places.ts';
+import { canMakeOutfit } from '../first-outfit/pick-outfit.ts';
 import { LookActions, LookPanel } from './LookPanel.tsx';
 import { LookPieces } from './LookPieces.tsx';
 import { describeLook, findNotReady, findStyle } from './looks.ts';
