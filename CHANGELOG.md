@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- A change that waited for a connection and could not be saved is always named when Komoda opens. On a fast connection the message was sometimes lost.
+
 ### Removed
 
 - Komoda now runs on Cloudflare only. The Docker image, `compose.yaml` and everything for a server at home are gone, and there are no new images. [DEPLOY.md](docs/DEPLOY.md) says how it runs now. Version 0.23.6 is the last one for Docker.
