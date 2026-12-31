@@ -9,8 +9,8 @@
 
 A wardrobe and laundry app.
 
-[![CI](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml/badge.svg)](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Wiz1991/dresser?color=111)](https://github.com/Wiz1991/dresser/releases)
+[![CI](https://github.com/Wiz1991/komoda/actions/workflows/ci.yml/badge.svg)](https://github.com/Wiz1991/komoda/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Wiz1991/komoda?color=111)](https://github.com/Wiz1991/komoda/releases)
 [![Licence: PolyForm Noncommercial](https://img.shields.io/badge/licence-PolyForm_Noncommercial-111)](LICENSE)
 
 <picture>
@@ -38,7 +38,7 @@ A wardrobe and laundry app.
 You need [Node](https://nodejs.org) 24 or newer.
 
 ```sh
-git clone https://github.com/Wiz1991/dresser.git
+git clone https://github.com/Wiz1991/komoda.git
 cd dresser
 npm install
 npm run dev
@@ -62,7 +62,7 @@ The daily part of Komoda works without AI. The assistant, planning trips with it
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is built and tested. Report bugs in [Issues](https://github.com/Wiz1991/dresser/issues), ask in [Discussions](https://github.com/Wiz1991/dresser/discussions), and report security problems [privately](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is built and tested. Report bugs in [Issues](https://github.com/Wiz1991/komoda/issues), ask in [Discussions](https://github.com/Wiz1991/komoda/discussions), and report security problems [privately](SECURITY.md).
 
 Built with TypeScript, Cloudflare Workers, Fastify, SQLite, React and Tailwind.
 
