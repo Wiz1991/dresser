@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   calendars: [],
   onboarded: false,
   adultConfirmed: false,
-  flatAuto: false,
+  flatAuto: true,
   fitAuto: true,
   shareUsage: true,
 };

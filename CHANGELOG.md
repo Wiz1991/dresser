@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- New clothes without a shop picture now get a product picture by themselves, when the server has a key for pictures (about 3 to 6 cents each). You, General, **Product pictures** switches it off. Clothes you already have stay as they are.
+
 ## [0.23.1] - 2026-12-31
 
 ### Changed
