@@ -1,4 +1,4 @@
-import type { ChatDone, ChatMessage } from '../../domain/types.ts';
+import type { ChatDone, ChatMessage } from '@komoda/domain/types.ts';
 import type { TestDresser } from './dresser.ts';
 
 interface Reply {

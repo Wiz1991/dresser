@@ -1,11 +1,11 @@
+import { parseMail, toMessage } from '@komoda/server/features/imports/intake/mail-message.ts';
+import { parseReceiptLines } from '@komoda/server/features/imports/intake/receipt-lines.ts';
+import { checkAnswer, type Said } from '@komoda/server/features/imports/order-model.ts';
+import { findOrderNumber, parseDate } from '@komoda/server/features/imports/order-number.ts';
+import { type Line, type OrderKind } from '@komoda/server/features/imports/order-types.ts';
+import { getMessageKind } from '@komoda/server/features/imports/order-words.ts';
+import { readOrder } from '@komoda/server/features/imports/orders.ts';
 import { describe, expect, it } from 'vitest';
-import { parseMail, toMessage } from '../../../server/features/imports/intake/mail-message.ts';
-import { parseReceiptLines } from '../../../server/features/imports/intake/receipt-lines.ts';
-import { checkAnswer, type Said } from '../../../server/features/imports/order-model.ts';
-import { findOrderNumber, parseDate } from '../../../server/features/imports/order-number.ts';
-import { type Line, type OrderKind } from '../../../server/features/imports/order-types.ts';
-import { getMessageKind } from '../../../server/features/imports/order-words.ts';
-import { readOrder } from '../../../server/features/imports/orders.ts';
 import { eml, LETTERS, type Letter } from '../../fakes/imap.ts';
 
 const messageFrom = async (letter: Letter) => toMessage(await parseMail(eml(letter)));

@@ -1,4 +1,4 @@
-import type { Item } from '../../domain/types.ts';
+import type { Item } from '@komoda/domain/types.ts';
 
 const base: Omit<
   Item,

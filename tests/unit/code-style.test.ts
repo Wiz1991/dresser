@@ -7,8 +7,8 @@ import { describe, expect, test } from 'vitest';
 const ROOT = join(import.meta.dirname, '../..');
 const DIRECTIVE = /@ts-|@vite-ignore|biome-ignore|__PURE__/;
 const VAGUE_NAME = /(^|\/)(shared|common|utils?|helpers?)(\/|\.tsx?$)/;
-const DATABASE_SCHEMA = 'server/database/schema/index.ts';
-const TOO_DEEP = /^(server|web\/src)\/features\/[^/]+\/[^/]+\/[^/]+\//;
+const DATABASE_SCHEMA = 'apps/server/database/schema/index.ts';
+const TOO_DEEP = /^apps\/(server|web\/src)\/features\/[^/]+\/[^/]+\/[^/]+\//;
 
 interface Node {
   type: string;
@@ -152,7 +152,7 @@ describe('the code style in docs/code-style.md', () => {
 
   test('keeps web tests in __tests__ folders', () => {
     const found = paths.filter(
-      path => /^web\/.*\.test\.tsx?$/.test(path) && !/\/__tests__\/[^/]+$/.test(path),
+      path => /^apps\/web\/.*\.test\.tsx?$/.test(path) && !/\/__tests__\/[^/]+$/.test(path),
     );
 
     expect(found).toEqual([]);

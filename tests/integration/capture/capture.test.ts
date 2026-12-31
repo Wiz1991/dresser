@@ -1,9 +1,9 @@
+import type { Draft, Item } from '@komoda/domain/types.ts';
+import { stopCutout } from '@komoda/server/features/capture/cutout.ts';
+import { mergeFacts } from '@komoda/server/features/capture/merge-facts.ts';
+import { deleteOldPictures } from '@komoda/server/features/capture/unused-pictures.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Draft, Item } from '../../../domain/types.ts';
-import { stopCutout } from '../../../server/features/capture/cutout.ts';
-import { mergeFacts } from '../../../server/features/capture/merge-facts.ts';
-import { deleteOldPictures } from '../../../server/features/capture/unused-pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { shirtPhoto } from '../../fixtures/photo.ts';

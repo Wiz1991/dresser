@@ -1,6 +1,6 @@
+import type { Look, StyleRule } from '@komoda/domain/types.ts';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Look, StyleRule } from '../../../domain/types.ts';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { aPin, type FakePinterest, startFakePinterest } from '../../fakes/pinterest.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

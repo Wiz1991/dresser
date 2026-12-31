@@ -63,8 +63,8 @@ No test calls a real service. Whatever talks to the outside has its address in t
 | Command | What it does |
 |---|---|
 | `node scripts/draw.ts` | Draws the chest of drawers on empty pages again, after a change in `scripts/drawings/` |
-| `node scripts/icons.ts` | Draws every app icon from `web/src/components/logo.svg` |
-| `DRESSER_URL=… DRESSER_LINK=… node scripts/shots.ts` | Takes the pictures for the install window. Needs the sample wardrobe and nothing private. The link comes from `server/sign-in.ts` |
+| `node scripts/icons.ts` | Draws every app icon from `apps/web/src/components/logo.svg` |
+| `DRESSER_URL=… DRESSER_LINK=… node scripts/shots.ts` | Takes the pictures for the install window. Needs the sample wardrobe and nothing private. The link comes from `apps/server/sign-in.ts` |
 | `node scripts/shortcut.ts /tmp/Komoda.plist` | Writes the Shortcut for iPhones. [DEPLOY.md](docs/DEPLOY.md) says how to sign it |
 | `node scripts/fetch-models.ts` | Downloads the local models, the same as `npm run models` |
 
@@ -80,7 +80,7 @@ No test calls a real service. Whatever talks to the outside has its address in t
 - **The documents still fit.** What people see is in [GUIDE.md](docs/GUIDE.md), what operators set is in [DEPLOY.md](docs/DEPLOY.md) and `.env.example`. A line in [CHANGELOG.md](CHANGELOG.md) says what changed for them. It goes under a heading "Unreleased" at the top; add the heading when it is not there.
 - **`npm run lint`, `npm run types` and `npm test` pass.**
 
-Changed a table? Run `npm run db:generate -- --name <what>` and add what it writes to `server/migrations/`.
+Changed a table? Run `npm run db:generate -- --name <what>` and add what it writes to `apps/server/migrations/`.
 
 Never put real names, addresses, keys, order emails or photos of people into a test, an example or a picture.
 

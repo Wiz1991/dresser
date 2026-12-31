@@ -1,8 +1,8 @@
+import { getLocation } from '@komoda/domain/laundry/availability.ts';
+import { getMachineSteps } from '@komoda/domain/laundry/wash-words.ts';
+import type { Wash } from '@komoda/domain/laundry/washes.ts';
+import type { State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import { getLocation } from '../../domain/laundry/availability.ts';
-import { getMachineSteps } from '../../domain/laundry/wash-words.ts';
-import type { Wash } from '../../domain/laundry/washes.ts';
-import type { State } from '../../domain/types.ts';
 import { button, chooseFromList, exactButton, mainView } from './support/controls.ts';
 import type { Dresser } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';

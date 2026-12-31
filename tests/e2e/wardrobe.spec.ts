@@ -1,6 +1,6 @@
+import type { ItemStatus } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
-import type { ItemStatus } from '../../domain/types.ts';
 import { button, exactButton, mainView, undo, widthOfPicture } from './support/controls.ts';
 import { asForm } from './support/pictures.ts';
 import { CLOTHES } from './support/sample.ts';

@@ -1,5 +1,5 @@
+import type { ItemStatus } from '@komoda/domain/types.ts';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { ItemStatus } from '../../../domain/types.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

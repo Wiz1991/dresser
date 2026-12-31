@@ -1,0 +1,63 @@
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { getKindName } from '@komoda/domain/clothes/names.ts';
+import { OCCASIONS } from '@komoda/domain/clothes/occasions.ts';
+import { getLocation } from '@komoda/domain/laundry/availability.ts';
+import { createOutfit, getUpperPiece } from '@komoda/domain/outfits/outfit.ts';
+import { getStyles } from '@komoda/domain/outfits/style-match.ts';
+import type { Item, Occasion, SavedOutfit, Slot, State } from '@komoda/domain/types.ts';
+import { capitalise, formatCount } from '../../lib/words.ts';
+
+export interface Look {
+  items: Item[];
+  occ: Occasion;
+  saved?: SavedOutfit;
+}
+
+type Clock = Pick<State, 'now' | 'settings'>;
+
+const COAT_DOWN: Slot[] = ['outer', 'mid', 'top', 'full', 'bottom', 'shoes', 'extra', 'base'];
+const LAUNDRY = ['basket', 'washing', 'drying'];
+
+const getPlace = (item: Item, state: Clock) => getLocation(item, state.now, state.settings).k;
+export const isInLaundry = (item: Item, state: Clock) => LAUNDRY.includes(getPlace(item, state));
+
+export const findNotReady = (items: Item[], state: Clock) =>
+  items.filter(item => getPlace(item, state) !== 'ready');
+
+export function describeLook(items: Item[], state: Clock): string {
+  const missing = findNotReady(items, state);
+  if (!missing.length) {
+    return 'All clean';
+  }
+
+  const place = missing.every(item => isInLaundry(item, state)) ? 'in laundry' : 'not here';
+  return missing.length === 1 ? `${missing[0].name} ${place}` : `${missing.length} ${place}`;
+}
+
+export function findStyle(items: Item[]): Occasion {
+  const countVotes = (style: Occasion) =>
+    items.filter(item => getStyles(item).includes(style)).length;
+
+  return [...OCCASIONS].sort((one, other) => countVotes(other) - countVotes(one))[0];
+}
+
+export const isSameLook = (one: string[], other: string[]) =>
+  one.length === other.length && one.every(id => other.includes(id));
+
+export function describeWear(item: Item): string {
+  if (!item.total) {
+    return 'Never worn';
+  }
+
+  const isWashed = item.status === 'washing';
+  const sinceWash = item.wears && !isWashed ? `, ${item.wears} since washing` : '';
+  return `Worn ${formatCount(item.total, 'time')}${sinceWash}`;
+}
+
+export const suggestName = (items: Item[]) =>
+  capitalise(getKindName(getUpperPiece(createOutfit(items)) ?? items[0]));
+
+export const sortCoatDown = (items: Item[]) =>
+  [...items].sort(
+    (one, other) => COAT_DOWN.indexOf(getSlot(one)) - COAT_DOWN.indexOf(getSlot(other)),
+  );

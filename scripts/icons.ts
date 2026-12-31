@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 
-const web = join(import.meta.dirname, '..', 'web');
+const web = join(import.meta.dirname, '../apps/web');
 const out = join(web, 'public');
 
 const logo = readFileSync(join(web, 'src/components/logo.svg'), 'utf8')

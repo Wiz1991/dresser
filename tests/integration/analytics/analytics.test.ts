@@ -1,8 +1,8 @@
+import { askAI } from '@komoda/server/ai/ask.ts';
+import { createPicture, getProductModel, type Shot } from '@komoda/server/ai/picture-models.ts';
+import { EVENTS } from '@komoda/server/analytics/request-events.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { askAI } from '../../../server/ai/ask.ts';
-import { createPicture, getProductModel, type Shot } from '../../../server/ai/picture-models.ts';
-import { EVENTS } from '../../../server/analytics/request-events.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startFakePictures } from '../../fakes/pictures.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

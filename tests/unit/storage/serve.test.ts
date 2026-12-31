@@ -1,5 +1,5 @@
+import { parseRange } from '@komoda/server/storage/serve.ts';
 import { describe, expect, it } from 'vitest';
-import { parseRange } from '../../../server/storage/serve.ts';
 
 describe('which part of a file of 100 bytes is meant', () => {
   it.each([

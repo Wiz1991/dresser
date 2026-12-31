@@ -1,8 +1,8 @@
+import { rgbToLab } from '@komoda/domain/clothes/lab.ts';
+import { getClothColourDifference } from '@komoda/server/features/capture/colour-space.ts';
+import { matchClothColour } from '@komoda/server/features/pictures/cloth-colour.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { rgbToLab } from '../../../domain/clothes/lab.ts';
-import { getClothColourDifference } from '../../../server/features/capture/colour-space.ts';
-import { matchClothColour } from '../../../server/features/pictures/cloth-colour.ts';
 import { shirt } from '../../fakes/drawn.ts';
 
 async function colourAt(picture: Buffer, y = 700) {

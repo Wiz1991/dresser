@@ -1,0 +1,11 @@
+import { AppError } from '@komoda/domain/app-error.ts';
+import { z } from 'zod';
+import type { AppContext } from '../../context.ts';
+
+export const mediaId = z.string().regex(/^m[\w-]{6,40}$/, 'Picture not found');
+
+export function requirePicture({ media }: AppContext, id: string) {
+  if (!media.getRow(id)) {
+    throw new AppError(404, 'not_found', 'Picture gone, take it again');
+  }
+}

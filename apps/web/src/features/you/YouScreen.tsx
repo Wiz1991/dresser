@@ -1,0 +1,311 @@
+import type { State, TryOn } from '@komoda/domain/types.ts';
+import type { ReactNode } from 'react';
+import { DepartmentControl } from '../../components/DepartmentControl.tsx';
+import { Page } from '../../components/Page.tsx';
+import { SectionHeading } from '../../components/SectionHeading.tsx';
+import { TopBar } from '../../components/TopBar.tsx';
+import { Button } from '../../components/ui/button.tsx';
+import { EmptyState } from '../../components/ui/EmptyState.tsx';
+import { Icon } from '../../components/ui/Icon.tsx';
+import { IconButton } from '../../components/ui/IconButton.tsx';
+import { useApp } from '../../lib/store.tsx';
+import { useWide } from '../../lib/use-is-wide.ts';
+import { hasAbility } from '../../lib/words.ts';
+import { BodyForm } from '../body/BodyForm.tsx';
+import { BodyPhotos } from '../body/BodyPhotos.tsx';
+import { findLatestPhoto, PHOTO_KINDS } from '../body/body-photos.ts';
+import { StudioPhoto } from '../body/StudioPhoto.tsx';
+import { BestFits } from '../fit/BestFits.tsx';
+import { UnitSwitch } from '../fit/UnitSwitch.tsx';
+import { FitStyleScreen } from '../fit-style/FitStyleScreen.tsx';
+import { TriedOn } from '../try-on/TriedOn.tsx';
+import { listOwnTryOns } from '../try-on/try-ons.ts';
+import { SettingsSection } from './settings/SettingsSection.tsx';
+import {
+  SETTINGS_SECTIONS,
+  type SettingsSectionName,
+  type SettingsSheetName,
+} from './settings/setting-types.ts';
+import { useSaveSettings } from './settings/use-save-settings.ts';
+import { UsualSizes } from './UsualSizes.tsx';
+
+const ABOUT_SECTIONS = ['size', 'style', 'photos'] as const;
+type AboutSectionName = (typeof ABOUT_SECTIONS)[number];
+type SectionName = AboutSectionName | 'settings';
+
+const SECTION_TITLES: Record<SectionName, string> = {
+  size: 'Size',
+  style: 'Style',
+  photos: 'Photos',
+  settings: 'Settings',
+};
+
+interface SectionAddress {
+  section?: SectionName;
+  group?: SettingsSectionName;
+  sheet?: SettingsSheetName;
+}
+
+const SHEETS: Record<string, [SettingsSectionName, SettingsSheetName]> = {
+  weather: ['connections', 'weather'],
+  place: ['connections', 'weather'],
+  mail: ['connections', 'mail'],
+  share: ['connections', 'share'],
+  here: ['tablet', 'here'],
+  restore: ['data', 'restore'],
+};
+
+const isAbout = (id: string): id is AboutSectionName =>
+  ABOUT_SECTIONS.includes(id as AboutSectionName);
+
+const isSettingsGroup = (id: string): id is SettingsSectionName =>
+  SETTINGS_SECTIONS.includes(id as SettingsSectionName);
+
+function findSection(id: string): SectionAddress {
+  if (isAbout(id)) {
+    return { section: id };
+  }
+
+  if (Object.hasOwn(SHEETS, id)) {
+    const [group, sheet] = SHEETS[id];
+    return { section: 'settings', group, sheet };
+  }
+
+  if (isSettingsGroup(id)) {
+    return { section: 'settings', group: id };
+  }
+
+  return id === 'settings' ? { section: 'settings' } : {};
+}
+
+function summariseSizes({ settings: { sizes } }: State) {
+  const known = ['top', 'bottom', 'shoes'].map(kind => sizes[kind]).filter(Boolean);
+  return [...new Set(known)].join(', ');
+}
+
+function summariseStyle({ settings: { look } }: State) {
+  if (look.skin) {
+    return look.build ? 'Colours and build' : 'Colours';
+  }
+
+  return look.build ? 'Build' : '';
+}
+
+function summarisePhotos({ bodyPhotos }: State) {
+  const taken = PHOTO_KINDS.filter(kind => findLatestPhoto(bodyPhotos, kind));
+  return `${taken.length} of ${PHOTO_KINDS.length}`;
+}
+
+function summariseSection(section: AboutSectionName, state: State): string {
+  switch (section) {
+    case 'size':
+      return summariseSizes(state);
+    case 'style':
+      return summariseStyle(state);
+    case 'photos':
+      return summarisePhotos(state);
+  }
+}
+
+interface TitledSectionProps {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+const TitledSection = ({ title, action, children }: TitledSectionProps) => (
+  <section aria-label={title}>
+    <SectionHeading title={title}>{action}</SectionHeading>
+    {children}
+  </section>
+);
+
+function PhotosSection() {
+  const { state } = useApp();
+  const tryOns = listOwnTryOns(state);
+  const canTryOn = hasAbility(state, 'tryon');
+
+  return (
+    <div className="grid gap-8">
+      <section aria-label="Your photos" className="grid gap-3">
+        <h2 className="sr-only">Your photos</h2>
+        <p className="max-w-prose text-[15px] text-muted-foreground">
+          Wear fitted clothes and stand in front of a plain wall in daylight. Put the phone at waist
+          height, 3 m away. Your photos stay on this server until you use them for a scan, studio
+          photo, try-on or advice.
+        </p>
+        <BodyPhotos />
+      </section>
+      {canTryOn && (
+        <TitledSection title="Studio photo">
+          <StudioPhoto />
+        </TitledSection>
+      )}
+      {(canTryOn || tryOns.length > 0) && (
+        <TitledSection title="Tried on" action={canTryOn && <TryOnLink />}>
+          <TryOnGrid tryOns={tryOns} />
+        </TitledSection>
+      )}
+    </div>
+  );
+}
+
+const TryOnLink = () => (
+  <Button variant="outline" href="#tryon">
+    <Icon name="person" size={18} />
+    Try on
+  </Button>
+);
+
+function TryOnGrid({ tryOns }: { tryOns: TryOn[] }) {
+  if (!tryOns.length) {
+    return <EmptyState title="Nothing yet" drawing="mirror" />;
+  }
+
+  return (
+    <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-5">
+      {tryOns.map(tryOn => (
+        <li key={tryOn.id} className="min-w-0">
+          <a href={`#tryon-/${encodeURIComponent(tryOn.id)}`} className="block no-underline">
+            <TriedOn tried={tryOn} className="aspect-[2/3]" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const SECTIONS = [...ABOUT_SECTIONS, 'settings'] as const;
+
+const SectionNav = ({ current }: { current: SectionName }) => (
+  <nav aria-label="You" className="sticky top-20 self-start">
+    <ul>
+      {SECTIONS.map(name => (
+        <li key={name} className="last:mt-5">
+          <a
+            href={`#you-${name}`}
+            aria-current={name === current ? 'page' : undefined}
+            className="flex min-h-11 items-center rounded-md px-3 text-[15px] text-muted-foreground no-underline hover:text-foreground aria-[current]:bg-card aria-[current]:text-foreground"
+          >
+            {SECTION_TITLES[name]}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+);
+
+function SectionList() {
+  const { state } = useApp();
+
+  return (
+    <nav aria-label="You">
+      <ul className="divide-y border-b">
+        {ABOUT_SECTIONS.map(name => (
+          <li key={name}>
+            <a
+              href={`#you-${name}`}
+              className="flex min-h-14 press-row items-center gap-2 no-underline"
+            >
+              <span className="flex-1">{SECTION_TITLES[name]}</span>
+              <span className="truncate text-[15px] text-muted-foreground">
+                {summariseSection(name, state)}
+              </span>
+              <Icon name="next" size={18} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function SizeSection() {
+  const { state } = useApp();
+  const save = useSaveSettings();
+
+  return (
+    <div className="grid gap-8">
+      <TitledSection
+        title="Usual sizes"
+        action={
+          <DepartmentControl
+            value={state.settings.dept}
+            onChange={department => save({ dept: department })}
+          />
+        }
+      >
+        <UsualSizes />
+      </TitledSection>
+      <TitledSection title="Your body" action={<UnitSwitch />}>
+        <BodyForm />
+      </TitledSection>
+      <BestFits />
+    </div>
+  );
+}
+
+export function YouScreen({ id }: { id: string }) {
+  const isWide = useWide();
+  const { section, group, sheet } = findSection(id);
+  const settings = <SettingsSection key={id} group={group} sheet={sheet} />;
+
+  if (isWide) {
+    const shown = section ?? 'size';
+
+    return (
+      <Page>
+        <div className="grid grid-cols-[200px_minmax(0,1000px)] gap-11">
+          <SectionNav current={shown} />
+          <div className="grid min-w-0 content-start gap-4">
+            <h1 className="flex min-h-11 items-center text-lg font-medium">
+              {SECTION_TITLES[shown]}
+            </h1>
+            <div key={id} className="min-w-0">
+              {shown === 'settings' ? settings : <AboutSection name={shown} />}
+            </div>
+          </div>
+        </div>
+      </Page>
+    );
+  }
+
+  const about = section === 'settings' ? undefined : section;
+
+  return (
+    <Page>
+      <SectionTopBar about={about} />
+      {about ? (
+        <AboutSection key={id} name={about} />
+      ) : (
+        <div className="grid gap-8">
+          <SectionList />
+          {settings}
+        </div>
+      )}
+    </Page>
+  );
+}
+
+const SectionTopBar = ({ about }: { about?: AboutSectionName }) => (
+  <TopBar isAlone>
+    <IconButton
+      icon="back"
+      label="Back"
+      href={about ? '#you' : '#today'}
+      className="-ml-3 shrink-0"
+    />
+    <h1 className="truncate text-base font-medium">{about ? SECTION_TITLES[about] : 'You'}</h1>
+  </TopBar>
+);
+
+function AboutSection({ name }: { name: AboutSectionName }) {
+  switch (name) {
+    case 'size':
+      return <SizeSection />;
+    case 'style':
+      return <FitStyleScreen />;
+    case 'photos':
+      return <PhotosSection />;
+  }
+}

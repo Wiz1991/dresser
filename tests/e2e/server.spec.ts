@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { getLocation } from '../../domain/laundry/availability.ts';
-import { getDryHours } from '../../domain/laundry/wash-time.ts';
-import type { State } from '../../domain/types.ts';
+import { getLocation } from '@komoda/domain/laundry/availability.ts';
+import { getDryHours } from '@komoda/domain/laundry/wash-time.ts';
+import type { State } from '@komoda/domain/types.ts';
 import { docker, IMAGE } from './support/docker.ts';
 import { Dresser, itemIn, outingsIn } from './support/dresser.ts';
 import { asForm, garment } from './support/pictures.ts';

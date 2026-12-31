@@ -1,5 +1,5 @@
+import { OFF_TOPIC } from '@komoda/server/features/assistant/assistant.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { OFF_TOPIC } from '../../../server/features/assistant/assistant.ts';
 import {
   type AssistantServices,
   converse,

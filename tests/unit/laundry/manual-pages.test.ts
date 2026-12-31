@@ -1,5 +1,5 @@
+import { findPages } from '@komoda/server/features/laundry/manual-pages.ts';
 import { describe, expect, it } from 'vitest';
-import { findPages } from '../../../server/features/laundry/manual-pages.ts';
 
 const MANUAL = [
   'Contents. Safety, programmes, cleaning, faults.',

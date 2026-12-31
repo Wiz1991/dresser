@@ -1,5 +1,5 @@
-import type { Art } from '../../domain/types.ts';
-import { drawGarmentArt } from '../../web/src/lib/art/draw.ts';
+import type { Art } from '@komoda/domain/types.ts';
+import { drawGarmentArt } from '@komoda/web/src/lib/art/draw.ts';
 
 export const FLOOR = 268;
 const GARMENT_HEIGHT_PER_WIDTH = 1.2;

@@ -1,6 +1,6 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import type { ModuleName } from '@komoda/server/features/index.ts';
 import { afterEach } from 'vitest';
-import type { Draft } from '../../domain/types.ts';
-import type { ModuleName } from '../../server/features/index.ts';
 import { startFakeAI } from '../fakes/ai.ts';
 import { startFakeShop } from '../fakes/shop.ts';
 import { startDresser } from './dresser.ts';

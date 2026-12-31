@@ -1,10 +1,10 @@
+import { getAbilities } from '@komoda/server/ai/abilities.ts';
+import { askAI } from '@komoda/server/ai/ask.ts';
+import { takeUse } from '@komoda/server/ai/person-uses.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { checkServerSettings } from '@komoda/server/server-settings.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { getAbilities } from '../../../server/ai/abilities.ts';
-import { askAI } from '../../../server/ai/ask.ts';
-import { takeUse } from '../../../server/ai/person-uses.ts';
-import { runAsUser } from '../../../server/current-user.ts';
-import { checkServerSettings } from '../../../server/server-settings.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { shirt } from '../../fakes/drawn.ts';
 import { startGoogle } from '../../fakes/google.ts';

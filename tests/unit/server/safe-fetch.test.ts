@@ -1,9 +1,9 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
+import { isPublic } from '@komoda/server/http/network-address.ts';
+import { safeFetch } from '@komoda/server/http/safe-fetch.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isPublic } from '../../../server/http/network-address.ts';
-import { safeFetch } from '../../../server/http/safe-fetch.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 
 let server: http.Server;

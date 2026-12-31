@@ -1,18 +1,18 @@
-import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import { STUDIO_POSES } from '../../../domain/photos/studio.ts';
-import type { Item } from '../../../domain/types.ts';
-import { buildStudioPrompt } from '../../../server/features/pictures/try-on/studio.prompt.ts';
+import { STUDIO_POSES } from '@komoda/domain/photos/studio.ts';
+import type { Item } from '@komoda/domain/types.ts';
+import { buildStudioPrompt } from '@komoda/server/features/pictures/try-on/studio.prompt.ts';
 import {
   cutWords,
   getCut,
   getSizeWords,
   tryPrompt,
-} from '../../../server/features/pictures/try-on/try-on.prompt.ts';
-import { getClothCloseup } from '../../../server/features/pictures/try-ons.ts';
-import { optionalField } from '../../../server/features/wardrobe/garment-fields.ts';
-import type { Media } from '../../../server/storage/media.ts';
-import { getPhotoForNextTryOn } from '../../../web/src/features/try-on/try-ons.ts';
+} from '@komoda/server/features/pictures/try-on/try-on.prompt.ts';
+import { getClothCloseup } from '@komoda/server/features/pictures/try-ons.ts';
+import { optionalField } from '@komoda/server/features/wardrobe/garment-fields.ts';
+import type { Media } from '@komoda/server/storage/media.ts';
+import { getPhotoForNextTryOn } from '@komoda/web/src/features/try-on/try-ons.ts';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
 
 const garment = (more: Partial<Item>): Item => ({ ...optionalField(1), name: 'T-shirt', ...more });
 

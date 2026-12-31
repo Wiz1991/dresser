@@ -1,6 +1,6 @@
+import { findItems } from '@komoda/domain/clothes/find-items.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { findItems } from '../../../domain/clothes/find-items.ts';
-import type { Item } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 const aPiece = (details: Partial<Item>) => anItem({ size: '', comp: [], ...details });

@@ -1,5 +1,5 @@
+import { parseProductLink } from '@komoda/server/features/capture/product-link.ts';
 import { describe, expect, it } from 'vitest';
-import { parseProductLink } from '../../../server/features/capture/product-link.ts';
 
 describe('the QR code of a care label', () => {
   it('gives the barcode number, the brand and the batch', () => {

@@ -1,6 +1,6 @@
+import { makeLoneGarment } from '@komoda/server/features/pictures/lone-garment.ts';
 import sharp, { type OverlayOptions } from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { makeLoneGarment } from '../../../server/features/pictures/lone-garment.ts';
 
 const cloth = (left: number, top: number, width: number, height: number): OverlayOptions => ({
   input: { create: { width, height, channels: 3, background: '#26304f' } },

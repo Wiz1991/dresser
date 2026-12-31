@@ -1,8 +1,11 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { getBounds } from '@komoda/domain/photos/pose.ts';
+import {
+  createMask,
+  cutFromPlainBackground,
+} from '@komoda/server/features/pictures/plain-ground.ts';
 import sharp, { type OverlayOptions } from 'sharp';
-import { getBounds } from '../../domain/photos/pose.ts';
-import { createMask, cutFromPlainBackground } from '../../server/features/pictures/plain-ground.ts';
 
 export interface Order {
   model: string;

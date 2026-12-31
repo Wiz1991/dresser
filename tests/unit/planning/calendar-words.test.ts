@@ -1,7 +1,7 @@
+import { readCalendar } from '@komoda/server/features/planning/calendar-events.ts';
+import { getOccasion } from '@komoda/server/features/planning/calendar-titles.ts';
+import { getTripDestination } from '@komoda/server/features/planning/calendar-trips.ts';
 import { describe, expect, it } from 'vitest';
-import { readCalendar } from '../../../server/features/planning/calendar-events.ts';
-import { getOccasion } from '../../../server/features/planning/calendar-titles.ts';
-import { getTripDestination } from '../../../server/features/planning/calendar-trips.ts';
 import { december } from '../../fixtures/december.ts';
 
 describe('the occasion in a title', () => {

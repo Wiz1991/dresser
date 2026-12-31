@@ -1,0 +1,16 @@
+{
+  "name": "@komoda/hands",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../server/worker/build/build.ts hands",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "@komoda/server": "*"
+  },
+  "devDependencies": {
+    "cf": "^1.4.0",
+    "wrangler": "^4.177.0"
+  }
+}

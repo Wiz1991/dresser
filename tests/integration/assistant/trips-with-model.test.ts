@@ -1,9 +1,9 @@
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { getPieces } from '@komoda/domain/outfits/outfit.ts';
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { getSlot } from '../../../domain/clothes/kinds.ts';
-import { getPieces } from '../../../domain/outfits/outfit.ts';
-import { getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
-import { planTripOutfits } from '../../../domain/planning/trips.ts';
-import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

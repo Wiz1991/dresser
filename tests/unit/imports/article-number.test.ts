@@ -1,6 +1,6 @@
+import { getCodeFromUrl } from '@komoda/server/features/imports/product/product-address.ts';
+import { getArticle } from '@komoda/server/features/imports/product-finder/article-number.ts';
 import { expect, it } from 'vitest';
-import { getCodeFromUrl } from '../../../server/features/imports/product/product-address.ts';
-import { getArticle } from '../../../server/features/imports/product-finder/article-number.ts';
 
 it.each([
   ['5755/403/717', 'https://www.zara.com/pl/pl/sweter-p05755403.html'],

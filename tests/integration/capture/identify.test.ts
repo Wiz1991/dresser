@@ -1,6 +1,6 @@
+import type { Draft } from '@komoda/domain/types.ts';
+import { identifyGarment } from '@komoda/server/features/capture/identify.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Draft } from '../../../domain/types.ts';
-import { identifyGarment } from '../../../server/features/capture/identify.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 

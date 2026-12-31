@@ -1,5 +1,5 @@
+import { checkWatch } from '@komoda/server/features/shop/price-watch.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkWatch } from '../../../server/features/shop/price-watch.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { DAY, type ShopSearch, startShopSearch } from '../../fixtures/shop-search.ts';
 

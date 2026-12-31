@@ -27,6 +27,7 @@ store.change(() => {
 
 ## Folders
 
+- What runs by itself is in `apps/`, what several of them use is in `packages/`. Import from another one by its name, `@komoda/domain/…`, never with `../../..`.
 - Folders are named by subject: `laundry`, `outfits`, `storage`. ✓ None is called `shared`, `common`, `utils` or `helpers`, and no file either.
 - ✓ One folder for each feature and at most one level below it.
 - A file name is one to three words, not a sentence.
@@ -39,7 +40,7 @@ store.change(() => {
 - Follow common practice, and say so when an idea is not.
 - A component gets a file of its own when it is reused, repeated in a list, or loads its own data.
 - Loose props that belong together are one object.
-- Start from the components of shadcn/ui in `web/src/components/ui/`.
+- Start from the components of shadcn/ui in `apps/web/src/components/ui/`.
 
 ## Keeping it simple
 

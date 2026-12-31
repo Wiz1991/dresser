@@ -1,0 +1,60 @@
+import { formatTemperature } from '@komoda/domain/laundry/wash-words.ts';
+import type { Dryness, Machine, Programme } from '@komoda/domain/types.ts';
+import { joinNotes } from './wash-text.ts';
+
+export type Which = 'machine' | 'dryer';
+
+export const MACHINE_NAMES: Record<Which, string> = {
+  machine: 'Washing machine',
+  dryer: 'Tumble dryer',
+};
+
+export const DRYNESS_NAMES: Record<Dryness, string> = {
+  iron: 'Iron dry',
+  cupboard: 'Cupboard dry',
+  extra: 'Extra dry',
+  time: 'Timed',
+};
+
+export const getMachineUrl = (of: Which, path = '') =>
+  `/api/machine${path}${of === 'dryer' ? '?of=dryer' : ''}`;
+
+export const getMachineName = ({ brand, model }: Pick<Machine, 'brand' | 'model'>) =>
+  `${brand} ${model}`.trim();
+
+function describeTemperatures({ temps }: Programme) {
+  if (!temps.length) {
+    return '';
+  }
+
+  const lowest = temps[0];
+  const highest = formatTemperature(temps.at(-1)!);
+
+  if (temps.length === 1) {
+    return highest;
+  }
+
+  return lowest ? `${lowest} to ${highest}` : `Up to ${highest}`;
+}
+
+export function describeProgramme(programme: Programme) {
+  const { name, use, level, action, spin, kg } = programme;
+  const load = kg && `${kg} kg`;
+
+  if (use === 'other') {
+    return 'Not a wash';
+  }
+
+  if (use === 'dry') {
+    const dryness = level && DRYNESS_NAMES[level];
+    const isInName = dryness?.toLowerCase() === name.toLowerCase();
+
+    return joinNotes([
+      !isInName && dryness,
+      action === 'normal' ? 'Normal heat' : 'Low heat',
+      load,
+    ]);
+  }
+
+  return joinNotes([describeTemperatures(programme), spin && `${spin} rpm`, load]);
+}

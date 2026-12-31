@@ -1,6 +1,6 @@
+import { OWNER, runAsUser, setTestUser } from '@komoda/server/current-user.ts';
+import * as schema from '@komoda/server/database/schema/index.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OWNER, runAsUser, setTestUser } from '../../../server/current-user.ts';
-import * as schema from '../../../server/database/schema/index.ts';
 import { type Account, startGoogle } from '../../fakes/google.ts';
 import { type FakeShop, startFakeShop } from '../../fakes/shop.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

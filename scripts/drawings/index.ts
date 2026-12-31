@@ -1,4 +1,4 @@
-import type { DrawingName } from '../../web/src/components/Drawing.tsx';
+import type { DrawingName } from '@komoda/web/src/components/Drawing.tsx';
 import { CHEST_TOP, chest, type Drawers, knobOnFloor } from './chest.ts';
 import { FLOOR, garment } from './shapes.ts';
 import { basket, emptyHangers, type Folded, mirror, parcel, pile, suitcase } from './things.ts';

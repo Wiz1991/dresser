@@ -1,5 +1,5 @@
+import { type Kind, POSES } from '@komoda/web/src/lib/photo/outlines.ts';
 import sharp from 'sharp';
-import { type Kind, POSES } from '../../web/src/lib/photo/outlines.ts';
 
 export interface Look {
   fill?: string;

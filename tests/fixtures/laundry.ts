@@ -1,6 +1,6 @@
-import { getMachineSteps } from '../../domain/laundry/wash-words.ts';
-import type { Wash } from '../../domain/laundry/washes.ts';
-import type { Item, Machine } from '../../domain/types.ts';
+import { getMachineSteps } from '@komoda/domain/laundry/wash-words.ts';
+import type { Wash } from '@komoda/domain/laundry/washes.ts';
+import type { Item, Machine } from '@komoda/domain/types.ts';
 import { DRIES, MACHINE } from '../fakes/machine.ts';
 import { anItem } from './wardrobe.ts';
 

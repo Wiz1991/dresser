@@ -3,7 +3,7 @@ import { type BrowserContextOptions, chromium } from '@playwright/test';
 import sharp from 'sharp';
 
 const url = process.env.DRESSER_URL ?? 'http://localhost:8080';
-const out = join(import.meta.dirname, '..', 'web', 'public');
+const out = join(import.meta.dirname, '../apps/web/public');
 
 const SIZES = [
   ['phone', 390, 844, 2],

@@ -1,4 +1,3 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addDays,
   createLocalTime,
@@ -12,10 +11,11 @@ import {
   HOUR,
   setClock,
   toDayKey,
-} from '../../../domain/time.ts';
-import type { ZoneChange } from '../../../domain/types.ts';
-import { getMonthDays } from '../../../web/src/features/planning/month.ts';
-import { countWeeksTo, getWeekDays, isToday } from '../../../web/src/features/planning/week.ts';
+} from '@komoda/domain/time.ts';
+import type { ZoneChange } from '@komoda/domain/types.ts';
+import { getMonthDays } from '@komoda/web/src/features/planning/month.ts';
+import { countWeeksTo, getWeekDays, isToday } from '@komoda/web/src/features/planning/week.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const usualZone = process.env.TZ;
 const at = (iso: string) => Date.parse(iso);

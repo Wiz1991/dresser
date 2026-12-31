@@ -1,10 +1,10 @@
-import { describe, expect, test } from 'vitest';
-import type { Item } from '../../../domain/types.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import {
   checkWornColours,
   getMainClothColour,
   getVisibleGarments,
-} from '../../../server/features/pictures/worn-colour.ts';
+} from '@komoda/server/features/pictures/worn-colour.ts';
+import { describe, expect, test } from 'vitest';
 import { figure, shirt } from '../../fakes/drawn.ts';
 
 const NAVY = '#2f4a78';

@@ -9,10 +9,10 @@
   "files": {
     "includes": [
       "**/*.{ts,tsx,js,json}",
-      "!server/migrations",
-      "!web/public",
-      "!web/*.js",
-      "!web/*.json"
+      "!apps/server/migrations",
+      "!apps/web/public",
+      "!apps/web/*.js",
+      "!apps/web/*.json"
     ]
   },
   "formatter": {

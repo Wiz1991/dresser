@@ -1,0 +1,41 @@
+import { getWashTasks } from '@komoda/domain/planning/wash-tasks.ts';
+import type { State } from '@komoda/domain/types.ts';
+import type { IconName } from '../components/ui/Icon.tsx';
+
+export interface Tab {
+  name: 'today' | 'wardrobe' | 'laundry' | 'plan';
+  title: string;
+  icon: IconName;
+}
+
+export const TABS: Tab[] = [
+  { name: 'today', title: 'Today', icon: 'today' },
+  { name: 'wardrobe', title: 'Wardrobe', icon: 'wardrobe' },
+  { name: 'laundry', title: 'Laundry', icon: 'laundry' },
+  { name: 'plan', title: 'Plan', icon: 'plan' },
+];
+
+const PARENT_TABS: Record<string, Tab['name']> = {
+  item: 'wardrobe',
+  make: 'wardrobe',
+  add: 'wardrobe',
+  trip: 'plan',
+};
+
+export const isTabOf = (tab: Tab, screen: string) => (PARENT_TABS[screen] ?? screen) === tab.name;
+
+const DUE_SOON = 1.5 * 24 * 60 * 60_000;
+
+export function describeTabNews(tab: Tab, state: State) {
+  if (tab.name === 'laundry') {
+    const due = getWashTasks(state).filter(task => task.by < state.now + DUE_SOON).length;
+    return due > 0 ? `${due} due` : undefined;
+  }
+
+  if (tab.name === 'wardrobe') {
+    const toReview = state.drafts.filter(draft => draft.state !== 'working').length;
+    return toReview > 0 ? `${toReview} to review` : undefined;
+  }
+
+  return undefined;
+}

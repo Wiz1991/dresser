@@ -1,0 +1,14 @@
+import type { Slot } from '@komoda/domain/types.ts';
+
+export const KIND_NAMES: Record<Slot, string> = {
+  top: 'Tops',
+  mid: 'Knitwear',
+  outer: 'Coats',
+  full: 'Dresses',
+  bottom: 'Trousers',
+  shoes: 'Shoes',
+  extra: 'Accessories',
+  base: 'Sleep and swim',
+};
+
+export const KIND_ORDER = Object.keys(KIND_NAMES) as Slot[];

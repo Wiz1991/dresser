@@ -1,8 +1,8 @@
+import { formatDryTime, getDryingText } from '@komoda/domain/laundry/availability.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { formatDryTime, getDryingText } from '../../../domain/laundry/availability.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { Item } from '../../../domain/types.ts';
 import { onDay, THURSDAY, TUESDAY, WEDNESDAY } from '../../fixtures/clock.ts';
 import { SAMPLE } from '../../fixtures/sample-clothes.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

@@ -1,5 +1,5 @@
+import { checkServerSettings } from '@komoda/server/server-settings.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkServerSettings } from '../../../server/server-settings.ts';
 import { HUMAN, startFakeCloudflare } from '../../fakes/cloudflare.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { withEnv } from '../../fixtures/environment.ts';

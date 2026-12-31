@@ -1,5 +1,5 @@
+import { isOutOfCredit } from '@komoda/server/ai/failures.ts';
 import { expect, it } from 'vitest';
-import { isOutOfCredit } from '../../../server/ai/failures.ts';
 
 it.each([
   ['Anthropic, own limit', 400, 'You have reached your specified API usage limits.'],

@@ -1,16 +1,16 @@
-import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mentionsOnlyUnderwear } from '../../../domain/clothes/garment-words.ts';
-import { NOT_KEPT, TYPES } from '../../../domain/clothes/kinds.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import type { GarmentType, Item } from '../../../domain/types.ts';
-import { items } from '../../../server/database/schema/index.ts';
-import { identifyGarment } from '../../../server/features/capture/identify.ts';
+import { mentionsOnlyUnderwear } from '@komoda/domain/clothes/garment-words.ts';
+import { NOT_KEPT, TYPES } from '@komoda/domain/clothes/kinds.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import type { GarmentType, Item } from '@komoda/domain/types.ts';
+import { items } from '@komoda/server/database/schema/index.ts';
+import { identifyGarment } from '@komoda/server/features/capture/identify.ts';
 import {
   findType,
   isNotClothing,
   isUntracked,
-} from '../../../server/features/wardrobe/kind-words.ts';
+} from '@komoda/server/features/wardrobe/kind-words.ts';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addNotice,
   type NewNotice,
   removeNotice,
-} from '../../../server/features/notifications/notifications.ts';
-import { updateReminders } from '../../../server/features/planning/reminders.ts';
+} from '@komoda/server/features/notifications/notifications.ts';
+import { updateReminders } from '@komoda/server/features/planning/reminders.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

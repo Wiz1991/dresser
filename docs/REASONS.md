@@ -4,20 +4,20 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 
 ## Clothes and outfits
 
-- `domain/outfits/score.ts`: each step takes the score so far and returns the new one. Adding in another order rounds differently and can change which of two equal outfits comes first.
-- `domain/outfits/build-outfits.ts` keeps the best of each visibly different combination. Sorting all of them would take longer than scoring them.
-- `domain/outfits/piece-value.ts` and `domain/clothes/colour-harmony.ts` remember what they worked out: one question tries up to a hundred thousand combinations of a few dozen garments.
-- `domain/stylist/colouring.ts` knows three depths of skin, because a phone photo is no better than that.
-- `domain/clothes/fit.ts`: what a tailor can change follows published menswear alteration limits.
-- `domain/clothes/find-items.ts`: "sock boots" are boots, so socks and underwear are only refused when nothing else is named.
-- `domain/sample.ts`: numbers that are missing in the examples were socks and underwear once and are not used again. The washer-dryer in it is invented.
+- `packages/domain/outfits/score.ts`: each step takes the score so far and returns the new one. Adding in another order rounds differently and can change which of two equal outfits comes first.
+- `packages/domain/outfits/build-outfits.ts` keeps the best of each visibly different combination. Sorting all of them would take longer than scoring them.
+- `packages/domain/outfits/piece-value.ts` and `packages/domain/clothes/colour-harmony.ts` remember what they worked out: one question tries up to a hundred thousand combinations of a few dozen garments.
+- `packages/domain/stylist/colouring.ts` knows three depths of skin, because a phone photo is no better than that.
+- `packages/domain/clothes/fit.ts`: what a tailor can change follows published menswear alteration limits.
+- `packages/domain/clothes/find-items.ts`: "sock boots" are boots, so socks and underwear are only refused when nothing else is named.
+- `packages/domain/sample.ts`: numbers that are missing in the examples were socks and underwear once and are not used again. The washer-dryer in it is invented.
 
 ## The day
 
 - The day turns at 04:00, so a late night still belongs to the evening before.
 - An outfit put on less than two hours before that stays on until the next turn: somebody who gets dressed at 03:40 is on the way to work, not to bed. Somebody who puts on an outfit at midnight is going out and takes it off that night.
 - Trips are changed one at a time, because each is saved before the next is looked at.
-- `domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
+- `packages/domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
 - A trip that nobody finished does not go on for ever: it ends one day after its last day.
 
 ## Weather
@@ -31,15 +31,15 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 ## Laundry
 
 - A stain that is still there is never dried with heat, which would set it.
-- `domain/laundry/wash-time.ts` moves deadlines at night back to 21:00, because nobody starts a wash at 05:00.
+- `packages/domain/laundry/wash-time.ts` moves deadlines at night back to 21:00, because nobody starts a wash at 05:00.
 - A deadline for drying is given as a part of the day, never as a minute. It is an estimate.
-- `domain/laundry/dryer.ts`: a dryer holds less than the drum, so one wash can need several runs.
+- `packages/domain/laundry/dryer.ts`: a dryer holds less than the drum, so one wash can need several runs.
 
 ## Paid services
 
 Every one of these protects against paying twice.
 
-- A picture order is written down before it is sent (`createPicture` in `server/ai/picture-models.ts`). With the same book and key nothing is ordered again after a restart.
+- A picture order is written down before it is sent (`createPicture` in `apps/server/ai/picture-models.ts`). With the same book and key nothing is ordered again after a restart.
 - What a check, a search or a reading found is kept with the job, because it is paid for too. When a later step fails, only that step runs again.
 - `searched` in the jobs of drafts and garments is the number that was looked for already.
 - `shop/finds/`: nothing starts a search by itself. From the moment the search has answered, a failure never starts it again. More than four lines in one search make the answers worse.
@@ -87,11 +87,11 @@ Every one of these protects against paying twice.
 - `capture/codes.ts` reads the engine of the barcode library from the disk. By default it would come from a CDN.
 - `imports/product/shop-pictures.ts` checks the top of a picture for skin, because a face would be there.
 - `pictures/worn-colour.ts` allows for the light of a room, but only so far, or black would pass for white.
-- `web/src/lib/photo/sharpness.ts` measures how wide edges are, not how much detail there is, so plain black cloth reads the same as a white shirt. Across and down are measured apart, because a moving hand blurs in one direction.
+- `apps/web/src/lib/photo/sharpness.ts` measures how wide edges are, not how much detail there is, so plain black cloth reads the same as a white shirt. Across and down are measured apart, because a moving hand blurs in one direction.
 
 ## Text from outside
 
-- Emails, pages, PDFs and calendars are read in a process of their own (`server/jobs/child-process.ts`) with a limit on time and memory. A thread is not enough: stopping one in a deeply nested page can end the whole server.
+- Emails, pages, PDFs and calendars are read in a process of their own (`apps/server/jobs/child-process.ts`) with a limit on time and memory. A thread is not enough: stopping one in a deeply nested page can end the whole server.
 - To try that file by hand, feed a script to `node -`, never to `node -e`: the child would start itself again and again.
 - Long runs of blank space are shortened before an email is read. They make the patterns very slow.
 - Returns are read before orders, so that what went back is not offered.
@@ -124,18 +124,20 @@ Every one of these protects against paying twice.
 
 - One Worker is one folder with its own configuration, because Cloudflare gives everything a build uploads the name of the Worker it is connected to. One script for all four would put one Worker over another.
 - Cloudflare forbids code made from text, which Fastify's router does for speed. `build/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
-- The headers of the screens are a file (`dist/_headers`), because Cloudflare sends the screens without asking the server.
-- `cloudflare/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
-- Cloudflare watches `package.json` alone. Watching `cloudflare/` too would send a merge out before its version is made.
-- `npm run setup` makes an empty `dist`, because `cf deploy` looks for that folder before it builds the screens.
+- The headers of the screens are a file (`_headers`), because Cloudflare sends the screens without asking the server.
+- `apps/server/worker/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
+- `apps/hands` and `apps/voice` import code of `apps/server`: they are the same server, doing one job each.
+- In the image the working folder is `/app/apps`, so that `node server/sign-in.ts` stays as people know it.
+- Cloudflare watches `package.json` alone. Watching `apps/` too would send a merge out before its version is made.
+- `npm run deploy` of the server builds the screens before it calls `cf deploy`, which looks for their folder before its own build.
 - One Durable Object for everybody, although Cloudflare advises one for each subject: the server expects one database, and a second one that is always on costs more than the plan includes.
 
 ## Safari and iPhones
 
-- Never `opacity` on a single shape of a drawing: Safari paints it through a layer of its own, which doubles the cost. `addOpacity` in `web/src/lib/art/colour.ts` puts it into the colour.
+- Never `opacity` on a single shape of a drawing: Safari paints it through a layer of its own, which doubles the cost. `addOpacity` in `apps/web/src/lib/art/colour.ts` puts it into the colour.
 - Safari cuts a clipped or blurred group to its bare paths and forgets how wide the strokes are. An unseen path around it makes the box large enough. A blur costs by the area it covers, so that box is no larger than needed.
 - Shade in drawings is plain black. Safari rounds a faint colour in a blur to whole numbers and turns navy folds green.
-- Drawings become bitmaps, one at a time with a pause (`web/src/lib/drawing-bitmaps.ts`). Safari needs over 100 ms for one and draws them again on every scroll.
+- Drawings become bitmaps, one at a time with a pause (`apps/web/src/lib/drawing-bitmaps.ts`). Safari needs over 100 ms for one and draws them again on every scroll.
 - Photos that wait are stored as plain bytes. Safari refuses Blobs in some modes. The names of their fields are those in the storage of the browser: with other ones, waiting photos would be lost.
 - iOS keeps the memory of a canvas until it is told otherwise, which matters with forty photos.
 - Text fields are large on a phone, so that an iPhone does not zoom in on them.
@@ -144,18 +146,18 @@ Every one of these protects against paying twice.
 - iPhones record mp4, everybody else webm or ogg.
 - Safari only lets a page copy during a tap, so the address for the Shortcut is made before.
 - Alerts only work on an iPhone when Komoda was added to the Home Screen.
-- An iPhone shows a blank screen while an app starts, unless there is a picture of exactly the size of its screen. `web/src/lib/pwa.tsx` draws it.
+- An iPhone shows a blank screen while an app starts, unless there is a picture of exactly the size of its screen. `apps/web/src/lib/pwa.tsx` draws it.
 - On a first visit Safari names the new service worker as controller before it is active. There is nothing to update then.
 - Somebody who swipes back on an iPhone has already seen the page move under the finger. It must not move a second time.
-- Safari and Firefox cannot ask to install, so `web/src/lib/install.tsx` shows the steps as each version has them.
+- Safari and Firefox cannot ask to install, so `apps/web/src/lib/install.tsx` shows the steps as each version has them.
 - The list of suggestions in Safari can keep Enter for itself.
 
 ## Screens
 
-- `web/src/components/ui/Sheet.tsx` moves with `transform`, as the Drawer does under the finger. With `translate` as well it would go twice as far. A finger slips a little while it presses, and the Drawer would take that for a pull, so buttons have `data-base-ui-swipe-ignore`.
+- `apps/web/src/components/ui/Sheet.tsx` moves with `transform`, as the Drawer does under the finger. With `translate` as well it would go twice as far. A finger slips a little while it presses, and the Drawer would take that for a pull, so buttons have `data-base-ui-swipe-ignore`.
 - A file input is emptied after each choice, or choosing the same file again would do nothing.
 - Number fields are text fields, so that a comma works too.
-- `web/src/lib/motion/moving.tsx` is a class, because only `getSnapshotBeforeUpdate` is asked right before React touches the page.
+- `apps/web/src/lib/motion/moving.tsx` is a class, because only `getSnapshotBeforeUpdate` is asked right before React touches the page.
 - When a page changes, the change of the page is the only movement.
 - The page starts afresh when somebody else signs in, because it keeps things of a person in memory. Only a tablet on the wall changes people without that: a reload would end its full screen.
 - The tablet moves its picture a few pixels every three minutes, because it stands there all day.
@@ -165,25 +167,25 @@ Every one of these protects against paying twice.
 - The fit on Try on is worked out from sizes and never read from the picture, because pictures flatter.
 - Unknown is a grey dash, so that it never looks like a pass.
 - What is typed for the body is sent as a whole, because the server replaces it.
-- Hours, weekdays and dates always go through `getLocalDate()` and the others in `domain/time.ts`. `new Date().getHours()` would give the hour of the server.
+- Hours, weekdays and dates always go through `getLocalDate()` and the others in `packages/domain/time.ts`. `new Date().getHours()` would give the hour of the server.
 - `State.zones` lists the time zones of a person with the moment each began. A past moment is read in the zone of that time, or a flight would move worn outfits to another day.
 - Only a device that is opened or used says where the person is. A laptop left on at home would call them back every minute. Tablets never say it.
 - A calendar event keeps the key it got from the zone of the server, so that a journey does not replace plans the person changed.
 - The process that reads calendars and mails gets the zone of the person as its own, because the calendar library only knows that one.
 - A date is stored as noon, so that it is the same day in every time zone nearby.
-- `web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
+- `apps/web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
 - Another tab that is busy with a photo keeps it, or both would make a draft of it.
 
 ## Service worker and styles
 
-- `web/public/sw.js` asks up to four times for each file while it installs. One request that is cut off, as when a phone changes networks, would leave the app without offline use until the next visit.
-- `web/public/sw.js` stores each version of the app whole. An open page keeps its own version until it asks for the new one, so old and new files never mix. When stored files went missing, or were removed because one of them was broken, the next visit asks for the same version again. A server that has a newer one no longer has the hashed files, so nothing is mixed then either.
+- `apps/web/public/sw.js` asks up to four times for each file while it installs. One request that is cut off, as when a phone changes networks, would leave the app without offline use until the next visit.
+- `apps/web/public/sw.js` stores each version of the app whole. An open page keeps its own version until it asks for the new one, so old and new files never mix. When stored files went missing, or were removed because one of them was broken, the next visit asks for the same version again. A server that has a newer one no longer has the hashed files, so nothing is mixed then either.
 - It asks with `no-store`, or the browser holds back the next question while an earlier one still waits.
 - An answer that is not JSON where JSON was expected comes from a proxy in front of a server that is down.
 - Pictures from Pinterest (`/looks/`) are never stored, which its rules forbid.
 - When the person changes, `epoch` goes up, so an answer that was on its way for the one before is not kept.
-- `web/public/theme.js` is a file of its own: it must run before the first paint, and the content policy allows no script in the page. For the same reason the build puts nothing inline.
-- In `web/src/theme.css` clothes always lie on something light, or black jeans vanish in the dark theme.
+- `apps/web/public/theme.js` is a file of its own: it must run before the first paint, and the content policy allows no script in the page. For the same reason the build puts nothing inline.
+- In `apps/web/src/theme.css` clothes always lie on something light, or black jeans vanish in the dark theme.
 - Pages and the sidebar move with `translate`, because the keyboard of a phone moves the sidebar with `transform`.
 - Safari before 17.2 does not know `linear()`. Without the fallback nothing moves there, and code that reads a spring fails.
 - What was put back for its way out has `data-leaving`, and nothing in it starts to come in again. A sheet is found by its slot and not by its class, which is called `max-sm:animate-sheet`.

@@ -1,15 +1,15 @@
+import { getSampleIdeas } from '@komoda/domain/sample.ts';
+import { getRegister } from '@komoda/domain/stylist/age-notes.ts';
+import { getContrast, getEyeColour, getSkinDepth } from '@komoda/domain/stylist/colouring.ts';
+import { getStyleGuide } from '@komoda/domain/stylist/guide.ts';
+import { judgePiece } from '@komoda/domain/stylist/judge.ts';
+import { getDressAge, type Person } from '@komoda/domain/stylist/person.ts';
+import { getCut, getRuleName } from '@komoda/domain/stylist/rules.ts';
+import { getBodyShape } from '@komoda/domain/stylist/shape.ts';
+import { tailorIdea } from '@komoda/domain/stylist/tailored.ts';
+import { getTone, isSameColour, TONES } from '@komoda/domain/stylist/tones.ts';
+import type { Item, Settings } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getSampleIdeas } from '../../../domain/sample.ts';
-import { getRegister } from '../../../domain/stylist/age-notes.ts';
-import { getContrast, getEyeColour, getSkinDepth } from '../../../domain/stylist/colouring.ts';
-import { getStyleGuide } from '../../../domain/stylist/guide.ts';
-import { judgePiece } from '../../../domain/stylist/judge.ts';
-import { getDressAge, type Person } from '../../../domain/stylist/person.ts';
-import { getCut, getRuleName } from '../../../domain/stylist/rules.ts';
-import { getBodyShape } from '../../../domain/stylist/shape.ts';
-import { tailorIdea } from '../../../domain/stylist/tailored.ts';
-import { getTone, isSameColour, TONES } from '../../../domain/stylist/tones.ts';
-import type { Item, Settings } from '../../../domain/types.ts';
 import {
   aPerson,
   FULL_BODY,

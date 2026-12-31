@@ -1,10 +1,10 @@
+import { parseProductText } from '@komoda/server/features/imports/product/product-in-text.ts';
+import { readProduct } from '@komoda/server/features/imports/product/read-product.ts';
+import { downloadShopPicture } from '@komoda/server/features/imports/product/shop-pictures.ts';
+import { toItem } from '@komoda/server/features/imports/product/to-item.ts';
+import { getProductCode } from '@komoda/server/features/imports/product-code.ts';
+import { findProducts } from '@komoda/server/features/imports/product-finder/product-finder.agent.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseProductText } from '../../../server/features/imports/product/product-in-text.ts';
-import { readProduct } from '../../../server/features/imports/product/read-product.ts';
-import { downloadShopPicture } from '../../../server/features/imports/product/shop-pictures.ts';
-import { toItem } from '../../../server/features/imports/product/to-item.ts';
-import { getProductCode } from '../../../server/features/imports/product-code.ts';
-import { findProducts } from '../../../server/features/imports/product-finder/product-finder.agent.ts';
 import { type Shopping, startShopping } from '../../fixtures/shopping.ts';
 
 let dresser: Shopping;

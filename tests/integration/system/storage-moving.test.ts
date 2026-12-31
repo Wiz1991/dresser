@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { Media } from '@komoda/server/storage/media.ts';
 import { describe, expect, it } from 'vitest';
-import type { Media } from '../../../server/storage/media.ts';
 import { aFolder, aPicture, filesIn, startBucket, startStorage } from '../../fixtures/storage.ts';
 
 const PICTURE_IDS = Array.from({ length: 6 }, (_, number) => `mold${number}abcdef`);

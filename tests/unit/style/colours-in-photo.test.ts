@@ -1,5 +1,5 @@
+import { measureColours } from '@komoda/server/features/style/colours-in-photo.ts';
 import { describe, expect, it } from 'vitest';
-import { measureColours } from '../../../server/features/style/colours-in-photo.ts';
 import { aHead, colourDistance, EYE, HAIR, SKIN, SPOTS } from '../../fixtures/head.ts';
 
 describe('The colours at some spots of a photo', () => {

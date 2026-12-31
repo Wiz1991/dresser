@@ -1,5 +1,5 @@
+import { nameVisitor } from '@komoda/server/worker/visitor.ts';
 import { expect, test } from 'vitest';
-import { nameVisitor } from '../../../cloudflare/app/visitor.ts';
 
 const HOME = { FORWARD_KEY: 'right' };
 

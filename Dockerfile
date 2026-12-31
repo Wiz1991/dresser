@@ -8,24 +8,32 @@ FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS builder
 FROM builder AS packages
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY apps/hands/package.json ./apps/hands/
+COPY apps/old-address/package.json ./apps/old-address/
+COPY apps/server/package.json ./apps/server/
+COPY apps/voice/package.json ./apps/voice/
+COPY apps/watch/package.json ./apps/watch/
+COPY apps/web/package.json ./apps/web/
+COPY packages/domain/package.json ./packages/domain/
+COPY packages/pictures/package.json ./packages/pictures/
 RUN node -e "const fs = require('fs'); for (const file of ['package.json', 'package-lock.json']) { const json = JSON.parse(fs.readFileSync(file)); json.version = '0.0.0'; if (json.packages) json.packages[''].version = '0.0.0'; fs.writeFileSync(file, JSON.stringify(json, null, 2)); fs.utimesSync(file, 0, 0); }"
 
 # 1. The web app. Its output is the same for every CPU, so it always builds on the machine's own platform.
 FROM builder AS web
 WORKDIR /app
-COPY --from=packages /app/package.json /app/package-lock.json ./
-RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
-COPY tsconfig.json vite.config.ts ./
-COPY domain ./domain
-COPY web ./web
-RUN npx vite build
+COPY --from=packages /app ./
+RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --workspace @komoda/web --include-workspace-root --ignore-scripts --no-audit --no-fund
+COPY tsconfig.json ./
+COPY packages/domain ./packages/domain
+COPY apps/web ./apps/web
+RUN npm run build
 
 # 2. What the server needs at run time, with native modules fetched for the target CPU.
 FROM target AS deps
 WORKDIR /app
-COPY --from=packages /app/package.json /app/package-lock.json ./
+COPY --from=packages /app ./
 # No install scripts: every native module ships its Linux binary in the package, and onnxruntime's script would only fetch several hundred MB of GPU libraries.
-RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+RUN --mount=type=cache,id=dresser-npm,target=/root/.npm npm ci --workspace @komoda/server --omit=dev --ignore-scripts --no-audit --no-fund
 # Leave out what never runs here: other platforms' binaries, C sources, the web app's own libraries (already in dist), typings and source maps.
 RUN set -eu; cd node_modules; arch=$(node -p process.arch); \
   find onnxruntime-node/bin -mindepth 2 -maxdepth 3 -type d \( -path '*/darwin' -o -path '*/win32' \) -prune -exec rm -rf {} +; \
@@ -33,6 +41,7 @@ RUN set -eu; cd node_modules; arch=$(node -p process.arch); \
   find better-sqlite3/prebuilds -type f ! -name "linux-$arch.node" -delete; \
   rm -rf better-sqlite3/deps better-sqlite3/src @img/*linuxmusl* react react-dom scheduler radix-ui @radix-ui @floating-ui lucide-react tailwind-merge class-variance-authority clsx @fontsource @fontsource-variable; \
   rm -rf drizzle-kit vite vitest @vitest rolldown @rolldown esbuild @esbuild @esbuild-kit lightningcss lightningcss-*; `# build tools that Better Auth names as peers` \
+  rm -rf sql.js @jsquash @komoda/pictures; `# only for Cloudflare` \
   rm -rf @cantoo/pdf-lib/src @cantoo/pdf-lib/ts3.4 @cantoo/pdf-lib/cjs; rm -f @cantoo/pdf-lib/dist/pdf-lib*; \
   find . -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -delete; \
   cd ..; node -e "new (require('better-sqlite3'))(':memory:').prepare('select 1').get(); require('sharp'); require('onnxruntime-node'); Promise.all(['better-auth', 'better-auth/adapters/drizzle', 'better-auth/plugins/magic-link', 'drizzle-orm/better-sqlite3', 'ai'].map(m => import(m))).catch(e => { console.error(e); process.exit(1); })"
@@ -58,13 +67,15 @@ RUN mkdir -p /data && chown node:node /data
 COPY --link --from=models /app/models ./models
 COPY --link --from=deps /app/node_modules ./node_modules
 COPY package.json LICENSE ./
-COPY --from=web /app/dist ./dist
-COPY domain ./domain
-COPY server ./server
+COPY --from=web /app/apps/web/dist ./apps/web/dist
+COPY packages/domain ./packages/domain
+COPY apps/server ./apps/server
 # What stays at home when Komoda runs on Cloudflare: its old address.
-COPY cloudflare/home ./cloudflare/home
+COPY apps/old-address ./apps/old-address
 ARG VERSION=dev
 LABEL org.opencontainers.image.version=$VERSION
+# So that `node server/sign-in.ts` and the other commands in docs/ stay short.
+WORKDIR /app/apps
 USER node
 VOLUME /data
 EXPOSE 8080

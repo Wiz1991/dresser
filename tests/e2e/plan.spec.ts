@@ -1,8 +1,8 @@
+import { getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { getWashTasks } from '@komoda/domain/planning/wash-tasks.ts';
+import type { State } from '@komoda/domain/types.ts';
 import type { Locator, Page } from '@playwright/test';
-import { getUpcomingOutfits } from '../../domain/planning/timeline.ts';
-import { planTripOutfits } from '../../domain/planning/trips.ts';
-import { getWashTasks } from '../../domain/planning/wash-tasks.ts';
-import type { State } from '../../domain/types.ts';
 import {
   leaveAssistant,
   openAssistant,

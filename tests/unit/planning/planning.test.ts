@@ -1,14 +1,14 @@
+import { getStatusAfterWearing } from '@komoda/domain/clothes/cloth.ts';
+import { avoidNight, getTurnaroundHours } from '@komoda/domain/laundry/wash-time.ts';
+import { getUpperPiece } from '@komoda/domain/outfits/outfit.ts';
+import { getTripAt } from '@komoda/domain/planning/planned-use.ts';
+import { getAvailabilityAt, getUpcomingOutfits } from '@komoda/domain/planning/timeline.ts';
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { getWashTasks } from '@komoda/domain/planning/wash-tasks.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { Item, Outing, Plan, State, Trip } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getStatusAfterWearing } from '../../../domain/clothes/cloth.ts';
-import { avoidNight, getTurnaroundHours } from '../../../domain/laundry/wash-time.ts';
-import { getUpperPiece } from '../../../domain/outfits/outfit.ts';
-import { getTripAt } from '../../../domain/planning/planned-use.ts';
-import { getAvailabilityAt, getUpcomingOutfits } from '../../../domain/planning/timeline.ts';
-import { planTripOutfits } from '../../../domain/planning/trips.ts';
-import { getWashTasks } from '../../../domain/planning/wash-tasks.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { Item, Outing, Plan, State, Trip } from '../../../domain/types.ts';
 import {
   FRIDAY,
   onDay,

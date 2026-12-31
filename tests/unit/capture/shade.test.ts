@@ -1,5 +1,5 @@
+import { chooseShade } from '@komoda/server/features/capture/shade.ts';
 import { describe, expect, it } from 'vitest';
-import { chooseShade } from '../../../server/features/capture/shade.ts';
 
 describe('the swatch of a garment', () => {
   it('follows the named colour when the picture shows a whole outfit', () => {

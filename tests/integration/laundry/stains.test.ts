@@ -1,6 +1,6 @@
+import { getStain, type Stain } from '@komoda/domain/laundry/stains.ts';
+import { HOUR } from '@komoda/domain/time.ts';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { getStain, type Stain } from '../../../domain/laundry/stains.ts';
-import { HOUR } from '../../../domain/time.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

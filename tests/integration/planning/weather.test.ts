@@ -1,6 +1,6 @@
+import type { Trip } from '@komoda/domain/types.ts';
+import { getTripWeather } from '@komoda/server/features/planning/trip-temperature.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Trip } from '../../../domain/types.ts';
-import { getTripWeather } from '../../../server/features/planning/trip-temperature.ts';
 import { startFakeWeather } from '../../fakes/weather.ts';
 import { december, setClock } from '../../fixtures/december.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

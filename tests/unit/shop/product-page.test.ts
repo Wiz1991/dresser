@@ -1,5 +1,5 @@
+import { findSize, isProductUrl, isSameSize } from '@komoda/server/features/shop/product-page.ts';
 import { describe, expect, it } from 'vitest';
-import { findSize, isProductUrl, isSameSize } from '../../../server/features/shop/product-page.ts';
 
 const offered = (...sizes: string[]) => sizes.map(size => ({ size, inStock: size !== '32/30' }));
 const pick = (sizes: string[], requested: string) => findSize(offered(...sizes), requested)?.size;

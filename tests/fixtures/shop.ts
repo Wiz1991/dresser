@@ -1,4 +1,4 @@
-import type { Deal } from '../../domain/types.ts';
+import type { Deal } from '@komoda/domain/types.ts';
 import { anItem, NOW } from './wardrobe.ts';
 
 let count = 0;

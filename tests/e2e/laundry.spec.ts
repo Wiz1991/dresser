@@ -1,7 +1,7 @@
+import { getLoad } from '@komoda/domain/laundry/loads.ts';
+import { getDryHours } from '@komoda/domain/laundry/wash-time.ts';
+import type { Item, ItemStatus, State } from '@komoda/domain/types.ts';
 import type { Page } from '@playwright/test';
-import { getLoad } from '../../domain/laundry/loads.ts';
-import { getDryHours } from '../../domain/laundry/wash-time.ts';
-import type { Item, ItemStatus, State } from '../../domain/types.ts';
 import { button, mainView, toast, undo } from './support/controls.ts';
 import { itemIn } from './support/dresser.ts';
 import { findFaults } from './support/faults.ts';

@@ -5,7 +5,7 @@ export default defineConfig({
     include: [
       'tests/unit/**/*.test.ts',
       'tests/integration/**/*.test.ts',
-      'web/src/**/__tests__/*.test.ts',
+      'apps/web/src/**/__tests__/*.test.ts',
     ],
     setupFiles: ['tests/setup.ts'],
     testTimeout: 120000,

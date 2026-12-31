@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as schema from '@komoda/server/database/schema/index.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../../server/database/schema/index.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';

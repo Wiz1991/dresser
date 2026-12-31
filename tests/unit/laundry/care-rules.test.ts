@@ -1,7 +1,7 @@
+import { getDryingSteps } from '@komoda/domain/laundry/wash-words.ts';
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getDryingSteps } from '../../../domain/laundry/wash-words.ts';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
-import type { Item } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { aCareLabel, anItem } from '../../fixtures/wardrobe.ts';
 

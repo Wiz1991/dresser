@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
+import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
-import { StorageUnavailable } from '../../../server/storage/storage.ts';
 import { startGoogle } from '../../fakes/google.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';

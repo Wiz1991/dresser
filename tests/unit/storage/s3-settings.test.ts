@@ -1,5 +1,5 @@
+import { readBucketSettings } from '@komoda/server/storage/s3-settings.ts';
 import { describe, expect, it } from 'vitest';
-import { readBucketSettings } from '../../../server/storage/s3-settings.ts';
 
 const CLOUDFLARE = {
   S3_ENDPOINT: 'https://abc.eu.r2.cloudflarestorage.com/wardrobe',

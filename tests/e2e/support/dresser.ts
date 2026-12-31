@@ -1,4 +1,4 @@
-import type { Changed, Item, State } from '../../../domain/types.ts';
+import type { Changed, Item, State } from '@komoda/domain/types.ts';
 import { docker, IMAGE, LABEL, NAME_PREFIX, run } from './docker.ts';
 import { fakes, fromContainer } from './fakes.ts';
 import { pause, testZone } from './time.ts';

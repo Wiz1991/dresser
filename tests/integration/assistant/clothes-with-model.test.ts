@@ -1,5 +1,5 @@
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runAsUser } from '../../../server/current-user.ts';
 import {
   type AssistantServices,
   converse,

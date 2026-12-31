@@ -1,7 +1,7 @@
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import { describeProfile } from '@komoda/domain/stylist/profile.ts';
+import type { Look } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import { describeProfile } from '../../../domain/stylist/profile.ts';
-import type { Look } from '../../../domain/types.ts';
 
 const base = createSampleWardrobe();
 

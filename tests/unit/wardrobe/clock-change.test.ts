@@ -1,5 +1,5 @@
+import { getDayEnd, getWardrobeDay } from '@komoda/domain/time.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDayEnd, getWardrobeDay } from '../../../domain/time.ts';
 
 const usualZone = process.env.TZ;
 

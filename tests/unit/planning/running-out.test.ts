@@ -1,6 +1,6 @@
+import { getRunningOut } from '@komoda/domain/planning/running-out.ts';
+import type { Item, State } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getRunningOut } from '../../../domain/planning/running-out.ts';
-import type { Item, State } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 

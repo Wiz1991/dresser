@@ -1,5 +1,5 @@
+import { buildProductPicturePrompt } from '@komoda/server/features/pictures/product-picture.prompt.ts';
 import { describe, expect, it } from 'vitest';
-import { buildProductPicturePrompt } from '../../../server/features/pictures/product-picture.prompt.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 describe('the words for a product picture', () => {

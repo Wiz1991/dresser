@@ -1,6 +1,6 @@
+import { runAsUser } from '@komoda/server/current-user.ts';
+import { addMemory, MOST_MEMORIES } from '@komoda/server/features/assistant/memory.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runAsUser } from '../../../server/current-user.ts';
-import { addMemory, MOST_MEMORIES } from '../../../server/features/assistant/memory.ts';
 import { type Call, type FakeAI, type Say, startFakeAI } from '../../fakes/ai.ts';
 import { say } from '../../fixtures/conversation.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';

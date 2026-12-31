@@ -1,5 +1,5 @@
+import { watch } from '@komoda/watch/watch.ts';
 import { afterEach, beforeEach, expect, it, type Mock, vi } from 'vitest';
-import { watch } from '../../../cloudflare/watch/watch.ts';
 
 const ADDRESS = 'https://komoda.example/healthz';
 

@@ -1,6 +1,6 @@
+import type { AnsweredLabels } from '@komoda/server/features/wardrobe/describer.agent.ts';
+import { cleanLabels } from '@komoda/server/features/wardrobe/describer.agent.ts';
 import { describe, expect, it } from 'vitest';
-import type { AnsweredLabels } from '../../../server/features/wardrobe/describer.agent.ts';
-import { cleanLabels } from '../../../server/features/wardrobe/describer.agent.ts';
 
 const answered = (details: Partial<AnsweredLabels>): AnsweredLabels => ({
   says: [],

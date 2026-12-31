@@ -1,7 +1,7 @@
+import { getIronHeat } from '@komoda/domain/laundry/ironing.ts';
+import { formatSetting, getDryingSteps } from '@komoda/domain/laundry/wash-words.ts';
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
 import { describe, expect, it } from 'vitest';
-import { getIronHeat } from '../../../domain/laundry/ironing.ts';
-import { formatSetting, getDryingSteps } from '../../../domain/laundry/wash-words.ts';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import { DARK, getIds, getMade, inBasket, WHITE, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

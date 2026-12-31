@@ -1,6 +1,6 @@
+import { exchangePiece } from '@komoda/domain/outfits/outfit.ts';
+import type { GarmentType } from '@komoda/domain/types.ts';
 import { expect, test } from 'vitest';
-import { exchangePiece } from '../../../domain/outfits/outfit.ts';
-import type { GarmentType } from '../../../domain/types.ts';
 import { anItem } from '../../fixtures/wardrobe.ts';
 
 const piece = (id: string, type: GarmentType) => anItem({ id, type });

@@ -1,7 +1,7 @@
+import { describeLook } from '@komoda/domain/clothes/names.ts';
+import type { Item } from '@komoda/domain/types.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { describeLook } from '../../../domain/clothes/names.ts';
-import type { Item } from '../../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { startDresser, type TestDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';

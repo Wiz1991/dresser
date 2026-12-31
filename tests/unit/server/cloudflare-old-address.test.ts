@@ -38,7 +38,7 @@ beforeAll(async () => {
   vi.stubEnv('FORWARD_TO', komoda);
   vi.stubEnv('FORWARD_FOR', 'https://old.example.com');
   vi.stubEnv('FORWARD_KEY', 'right');
-  const { forward } = await import('../../../cloudflare/home/forward.ts');
+  const { forward } = await import('@komoda/old-address/forward.ts');
   address = await listen(createServer(forward));
 });
 

@@ -1,7 +1,7 @@
+import { planTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { HOUR } from '@komoda/domain/time.ts';
+import type { ItemStatus, Trip } from '@komoda/domain/types.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { planTripOutfits } from '../../../domain/planning/trips.ts';
-import { HOUR } from '../../../domain/time.ts';
-import type { ItemStatus, Trip } from '../../../domain/types.ts';
 import type { TestDresser } from '../../fixtures/dresser.ts';
 import { CLOTHES, startWithNothingOn } from '../../fixtures/nothing-on.ts';
 

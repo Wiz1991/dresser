@@ -1,5 +1,5 @@
+import type { ItemStatus, State } from '@komoda/domain/types.ts';
 import type { Locator, Page } from '@playwright/test';
-import type { ItemStatus, State } from '../../domain/types.ts';
 import {
   button,
   chooseFromMenu,

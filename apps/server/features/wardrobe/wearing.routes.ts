@@ -1,0 +1,74 @@
+import { DID, getDay } from '@komoda/domain/day/day.ts';
+import { comeHome } from '@komoda/domain/day/return-home.ts';
+import { wearAtHome, wearOutfit } from '@komoda/domain/day/wearing.ts';
+import type { Did } from '@komoda/domain/types.ts';
+import { z } from 'zod';
+import type { AppContext } from '../../context.ts';
+import { ALSO_TABLETS } from '../../http/route-options.ts';
+import { itemIds, occasion } from './input.ts';
+
+const MINUTE = 60_000;
+
+const SAID: Record<Did, string> = {
+  again: 'Wear again',
+  worn: 'Worn',
+  basket: 'In laundry',
+  washing: 'Washing',
+};
+
+const outfitWorn = z.object({
+  ids: itemIds(12).min(1),
+  occ: occasion.default('casual'),
+  planId: z.string().optional(),
+  change: z.boolean().optional(),
+  passed: itemIds(500).optional(),
+});
+
+const pieceMoved = z.object({
+  id: z.string(),
+  to: z.enum(DID),
+  outing: z.string().optional(),
+});
+
+const comingHome = z.object({
+  outing: z.string().optional(),
+  to: z.record(z.string(), z.enum([...DID, 'wash'])).default({}),
+  feel: z.enum(['cold', 'right', 'warm']).optional(),
+});
+
+const homeOutfit = z.object({
+  on: z.boolean().default(true),
+  ids: itemIds(12).optional(),
+  set: itemIds(12).optional(),
+  add: z.string().optional(),
+});
+
+export function addWearingRoutes({ app, store, jobs }: AppContext) {
+  const day = getDay(store);
+
+  app.post('/api/wear', ALSO_TABLETS, async request => {
+    const outfit = outfitWorn.parse(request.body);
+    return store.change(() => wearOutfit(day, outfit), outfit.change ? 'Changed' : 'Wearing it');
+  });
+
+  app.post('/api/wear/cancel', ALSO_TABLETS, async () =>
+    store.change(() => day.cancel(), 'Cancelled'),
+  );
+
+  app.post('/api/piece', ALSO_TABLETS, async request => {
+    const { id, to, outing } = pieceMoved.parse(request.body);
+    return store.change(() => day.piece(id, to, outing), SAID[to]);
+  });
+
+  app.post('/api/return', ALSO_TABLETS, async request => {
+    const answers = comingHome.parse(request.body ?? {});
+    return store.change(() => comeHome(store, day, answers), 'Put away');
+  });
+
+  app.post('/api/home', ALSO_TABLETS, async request => {
+    const outfit = homeOutfit.parse(request.body);
+    return store.change(() => wearAtHome(store, day, outfit), outfit.on ? 'At home' : 'Put away');
+  });
+
+  jobs.schedule(5 * MINUTE, () => day.turn(), 3000);
+}

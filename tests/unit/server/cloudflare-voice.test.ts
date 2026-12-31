@@ -1,5 +1,5 @@
+import { countAwakeTime, hasTimeLeft } from '@komoda/voice/awake-time.ts';
 import { describe, expect, it } from 'vitest';
-import { countAwakeTime, hasTimeLeft } from '../../../cloudflare/voice/awake-time.ts';
 
 const MINUTE = 60_000;
 const NOON = Date.UTC(2027, 0, 15, 12);

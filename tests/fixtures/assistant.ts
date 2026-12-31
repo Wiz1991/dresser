@@ -1,4 +1,4 @@
-import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '../../domain/types.ts';
+import type { ChatAsk, ChatCard, ChatDone, ChatMessage } from '@komoda/domain/types.ts';
 import { type Call, type Say, startFakeAI } from '../fakes/ai.ts';
 import { startFakeWeather } from '../fakes/weather.ts';
 import { setClock } from './december.ts';

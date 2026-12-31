@@ -1,0 +1,187 @@
+import { formatTemperature } from '@komoda/domain/laundry/wash-words.ts';
+import type { Action, Dryness, Fabric, Machine, Programme } from '@komoda/domain/types.ts';
+import type { ReactNode } from 'react';
+import { NumberInput } from '../../components/TextInput.tsx';
+import { Field } from '../../components/ui/field.tsx';
+import { Input } from '../../components/ui/input.tsx';
+import { Chip, SegmentedControl } from '../../components/ui/SegmentedControl.tsx';
+import { ChoiceSelect } from '../../components/ui/select.tsx';
+import { DRYNESS_NAMES } from './machine-text.ts';
+import { canWash, listSpins, listTemperatures, toggleIn } from './programme-draft.ts';
+
+const FABRIC_NAMES: Record<Fabric, string> = {
+  cotton: 'Cotton',
+  synthetic: 'Synthetics',
+  mixed: 'Mixed',
+  delicate: 'Delicates',
+  wool: 'Wool',
+  silk: 'Silk',
+  hand: 'Hand wash',
+  denim: 'Jeans',
+  dark: 'Darks',
+  shirts: 'Shirts',
+  sport: 'Sportswear',
+  outdoor: 'Rainwear',
+  down: 'Down',
+  towels: 'Towels',
+};
+
+const USE_NAMES: Record<Programme['use'], string> = {
+  wash: 'Wash',
+  dry: 'Dry',
+  washdry: 'Wash and dry',
+  other: 'Other',
+};
+
+const MOVEMENTS: [Action, string][] = [
+  ['normal', 'Normal'],
+  ['mild', 'Gentle'],
+  ['verymild', 'Very gentle'],
+];
+
+const HEATS: ['mild' | 'normal', string][] = [
+  ['mild', 'Low'],
+  ['normal', 'Normal'],
+];
+
+interface FieldProps {
+  draft: Programme;
+  change: (part: Partial<Programme>) => void;
+}
+
+const ChipGroup = ({
+  label,
+  isUnsure,
+  children,
+}: {
+  label: string;
+  isUnsure: boolean;
+  children: ReactNode;
+}) => (
+  <div className="grid gap-2" role="group" aria-label={label}>
+    <p className="flex justify-between text-sm font-medium">
+      {label}
+      {isUnsure && <span className="font-normal text-warn">Check</span>}
+    </p>
+    <div className="flex flex-wrap gap-2">{children}</div>
+  </div>
+);
+
+export const NameField = ({ draft, change }: FieldProps) => (
+  <Field label="Name" isUnsure={draft.unsure.includes('name')}>
+    <Input
+      value={draft.name}
+      onChange={event => change({ name: event.target.value })}
+      required
+      maxLength={60}
+      placeholder={canWash(draft) ? 'Cottons' : 'Cupboard dry'}
+      autoComplete="off"
+    />
+  </Field>
+);
+
+export const UseField = ({ draft, change }: FieldProps) => (
+  <Field label="Use">
+    <ChoiceSelect
+      value={draft.use}
+      onChange={use => change({ use: use as Programme['use'] })}
+      options={Object.entries(USE_NAMES)}
+    />
+  </Field>
+);
+
+export const FabricsField = ({ draft, change }: FieldProps) => (
+  <ChipGroup label="Fabrics" isUnsure={draft.unsure.includes('fabrics')}>
+    {(Object.keys(FABRIC_NAMES) as Fabric[]).map(fabric => (
+      <Chip
+        key={fabric}
+        isOn={draft.fabrics.includes(fabric)}
+        onClick={() => change({ fabrics: toggleIn(draft.fabrics, fabric), special: undefined })}
+      >
+        {FABRIC_NAMES[fabric]}
+      </Chip>
+    ))}
+  </ChipGroup>
+);
+
+export function ActionField({ draft, change }: FieldProps) {
+  const isMovement = canWash(draft);
+  const label = isMovement ? 'Movement' : 'Heat';
+
+  return (
+    <div className="grid justify-items-start gap-2">
+      <p className="text-sm font-medium">{label}</p>
+      {isMovement ? (
+        <SegmentedControl
+          label={label}
+          value={draft.action}
+          onChange={action => change({ action })}
+          options={MOVEMENTS}
+        />
+      ) : (
+        <SegmentedControl
+          label={label}
+          value={draft.action === 'normal' ? 'normal' : 'mild'}
+          onChange={action => change({ action })}
+          options={HEATS}
+        />
+      )}
+    </div>
+  );
+}
+
+export const DrynessField = ({ draft, change }: FieldProps) => (
+  <Field label="Dryness" isUnsure={draft.unsure.includes('level')}>
+    <ChoiceSelect
+      value={draft.level ?? ''}
+      onChange={level => change({ level: level as Dryness })}
+      options={Object.entries(DRYNESS_NAMES)}
+      placeholder="Cupboard dry"
+    />
+  </Field>
+);
+
+export const TemperaturesField = ({ draft, change }: FieldProps) => (
+  <ChipGroup label="Temperatures" isUnsure={draft.unsure.includes('temps')}>
+    {listTemperatures(draft).map(temperature => (
+      <Chip
+        key={temperature}
+        isOn={draft.temps.includes(temperature)}
+        onClick={() => change({ temps: toggleIn(draft.temps, temperature) })}
+      >
+        {formatTemperature(temperature)}
+      </Chip>
+    ))}
+  </ChipGroup>
+);
+
+export const SpinField = ({ draft, change, machine }: FieldProps & { machine: Machine }) => (
+  <Field label="Max spin" isUnsure={draft.unsure.includes('spin')}>
+    <ChoiceSelect
+      value={draft.spin === undefined ? '' : String(draft.spin)}
+      onChange={spin => change({ spin: Number(spin) })}
+      options={listSpins(machine, draft).map(spin => [String(spin), spin ? String(spin) : 'Off'])}
+      placeholder="rpm"
+    />
+  </Field>
+);
+
+export const LoadField = ({ draft, change }: FieldProps) => (
+  <Field label="Max load, kg" isUnsure={draft.unsure.includes('kg')}>
+    <NumberInput
+      value={draft.kg}
+      onChange={kg => change({ kg: kg || undefined })}
+      placeholder="4"
+    />
+  </Field>
+);
+
+export const MinutesField = ({ draft, change }: FieldProps) => (
+  <Field label="Minutes">
+    <NumberInput
+      value={draft.minutes}
+      onChange={minutes => change({ minutes: minutes || undefined })}
+      placeholder="60"
+    />
+  </Field>
+);

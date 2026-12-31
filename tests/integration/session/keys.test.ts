@@ -1,5 +1,5 @@
+import { runAsUser } from '@komoda/server/current-user.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runAsUser } from '../../../server/current-user.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 

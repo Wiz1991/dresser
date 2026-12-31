@@ -1,9 +1,9 @@
+import { OCCASIONS } from '@komoda/domain/clothes/occasions.ts';
+import { forEachCombination, getCandidates } from '@komoda/domain/outfits/candidates.ts';
+import type { OutfitContext } from '@komoda/domain/outfits/context.ts';
+import { scoreOutfit } from '@komoda/domain/outfits/score.ts';
+import type { Look } from '@komoda/domain/types.ts';
 import { expect, it } from 'vitest';
-import { OCCASIONS } from '../../../domain/clothes/occasions.ts';
-import { forEachCombination, getCandidates } from '../../../domain/outfits/candidates.ts';
-import type { OutfitContext } from '../../../domain/outfits/context.ts';
-import { scoreOutfit } from '../../../domain/outfits/score.ts';
-import type { Look } from '../../../domain/types.ts';
 import { aPerson, SAMPLE_CLOTHES } from '../../fixtures/profile.ts';
 import { NOW } from '../../fixtures/wardrobe.ts';
 

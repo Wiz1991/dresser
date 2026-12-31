@@ -1,0 +1,7 @@
+*
+!apps/server/package.json
+!apps/server/paths.ts
+!apps/server/features/assistant/reading-voice
+!apps/server/worker/bindings/wire.ts
+!apps/voice/package.json
+!apps/voice/speak.ts

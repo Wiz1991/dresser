@@ -1,8 +1,8 @@
+import { getBounds } from '@komoda/domain/photos/pose.ts';
+import { createMask } from '@komoda/server/features/pictures/plain-ground.ts';
+import { makeTile } from '@komoda/server/features/pictures/tile-picture.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { getBounds } from '../../../domain/photos/pose.ts';
-import { createMask } from '../../../server/features/pictures/plain-ground.ts';
-import { makeTile } from '../../../server/features/pictures/tile-picture.ts';
 
 interface Shot {
   width: number;

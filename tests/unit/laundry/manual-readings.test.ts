@@ -1,9 +1,9 @@
+import { mentionsModel } from '@komoda/server/features/laundry/machine-job.ts';
+import { getPagesFor } from '@komoda/server/features/laundry/manual-reader/manual-reader.agent.ts';
+import type { Read } from '@komoda/server/features/laundry/manual-reader/manual-reader.schema.ts';
+import { settle } from '@komoda/server/features/laundry/manual-reader/merge-readings.ts';
+import { runInChildProcess } from '@komoda/server/jobs/child-process.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { mentionsModel } from '../../../server/features/laundry/machine-job.ts';
-import { getPagesFor } from '../../../server/features/laundry/manual-reader/manual-reader.agent.ts';
-import type { Read } from '../../../server/features/laundry/manual-reader/manual-reader.schema.ts';
-import { settle } from '../../../server/features/laundry/manual-reader/merge-readings.ts';
-import { runInChildProcess } from '../../../server/jobs/child-process.ts';
 import { manualPdf, PROGRAMMES, READING } from '../../fakes/machine.ts';
 
 let pages: string[];

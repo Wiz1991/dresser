@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { FlatLay, Item, PictureCall, State, TryOn } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { drawIfNeeded } from '@komoda/server/features/capture/order-product-picture.ts';
+import { deleteUnusedOrders } from '@komoda/server/features/pictures/pictures.routes.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { FlatLay, Item, PictureCall, State, TryOn } from '../../../domain/types.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { drawIfNeeded } from '../../../server/features/capture/order-product-picture.ts';
-import { deleteUnusedOrders } from '../../../server/features/pictures/pictures.routes.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, type Look, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, type Odd, startFakePictures } from '../../fakes/pictures.ts';
@@ -31,9 +31,9 @@ const VARS = [
 ];
 
 const start = async (db: string) => {
-  const { buildApp } = await import('../../../server/app.ts');
-  const { wardrobeRoutes } = await import('../../../server/features/wardrobe/wardrobe.routes.ts');
-  const { pictureRoutes } = await import('../../../server/features/pictures/pictures.routes.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
+  const { wardrobeRoutes } = await import('@komoda/server/features/wardrobe/wardrobe.routes.ts');
+  const { pictureRoutes } = await import('@komoda/server/features/pictures/pictures.routes.ts');
   r = await buildApp({ db, dir, quiet: true, modules: [wardrobeRoutes, pictureRoutes] });
 };
 

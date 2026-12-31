@@ -1,11 +1,11 @@
+import { getHsl } from '@komoda/domain/clothes/colour.ts';
+import { getCareRules } from '@komoda/domain/laundry/care.ts';
+import { getCloth } from '@komoda/domain/laundry/cloths.ts';
+import { getMaxDryerHeat } from '@komoda/domain/laundry/dryer.ts';
+import { sortIntoWashes, type Wash } from '@komoda/domain/laundry/washes.ts';
+import { weighItem } from '@komoda/domain/laundry/weight.ts';
+import type { Care, GarmentType, Item, Machine } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getHsl } from '../../../domain/clothes/colour.ts';
-import { getCareRules } from '../../../domain/laundry/care.ts';
-import { getCloth } from '../../../domain/laundry/cloths.ts';
-import { getMaxDryerHeat } from '../../../domain/laundry/dryer.ts';
-import { sortIntoWashes, type Wash } from '../../../domain/laundry/washes.ts';
-import { weighItem } from '../../../domain/laundry/weight.ts';
-import type { Care, GarmentType, Item, Machine } from '../../../domain/types.ts';
 import { MACHINE } from '../../fakes/machine.ts';
 import {
   getIds,

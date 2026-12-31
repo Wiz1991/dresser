@@ -1,5 +1,5 @@
+import type { Item } from '@komoda/domain/types.ts';
 import { vi } from 'vitest';
-import type { Item } from '../../domain/types.ts';
 import { type FakeAI, startFakeAI } from '../fakes/ai.ts';
 import { startFakePrices } from '../fakes/prices.ts';
 import { garment } from '../fakes/shop.ts';

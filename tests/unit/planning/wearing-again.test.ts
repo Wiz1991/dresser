@@ -1,12 +1,12 @@
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { getPieces } from '@komoda/domain/outfits/outfit.ts';
+import { formatBasic } from '@komoda/domain/planning/basics.ts';
+import type { Packing } from '@komoda/domain/planning/packing.ts';
+import { getSkyKey, getSweatLevel, getTripWashDays } from '@komoda/domain/planning/trip-rules.ts';
+import { planTripOutfits, repairTripOutfits } from '@komoda/domain/planning/trips.ts';
+import { DAY } from '@komoda/domain/time.ts';
+import type { GarmentType, Item, Slot, Trip } from '@komoda/domain/types.ts';
 import { describe, expect, it } from 'vitest';
-import { getSlot } from '../../../domain/clothes/kinds.ts';
-import { getPieces } from '../../../domain/outfits/outfit.ts';
-import { formatBasic } from '../../../domain/planning/basics.ts';
-import type { Packing } from '../../../domain/planning/packing.ts';
-import { getSkyKey, getSweatLevel, getTripWashDays } from '../../../domain/planning/trip-rules.ts';
-import { planTripOutfits, repairTripOutfits } from '../../../domain/planning/trips.ts';
-import { DAY } from '../../../domain/time.ts';
-import type { GarmentType, Item, Slot, Trip } from '../../../domain/types.ts';
 import { aState } from '../../fixtures/state.ts';
 import { aCareLabel, anItem, aTrip, NOW } from '../../fixtures/wardrobe.ts';
 

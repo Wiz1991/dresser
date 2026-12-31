@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest';
 import {
   getStain,
   getStainTreatment,
   type Stain,
   setStainTag,
-} from '../../../domain/laundry/stains.ts';
-import { getDryingSteps } from '../../../domain/laundry/wash-words.ts';
-import { sortIntoWashes } from '../../../domain/laundry/washes.ts';
-import type { Item } from '../../../domain/types.ts';
+} from '@komoda/domain/laundry/stains.ts';
+import { getDryingSteps } from '@komoda/domain/laundry/wash-words.ts';
+import { sortIntoWashes } from '@komoda/domain/laundry/washes.ts';
+import type { Item } from '@komoda/domain/types.ts';
+import { describe, expect, it } from 'vitest';
 import { MACHINE } from '../../fakes/machine.ts';
 import { getMade, inBasket, WITH_DRYER } from '../../fixtures/laundry.ts';
 import { aCareLabel } from '../../fixtures/wardrobe.ts';

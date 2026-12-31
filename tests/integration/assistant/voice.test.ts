@@ -1,11 +1,11 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { getVoiceService } from '@komoda/server/ai/services.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { getAudioType } from '@komoda/server/features/assistant/voice.ts';
+import { SpeechDetector } from '@komoda/web/src/features/assistant/record-speech.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, test } from 'vitest';
-import { getVoiceService } from '../../../server/ai/services.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { getAudioType } from '../../../server/features/assistant/voice.ts';
-import { SpeechDetector } from '../../../web/src/features/assistant/record-speech.ts';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { signIn } from '../../fixtures/session.ts';
 
@@ -87,11 +87,11 @@ beforeEach(async () => {
   ai.odd.length = 0;
   ai.speech = '  I am wearing the Uniqlo\n sweatpants ';
   dir = mkdtempSync(join(tmpdir(), 'dresser-'));
-  const { buildApp } = await import('../../../server/app.ts');
+  const { buildApp } = await import('@komoda/server/app.ts');
 
   const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
-    import('../../../server/features/wardrobe/wardrobe.routes.ts'),
-    import('../../../server/features/assistant/voice.routes.ts'),
+    import('@komoda/server/features/wardrobe/wardrobe.routes.ts'),
+    import('@komoda/server/features/assistant/voice.routes.ts'),
   ]);
 
   r = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });

@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import type { Deal } from '../../../domain/types.ts';
+import type { Deal } from '@komoda/domain/types.ts';
 import {
   getLessonsFrom,
   getProductKey,
   goesAgainst,
   refusedProducts,
-} from '../../../server/features/shop/finds/lessons.ts';
+} from '@komoda/server/features/shop/finds/lessons.ts';
+import { describe, expect, it } from 'vitest';
 import { aFind } from '../../fixtures/shop.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 

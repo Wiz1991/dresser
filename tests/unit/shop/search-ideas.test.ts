@@ -1,10 +1,10 @@
+import { getSlot } from '@komoda/domain/clothes/kinds.ts';
+import { isSimilar } from '@komoda/domain/outfits/gaps.ts';
+import { createSampleWardrobe } from '@komoda/domain/sample.ts';
+import type { SavedLook } from '@komoda/domain/types.ts';
+import { DEFAULT_SETTINGS } from '@komoda/server/database/store/default-settings.ts';
+import { getSizeFor, whatToLookFor } from '@komoda/server/features/shop/finds/search-ideas.ts';
 import { describe, expect, it } from 'vitest';
-import { getSlot } from '../../../domain/clothes/kinds.ts';
-import { isSimilar } from '../../../domain/outfits/gaps.ts';
-import { createSampleWardrobe } from '../../../domain/sample.ts';
-import type { SavedLook } from '../../../domain/types.ts';
-import { DEFAULT_SETTINGS } from '../../../server/database/store/default-settings.ts';
-import { getSizeFor, whatToLookFor } from '../../../server/features/shop/finds/search-ideas.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
 const settings = DEFAULT_SETTINGS;

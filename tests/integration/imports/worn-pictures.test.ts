@@ -1,19 +1,19 @@
-import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Draft } from '../../../domain/types.ts';
-import type { AppContext } from '../../../server/context.ts';
-import { OWNER, runAsUser } from '../../../server/current-user.ts';
-import { analysePicture } from '../../../server/features/imports/analyse-picture.ts';
-import { choosePicture } from '../../../server/features/imports/gallery.ts';
+import type { Draft } from '@komoda/domain/types.ts';
+import type { AppContext } from '@komoda/server/context.ts';
+import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
+import { analysePicture } from '@komoda/server/features/imports/analyse-picture.ts';
+import { choosePicture } from '@komoda/server/features/imports/gallery.ts';
 import {
   filterByColourCode,
   findSiblingPictures,
-} from '../../../server/features/imports/gallery-addresses.ts';
-import { runLift } from '../../../server/features/imports/intake/lift-job.ts';
-import { getGarmentPicture } from '../../../server/features/imports/product/garment-pictures.ts';
-import type { Product } from '../../../server/features/imports/product/product-types.ts';
-import { buildLiftPrompt } from '../../../server/features/pictures/lift.prompt.ts';
-import { StorageUnavailable } from '../../../server/storage/storage.ts';
+} from '@komoda/server/features/imports/gallery-addresses.ts';
+import { runLift } from '@komoda/server/features/imports/intake/lift-job.ts';
+import { getGarmentPicture } from '@komoda/server/features/imports/product/garment-pictures.ts';
+import type { Product } from '@komoda/server/features/imports/product/product-types.ts';
+import { buildLiftPrompt } from '@komoda/server/features/pictures/lift.prompt.ts';
+import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Call } from '../../fakes/ai.ts';
 import { figure, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, startFakePictures } from '../../fakes/pictures.ts';
