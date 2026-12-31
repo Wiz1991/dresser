@@ -7,19 +7,27 @@ import { toPlainText } from './plain-text.ts';
 
 export type LiftedItem = Partial<Item> & Pick<Item, 'type'>;
 
+export type Source = 'shop' | 'home';
+
+const describeSource = (source: Source) => (source === 'home' ? 'its owner' : 'a shop');
+
 interface PromptOptions {
+  source?: Source;
   views: number;
   parts?: string[];
   wrong?: string[];
 }
 
-export function buildLiftPrompt(item: LiftedItem, { views, parts, wrong }: PromptOptions): string {
+export function buildLiftPrompt(
+  item: LiftedItem,
+  { source = 'shop', views, parts, wrong }: PromptOptions,
+): string {
   const name = getGarmentName(item);
   const article = /^[aeiou]/.test(name) ? 'an' : 'a';
-  const shopName = item.name && toPlainText(item.name, 60);
-  const called = shopName ? `, sold as "${shopName}"` : '';
+  const ownName = item.name && toPlainText(item.name, 60);
+  const called = ownName ? `, ${source === 'home' ? 'called' : 'sold as'} "${ownName}"` : '';
 
-  return `Picture 1 is from a shop. Somebody wears one garment in it, ${article} ${name}${called}.${getOtherViews(views)}
+  return `Picture 1 is from ${describeSource(source)}. Somebody wears one garment in it, ${article} ${name}${called}.${getOtherViews(views)}
 Make a plain catalogue picture of only this garment, taken off: ${getLayout(item)}, creases smoothed by hand, the whole piece in the frame with an even margin, on an empty even ground of colour ${getBackgroundColour(item.hex ?? '#808080')}, soft even daylight, almost no shadow.
 Leave out the person entirely: no skin, hair, hands, head or body shape inside it. Leave out every other piece of clothing, also what is worn under or over it, and bags, belts and jewellery that are not part of it. No hanger, dummy, props, text, size note, border or watermark.
 Where an arm, hair or other clothes cover a part of it, continue the garment as the other pictures show it. Where no picture shows it, continue it plainly and add no details.
@@ -74,8 +82,8 @@ const getEarlierMistakes = (wrong: string[] = []) =>
 
 export const PartsAnswer = z.object({ parts: z.array(z.string().max(80)).max(16) });
 
-export const buildPartsPrompt = (name: string) =>
-  `These pictures from a shop show one garment, "${name}", worn by somebody or from close by. List every part a picture of the front of the garment alone must have, one short phrase each, with counts and places: collar, hood or neckline, closure, buttons, pockets, cuffs, hem, quilting, seams that show, pattern, logo, print, visible words. Only what belongs to this garment, nothing of the person or of other clothes.`;
+export const buildPartsPrompt = (name: string, source: Source = 'shop') =>
+  `These pictures from ${describeSource(source)} show one garment, "${name}", worn by somebody or from close by. List every part a picture of the front of the garment alone must have, one short phrase each, with counts and places: collar, hood or neckline, closure, buttons, pockets, cuffs, hem, quilting, seams that show, pattern, logo, print, visible words. Only what belongs to this garment, nothing of the person or of other clothes.`;
 
 export const Judgement = z.object({
   person: z.boolean(),
@@ -92,8 +100,19 @@ export const Judgement = z.object({
   overall: z.enum(['same', 'close', 'different']),
 });
 
-export function buildJudgePrompt(name: string, shopPictures: number, parts: string[]) {
-  const shown = shopPictures === 1 ? 'picture is' : `${shopPictures} pictures are`;
+export function buildJudgePrompt(
+  name: string,
+  pictures: number,
+  parts: string[],
+  source: Source = 'shop',
+) {
+  const shown = pictures === 1 ? 'picture is' : `${pictures} pictures are`;
+
+  const hint =
+    source === 'home'
+      ? ' The light of the room may tint the first pictures, so a slightly different shade is not a difference.'
+      : '';
+
   const alsoThese = parts.length ? `, also each of these: ${parts.join('; ')}` : '';
-  return `The first ${shown} from a shop and show one garment, "${name}", worn by somebody or from close by. The last picture is computer-made and should show that very same garment alone, laid flat. person: any part of a person can be seen in the last picture. others: another piece of clothing can be seen in it. Then compare the garment part by part${alsoThese}. Creases, light, and how open or closed it is may differ, and so may parts that no shop picture shows. For each part say whether it is the same; if not, say in at most 12 plain words what differs. overall: "same" if nobody would notice a difference, "close" for one small difference, "different" otherwise.`;
+  return `The first ${shown} from ${describeSource(source)} and show one garment, "${name}", worn by somebody or from close by. The last picture is computer-made and should show that very same garment alone, laid flat. person: any part of a person can be seen in the last picture. others: another piece of clothing can be seen in it. Then compare the garment part by part${alsoThese}. Creases, light, and how open or closed it is may differ, and so may parts that none of the first pictures shows.${hint} For each part say whether it is the same; if not, say in at most 12 plain words what differs. overall: "same" if nobody would notice a difference, "close" for one small difference, "different" otherwise.`;
 }
