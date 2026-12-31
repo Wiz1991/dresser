@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- On a tablet, **Back home** pressed right after **Wear this** sometimes did nothing.
+
 ## [0.23.3] - 2026-12-31
 
 ### Changed

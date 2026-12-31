@@ -23,8 +23,9 @@ export function useOutfitActions(suggestion: CurrentSuggestion, close: () => voi
         ...(planned && { planId: planned.plan.id }),
       };
 
+      close();
+
       if (await submitChange('POST', '/api/wear', body, 'Wearing')) {
-        close();
         showWhatIsOn(session);
       }
     },
