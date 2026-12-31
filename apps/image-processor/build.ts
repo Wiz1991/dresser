@@ -1,6 +1,5 @@
 import { join } from 'node:path';
-import { bundle } from '@komoda/server/worker/build/bundle.ts';
+import { buildWorker } from '@komoda/build-worker/build-worker.ts';
 
 const HERE = import.meta.dirname;
-
-await bundle({ entry: join(HERE, 'worker.ts'), out: join(HERE, 'out'), isServer: false });
+await buildWorker(join(HERE, 'src/worker.ts'), join(HERE, 'out'));

@@ -1,4 +1,4 @@
-import { makeLoneGarment } from '@komoda/server/features/pictures/lone-garment.ts';
+import { makeLoneGarment } from '@komoda/garment-images/lone-garment.ts';
 import sharp, { type OverlayOptions } from 'sharp';
 import { describe, expect, it } from 'vitest';
 

@@ -1,5 +1,5 @@
 import { DAY } from '@komoda/domain/time.ts';
-import { runAsUser } from '@komoda/server/current-user.ts';
+import { getCurrentUserId, OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import { deleteUnfinishedSignUps } from '@komoda/server/features/session/sign-up.routes.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startGoogle } from '../../fakes/google.ts';
@@ -197,17 +197,6 @@ describe('a server with open sign-up', () => {
     expect(household.server.people.getAll()).toHaveLength(2);
   });
 
-  it('forgets unfinished sign-ups when the server changes to another way in', async () => {
-    await signUp(BEN);
-    await comeIn(EVE);
-    withEnv({ ...CLOSED, SIGN_IN: 'none' });
-    await household.restart();
-    withEnv({ SIGN_IN: undefined });
-
-    const emails = household.server.people.getAll().map(({ email }) => email);
-    expect(emails).toEqual([OWNER_EMAIL, BEN]);
-  });
-
   it('keeps people in when sign-up closes again', async () => {
     const ben = await signUp(BEN);
     withEnv({ SIGN_UP: 'closed' });
@@ -231,6 +220,28 @@ describe('a server with open sign-up', () => {
     expect((await ben.open('GET', '/api/state')).status).toBe(401);
     expect((await comeIn(BEN)).browser.isSignedIn).toBe(false);
     expect((await owner.get('/api/people/removed')).body.data).toHaveLength(1);
+  });
+
+  it('leaves nothing open or running for somebody who was removed', async () => {
+    const ben = await signUp(BEN);
+    const id = await getId(ben);
+    const { code } = (await ben.open('POST', '/api/tablets/code')).body;
+
+    const findWhoIsWorkedFor = async () => {
+      const seen: string[] = [];
+      household.server.jobs.schedule(3_600_000, () => seen.push(getCurrentUserId()), 0);
+      await expect.poll(() => seen.includes(OWNER)).toBe(true);
+      await new Promise(done => setTimeout(done, 20));
+      return seen;
+    };
+
+    expect(await findWhoIsWorkedFor()).toEqual([OWNER, id]);
+    await owner.delete(`/api/people/${id}`);
+
+    const paired = await household.stranger.post('/api/tablets/pair', { code });
+    expect(paired.status).toBe(403);
+    expect(paired.cookies).toEqual([]);
+    expect(await findWhoIsWorkedFor()).toEqual([OWNER]);
   });
 
   it('gives nobody access back who was taken off the list before', async () => {
@@ -313,13 +324,15 @@ describe('a server with open sign-up', () => {
 it.each([
   [{ SIGN_UP: 'yes' }, 'SIGN_UP must be'],
   [{ SIGN_UP: 'open' }, 'needs TERMS_URL'],
-  [{ SIGN_UP: 'open', ...LEGAL, SIGN_IN: 'password' }, 'needs Google'],
+  [
+    { SIGN_UP: 'open', ...LEGAL, GOOGLE_CLIENT_ID: undefined },
+    'needs GOOGLE_CLIENT_ID or EMAIL_SIGN_IN=on',
+  ],
   [{ TERMS_URL: 'javascript:alert(1)' }, 'TERMS_URL must be'],
 ])('does not start with %o', async (env, reason) => {
   await start({});
   const { checkServerSettings } = await import('@komoda/server/server-settings.ts');
-  withEnv({ SIGN_IN: undefined, ...env });
+  withEnv(env);
 
   expect(checkServerSettings).toThrow(reason);
-  withEnv({ SIGN_IN: undefined });
 });

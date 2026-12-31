@@ -1,10 +1,10 @@
-import { parseCare } from '@komoda/server/features/wardrobe/care-words.ts';
-import { findColour, getColourHex } from '@komoda/server/features/wardrobe/colour-words.ts';
-import { parseFibres } from '@komoda/server/features/wardrobe/fabric-words.ts';
-import { parseGarmentWords } from '@komoda/server/features/wardrobe/garment-words.ts';
-import { findType, isNotClothing } from '@komoda/server/features/wardrobe/kind-words.ts';
-import { findPrices } from '@komoda/server/features/wardrobe/price-words.ts';
-import { findSize } from '@komoda/server/features/wardrobe/size-words.ts';
+import { parseCare } from '@komoda/domain/words/care-words.ts';
+import { findColour, getColourHex } from '@komoda/domain/words/colour-words.ts';
+import { parseFibres } from '@komoda/domain/words/fabric-words.ts';
+import { parseGarmentWords } from '@komoda/domain/words/garment-words.ts';
+import { findType, isNotClothing } from '@komoda/domain/words/kind-words.ts';
+import { findPrices } from '@komoda/domain/words/price-words.ts';
+import { findSize } from '@komoda/domain/words/size-words.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('the name of a garment', () => {

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { AppContext } from '@komoda/server/context.ts';
-import { prepareText, toWav } from '@komoda/voice/voice-model.ts';
+import { prepareText } from '@komoda/voice/voice-model.ts';
+import { toWav } from '@komoda/voice/wav.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';

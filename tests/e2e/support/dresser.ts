@@ -3,7 +3,7 @@ import { fakes } from './fakes.ts';
 import { pause, testZone } from './time.ts';
 import { WorkerProcess } from './worker-process.ts';
 
-export const OWNER = 'ann@example.com';
+const OWNER = 'ann@example.com';
 
 const START_TRIES = 1200;
 

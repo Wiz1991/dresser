@@ -28,7 +28,6 @@ beforeEach(async () => {
   withEnv({
     DRESSER_ALLOW_PRIVATE_FETCH: undefined,
     ANTHROPIC_API_KEY: undefined,
-    DRESSER_READ_LIMIT: undefined,
     WEB_DIR: '/nonexistent/web',
   });
 

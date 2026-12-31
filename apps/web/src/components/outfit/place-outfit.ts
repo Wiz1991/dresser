@@ -2,7 +2,7 @@ import { getSlot } from '@komoda/domain/clothes/kinds.ts';
 import type { Item, Slot } from '@komoda/domain/types.ts';
 
 export type OutfitShape = 'wide' | 'tall';
-export type Place = [left: number, top: number, width: number, height: number];
+type Place = [left: number, top: number, width: number, height: number];
 
 export interface PlacedItem {
   item: Item;

@@ -1,4 +1,4 @@
-import { fillFaintPatches } from '@komoda/server/features/capture/cutout/garment-pieces.ts';
+import { fillFaintPatches } from '@komoda/garment-images/cutout/garment-pieces.ts';
 import { expect, it } from 'vitest';
 
 const SIDE = 20;

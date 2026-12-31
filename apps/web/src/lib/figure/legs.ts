@@ -239,7 +239,7 @@ function drawPulledHips({ hipHalf, crotch, marks }: LegShape): string {
   return [0, 4].map(up => drawBothSides(drawLine(lineAt(up), 0.4, 0.26))).join('');
 }
 
-export interface LegShape {
+interface LegShape {
   type: GarmentType;
   marks: Landmarks;
   colour: string;

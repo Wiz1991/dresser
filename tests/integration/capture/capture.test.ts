@@ -1,5 +1,4 @@
 import type { Draft, Item } from '@komoda/domain/types.ts';
-import { stopCutout } from '@komoda/server/features/capture/cutout.ts';
 import { mergeFacts } from '@komoda/server/features/capture/merge-facts.ts';
 import { deleteOldPictures } from '@komoda/server/features/capture/unused-pictures.ts';
 import sharp from 'sharp';
@@ -11,12 +10,11 @@ import { shirtPhoto } from '../../fixtures/photo.ts';
 let dresser: TestDresser;
 
 beforeEach(async () => {
-  withEnv({ ANTHROPIC_API_KEY: undefined, MODELS_DIR: '/no-models-here' });
+  withEnv({ ANTHROPIC_API_KEY: undefined });
   dresser = await startDresser({ modules: ['capture'], jobs: true });
 });
 
 afterEach(async () => {
-  stopCutout();
   await dresser.close();
 });
 
@@ -274,15 +272,15 @@ describe('the colour of a garment', () => {
     expect(red.colour).not.toBe(navy.colour);
   });
 
-  it('and the cut-out stay the old ones when the simple method finds no garment', async () => {
+  it('and the cut-out stay the old ones when no garment is found', async () => {
     const oldCut = await savePicture('label');
     const front = await savePicture('front', await noise());
     const { id } = await addItem({ photos: { front, cut: oldCut } });
 
     const cut = await dresser.post(`/api/items/${id}/cutout`, {});
 
-    expect(cut.status).toBe(409);
-    expect(cut.body.code).toBe('no_cutter');
+    expect(cut.status).toBe(422);
+    expect(cut.body.code).toBe('no_garment');
     expect(storedItem(id).photos.cut).toBe(oldCut);
   });
 

@@ -1,5 +1,5 @@
-import { cleanLines } from '@komoda/server/features/imports/clean-lines.ts';
-import { toPrice } from '@komoda/server/features/imports/product/page-values.ts';
+import { cleanLines } from '@komoda/documents/orders/clean-lines.ts';
+import { toPrice } from '@komoda/documents/product-pages/page-values.ts';
 import { formatMoney } from '@komoda/web/src/lib/words.ts';
 import { describe, expect, it } from 'vitest';
 

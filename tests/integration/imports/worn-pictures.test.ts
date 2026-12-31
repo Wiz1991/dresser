@@ -1,15 +1,15 @@
+import {
+  filterByColourCode,
+  findSiblingPictures,
+} from '@komoda/documents/product-pages/gallery-addresses.ts';
+import type { Product } from '@komoda/documents/product-pages/product-types.ts';
 import type { Draft } from '@komoda/domain/types.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import { analysePicture } from '@komoda/server/features/imports/analyse-picture.ts';
 import { choosePicture } from '@komoda/server/features/imports/gallery.ts';
-import {
-  filterByColourCode,
-  findSiblingPictures,
-} from '@komoda/server/features/imports/gallery-addresses.ts';
 import { runLift } from '@komoda/server/features/imports/intake/lift-job.ts';
 import { getGarmentPicture } from '@komoda/server/features/imports/product/garment-pictures.ts';
-import type { Product } from '@komoda/server/features/imports/product/product-types.ts';
 import { buildLiftPrompt } from '@komoda/server/features/pictures/lift.prompt.ts';
 import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import sharp from 'sharp';

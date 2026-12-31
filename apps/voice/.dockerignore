@@ -1,5 +1,6 @@
 *
 !package.json
-!fetch-model.ts
-!speak.ts
-!voice-model.ts
+!src/fetch-model.ts
+!src/speak.ts
+!src/voice-model.ts
+!src/wav.ts

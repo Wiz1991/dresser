@@ -3,16 +3,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./*"
+    "./*": "./src/*"
   },
   "scripts": {
     "build": "node build.ts",
     "deploy": "cf deploy"
   },
   "dependencies": {
-    "@komoda/server": "*"
+    "@komoda/documents": "*",
+    "@komoda/garment-images": "*"
   },
   "devDependencies": {
+    "@komoda/build-worker": "*",
     "cf": "^1.4.0",
     "wrangler": "^4.177.0"
   }

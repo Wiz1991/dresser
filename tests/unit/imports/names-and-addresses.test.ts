@@ -1,14 +1,14 @@
-import { findLink, getFactsFromUrl } from '@komoda/server/features/imports/intake/shared-link.ts';
-import { cleanProductName } from '@komoda/server/features/imports/product/names.ts';
-import {
-  getCodeFromUrl,
-  removeTrackingParameters,
-} from '@komoda/server/features/imports/product/product-address.ts';
+import { cleanProductName } from '@komoda/documents/product-pages/names.ts';
 import {
   getLargerPictureUrls,
   isPictureUrl,
-} from '@komoda/server/features/imports/product/shop-pictures.ts';
-import { findShopByName, getShopByUrl } from '@komoda/server/features/imports/product/shops.ts';
+} from '@komoda/documents/product-pages/picture-address.ts';
+import {
+  getCodeFromUrl,
+  removeTrackingParameters,
+} from '@komoda/documents/product-pages/product-address.ts';
+import { findShopByName, getShopByUrl } from '@komoda/documents/product-pages/shops.ts';
+import { findLink, getFactsFromUrl } from '@komoda/server/features/imports/intake/shared-link.ts';
 import { getProductCode } from '@komoda/server/features/imports/product-code.ts';
 import { describe, expect, it } from 'vitest';
 

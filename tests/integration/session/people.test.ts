@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import * as schema from '@komoda/server/database/schema/index.ts';
+import { SHARED_AT_ONCE } from '@komoda/server/jobs/jobs.ts';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MACHINE } from '../../fakes/machine.ts';
@@ -160,7 +161,7 @@ describe('who is calling', () => {
 });
 
 describe('work in the background', () => {
-  it('is done for whoever asked, heavy work two at a time with everybody getting a turn', async () => {
+  it('is done for whoever asked, heavy work a few at a time with everybody getting a turn', async () => {
     const { jobs, store } = household.server;
     let running = 0;
     let mostAtOnce = 0;
@@ -178,16 +179,16 @@ describe('work in the background', () => {
     jobs.on('test.heavy', heavyWork, { lane: 'cpu' });
     jobs.start();
 
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < SHARED_AT_ONCE; round++) {
       runAsUser(ann.id, () => jobs.add('test.heavy', { name: 'a' }));
       runAsUser(ben.id, () => jobs.add('test.heavy', { name: 'b' }));
     }
 
-    await expect.poll(() => order.length, { timeout: 5000 }).toBe(6);
+    await expect.poll(() => order.length, { timeout: 5000 }).toBe(SHARED_AT_ONCE * 2);
     await jobs.waitUntilIdle();
 
-    expect(mostAtOnce).toBe(2);
-    expect(order.join('')).toMatch(/^(ab|ba){3}$/);
+    expect(mostAtOnce).toBe(SHARED_AT_ONCE);
+    expect(order.join('')).toMatch(/^(ab|ba)+$/);
     expect(runAsUser(ann.id, () => store.getValue('done for'))).toBe('a');
     expect(runAsUser(ben.id, () => store.getValue('done for'))).toBe('b');
   });

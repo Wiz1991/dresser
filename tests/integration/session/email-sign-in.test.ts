@@ -28,10 +28,7 @@ const OPEN = {
 };
 
 const NOTHING = Object.fromEntries(
-  [...Object.keys({ ...EMAIL, ...OPEN }), 'MAIL_DAILY_LIMIT', 'SIGN_IN'].map(name => [
-    name,
-    undefined,
-  ]),
+  [...Object.keys({ ...EMAIL, ...OPEN }), 'MAIL_DAILY_LIMIT'].map(name => [name, undefined]),
 );
 
 let household: Household;
@@ -240,6 +237,23 @@ describe('passwords', () => {
     expect((await signIn(visit(), BEN, NEW_PASSWORD)).status).toBe(200);
   });
 
+  it('can be guessed at most 20 times for one account, from any number of addresses', async () => {
+    await signUp(BEN);
+
+    const tryPassword = (password: string, count: number) =>
+      household.stranger.post(
+        '/api/email/sign-in',
+        { email: BEN, password },
+        { ip: `203.0.113.${count}` },
+      );
+
+    for (let count = 1; count <= 20; count++) {
+      expect((await tryPassword(`guess ${count}`, count)).status).toBe(403);
+    }
+
+    expect((await tryPassword(PASSWORD, 21)).status, 'not even the right one').toBe(429);
+  });
+
   it('say the same for a wrong one and for an unknown address', async () => {
     await signUp(BEN);
 
@@ -323,7 +337,6 @@ describe('a server without open sign-up', () => {
 it.each([
   [{ EMAIL_SIGN_IN: 'yes' }, 'must be on or off'],
   [{ EMAIL_SIGN_IN: 'on' }, 'needs MAIL_FROM'],
-  [{ ...EMAIL, SIGN_IN: 'password' }, 'belongs to SIGN_IN=google'],
   [{ ...EMAIL, MAIL_FROM: 'Komoda <a@b.c>' }, 'MAIL_FROM must be'],
   [{ ...EMAIL, MAIL_DAILY_LIMIT: '0' }, 'MAIL_DAILY_LIMIT must be'],
   [{ ...EMAIL, ...OPEN, TURNSTILE_SECRET_KEY: '' }, 'needs TURNSTILE_SITE_KEY'],

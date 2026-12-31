@@ -1,5 +1,5 @@
-import { findGarment } from '@komoda/server/features/capture/cutout/find-garment.ts';
-import { MODEL_SIDE } from '@komoda/server/features/capture/cutout/model.ts';
+import { findGarment } from '@komoda/garment-images/cutout/find-garment.ts';
+import { MODEL_SIDE } from '@komoda/garment-images/cutout/model.ts';
 import { describe, expect, it } from 'vitest';
 
 type Box = [left: number, top: number, right: number, bottom: number];

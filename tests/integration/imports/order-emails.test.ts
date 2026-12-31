@@ -1,10 +1,10 @@
+import { findOrderNumber, parseDate } from '@komoda/documents/orders/order-number.ts';
+import { type Line, type OrderKind } from '@komoda/documents/orders/order-types.ts';
+import { getMessageKind } from '@komoda/documents/orders/order-words.ts';
+import { readOrder } from '@komoda/documents/orders/orders.ts';
 import { parseMail, toMessage } from '@komoda/server/features/imports/intake/mail-message.ts';
 import { parseReceiptLines } from '@komoda/server/features/imports/intake/receipt-lines.ts';
 import { checkAnswer, type Said } from '@komoda/server/features/imports/order-model.ts';
-import { findOrderNumber, parseDate } from '@komoda/server/features/imports/order-number.ts';
-import { type Line, type OrderKind } from '@komoda/server/features/imports/order-types.ts';
-import { getMessageKind } from '@komoda/server/features/imports/order-words.ts';
-import { readOrder } from '@komoda/server/features/imports/orders.ts';
 import { describe, expect, it } from 'vitest';
 import { eml, LETTERS, type Letter } from '../../fakes/imap.ts';
 

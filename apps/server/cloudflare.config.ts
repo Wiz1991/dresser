@@ -33,7 +33,6 @@ export default defineConfig({
       IMAGES: bindings.images(),
       DRESSER_SECRET: bindings.secret(),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['hello@getkomoda.com'] }),
-      SIGN_IN: bindings.text('google'),
       AI_PROVIDER: bindings.text('anthropic,openrouter'),
       IMAGE_PROVIDER: bindings.text('openrouter'),
       VOICE_PROVIDER: bindings.text('openrouter'),

@@ -121,14 +121,6 @@ function readLastPerson(fallback: string) {
   }
 }
 
-export function wasSomebodyElse(who: string) {
-  try {
-    return ![null, who].includes(localStorage.getItem(WHO_KEY));
-  } catch {
-    return false;
-  }
-}
-
 export function isStillHere(who: string) {
   try {
     if (localStorage.getItem(WHO_KEY) !== who || localStorage.getItem(LEFT_KEY)) {

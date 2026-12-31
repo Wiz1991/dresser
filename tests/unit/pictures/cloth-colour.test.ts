@@ -1,6 +1,6 @@
 import { rgbToLab } from '@komoda/domain/clothes/lab.ts';
-import { getClothColourDifference } from '@komoda/server/features/capture/colour-space.ts';
-import { matchClothColour } from '@komoda/server/features/pictures/cloth-colour.ts';
+import { matchClothColour } from '@komoda/garment-images/cloth-colour.ts';
+import { getClothColourDifference } from '@komoda/garment-images/colour-space.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { shirt } from '../../fakes/drawn.ts';

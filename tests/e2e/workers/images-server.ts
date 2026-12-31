@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
+import { workOnPicture } from '../../fakes/images.ts';
 import { unlessCutOff } from '../../fakes/unless-cut-off.ts';
-import { workOnPicture } from '../../workers/work-on-picture.ts';
 
 export const createImagesServer = () =>
   createServer(

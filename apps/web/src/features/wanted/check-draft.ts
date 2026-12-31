@@ -6,9 +6,9 @@ import { parseSizes, pickSizes } from '../../lib/fitcheck/sizes.ts';
 import { groupTypes } from '../../lib/group-types.ts';
 import type { ShopProduct } from './opened-product.ts';
 
-export type CheckMode = 'link' | 'chart' | 'numbers';
+type CheckMode = 'link' | 'chart' | 'numbers';
 
-export interface CheckedPage {
+interface CheckedPage {
   sizes: string[];
   isOtherThing: boolean;
   name?: string;

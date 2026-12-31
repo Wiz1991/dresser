@@ -6,7 +6,7 @@ import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
 import { aPhoto } from '../../fixtures/photo.ts';
-import { type Client, cookieIn, type Reply } from '../../fixtures/requests.ts';
+import { type Client, cookieIn } from '../../fixtures/requests.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';
 
 const CONFIRMED = { confirm: 'delete' };
@@ -237,54 +237,4 @@ it('takes back what Google allowed', async () => {
   expect(google.calls).toContain('revoke');
   expect(browser.isSignedIn).toBe(false);
   google.close();
-});
-
-describe('deleting an account, with passwords', () => {
-  const ANN = { name: 'Ann', password: 'long enough' };
-  const BENS = { name: 'Ben', password: 'bens password' };
-
-  const getClient = (reply: Reply) => {
-    expect(reply.status, reply.text).toBe(200);
-    return household.client(reply.cookies.map(cookieIn).join('; '));
-  };
-
-  const signIn = (person: typeof ANN) => household.stranger.post('/api/sign-in', person);
-
-  let ann: Client;
-  let id: string;
-
-  beforeEach(async () => {
-    withEnv({ OWNER_EMAIL: undefined, ALLOWED_EMAILS: undefined, SIGN_IN: undefined });
-    household = await startHousehold();
-    ann = getClient(await household.stranger.post('/api/setup', ANN));
-    id = (await ann.post('/api/people', BENS)).body.data.id;
-  });
-
-  it('needs the password', async () => {
-    const ben = getClient(await signIn(BENS));
-
-    const without = await ben.delete('/api/account', CONFIRMED);
-    const wrong = await ben.delete('/api/account', { ...CONFIRMED, password: 'guess' });
-    expect([without.status, wrong.status]).toEqual([403, 403]);
-    expect(rowsAbout(id)).toContain('users');
-
-    const right = await ben.delete('/api/account', { ...CONFIRMED, password: BENS.password });
-    expect(right.status).toBe(200);
-    expect(rowsAbout(id)).toEqual([]);
-    expect((await signIn(BENS)).status).toBe(403);
-  });
-
-  it('frees the name of somebody whose data the owner deleted', async () => {
-    const ben = getClient(await signIn(BENS));
-    await ben.post('/api/items', { type: 'tee', name: 'Ben tee' });
-    await ann.delete(`/api/people/${id}`);
-
-    const { data } = (await ann.get('/api/people/removed')).body;
-    expect(data).toEqual([{ id, name: 'Ben', email: '' }]);
-    expect((await ann.delete(`/api/people/${id}/data`)).status).toBe(200);
-
-    await ann.post('/api/people', BENS);
-    const next = getClient(await signIn(BENS));
-    expect((await next.state()).items).toEqual([]);
-  });
 });

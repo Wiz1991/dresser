@@ -1,9 +1,9 @@
 import { type Lab, rgbToLab } from '@komoda/domain/clothes/lab.ts';
 import type { GarmentType } from '@komoda/domain/types.ts';
-import { getColourDifference } from '@komoda/server/features/capture/colour-space.ts';
+import { matchClothColour } from '@komoda/garment-images/cloth-colour.ts';
+import { getColourDifference } from '@komoda/garment-images/colour-space.ts';
+import { cutFromPlainBackground } from '@komoda/garment-images/plain-ground.ts';
 import type { Check } from '@komoda/server/features/pictures/check.ts';
-import { matchClothColour } from '@komoda/server/features/pictures/cloth-colour.ts';
-import { cutFromPlainBackground } from '@komoda/server/features/pictures/plain-ground.ts';
 import { getPhotoProblems } from '@komoda/server/features/pictures/try-on/body-photo.ts';
 import { getDrift } from '@komoda/server/features/pictures/try-on/check-result.ts';
 import { framePhoto } from '@komoda/server/features/pictures/try-on/person-photo.ts';

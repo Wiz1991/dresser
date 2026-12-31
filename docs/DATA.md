@@ -1,6 +1,6 @@
 # What the data means
 
-The types are in `packages/domain/types.ts`, the tables in `apps/server/database/schema/`. This says what a name alone does not. Moments are milliseconds, sizes are centimetres.
+The types are in `packages/domain/src/types.ts`, the tables in `apps/server/src/database/schema/`. This says what a name alone does not. Moments are milliseconds, sizes are centimetres.
 
 ### Occasion
 
@@ -8,7 +8,7 @@ The style of an outfit. The name is from the time when people chose an occasion.
 
 ### CareRule
 
-What a care label says in words, beside its symbols. The words for each are in `packages/domain/laundry/care-rules.ts`.
+What a care label says in words, beside its symbols. The words for each are in `packages/domain/src/laundry/care-rules.ts`.
 
 ### GarmentLabels
 
@@ -190,7 +190,7 @@ A made picture with what a next version should do better.
 
 ### TryOn
 
-- `ids`: empty: a studio photo of the person, not clothes (packages/domain/photos/studio.ts), unless there is a `product`
+- `ids`: empty: a studio photo of the person, not clothes (packages/domain/src/photos/studio.ts), unless there is a `product`
 - `product`: something from a shop that is not owned, worn with the clothes in `ids`; a copy, so that it stays when the find or the price alert goes
 
 ### Refusal
@@ -243,7 +243,6 @@ What the sky does besides temperature. Missing in forecasts from before this was
 - `stale`: set by the service worker when this is the last known copy
 - `rates`: day: today's outfits; again: to wear again next; wearing: what is on now, out of `day`; log: last 60 days
 - `who`: whose state this is; when it changes, everything on the screen belongs to somebody else
-- `me.way`: how people get in, when it is not with Google
 - `me.bodyConsent`: only for people who signed up themselves, whether they let Komoda keep photos of them and their colours
 - `can`: what this deployment can do with AI; a screen leaves out what is not there
 - `can.read`: read photos, receipts and labels, and give advice

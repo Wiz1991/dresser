@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { LegalLinks } from '../../../components/LegalLinks.tsx';
-import { Field } from '../../../components/ui/field.tsx';
 import { Icon } from '../../../components/ui/Icon.tsx';
-import { Input } from '../../../components/ui/input.tsx';
 import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { useInstallButton } from '../../../lib/install.tsx';
@@ -18,10 +16,8 @@ import { DeleteAccountRow, RemovedPeople } from './DeleteAccount.tsx';
 import { PasswordField } from './PasswordField.tsx';
 import { SettingButton, SettingSwitch } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
-import { SheetNote } from './SheetParts.tsx';
 import { SignedUpPeople } from './SignedUpPeople.tsx';
 import type { ServerInfo } from './setting-types.ts';
-import { useFetched } from './use-fetched.ts';
 import { useSaveSettings } from './use-save-settings.ts';
 
 function PasswordRow() {
@@ -58,172 +54,6 @@ function OwnPasswordSheet({ close }: { close: () => void }) {
   );
 }
 
-interface PersonPasswordSheetProps {
-  person: { id: string; name: string };
-  close: () => void;
-}
-
-function PersonPasswordSheet({ person, close }: PersonPasswordSheetProps) {
-  const [password, setPassword] = useState('');
-  const { showToast } = useApp();
-
-  const save = async () => {
-    await api('POST', `/api/people/${person.id}/password`, { password });
-    showToast('Password changed');
-    return true;
-  };
-
-  return (
-    <Sheet title={`New password for ${person.name}`} close={close} onDo={save}>
-      <PasswordField label="New password" value={password} onChange={setPassword} isNew />
-    </Sheet>
-  );
-}
-
-interface Person {
-  id: string;
-  name: string;
-  signInName: string;
-  isOwner: boolean;
-}
-
-type Way = 'password' | 'none';
-type OpenSheet = { kind: 'add' } | { kind: 'password' | 'remove'; person: Person };
-
-interface PeopleSettingsProps {
-  way: Way;
-  round: number;
-  onChange: () => void;
-}
-
-function PeopleSettings({ way, round, onChange }: PeopleSettingsProps) {
-  const { state } = useApp();
-  const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  const people = useFetched<Person[]>('/api/people', round);
-
-  const close = () => {
-    setSheet(null);
-    onChange();
-  };
-
-  return (
-    <section className="grid gap-2">
-      <h3 className="text-base font-medium">People</h3>
-      <SettingRows>
-        {people?.map(person => (
-          <PersonRow
-            key={person.id}
-            person={person}
-            isMe={person.id === state.who}
-            way={way}
-            onOpen={setSheet}
-          />
-        ))}
-        <SettingRow title="Add person" note="With a wardrobe of their own">
-          <SettingButton label="Add person" onClick={() => setSheet({ kind: 'add' })}>
-            Add
-          </SettingButton>
-        </SettingRow>
-      </SettingRows>
-      {sheet?.kind === 'add' && <AddPersonSheet way={way} close={close} />}
-      {sheet?.kind === 'password' && <PersonPasswordSheet person={sheet.person} close={close} />}
-      {sheet?.kind === 'remove' && <RemovePersonSheet person={sheet.person} close={close} />}
-    </section>
-  );
-}
-
-interface PersonRowProps {
-  person: Person;
-  isMe: boolean;
-  way: Way;
-  onOpen: (sheet: OpenSheet) => void;
-}
-
-function PersonRow({ person, isMe, way, onOpen }: PersonRowProps) {
-  const { name, signInName, isOwner } = person;
-  const isOtherName = way === 'password' && signInName !== name;
-
-  return (
-    <SettingRow
-      title={isMe ? `${name} (you)` : name}
-      note={isOtherName && `Signs in as ${signInName}`}
-    >
-      {way === 'password' && !isMe && (
-        <SettingButton
-          label={`New password for ${name}`}
-          onClick={() => onOpen({ kind: 'password', person })}
-        >
-          Password
-        </SettingButton>
-      )}
-      {!isMe && !isOwner && (
-        <SettingButton label={`Remove ${name}`} onClick={() => onOpen({ kind: 'remove', person })}>
-          Remove
-        </SettingButton>
-      )}
-    </SettingRow>
-  );
-}
-
-function AddPersonSheet({ way, close }: { way: Way; close: () => void }) {
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const { showToast } = useApp();
-  const hasPassword = way === 'password';
-
-  const add = async () => {
-    await api('POST', '/api/people', { name, ...(hasPassword && { password }) });
-    showToast('Added');
-    return true;
-  };
-
-  return (
-    <Sheet title="Add person" close={close} onDo={add} action="Add">
-      <Field label="Name">
-        <Input
-          className="h-11"
-          value={name}
-          onChange={event => setName(event.target.value)}
-          autoComplete="off"
-          maxLength={60}
-          required
-        />
-      </Field>
-      {hasPassword && (
-        <>
-          <PasswordField label="Password" value={password} onChange={setPassword} isNew />
-          <SheetNote>They can change it in You, Account.</SheetNote>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
-function RemovePersonSheet({ person, close }: { person: Person; close: () => void }) {
-  const { showToast } = useApp();
-
-  const remove = async () => {
-    await api('DELETE', `/api/people/${person.id}`);
-    showToast('Removed');
-    return true;
-  };
-
-  return (
-    <Sheet
-      title={`Remove ${person.name}?`}
-      close={close}
-      onDo={remove}
-      action="Remove"
-      isDestructive
-    >
-      <p className="text-sm">
-        They can’t open Komoda any more. Their wardrobe is kept under Removed people until you
-        delete it. If you add {person.signInName} again, they get it back.
-      </p>
-    </Sheet>
-  );
-}
-
 export function AccountSettings({ server }: { server: ServerInfo | null }) {
   const { state, showToast } = useApp();
 
@@ -256,34 +86,28 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
     }
   };
 
-  const { way, name, email, admin, legal, hasPassword } = state.me ?? {};
-  const isOpen = way === 'none';
-  const managesPeople = isOpen || admin;
-  const leaveWord = isOpen ? 'Switch person' : 'Sign out';
-  const title = email || (isOpen ? state.settings.name : '') || name || 'Signed in';
+  const { name, email, admin, legal, hasPassword } = state.me ?? {};
 
   return (
     <div className="grid gap-8">
       <SettingRows>
-        <SettingRow title={title} note={server && `Version ${server.version}`}>
+        <SettingRow
+          title={email || name || 'Signed in'}
+          note={server && `Version ${server.version}`}
+        >
           <SettingButton onClick={askOrSignOut}>
             <Icon name="out" />
-            {leaveWord}
+            Sign out
           </SettingButton>
         </SettingRow>
-        {(way === 'password' || hasPassword) && <PasswordRow />}
+        {hasPassword && <PasswordRow />}
         <InstallRow />
         <BodyConsentRow />
         <ShareUsageRow />
         {!admin && <DeleteAccountRow />}
       </SettingRows>
-      {way && managesPeople && (
-        <PeopleSettings way={way} round={round} onChange={() => setRound(count => count + 1)} />
-      )}
-      {!way && managesPeople && (
-        <SignedUpPeople round={round} onChange={() => setRound(count => count + 1)} />
-      )}
-      {managesPeople && <RemovedPeople round={round} />}
+      {admin && <SignedUpPeople round={round} onChange={() => setRound(count => count + 1)} />}
+      {admin && <RemovedPeople round={round} />}
       {legal && <LegalLinks legal={legal} />}
       {server && <WeatherCredit source={server.weather} />}
       {unsentCount > 0 && (
@@ -291,7 +115,7 @@ export function AccountSettings({ server }: { server: ServerInfo | null }) {
           title={`${formatCount(unsentCount, 'change')} not sent`}
           close={() => setUnsentCount(0)}
           onDo={signOut}
-          action={leaveWord}
+          action="Sign out"
           isDestructive
         >
           <p className="text-sm">

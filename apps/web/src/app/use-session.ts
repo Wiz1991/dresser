@@ -14,22 +14,12 @@ export interface Session {
   google: boolean;
   owner: boolean;
   who?: string;
-  way?: 'password' | 'none';
-  isNew?: boolean;
-  hasPassword?: boolean;
-  profiles?: Profile[];
-  refused?: string;
   legal?: LegalPages;
   canSignUp?: boolean;
   email?: boolean;
   botCheck?: string;
   mustAgree?: boolean;
   analytics?: string;
-}
-
-export interface Profile {
-  id: string;
-  name: string;
 }
 
 const LONGEST_WAIT = 15_000;

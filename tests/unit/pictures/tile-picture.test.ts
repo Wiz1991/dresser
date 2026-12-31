@@ -1,6 +1,6 @@
 import { getBounds } from '@komoda/domain/photos/pose.ts';
-import { createMask } from '@komoda/server/features/pictures/plain-ground.ts';
-import { makeTile } from '@komoda/server/features/pictures/tile-picture.ts';
+import { createMask } from '@komoda/garment-images/plain-ground.ts';
+import { makeTile } from '@komoda/garment-images/tile-picture.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
