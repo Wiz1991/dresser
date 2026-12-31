@@ -106,15 +106,15 @@ const inside = link => { try { const u = new URL(link || '/', location.origin + 
 
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { d = { body: e.data?.text() }; }
-  e.waitUntil(self.registration.showNotification(String(d.title || 'Komoda'), { body: d.body ? String(d.body) : undefined, tag: d.key || d.tag || undefined, icon: '/icon-192.png', badge: '/badge-96.png', data: { link: inside(d.link || d.url).href } }));
+  e.waitUntil(self.registration.showNotification(String(d.title || 'Komoda'), { body: d.body ? String(d.body) : undefined, tag: d.key || d.tag || undefined, icon: '/icon-192.png', badge: '/badge-96.png', data: { link: inside(d.link || d.url).href, kind: d.kind } }));
 });
 
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const u = inside(e.notification.data?.link);
+  e.notification.close(); const { link, kind = 'other' } = e.notification.data ?? {}, u = inside(link), counted = new URL(u); counted.searchParams.set('alert', kind);
 
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), c = all.find(x => x.focused) ?? all.find(x => x.visibilityState === 'visible') ?? all[0];
-    if (!c) return self.clients.openWindow(u.href); c.postMessage({ type: 'go', hash: u.hash }); try { await c.focus(); } catch { await self.clients.openWindow(u.href); }
+    if (!c) return self.clients.openWindow(counted.href); c.postMessage({ type: 'go', hash: u.hash, alert: kind }); try { await c.focus(); } catch { await self.clients.openWindow(u.href); }
   })());
 });
 

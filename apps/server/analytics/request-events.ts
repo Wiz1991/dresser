@@ -4,6 +4,8 @@ import { ZodError } from 'zod';
 import type { AppContext } from '../context.ts';
 import { runAsUser } from '../current-user.ts';
 import { isStorageUnavailable } from '../storage/storage.ts';
+import { describeAction } from './action-details.ts';
+import type { Properties } from './analytics.ts';
 import { runAsTask } from './task.ts';
 
 export const EVENTS: Record<string, string> = {
@@ -55,6 +57,42 @@ export const EVENTS: Record<string, string> = {
   'POST /api/tablets/code': 'tablet code made',
   'GET /api/export': 'backup downloaded',
   'POST /api/undo/:token': 'change undone',
+  'PATCH /api/settings': 'settings changed',
+  'PATCH /api/items/:id': 'garment changed',
+  'POST /api/items/bulk': 'garments changed together',
+  'POST /api/items/:id/copy': 'garment copied',
+  'POST /api/items/:id/cutout': 'cut-out ordered',
+  'POST /api/flatlays/:id/choose': 'product picture chosen',
+  'DELETE /api/flatlays/:id': 'product picture thrown away',
+  'DELETE /api/tryon/:id': 'try-on thrown away',
+  'POST /api/body/studio/:id/choose': 'studio photo chosen',
+  'POST /api/consent/body': 'body photos allowed',
+  'DELETE /api/consent/body': 'body photos withdrawn',
+  'POST /api/style/read': 'own photos read for style',
+  'DELETE /api/style/board': 'board unfollowed',
+  'POST /api/piece': 'piece moved',
+  'PATCH /api/outfits/:id': 'saved outfit changed',
+  'DELETE /api/outfits/:id': 'saved outfit deleted',
+  'PATCH /api/plans/:id': 'plan changed',
+  'DELETE /api/plans/:id': 'plan deleted',
+  'PATCH /api/trips/:id': 'trip changed',
+  'DELETE /api/trips/:id': 'trip deleted',
+  'POST /api/chat/pick': 'assistant choice answered',
+  'POST /api/chat/stop': 'assistant stopped',
+  'POST /api/machine/home': 'machine shared at home',
+  'POST /api/machine/manual': 'machine manual read',
+  'POST /api/machine/photo': 'machine photo read',
+  'POST /api/machine/stop': 'wash stopped',
+  'DELETE /api/watches/:id': 'price alert removed',
+  'DELETE /api/push/subscribe': 'alerts switched off',
+  'PUT /api/mail': 'mailbox connected',
+  'DELETE /api/mail': 'mailbox disconnected',
+  'DELETE /api/google/mail': 'google mail disconnected',
+  'DELETE /api/google/calendar': 'google calendar disconnected',
+  'POST /api/share-key': 'sharing from phone set up',
+  'POST /api/restore': 'backup restored',
+  'POST /api/restore/:upload': 'backup restored',
+  'POST /api/logout': 'signed out',
 };
 
 const LEAVING = 'DELETE /api/account';
@@ -70,11 +108,25 @@ const isExpected = (error: Error & { statusCode?: number }) =>
 const getCode = (error: Error & { code?: string }) =>
   error instanceof ZodError ? 'invalid' : (error.code ?? error.name);
 
-export function addRequestEvents({ app, analytics }: Pick<AppContext, 'app' | 'analytics'>) {
+export function addRequestEvents(context: AppContext) {
+  const { app, analytics } = context;
+  const details = new WeakMap<FastifyRequest, Properties>();
+
   const asSender = (request: FastifyRequest, work: () => void) =>
     request.me ? runAsUser(request.me, work) : work();
 
   app.addHook('preHandler', (request, _reply, done) => runAsTask(getAction(request), done));
+
+  app.addHook('preHandler', async request => {
+    const action = getAction(request);
+    if (EVENTS[action] && analytics.isWanted) {
+      details.set(request, describeAction(context, action, request));
+    }
+  });
+
+  app.server.on('dresser:google', (part: string) =>
+    analytics.capture('google connected', { part }),
+  );
 
   app.addHook('onError', async (request, _reply, error) => {
     const action = getAction(request);
@@ -101,7 +153,9 @@ export function addRequestEvents({ app, analytics }: Pick<AppContext, 'app' | 'a
     if (action === LEAVING) {
       analytics.captureLeaving();
     } else if (event) {
-      asSender(request, () => analytics.capture(event, { role: request.role }));
+      asSender(request, () =>
+        analytics.capture(event, { role: request.role, ...details.get(request) }),
+      );
     }
   });
 }

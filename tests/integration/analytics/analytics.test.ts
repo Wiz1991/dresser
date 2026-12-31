@@ -1,3 +1,4 @@
+import type { Draft } from '@komoda/domain/types.ts';
 import { askAI } from '@komoda/server/ai/ask.ts';
 import { createPicture, getProductModel, type Shot } from '@komoda/server/ai/picture-models.ts';
 import { EVENTS } from '@komoda/server/analytics/request-events.ts';
@@ -49,6 +50,53 @@ describe('counting what people do', () => {
     const [added] = posthog.named('garment typed in');
     expect(added).toMatchObject({ distinct_id: 'owner', properties: { $geoip_disable: true } });
     expect(JSON.stringify(posthog.requests)).not.toMatch(/Secret|ann@example/);
+  });
+
+  it('says how well a photo was read, without what was read', async () => {
+    dresser = await startDresser({ modules: 'all' });
+    const { store, analytics } = dresser.server;
+
+    const photo: Draft = {
+      id: 'd1',
+      from: 'photos',
+      state: 'ready',
+      item: { ...GARMENT, type: 'dress', colour: 'red', brand: 'Hidden', src: { brand: 'label' } },
+      unsure: [],
+      created: Date.now() - 3 * 60_000,
+    };
+
+    store.change(() => store.save('draft', photo));
+
+    const accepted = await dresser.post('/api/drafts/d1/accept', {
+      item: { name: 'Secret dress', colour: 'red' },
+    });
+
+    expect(accepted.status).toBe(200);
+    await analytics.stop();
+
+    expect(posthog.named('garment added')[0].properties).toMatchObject({
+      from: 'photos',
+      corrected: ['name'],
+      corrections: 1,
+      minutes: 3,
+      isMerged: false,
+    });
+
+    expect(JSON.stringify(posthog.requests)).not.toMatch(/Secret|Hidden|"red"/);
+  });
+
+  it('says which kinds of settings were changed, not to what', async () => {
+    dresser = await startDresser({ modules: 'all' });
+
+    await dresser.patch('/api/settings', {
+      place: { name: 'Hiddentown', lat: 12.34, lon: 56.78 },
+      onboarded: true,
+    });
+
+    await dresser.server.analytics.stop();
+
+    expect(posthog.named('settings changed')[0].properties.fields).toEqual(['onboarded', 'place']);
+    expect(JSON.stringify(posthog.requests)).not.toMatch(/Hiddentown|12\.34/);
   });
 
   it('names a refused action', async () => {

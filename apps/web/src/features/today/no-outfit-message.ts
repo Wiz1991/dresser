@@ -9,6 +9,13 @@ import { findLoadMates } from '../laundry/loads.ts';
 import type { Suggestion } from './suggestion.ts';
 
 interface Reason {
+  code:
+    | 'no clothes'
+    | 'nothing packed'
+    | 'kind missing'
+    | 'no match'
+    | 'none for this'
+    | 'none clean';
   title: string;
   drawing: DrawingName;
   toWash?: Item[];
@@ -26,29 +33,37 @@ export function explainNothing(
 ): Reason {
   const { items, context, answer, locked, trip } = suggestion;
   if (!items.length) {
-    return { title: 'No clothes yet', drawing: 'empty', link: ADD_CLOTHES };
+    return { code: 'no clothes', title: 'No clothes yet', drawing: 'empty', link: ADD_CLOTHES };
   }
 
   const tripLink: Reason['link'] = trip ? [`#trip-${trip.id}`, 'Open trip'] : undefined;
 
   if (trip && !items.some(item => trip.packed.includes(item.id))) {
-    return { title: 'Nothing packed', drawing: 'suitcase', link: tripLink };
+    return { code: 'nothing packed', title: 'Nothing packed', drawing: 'suitcase', link: tripLink };
   }
 
   const notOwned = answer.missing.filter(
     place => !items.some(item => getSlot(item) === place && !item.home),
   );
+
   if (notOwned.length) {
-    return { title: `No ${joinSlots(notOwned)} yet`, drawing: 'missing', link: ADD_CLOTHES };
+    return {
+      code: 'kind missing',
+      title: `No ${joinSlots(notOwned)} yet`,
+      drawing: 'missing',
+      link: ADD_CLOTHES,
+    };
   }
+
   if (locked.length) {
-    return { title: 'No match', drawing: 'searched' };
+    return { code: 'no match', title: 'No match', drawing: 'searched' };
   }
 
   if (answer.missing.length) {
     const occasion = OCCASION_INFO[context.occ].label.toLowerCase();
 
     return {
+      code: 'none for this',
       title: `No ${joinSlots(answer.missing)} for ${occasion}`,
       drawing: 'searched',
       link: ADD_CLOTHES,
@@ -57,6 +72,7 @@ export function explainNothing(
 
   return (
     explainWaiting(state, suggestion, describeTime) ?? {
+      code: 'none clean',
       title: 'Nothing clean',
       drawing: 'all-worn',
       link: tripLink ?? ['#wardrobe', 'Wardrobe'],
@@ -85,6 +101,7 @@ function explainWaiting(
   const readyAt = Math.max(...waiting.map(item => getAvailability(item).from ?? state.now));
 
   return {
+    code: 'none clean',
     title: `Nothing clean until ${describeTime(readyAt)}`,
     drawing: 'all-worn',
     toWash: [...inBasket, ...findLoadMates(items, inBasket)],

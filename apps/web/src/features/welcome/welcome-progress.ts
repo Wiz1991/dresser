@@ -2,6 +2,7 @@ import { createTabStorage, readStored, writeStored } from '../../lib/stored.ts';
 import type { FitDraft } from './fit-draft.ts';
 
 export const STEP_COUNT = 4;
+export const STEP_NAMES = ['first outfit', 'photos', 'fit', 'style', 'location'];
 const STORAGE_KEY = 'dresser.welcome';
 
 export interface WelcomeProgress {

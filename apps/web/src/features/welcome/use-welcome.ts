@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { countEvent } from '../../lib/analytics.ts';
 import type { Place } from '../../lib/place.ts';
 import { navigate, watchLeaving } from '../../lib/route.ts';
 import { useApp } from '../../lib/store.tsx';
@@ -7,6 +8,7 @@ import {
   deleteProgress,
   readProgress,
   STEP_COUNT,
+  STEP_NAMES,
   saveProgress,
   type WelcomeProgress,
 } from './welcome-progress.ts';
@@ -23,6 +25,12 @@ export function useWelcome() {
   );
   const [busyWith, setBusyWith] = useState<'leaving' | 'place' | 'here' | null>(null);
   const { step } = progress;
+  const { onboarded: isOnboarded } = state.settings;
+
+  const isFirstTime = useRef(!isOnboarded).current;
+  const countStep = (event: string) => countEvent(event, { step: STEP_NAMES[step], isFirstTime });
+
+  useEffect(() => countStep('welcome step seen'), [step]);
 
   const change = (patch: Partial<WelcomeProgress>) =>
     setProgress(current => {
@@ -36,12 +44,12 @@ export function useWelcome() {
     setBusyWith('leaving');
 
     const isKept =
-      state.settings.onboarded ||
-      (await submitChange('PATCH', '/api/settings', { onboarded: true }));
+      isOnboarded || (await submitChange('PATCH', '/api/settings', { onboarded: true }));
 
     setBusyWith(null);
 
     if (isKept) {
+      countStep('welcome finished');
       deleteProgress();
 
       if (!hasLeft() && location.hash !== `#${address}`) {
@@ -51,6 +59,11 @@ export function useWelcome() {
   };
 
   const goNext = () => (step < STEP_COUNT ? change({ step: step + 1 }) : leave());
+
+  const skip = () => {
+    countStep('welcome step skipped');
+    return goNext();
+  };
 
   const savePlace = async ({ name, lat, lon, code }: Place) => {
     setBusyWith('place');
@@ -91,8 +104,9 @@ export function useWelcome() {
     isLocating: busyWith === 'here',
     change,
     goNext,
+    skip,
     leave,
-    isOnboarded: state.settings.onboarded,
+    isOnboarded,
     isSaving: !!progress.isSaving,
     savePlace,
     locate,
