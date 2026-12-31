@@ -10,7 +10,11 @@ import { analysePicture } from '@komoda/server/features/imports/analyse-picture.
 import { choosePicture } from '@komoda/server/features/imports/gallery.ts';
 import { runLift } from '@komoda/server/features/imports/intake/lift-job.ts';
 import { getGarmentPicture } from '@komoda/server/features/imports/product/garment-pictures.ts';
-import { buildLiftPrompt } from '@komoda/server/features/pictures/lift.prompt.ts';
+import {
+  buildJudgePrompt,
+  buildLiftPrompt,
+  buildPartsPrompt,
+} from '@komoda/server/features/pictures/lift.prompt.ts';
 import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -191,6 +195,12 @@ describe('what the picture service is asked to make', () => {
 
   it('says what was wrong the last time', () => {
     expect(prompt).toContain('Hood missing');
+  });
+
+  it('asks for slits when parts are listed, drawn and compared', () => {
+    for (const text of [prompt, buildPartsPrompt('Dress'), buildJudgePrompt('Dress', 1, [])]) {
+      expect(text).toMatch(/\bslits?\b/);
+    }
   });
 
   it('has no markup from the name of the product', () => {
