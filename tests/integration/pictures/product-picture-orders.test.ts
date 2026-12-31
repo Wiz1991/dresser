@@ -1,6 +1,5 @@
 import type { PictureCall } from '@komoda/domain/types.ts';
 import { drawIfNeeded } from '@komoda/server/features/capture/order-product-picture.ts';
-import { orderRequestedPictures } from '@komoda/server/features/pictures/requested-pictures.ts';
 import { expect, test } from 'vitest';
 import { type Odd } from '../../fakes/pictures.ts';
 import {
@@ -76,35 +75,6 @@ test('a new garment gets its product picture by itself', async () => {
 
   expect(f.orders).toHaveLength(1);
   expect(r.store.get('item', tee.id)!.photos.shown).toBe('flat');
-});
-
-test('the server orders the product pictures it was asked for, once and no others', async () => {
-  await judgedAs(SAME);
-  const asked = await add('tee');
-  const other = await add('shirt');
-  process.env.PRODUCT_PICTURES_FOR = `${asked.id}, gone`;
-
-  orderRequestedPictures(r);
-  await r.jobs.waitUntilIdle();
-  orderRequestedPictures(r);
-  await r.jobs.waitUntilIdle();
-
-  expect(f.orders).toHaveLength(1);
-  expect(r.store.get('item', asked.id)!.photos.shown).toBe('flat');
-  expect(r.store.get('item', other.id)!.photos.flat).toBeUndefined();
-});
-
-test('a picture that failed can be requested once more by the server', async () => {
-  await judgedAs({ ...NO_POCKET, differences: [] });
-  const tee = await add('tee');
-
-  for (const request of [tee.id, `${tee.id}:2`, `${tee.id}:2`]) {
-    process.env.PRODUCT_PICTURES_FOR = request;
-    orderRequestedPictures(r);
-    await r.jobs.waitUntilIdle();
-  }
-
-  expect(f.orders).toHaveLength(2);
 });
 
 test('a picture nobody could compare is only offered, and not drawn again', async () => {

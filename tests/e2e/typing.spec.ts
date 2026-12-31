@@ -109,36 +109,36 @@ test('a time typed for a plan is kept when the plan is closed with Escape', asyn
   });
 });
 
-test('notes stay in the box while they are saved, and when that fails', async ({
+test('notes typed on while the first words are saved stay in the box', async ({
   page,
   dresser,
-  problems,
 }) => {
+  await openItem(page, garment);
+  await answerSlowly(page, `**/api/items/${garment}`);
+
+  await notes(page).fill('First');
+  await notes(page).blur();
+  await notes(page).fill('First and second');
+  await dresser.until(state => itemIn(state, garment).notes === 'First');
+  await expect(toast(page)).toContainText('Saved');
+  await expect(notes(page)).toHaveValue('First and second');
+
+  await notes(page).blur();
+  await dresser.until(state => itemIn(state, garment).notes === 'First and second');
+});
+
+test('notes stay in the box when the server refuses them', async ({ page, problems }) => {
   problems.allow(/\b500\b/);
-  const address = `**/api/items/${garment}`;
   await openItem(page, garment);
 
-  await test.step('typed on while the first words are saved', async () => {
-    await answerSlowly(page, address);
-    await notes(page).fill('First');
-    await notes(page).blur();
-    await notes(page).fill('First and second');
-    await dresser.until(state => itemIn(state, garment).notes === 'First');
-    await expect(toast(page)).toContainText('Saved');
-    await expect(notes(page)).toHaveValue('First and second');
-    await notes(page).blur();
-    await dresser.until(state => itemIn(state, garment).notes === 'First and second');
-    await page.unroute(address);
-  });
+  await page.route(`**/api/items/${garment}`, route =>
+    route.fulfill({ status: 500, json: { error: 'Broken' } }),
+  );
 
-  await test.step('refused by the server', async () => {
-    await page.route(address, route => route.fulfill({ status: 500, json: { error: 'Broken' } }));
-    await notes(page).fill('Third');
-    await notes(page).blur();
-    await expect(toast(page)).toContainText('Broken');
-    await expect(notes(page)).toHaveValue('Third');
-    await page.unroute(address);
-  });
+  await notes(page).fill('Third');
+  await notes(page).blur();
+  await expect(toast(page)).toContainText('Broken');
+  await expect(notes(page)).toHaveValue('Third');
 });
 
 test('changes to an item wait for as long as the app is open', async ({ page, dresser }) => {

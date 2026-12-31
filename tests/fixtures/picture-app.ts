@@ -23,7 +23,6 @@ const VARS = [
   'OPENROUTER_API_KEY',
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_API_KEY',
-  'PRODUCT_PICTURES_FOR',
 ];
 
 export const start = async () => {
