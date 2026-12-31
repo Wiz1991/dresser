@@ -54,6 +54,16 @@ const isJob = (job: Pick<Job, 'userId' | 'id'>) =>
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+const WAITED_FOR = [
+  'draft.photos',
+  'draft.link',
+  'draft.receipt',
+  'flatlay',
+  'tryon',
+  'style.advice',
+  'deals.run',
+];
+
 export class Jobs {
   #handlers = new Map<string, Handler>();
   #busyLanes = new Map<string, number>();
@@ -398,6 +408,11 @@ export class Jobs {
     }
 
     await this.#saveEnd(job, { state: 'done', done: Date.now(), error: null });
+
+    if (WAITED_FOR.includes(job.kind)) {
+      const seconds = Math.round((Date.now() - job.created) / 1000);
+      this.analytics?.capture('wait ended', { job: job.kind, seconds, tries: job.tries + 1 });
+    }
   }
 
   async #saveEnd(job: Job, end: Partial<Job>) {

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getLogoUrl } from '../components/Logo.tsx';
 import { Button } from '../components/ui/button.tsx';
+import { countEvent, noteAlertOpening } from './analytics.ts';
 import { markUnattended } from './time-zone.ts';
 
 const SECOND = 1000;
@@ -102,7 +103,9 @@ function listenToWorker(workers: ServiceWorkerContainer) {
   workers.addEventListener('message', ({ data }) => {
     if (data?.type === 'go' && typeof data.hash === 'string') {
       location.hash = data.hash || '#today';
+      countEvent('alert opened', { kind: String(data.alert) });
     }
+
     if (data?.type === 'fresh') {
       dispatchEvent(new Event('dresser:fresh'));
     }
@@ -173,6 +176,7 @@ function updateWallByItself() {
 }
 
 export function startPwa() {
+  noteAlertOpening();
   repairOnMissingFiles();
 
   if (isIos() && !isStandalone()) {

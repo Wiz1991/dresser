@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Icon, type IconName } from '../components/ui/Icon.tsx';
 import { IconButton } from '../components/ui/IconButton.tsx';
 import { Sheet } from '../components/ui/Sheet.tsx';
+import { countEvent } from './analytics.ts';
 import { isIos, isStandalone, useUpdate } from './pwa.tsx';
 
 type InstallPrompt = Event & {
@@ -64,6 +65,7 @@ export function watchInstall() {
   addEventListener('appinstalled', () => {
     useBrowser.setState({ isInstalled: true, prompt: undefined });
     endOffer();
+    countEvent('app installed');
   });
 }
 

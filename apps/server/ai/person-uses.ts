@@ -114,6 +114,7 @@ function getSentence(store: Store, use: Use) {
 
 export function requireUsesLeft(store: Store, use: Use) {
   if (!hasUsesLeft(store, use)) {
+    store.emit('used up', use);
     throw new AppError(403, 'person_limit', getSentence(store, use));
   }
 }

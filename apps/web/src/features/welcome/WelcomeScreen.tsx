@@ -44,7 +44,7 @@ const NextLabel = () => (
 );
 
 function StepButtons({ welcome, isDone }: { welcome: Welcome; isDone: boolean }) {
-  const { step, isBusy, change, goNext } = welcome;
+  const { step, isBusy, change, goNext, skip } = welcome;
   const isFit = step === 2;
   const isStyle = step === 3;
 
@@ -68,7 +68,7 @@ function StepButtons({ welcome, isDone }: { welcome: Welcome; isDone: boolean })
             variant="ghost"
             className={cn('px-4', !isFit && !isStyle && '-mr-4')}
             disabled={isBusy}
-            onClick={goNext}
+            onClick={skip}
           >
             Skip
           </Button>

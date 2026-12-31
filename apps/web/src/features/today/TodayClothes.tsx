@@ -2,6 +2,7 @@ import { formatDryTime } from '@komoda/domain/laundry/availability.ts';
 import { getOutfitReason, getStylingTips } from '@komoda/domain/outfits/advice.ts';
 import { getOutfitName, getPieces } from '@komoda/domain/outfits/outfit.ts';
 import type { Item, State } from '@komoda/domain/types.ts';
+import { useEffect } from 'react';
 import { LaundryButton } from '../../components/LaundryButton.tsx';
 import {
   PieceNames,
@@ -15,6 +16,7 @@ import { StyleSelect } from '../../components/stage/StyleSelect.tsx';
 import { showTab } from '../../components/stage/stage.ts';
 import { Button } from '../../components/ui/button.tsx';
 import { Icon } from '../../components/ui/Icon.tsx';
+import { countEvent } from '../../lib/analytics.ts';
 import { describeGarment } from '../../lib/garment.ts';
 import { Reveal } from '../../lib/motion/moving.tsx';
 import { openTryOn } from '../../lib/route.ts';
@@ -27,9 +29,11 @@ import type { Today } from './use-today.ts';
 
 function NothingToWear({ suggestion }: { suggestion: Suggestion }) {
   const { state } = useApp();
-  const { title, drawing, toWash, link } = explainNothing(state, suggestion, at =>
+  const { code, title, drawing, toWash, link } = explainNothing(state, suggestion, at =>
     formatDryTime(at, state.now),
   );
+
+  useEffect(() => countEvent('no outfit', { reason: code }), [code]);
 
   if (toWash?.length) {
     return (
