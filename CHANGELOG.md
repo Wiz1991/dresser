@@ -7,6 +7,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 ### Changed
 
 - New clothes without a shop picture now get a product picture by themselves, when the server has a key for pictures (about 3 to 6 cents each). You, General, **Product pictures** switches it off. Clothes you already have stay as they are.
+- The **Morning outfit** alert is on for everybody who gets alerts and has never changed it. You, Alerts, switches it off.
 
 ## [0.23.2] - 2026-12-31
 
