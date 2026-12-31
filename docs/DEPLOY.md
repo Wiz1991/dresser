@@ -158,6 +158,7 @@ It goes to PostHog in the EU. `POSTHOG_HOST` changes that.
 | Sent | What is in it |
 |---|---|
 | Screens and actions | The name of the screen or action, such as "outfit worn", the id of the account, whether it is a tablet, the browser and the version of Komoda |
+| Details of an action | How many pieces, which facts of a photo had to be corrected (only "colour", never which colour), how long a wait was, which limit was met, the plan, how somebody signed up, and why no outfit could be offered |
 | Errors | Where in the code, and the message without emails and values |
 | Each call to an AI | What for, the model, tokens, time, cost, and whether it failed. Shown under AI observability |
 

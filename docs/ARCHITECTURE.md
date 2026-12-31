@@ -214,10 +214,10 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### Counting and errors
 
-- `apps/server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
+- `apps/server/analytics/` is the only door to PostHog on the server, and off without `POSTHOG_KEY`. `request-events.ts` names the requests that count as an action: a new one needs one line in `EVENTS`, nothing in the feature. What else is said about it stands in `action-details.ts`: names of fields, counts and yes or no, never a value. A limit somebody meets is counted by `requireUsesLeft()`, a wait by `WAITED_FOR` in `jobs.ts`. Unexpected errors of requests and jobs go out from there and from `jobs.ts`.
 - `apps/server/log.ts` cleans every line of the log: no email addresses, no values of a failed query, no query strings. Log an error as `log.error({ err: error }, 'what failed')`. Never log names, clothes or answers. On Cloudflare `apps/server/worker/console-log.ts` hands the lines to Workers Logs with their level, and `apps/server/worker/wake-up.ts` logs `komoda: up` or `komoda: down` every five minutes. An alert is mailed when no `up` came for half an hour.
 - Every AI call is recorded by `apps/server/ai/record-use.ts`, also a failed one, as the log line `ai` and as `$ai_generation`. `feature` is the `what` of the question, `task` the request or job it belongs to, and calls of one task share a trace.
-- The browser loads `apps/web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there.
+- The browser loads `apps/web/src/lib/posthog.ts` only when `/api/session` has a key, and sends through `/api/analytics/`. Screens are counted by name. What the server can't see goes through `countEvent()`: the first steps, the outfit offered, no outfit and why, a piece swapped, an alert opened, the app installed. `removeAddressDetails()` cuts everything behind `#` and `?` from addresses, because ids of garments are there, and the title of the page is never sent, because it can be the name of a garment.
 - Never put anything a person typed or owns into an event.
 
 ### On Cloudflare

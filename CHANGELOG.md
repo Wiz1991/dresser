@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- With **Share usage** on, Komoda also counts where people stop in the first steps, whether the outfit of the day is worn, changed or passed over, how often a photo was read wrong, and which limits are met. As before without names, clothes, photos or chats.
+
 ### Fixed
 
 - A change that waited for a connection and could not be saved is always named when Komoda opens. On a fast connection the message was sometimes lost.

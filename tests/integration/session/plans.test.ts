@@ -13,6 +13,7 @@ import { setClock } from '../../fixtures/december.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { Browser, GOOGLE_ENV } from '../../fixtures/google-browser.ts';
 import { type Household, type Person, startHousehold } from '../../fixtures/household.ts';
+import { startPosthog } from '../../fixtures/posthog.ts';
 import { OWNER_EMAIL } from '../../fixtures/session.ts';
 import { anItem, NOW } from '../../fixtures/wardrobe.ts';
 
@@ -24,6 +25,7 @@ const PLANS = {
   PAID_LIMITS: 'readings:2+1 messages:40 pictures:20+30 tryons:3 storage:2000',
 };
 
+let posthog: Awaited<ReturnType<typeof startPosthog>>;
 let ai: FakeAI;
 let painter: FakePictures;
 let google: ReturnType<typeof startGoogle>;
@@ -34,6 +36,7 @@ let benId: string;
 
 beforeEach(async () => {
   setClock(NOW);
+  posthog = await startPosthog();
   ai = await startFakeAI();
   painter = await startFakePictures();
 
@@ -70,6 +73,7 @@ afterEach(async () => {
   await home.close();
   await painter.close();
   await ai.close();
+  await posthog.close();
 });
 
 const ask = (id: string) => runAsUser(id, () => askAI(home.server, A_QUESTION));
@@ -86,6 +90,21 @@ const getUses = async () =>
       [one.used, one.most],
     ]),
   );
+
+describe('what is counted about plans', () => {
+  it('counts how somebody joined, the limit they met and the plan they got', async () => {
+    await expect(ask(benId)).rejects.toThrow();
+    await choose('paid');
+    await home.server.analytics.stop();
+
+    const mine = (name: string) =>
+      posthog.named(name).filter(({ distinct_id }) => distinct_id === benId);
+
+    expect(mine('signed up')[0].properties).toMatchObject({ way: 'google', plan: 'free' });
+    expect(mine('limit reached')[0].properties).toMatchObject({ use: 'readings', plan: 'free' });
+    expect(mine('paid plan changed')[0].properties).toMatchObject({ plan: 'paid' });
+  });
+});
 
 describe('somebody who signed up', () => {
   it('starts on the free plan', async () => {

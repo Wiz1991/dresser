@@ -102,7 +102,7 @@ function addAgreementRoutes(context: AppContext) {
   });
 }
 
-function addSignedUpPeopleRoutes({ app, people, store }: AppContext) {
+function addSignedUpPeopleRoutes({ app, people, store, analytics }: AppContext) {
   const isSignedUp = (user: { id: string; email: string }) =>
     !!getSignUp(people.db, user.id) && !isAllowed(user.email) && hasAccess(people.db, user);
 
@@ -135,6 +135,7 @@ function addSignedUpPeopleRoutes({ app, people, store }: AppContext) {
     const person = getSignedUp(request.params.id);
     const { plan } = z.object({ plan: z.enum(PLANS) }).parse(request.body);
     setPlan(store, person.id, plan);
+    runAsUser(person.id, () => analytics.capture('paid plan changed', { plan }));
     return { ok: true };
   });
 

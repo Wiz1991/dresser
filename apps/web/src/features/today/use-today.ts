@@ -1,16 +1,17 @@
 import { getSlot } from '@komoda/domain/clothes/kinds.ts';
 import { isOutingOn } from '@komoda/domain/day/outings.ts';
 import type { OutfitContext } from '@komoda/domain/outfits/context.ts';
-import { createOutfit, getPieces, type Outfit } from '@komoda/domain/outfits/outfit.ts';
+import { createOutfit, getLookKey, getPieces, type Outfit } from '@komoda/domain/outfits/outfit.ts';
 import type { Planned } from '@komoda/domain/planning/planned-use.ts';
 import type { Item, Outing, Slot } from '@komoda/domain/types.ts';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getStage, type Stage } from '../../components/stage/stage.ts';
+import { countEvent } from '../../lib/analytics.ts';
 import { useApp } from '../../lib/store.tsx';
 import { findHomeOutfit } from './home-outfit.ts';
 import { useOutfitActions } from './use-outfit-actions.ts';
 import { listToPutAway } from './use-sorting.ts';
-import { swapPiece, useSuggestion } from './use-suggestion.ts';
+import { type CurrentSuggestion, swapPiece, useSuggestion } from './use-suggestion.ts';
 
 type Opened =
   | { kind: 'swap'; item: Item }
@@ -48,6 +49,22 @@ function useOutings() {
   };
 }
 
+let lastCounted = '';
+
+function useOfferCount(outfit: Outfit | null, { session, planned }: CurrentSuggestion) {
+  const isOwnMix = Object.keys(session.lock).length > 0;
+  const look = outfit && !isOwnMix ? `${session.day} ${getLookKey(outfit)}` : '';
+  const isPlanned = !!planned;
+  const turn = session.seen.length + 1;
+
+  useEffect(() => {
+    if (look && look !== lastCounted) {
+      lastCounted = look;
+      countEvent('outfit offered', { isPlanned, turn });
+    }
+  }, [look, isPlanned, turn]);
+}
+
 const chooseView = ({ tab, isWorn }: Stage): View => {
   if (isWorn) {
     return 'worn';
@@ -68,6 +85,7 @@ export function useToday() {
   const view = chooseView(stage);
 
   const outfit = view === 'suggestion' ? suggestion.outfit : null;
+  useOfferCount(outfit, suggestion);
   const worn = view === 'worn' ? outside!.ids.map(getItem).filter(item => !!item) : [];
 
   const describeSwap = (item: Item): OpenPanel | null => {
@@ -88,7 +106,10 @@ export function useToday() {
         outfit,
         context: suggestion.context,
         planned: suggestion.kept,
-        onPick: id => swapPiece(suggestion, place, id),
+        onPick: id => {
+          swapPiece(suggestion, place, id);
+          countEvent('piece swapped', { isEmptied: id === null });
+        },
       }
     );
   };
