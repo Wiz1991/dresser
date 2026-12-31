@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { runAsUser } from '@komoda/server/current-user.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -22,15 +20,16 @@ afterEach(async () => {
 });
 
 const limitDatabase = () => {
-  const { $client: database } = dresser.server.store.db;
-  database.pragma(`max_page_count = ${database.pragma('page_count', { simple: true })}`);
+  const { database } = dresser.cloud.storage;
+  const { page_count: pages } = database.prepare('pragma page_count').get()!;
+  database.exec(`pragma max_page_count = ${pages}`);
 };
 
 const refuseWrites = () => {
   const { db } = dresser.server.store;
 
   const refuse = () => {
-    throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+    throw new Error('database or disk is full: SQLITE_FULL');
   };
 
   const spies = (['insert', 'update', 'delete'] as const).map(write =>
@@ -81,8 +80,7 @@ it('leaves no file of a photo that could not be noted', async () => {
   ]);
 
   expect(answer.status).toBe(507);
-  const folder = join(dresser.dir, 'u', 'owner', 'media');
-  expect(existsSync(folder) ? readdirSync(folder) : []).toEqual([]);
+  expect([...dresser.cloud.bucket.files.keys()]).toEqual([]);
 });
 
 it('still shows the clothes on phones and tablets that were signed in days ago', async () => {

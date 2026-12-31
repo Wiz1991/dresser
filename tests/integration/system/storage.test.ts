@@ -1,21 +1,14 @@
-import { randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import type { Media } from '@komoda/server/storage/media.ts';
-import { readBucketSettings } from '@komoda/server/storage/s3-settings.ts';
 import { sendFile } from '@komoda/server/storage/serve.ts';
 import { getUserFolder } from '@komoda/server/storage/storage.ts';
 import Fastify from 'fastify';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import type { FakeS3 } from '../../fakes/s3.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { type FakeBucket } from '../../fakes/bucket.ts';
 import {
   ANN,
-  aFolder,
   aPicture,
-  filesIn,
-  startBucket,
   startStorage,
   stopAfterTest,
   type TestStorage,
@@ -45,18 +38,19 @@ function pictureServer(media: Media) {
 const getKeys = async ({ files }: TestStorage, prefix: string) =>
   (await files.list(prefix)).map(file => file.key).sort();
 
-const storedSizes = (bucket: FakeS3) =>
-  bucket.calls.filter(call => call.op === 'PUT' && call.key.includes('sized')).length;
+const watchSizes = (bucket: FakeBucket) => {
+  const { mock } = vi.spyOn(bucket, 'put');
+  return () => mock.calls.filter(([key]) => key.includes('sized')).length;
+};
 
-describe.each(['disk', 'bucket'])('files in the %s', kind => {
-  async function start() {
-    const bucket = kind === 'bucket' ? await startBucket({ page: 3 }) : undefined;
-    const storage = await startStorage({ env: bucket?.env });
-    return { ...storage, storage, bucket };
+describe('files in the bucket', () => {
+  function start() {
+    const storage = startStorage({ page: 3 });
+    return { ...storage, storage };
   }
 
   async function startWithPicture() {
-    const started = await start();
+    const started = start();
     const picture = await started.media.save(await aPicture(), 'front');
 
     return {
@@ -70,13 +64,9 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 
   describe('a picture', () => {
     it('is kept once, below the person it belongs to', async () => {
-      const { storage, dir, key, bucket } = await startWithPicture();
+      const { storage, key } = await startWithPicture();
 
       expect(await getKeys(storage, getUserFolder(OWNER))).toEqual([key]);
-
-      if (bucket) {
-        expect(filesIn(dir)).toEqual([]);
-      }
     });
 
     it('is sent as it is kept, and may stay in the browser', async () => {
@@ -100,6 +90,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 
     it('gets a smaller size made once, also when twenty ask at the same time', async () => {
       const { storage, bucket, picture, key, smallKey, get } = await startWithPicture();
+      const countSizes = watchSizes(bucket);
 
       const answers = await Promise.all(
         Array.from({ length: 20 }, () => get(picture.id + '?w=300')),
@@ -114,21 +105,18 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 
       expect((await sharp(first.rawPayload).metadata()).width).toBe(320);
       await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
-
-      if (bucket) {
-        expect(storedSizes(bucket)).toBe(1);
-      }
+      expect(countSizes()).toBe(1);
     });
 
     it('comes from memory the second time', async () => {
       const { storage, bucket, picture, key, smallKey, get } = await startWithPicture();
       await get(picture.id + '?w=300');
       await expect.poll(() => getKeys(storage, getUserFolder(OWNER))).toEqual([key, smallKey]);
-      const callsBefore = bucket?.calls.length;
+      const asked = vi.spyOn(bucket, 'get');
 
       await get(picture.id + '?w=300');
 
-      expect(bucket?.calls.length).toBe(callsBefore);
+      expect(asked).not.toHaveBeenCalled();
     });
 
     it('is framed for a product box once, and that goes with it', async () => {
@@ -225,7 +213,7 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
 
   describe('two people', () => {
     async function startWithTwo() {
-      const started = await start();
+      const started = start();
       const { media } = started;
       const ofOwner = await runAsUser(OWNER, async () => media.save(await aPicture(), 'body'));
       const ofAnn = await runAsUser(ANN, async () => media.save(await aPicture('#aa2200'), 'body'));
@@ -264,65 +252,17 @@ describe.each(['disk', 'bucket'])('files in the %s', kind => {
     });
   });
 
-  it('are tried out by the check, which leaves nothing behind', async () => {
-    const { storage, files } = await start();
+  it('are listed and deleted all, page by page', async () => {
+    const { files } = start();
 
-    await files.check();
-
-    expect(await getKeys(storage, 'check/')).toEqual([]);
-  });
-});
-
-describe('a bucket', () => {
-  const MD5_OF_X = '9dd4e461268c8034f5c8564e155c67a6';
-
-  async function startWithTwoServers() {
-    const bucket = await startBucket();
-    const first = readBucketSettings({ ...bucket.env, S3_PREFIX: '/dresser/one/' })!;
-    const second = readBucketSettings({ ...bucket.env, S3_PREFIX: 'dresser/two' })!;
-
-    for (let number = 0; number < 2300; number++) {
-      bucket.objects.set(`dresser/one/u/x/media/m${number}`, {
-        body: Buffer.from('x'),
-        type: '',
-        md5: MD5_OF_X,
-        at: new Date(),
-      });
+    for (const number of [1, 2, 3, 4, 5, 6, 7]) {
+      await files.put(`u/x/media/m${number}`, Buffer.from('x'));
     }
 
-    await second.put('u/x/media/m1', Buffer.from('two'));
-    return { bucket, first };
-  }
+    await files.put('u/y/media/m1', Buffer.from('two'));
 
-  it('gives a long list page by page, and only of the folder of this server', async () => {
-    const { first } = await startWithTwoServers();
-
-    const files = await first.list('u/x/');
-
-    expect(files).toHaveLength(2300);
-    expect(files[0]).toMatchObject({ bytes: 1, sum: MD5_OF_X });
-    expect(files[0].key.startsWith('u/x/media/m')).toBe(true);
-  });
-
-  it('deletes a long list, and nothing of the other server', async () => {
-    const { bucket, first } = await startWithTwoServers();
-    const files = await first.list('u/x/');
-
-    await first.remove(files.map(file => file.key));
-
-    expect([...bucket.objects.keys()]).toEqual(['dresser/two/u/x/media/m1']);
-  });
-
-  it('gets a file too large for memory from the disk as it is', async () => {
-    const bucket = await startBucket();
-    const path = join(aFolder(), 'big');
-    const content = randomBytes(30e6);
-    writeFileSync(path, content);
-
-    const sent = await readBucketSettings(bucket.env)!.put('backups/big', { file: path });
-
-    const stored = bucket.objects.get('backups/big')!;
-    expect(stored.body.equals(content)).toBe(true);
-    expect(sent).toEqual({ bytes: 30e6, sum: stored.md5 });
+    expect(await files.list('u/x/')).toHaveLength(7);
+    await files.removeFolder('u/x/');
+    expect((await files.list('')).map(({ key }) => key)).toEqual(['u/y/media/m1']);
   });
 });

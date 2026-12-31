@@ -26,7 +26,6 @@ let stranger: Client;
 
 beforeEach(async () => {
   withEnv({
-    TRUST_PROXY: undefined,
     DRESSER_ALLOW_PRIVATE_FETCH: undefined,
     ANTHROPIC_API_KEY: undefined,
     DRESSER_READ_LIMIT: undefined,
@@ -45,12 +44,6 @@ async function start() {
   stranger = clientWith('', server);
   const paired = await tryCode(await newCode());
   tablet = clientWith(cookieIn(paired.cookies[0]), server);
-}
-
-async function restartBehindProxy() {
-  await dresser.close();
-  withEnv({ TRUST_PROXY: '1' });
-  await start();
 }
 
 const newCode = async (): Promise<string> => (await owner.post('/api/tablets/code')).body.code;
@@ -313,14 +306,11 @@ describe('the cookies', () => {
     ['a tablet', pairTablet],
   ])('of %s is marked for https whenever https is in use', async (_whose, enter) => {
     const fromHttpsPage = await enter({ origin: 'https://dresser.example.com' });
-    const fromUnknownProxy = await enter({ 'x-forwarded-proto': 'https' });
-    await restartBehindProxy();
-    const fromTrustedProxy = await enter({ 'x-forwarded-proto': 'https' });
+    const overHttps = await enter({ 'x-forwarded-proto': 'https' });
 
     expect(getCookie(fromHttpsPage)).toMatch(/Secure/);
-    expect(getCookie(fromUnknownProxy)).not.toMatch(/Secure/);
-    expect(getCookie(fromTrustedProxy)).toMatch(/Secure/);
-    expect(fromTrustedProxy.headers['strict-transport-security']).toContain('max-age');
+    expect(getCookie(overHttps)).toMatch(/Secure/);
+    expect(overHttps.headers['strict-transport-security']).toContain('max-age');
   });
 });
 
@@ -376,8 +366,6 @@ describe('guessing the code of a tablet', () => {
   });
 
   it('is limited for each visitor behind a proxy, which adds the true address at the end', async () => {
-    await restartBehindProxy();
-
     const statuses = await guess(12, attempt => ({
       ip: '127.0.0.1',
       headers: { 'x-forwarded-for': `198.51.100.${attempt}, 203.0.113.9` },
@@ -393,8 +381,6 @@ describe('guessing the code of a tablet', () => {
   });
 
   it('is limited past the proxy too, straight from the internet', async () => {
-    await restartBehindProxy();
-
     const statuses = await guess(12, attempt => ({
       ip: '203.0.113.77',
       headers: { 'x-forwarded-for': `198.51.100.${attempt}` },

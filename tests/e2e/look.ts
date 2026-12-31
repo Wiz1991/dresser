@@ -63,7 +63,6 @@ async function look(browser: Browser, dresser: Dresser, path: string) {
   await context.close();
 }
 
-process.env.FAKES_HOST = 'host.docker.internal';
 const { fakes, env, close: closeFakes } = await startAll();
 const urls = Object.fromEntries(fakes.map(fake => [fake.name, fake.url]));
 process.env.E2E_FAKES = JSON.stringify({ env, urls });

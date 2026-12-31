@@ -4,6 +4,13 @@ import { zoneAt } from './tests/e2e/support/time.ts';
 process.env.E2E_TZ ??= zoneAt(12);
 process.env.TZ = process.env.E2E_TZ;
 
+const chromium = process.env.E2E_CHROMIUM;
+
+const onlyChromium = chromium && {
+  browserName: 'chromium' as const,
+  launchOptions: { executablePath: chromium },
+};
+
 const laptop = devices['Desktop Chrome'];
 const iphone = devices['iPhone 15'];
 const iphoneSe = devices['iPhone SE'];
@@ -28,6 +35,7 @@ export default defineConfig({
     navigationTimeout: 15_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    ...onlyChromium,
   },
   projects: [
     { name: 'server', testMatch: SERVER, use: laptop },

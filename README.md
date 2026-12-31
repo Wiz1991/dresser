@@ -7,11 +7,10 @@
 
 # Komoda
 
-A self-hosted wardrobe and laundry app.
+A wardrobe and laundry app.
 
 [![CI](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml/badge.svg)](https://github.com/Wiz1991/dresser/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Wiz1991/dresser?color=111)](https://github.com/Wiz1991/dresser/releases)
-[![Docker image](https://img.shields.io/badge/ghcr.io-dresser-111?logo=docker&logoColor=white)](https://github.com/Wiz1991/dresser/pkgs/container/dresser)
 [![Licence: PolyForm Noncommercial](https://img.shields.io/badge/licence-PolyForm_Noncommercial-111)](LICENSE)
 
 <picture>
@@ -34,106 +33,41 @@ A self-hosted wardrobe and laundry app.
 - Installs on phones and computers, works offline, and has a view for a wall tablet
 - Export and restore everything as one zip
 
-## Getting started
+## Try it here
 
-You need [Docker](https://docs.docker.com/engine/install/) with Compose 2.24 or newer, and 2 GB of free memory.
+You need [Node](https://nodejs.org) 24 or newer.
 
-1. Get the compose file:
+```sh
+git clone https://github.com/Wiz1991/dresser.git
+cd dresser
+npm install
+npm run dev
+```
 
-   ```sh
-   mkdir dresser && cd dresser
-   curl -fsSLO https://raw.githubusercontent.com/Wiz1991/dresser/main/compose.yaml
-   ```
+Open the link it prints. It signs you in, needs no account and no key, and stand-ins answer for every outside service. **You**, **Data** has a sample wardrobe to look around with.
 
-2. Start it:
+## How it runs
 
-   ```sh
-   docker compose up -d
-   ```
+Komoda runs on Cloudflare: Workers, one Durable Object with SQLite, R2 for the pictures, and a small container for the voice. A merge into `main` goes online by itself. The [deployment guide](docs/DEPLOY.md) has the settings, the keys and how to run your own.
 
-3. Open `http://localhost:8080` and choose a name and a password. Do it right away, because the first person to open it owns the server.
-
-To look around first, load the sample wardrobe under **You**, **Data**.
-
-To update, run `docker compose pull && docker compose up -d`.
-
-Notifications, installing the app, the microphone and offline use need HTTPS. The [deployment guide](docs/DEPLOY.md) covers Tailscale, Caddy, nginx, Traefik and Cloudflare Tunnel.
-
-## Configuration
-
-Settings go in `.env`, next to `compose.yaml`. Run `docker compose up -d` after a change. [`.env.example`](.env.example) lists every setting.
-
-Nothing is required. Leave out what you don't need.
-
-**Server**
-
-| Variable | Default | Description |
-|---|---|---|
-| `TZ` | `Europe/London` | Time zone of the server, for nightly copies and for people who have not opened the app yet |
-| `DRESSER_PORT` | `8080` | Port on the host |
-| `DRESSER_URL` | | Public address, such as `https://wardrobe.example.com`. Needed for Google sign-in behind a proxy |
-| `TRUST_PROXY` | | Set to `1` behind a reverse proxy |
-
-**Sign-in** ([setup](docs/DEPLOY.md#signing-in))
-
-| `SIGN_IN` | How people get in |
-|---|---|
-| `password` | A name and a password. You add the others in the app. The default for a new server |
-| `google` | Google, for a list of addresses. The default when `OWNER_EMAIL` is set |
-| `none` | No sign-in. Everybody picks their name. Only for a server that nobody outside your home can reach |
-
-| Variable | Description |
-|---|---|
-| `OWNER_EMAIL` | Your Google address, for Google sign-in |
-| `ALLOWED_EMAILS` | Other Google addresses that may sign in, separated by commas |
-| `EMAIL_SIGN_IN` | `on` adds [email and password](docs/DEPLOY.md#email-and-password) beside Google |
-| `GOOGLE_CLIENT_ID`<br>`GOOGLE_CLIENT_SECRET` | For Google sign-in, Gmail and Google Calendar. Gmail and the calendar work with `password` too |
-
-**Storage** ([setup](docs/DEPLOY.md#pictures-in-a-bucket-cloudflare-r2))
-
-Pictures are stored in the Docker volume. To keep them in Cloudflare R2 or another S3 service instead, set all four:
-
-| Variable | Description |
-|---|---|
-| `S3_ENDPOINT` | Address of the service, without the bucket |
-| `S3_BUCKET` | Bucket name |
-| `S3_ACCESS_KEY_ID`<br>`S3_SECRET_ACCESS_KEY` | Access key for that bucket |
-
-**AI** ([setup and costs](docs/DEPLOY.md#ai-services))
-
-The daily part of Komoda works without AI. The assistant, planning trips with it, and reading photos of care labels and receipts need a key. One key is enough to turn it on, and `OPENROUTER_API_KEY` covers everything.
-
-| Variable | Reading and assistant | Pictures and try-on | Speech |
-|---|:---:|:---:|:---:|
-| `OPENROUTER_API_KEY` | ✓ | ✓ | ✓ |
-| `OPENAI_API_KEY` | ✓ | | ✓ |
-| `GEMINI_API_KEY` | ✓ | | ✓ |
-| `ANTHROPIC_API_KEY` | ✓ | | |
-
-Ollama and other OpenAI-compatible servers work too, with `AI_PROVIDER=other`, `AI_BASE_URL` and `AI_MODEL`.
-
-**Shops** ([setup](docs/DEPLOY.md#shops-that-keep-servers-out))
-
-| Variable | Description |
-|---|---|
-| `CHANNEL3_API_KEY` | Product details from shops that block servers, such as Zara, H&M and Zalando |
+The daily part of Komoda works without AI. The assistant, planning trips with it, product pictures, try-on, and reading photos of care labels and receipts need a [key](docs/DEPLOY.md#ai-services).
 
 ## Documentation
 
 - [User guide](docs/GUIDE.md)
-- [Deployment](docs/DEPLOY.md): HTTPS, Google, storage, AI, backups
-- [Outgoing connections](docs/DEPLOY.md#which-addresses-it-calls): every address the server calls. There is no telemetry
+- [Deployment](docs/DEPLOY.md): new versions, Google, AI, limits, backups
+- [Outgoing connections](docs/DEPLOY.md#which-addresses-it-calls): every address Komoda calls
 - [Architecture](docs/ARCHITECTURE.md)
 - [Changelog](CHANGELOG.md)
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to run it from source. Report bugs in [Issues](https://github.com/Wiz1991/dresser/issues), ask in [Discussions](https://github.com/Wiz1991/dresser/discussions), and report security problems [privately](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is built and tested. Report bugs in [Issues](https://github.com/Wiz1991/dresser/issues), ask in [Discussions](https://github.com/Wiz1991/dresser/discussions), and report security problems [privately](SECURITY.md).
 
-Built with TypeScript, Node, Fastify, SQLite, React and Tailwind.
+Built with TypeScript, Cloudflare Workers, Fastify, SQLite, React and Tailwind.
 
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE): free to use, change and share, but not commercially. Parts made by others keep their own licences, such as [shadcn/ui](apps/web/src/components/ui/LICENSE.md) (MIT).
 
-Komoda was called Dresser until version 0.2.1. The repository, the image and the settings keep that name.
+Komoda was called Dresser until version 0.2.1. Some settings keep that name.

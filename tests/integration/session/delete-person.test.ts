@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { OWNER, runAsUser } from '@komoda/server/current-user.ts';
 import { StorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,22 +16,23 @@ let household: Household;
 
 afterEach(() => household.close());
 
-const folderOf = (id: string) => join(household.server.dir, 'u', id);
+const hasFiles = (id: string) =>
+  [...household.cloud.bucket.files.keys()].some(key => key.startsWith(`u/${id}/`));
 
 const rowsAbout = (id: string) => {
-  const client = household.server.store.db.$client;
+  const { database } = household.cloud.storage;
 
-  const tables = client
+  const tables = database
     .prepare(
       "select m.name from sqlite_master m join pragma_table_info(m.name) c where m.type = 'table' and c.name = 'user_id'",
     )
-    .pluck()
-    .all() as string[];
+    .all()
+    .map(({ name }) => String(name));
 
   const isAbout = (table: string) =>
-    client.prepare(`select 1 from "${table}" where user_id = ?`).get(id);
+    database.prepare(`select 1 from "${table}" where user_id = ?`).get(id);
 
-  const isKnown = client.prepare('select 1 from users where id = ?').get(id);
+  const isKnown = database.prepare('select 1 from users where id = ?').get(id);
   return [...tables.filter(isAbout), ...(isKnown ? ['users'] : [])];
 };
 
@@ -71,7 +70,7 @@ describe('deleting an account, with Google', () => {
   it('takes everything of that person and nothing of the others', async () => {
     const annsTables = rowsAbout(ann.id);
     expect(rowsAbout(ben.id)).toEqual(expect.arrayContaining(['items', 'media', 'undo']));
-    expect(existsSync(folderOf(ben.id))).toBe(true);
+    expect(hasFiles(ben.id)).toBe(true);
 
     const answer = await ben.delete('/api/account', CONFIRMED);
     await deleteFiles();
@@ -79,10 +78,10 @@ describe('deleting an account, with Google', () => {
     expect(answer.status, answer.text).toBe(200);
     expect(answer.cookies.map(cookieIn)).toContain('dresser.session_token=');
     expect(rowsAbout(ben.id)).toEqual([]);
-    expect(existsSync(folderOf(ben.id))).toBe(false);
+    expect(hasFiles(ben.id)).toBe(false);
     expect((await ben.get('/api/state')).status).toBe(401);
     expect(rowsAbout(ann.id)).toEqual(expect.arrayContaining(annsTables));
-    expect(existsSync(folderOf(ann.id))).toBe(true);
+    expect(hasFiles(ann.id)).toBe(true);
     expect((await ann.state()).items.length).toBeGreaterThan(20);
   });
 
@@ -130,29 +129,27 @@ describe('deleting an account, with Google', () => {
     expect((await ben.delete('/api/account', CONFIRMED)).status).toBe(200);
     household.server.jobs.start();
     await expect.poll(() => list.mock.calls.length).toBeGreaterThan(0);
-    expect(existsSync(folderOf(ben.id))).toBe(true);
+    expect(hasFiles(ben.id)).toBe(true);
 
     list.mockRestore();
-    household.server.store.db.$client.prepare('update jobs set run_at = 0').run();
-    await expect.poll(() => existsSync(folderOf(ben.id)), { timeout: 8000 }).toBe(false);
+    household.cloud.storage.database.prepare('update jobs set run_at = 0').run();
+    await expect.poll(() => hasFiles(ben.id), { timeout: 8000 }).toBe(false);
   });
 
-  it('deletes the files also when the disk is too full to write down who was deleted', async () => {
+  it('deletes the files also when who was deleted can’t be written down', async () => {
     const { files } = household.server.media;
-    const put = vi
-      .spyOn(files, 'put')
-      .mockRejectedValue(new StorageUnavailable('The disk is full', 'ENOSPC'));
+    const put = vi.spyOn(files, 'put').mockRejectedValue(new StorageUnavailable('away'));
 
     await ben.delete('/api/account', CONFIRMED);
     household.server.jobs.start();
 
     await expect.poll(() => put.mock.calls.length).toBeGreaterThan(0);
-    expect(existsSync(folderOf(ben.id))).toBe(false);
+    expect(hasFiles(ben.id)).toBe(false);
 
     put.mockRestore();
-    household.server.store.db.$client.prepare('update jobs set run_at = 0').run();
-    const mark = join(household.server.dir, 'deleted', ben.id);
-    await expect.poll(() => existsSync(mark), { timeout: 8000 }).toBe(true);
+    household.cloud.storage.database.prepare('update jobs set run_at = 0').run();
+    const { files: kept } = household.cloud.bucket;
+    await expect.poll(() => kept.has(`deleted/${ben.id}`), { timeout: 8000 }).toBe(true);
   });
 
   it('survives work that was still running for them', async () => {
@@ -194,7 +191,7 @@ describe('deleting an account, with Google', () => {
     await deleteFiles();
 
     expect(rowsAbout(ben.id)).toEqual([]);
-    expect(existsSync(folderOf(ben.id))).toBe(false);
+    expect(hasFiles(ben.id)).toBe(false);
     expect((await ann.get('/api/people/removed')).body.data).toEqual([]);
     expect((await ann.delete(`/api/people/${ben.id}/data`)).status).toBe(404);
     expect((await ann.delete(`/api/people/${OWNER}/data`)).status).toBe(409);
@@ -210,16 +207,15 @@ describe('deleting an account, with Google', () => {
   });
 
   it('works for every table that belongs to a person', () => {
-    const client = household.server.store.db.$client;
+    const { database } = household.cloud.storage;
 
-    const kept = client
+    const kept = database
       .prepare(
         `select m.name from sqlite_master m join pragma_table_info(m.name) c
         where m.type = 'table' and c.name = 'user_id' and not exists (
           select 1 from pragma_foreign_key_list(m.name) f
           where f."from" = 'user_id' and f."table" = 'users' and f.on_delete = 'CASCADE')`,
       )
-      .pluck()
       .all();
 
     expect(kept).toEqual([]);

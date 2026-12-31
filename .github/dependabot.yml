@@ -14,18 +14,9 @@ updates:
       actions:
         patterns: ['*']
   - package-ecosystem: docker
-    directory: /
+    directory: /apps/voice
     schedule: { interval: weekly }
-    groups:
-      docker:
-        patterns: ['*']
     # A new major version of Node is a decision, not an update: it goes together with "engines" in package.json and the version in ci.yml.
     ignore:
       - dependency-name: node
         update-types: [version-update:semver-major]
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule: { interval: weekly }
-    groups:
-      compose:
-        patterns: ['*']

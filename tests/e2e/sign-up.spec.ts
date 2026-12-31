@@ -27,7 +27,7 @@ test('somebody who signs up says their age, agrees, and decides about photos and
   await dresser.call('PATCH', '/api/settings', { onboarded: true, name: 'Ben' }, cookie);
   await dresser.makeSignedUp(BEN);
   dresser.options.env = { ...dresser.options.env, ALLOWED_EMAILS: '' };
-  await dresser.replace();
+  await dresser.restart();
 
   const context = await browser.newContext({ ...testInfo.project.use, baseURL: dresser.url });
   await signInBrowser(context, Object.assign(Object.create(dresser), { cookie }));

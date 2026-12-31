@@ -9,7 +9,7 @@
     "deploy": "cf deploy"
   },
   "dependencies": {
-    "@komoda/server": "*"
+    "onnxruntime-node": "1.31.1"
   },
   "devDependencies": {
     "cf": "^1.4.0",

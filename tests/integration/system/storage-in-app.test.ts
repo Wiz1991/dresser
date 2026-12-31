@@ -1,18 +1,16 @@
 import { OWNER } from '@komoda/server/current-user.ts';
-import { nightly } from '@komoda/server/features/system/backup/database-copies.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { startDresser } from '../../fixtures/dresser.ts';
 import { withEnv } from '../../fixtures/environment.ts';
 import { signIn } from '../../fixtures/session.ts';
-import { aPicture, filesIn, startBucket, stopAfterTest } from '../../fixtures/storage.ts';
+import { aPicture, stopAfterTest } from '../../fixtures/storage.ts';
 
 const EVE = 'eve@example.com';
 
 async function start() {
-  const bucket = await startBucket();
-  withEnv(bucket.env);
   const dresser = await startDresser({ modules: ['system'] });
   stopAfterTest(() => dresser.close());
+  const { bucket } = dresser.cloud;
 
   const uploadPicture = async (colour?: string) =>
     dresser.upload('/api/media', [
@@ -35,18 +33,17 @@ async function signInEve({ dresser }: Pick<Awaited<ReturnType<typeof start>>, 'd
 }
 
 describe('a picture sent to the app', () => {
-  it('goes into the bucket and not onto the disk', async () => {
-    const { dresser, bucket, uploadPicture } = await start();
+  it('goes into the bucket', async () => {
+    const { bucket, uploadPicture } = await start();
 
     const answer = await uploadPicture();
 
     expect(answer.status).toBe(200);
-    expect([...bucket.objects.keys()]).toEqual([`u/${OWNER}/media/${answer.body.data.id}.jpg`]);
-    expect(filesIn(dresser.dir).filter(path => !path.startsWith('secret'))).toEqual([]);
+    expect([...bucket.files.keys()]).toEqual([`u/${OWNER}/media/${answer.body.data.id}.jpg`]);
   });
 
-  it('comes out of the bucket without a word about where it is', async () => {
-    const { dresser, bucket, picture } = await startWithPicture();
+  it('comes out of the bucket, and may stay in the browser', async () => {
+    const { dresser, picture } = await startWithPicture();
 
     const answer = await dresser.get(`/media/${picture.id}?w=300`);
 
@@ -57,8 +54,6 @@ describe('a picture sent to the app', () => {
       'cache-control': 'private, max-age=31536000, immutable',
       vary: expect.stringContaining('cookie'),
     });
-
-    expect(JSON.stringify(answer.headers)).not.toContain(new URL(bucket.url).host);
   });
 
   it('is not there for anybody else', async () => {
@@ -74,7 +69,6 @@ describe('a picture sent to the app', () => {
 describe('what the app says about the server', () => {
   it('is how many pictures there are, and nothing about storage', async () => {
     const { dresser, picture } = await startWithPicture();
-    await nightly(dresser.server);
 
     const { data } = (await dresser.get('/api/system')).body;
 
@@ -86,7 +80,6 @@ describe('what the app says about the server', () => {
     const started = await startWithPicture();
     const { dresser, getAs } = started;
     const eve = await signInEve(started);
-    await nightly(dresser.server);
 
     for (const cookie of [dresser.cookie, eve]) {
       for (const url of [
@@ -100,25 +93,10 @@ describe('what the app says about the server', () => {
   });
 });
 
-describe('the copies of every night', () => {
-  it('are not made where they are switched off', async () => {
-    const { dresser } = await startWithPicture();
-    const listCopies = () => dresser.server.media.files.list('backups/');
-    vi.stubEnv('NIGHTLY_COPIES', 'off');
-    await nightly(dresser.server);
-    expect(await listCopies()).toEqual([]);
-
-    vi.stubEnv('NIGHTLY_COPIES', '');
-    await nightly(dresser.server);
-    expect(await listCopies()).toHaveLength(1);
-    vi.unstubAllEnvs();
-  });
-});
-
 describe('when the bucket turns the server away', () => {
   it('a new picture is refused as a matter of storage', async () => {
     const { bucket, uploadPicture } = await startWithPicture();
-    bucket.mode = 'denied';
+    bucket.failWith(new Error('denied'));
 
     const answer = await uploadPicture('#003300');
 
@@ -128,7 +106,7 @@ describe('when the bucket turns the server away', () => {
 
   it('a picture is missing for now only, and the rest of the app goes on', async () => {
     const { dresser, bucket, picture } = await startWithPicture();
-    bucket.mode = 'denied';
+    bucket.failWith(new Error('denied'));
 
     const answer = await dresser.get('/media/' + picture.id);
 

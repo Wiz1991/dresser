@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { FlatLay, Item, PictureCall, State, TryOn } from '@komoda/domain/types.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { drawIfNeeded } from '@komoda/server/features/capture/order-product-picture.ts';
@@ -11,10 +8,11 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { type Call, type FakeAI, startFakeAI } from '../../fakes/ai.ts';
 import { figure, type Look, shirt } from '../../fakes/drawn.ts';
 import { type FakePictures, type Odd, startFakePictures } from '../../fakes/pictures.ts';
+import { type Cloud, connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 let r: AppContext;
-let dir: string;
+let cloud: Cloud;
 let cookie = '';
 let f: FakePictures;
 let claude: FakeAI | undefined;
@@ -32,11 +30,16 @@ const VARS = [
   'PRODUCT_PICTURES_FOR',
 ];
 
-const start = async (db: string) => {
+const start = async () => {
   const { buildApp } = await import('@komoda/server/app.ts');
   const { wardrobeRoutes } = await import('@komoda/server/features/wardrobe/wardrobe.routes.ts');
   const { pictureRoutes } = await import('@komoda/server/features/pictures/pictures.routes.ts');
-  r = await buildApp({ db, dir, quiet: true, modules: [wardrobeRoutes, pictureRoutes] });
+
+  r = await buildApp({
+    storage: cloud.storage,
+    quiet: true,
+    modules: [wardrobeRoutes, pictureRoutes],
+  });
 };
 
 const call = async (method: any, url: string, body?: unknown, c = cookie) => {
@@ -59,7 +62,7 @@ const call = async (method: any, url: string, body?: unknown, c = cookie) => {
 const state = async () => (await call('GET', '/api/state')).body as State;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  cloud = connectCloud();
 
   for (const value of VARS) {
     delete process.env[value];
@@ -67,7 +70,7 @@ beforeEach(async () => {
 
   f = await startFakePictures();
   Object.assign(process.env, f.env);
-  await start(join(dir, 'dresser.db'));
+  await start();
   cookie = await signIn(r);
   r.jobs.start();
 });
@@ -82,8 +85,6 @@ afterEach(async () => {
   for (const value of VARS) {
     delete process.env[value];
   }
-
-  rmSync(dir, { recursive: true, force: true });
 });
 
 const add = async (type: Item['type'], look: Look = {}, more: Partial<Item> = {}) => {
@@ -170,7 +171,7 @@ const wear = async (ids: string[]) => {
 };
 
 const queued = () =>
-  r.store.db.$client.prepare("update jobs set run_at=1 where state='queued'").run();
+  cloud.storage.database.prepare("update jobs set run_at=1 where state='queued'").run();
 
 const judgedAs = async (...answers: { differences: object[]; overall: string }[]) => {
   claude = await startFakeAI({
@@ -585,14 +586,14 @@ test('pictures of a different garment are never offered or kept', async () => {
   expect(flatLay).toMatchObject({ state: 'failed', candidates: [] });
 
   expect(
-    r.store.db.$client.prepare("select count(*) n from media where kind='flat'").get(),
+    cloud.storage.database.prepare("select count(*) n from media where kind='flat'").get(),
   ).toEqual({ n: 0 });
 });
 
 test('a picture that is ready is not ordered again after a restart', async () => {
   const flatLay = await flat(await add('tee'));
 
-  r.store.db.$client.prepare("update jobs set state='queued', tries=1, run_at=1").run();
+  cloud.storage.database.prepare("update jobs set state='queued', tries=1, run_at=1").run();
   await r.jobs.waitUntilIdle();
 
   expect(f.orders).toHaveLength(1);

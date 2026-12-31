@@ -1,5 +1,3 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import * as schema from '@komoda/server/database/schema/index.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withEnv } from '../../fixtures/environment.ts';
@@ -184,7 +182,7 @@ describe('the Shortcut', () => {
     expect(await isOffered()).toBe(false);
     expect((await household.stranger.get(FILE)).status).toBe(404);
 
-    writeFileSync(join(household.server.dir, 'Komoda.shortcut'), 'AEA1');
+    await household.cloud.bucket.put('Komoda.shortcut', Buffer.from('AEA1'));
 
     expect(await isOffered()).toBe(true);
     const answer = await household.stranger.get(FILE);

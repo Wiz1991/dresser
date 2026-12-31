@@ -1,8 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { AppContext } from '@komoda/server/context.ts';
 import { setTestUser } from '@komoda/server/current-user.ts';
+import { connectCloud } from './cloud.ts';
 import { withEnv } from './environment.ts';
 import { type Client, clientWith, cookieIn } from './requests.ts';
 import { OWNER_EMAIL, signIn } from './session.ts';
@@ -16,31 +14,27 @@ export type Household = Awaited<ReturnType<typeof startHousehold>>;
 
 const NOTHING_SET = {
   ALLOWED_EMAILS: undefined,
-  TRUST_PROXY: undefined,
   ANTHROPIC_API_KEY: undefined,
   GEMINI_API_KEY: undefined,
   OPENAI_API_KEY: undefined,
   OPENROUTER_API_KEY: undefined,
   AI_PROVIDER: undefined,
   IMAGE_PROVIDER: undefined,
-  DRESSER_SECRET: undefined,
 };
 
 export async function startHousehold() {
   setTestUser();
-  const dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  const cloud = connectCloud();
 
   withEnv({
     ...NOTHING_SET,
-    WEB_DIR: join(dir, 'none'),
-    MODELS_DIR: join(dir, 'none'),
     DRESSER_ALLOW_PRIVATE_FETCH: 'only',
     OPEN_METEO_BASE_URL: 'http://127.0.0.1:9',
     GEOCODE_BASE_URL: 'http://127.0.0.1:9',
   });
 
   const { buildApp } = await import('@komoda/server/app.ts');
-  const start = () => buildApp({ db: join(dir, 'dresser.db'), dir, quiet: true });
+  const start = () => buildApp({ storage: cloud.storage, quiet: true });
   let server: AppContext | undefined = await start();
 
   const running = () => {
@@ -60,6 +54,7 @@ export async function startHousehold() {
   const client = (cookie: string) => clientWith(cookie, running);
 
   const household = {
+    cloud,
     get server() {
       return running();
     },
@@ -92,10 +87,7 @@ export async function startHousehold() {
       const cookie = paired.cookies.map(cookieIn).find(one => one.startsWith('dresser_wall='));
       return client(cookie ?? tablet.cookie);
     },
-    close: async () => {
-      await stop();
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-    },
+    close: stop,
   };
 
   return household;

@@ -255,11 +255,11 @@ function useServerState() {
   return { state, isOffline, setIsOffline, isAway, problem, revision, refresh, markInUse };
 }
 
-function useSending(isOffline: boolean, refresh: () => Promise<void>) {
+function useSending(canSend: boolean, refresh: () => Promise<void>) {
   const outbox = useOutbox();
   const waiting = useMemo(() => outbox.filter(isMine), [outbox]);
   const unsentCount = waiting.filter(change => !change.isSent).length;
-  const isReady = !isOffline && unsentCount > 0;
+  const isReady = canSend && unsentCount > 0;
 
   useEffect(() => {
     if (!isReady) {
@@ -388,7 +388,7 @@ export function AppProvider({ children, loading }: AppProviderProps) {
 
   useServerEvents({ refresh, revision, setIsOffline, markInUse }, isOffline);
 
-  const { waiting, unsentCount } = useSending(isOffline, refresh);
+  const { waiting, unsentCount } = useSending(!!state && !isOffline, refresh);
   const shown = useMemo(() => state && applyChanges(state, waiting), [state, waiting]);
   const now = useRef({ shown, isOffline });
   now.current = { shown, isOffline };

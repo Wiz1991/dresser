@@ -6,6 +6,7 @@ import {
   cutFromPlainBackground,
 } from '@komoda/server/features/pictures/plain-ground.ts';
 import sharp, { type OverlayOptions } from 'sharp';
+import { unlessCutOff } from './unless-cut-off.ts';
 
 export interface Order {
   model: string;
@@ -138,80 +139,90 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     slow: 0,
   };
 
-  const server = http.createServer(async (req, res) => {
-    const parts: Buffer[] = [];
+  const server = http.createServer(
+    unlessCutOff(async (req, res) => {
+      const parts: Buffer[] = [];
 
-    for await (const p of req) {
-      parts.push(p as Buffer);
-    }
+      for await (const p of req) {
+        parts.push(p as Buffer);
+      }
 
-    const path = new URL(req.url ?? '/', `http://${req.headers.host}`).pathname;
-    seen.push(`${req.method} ${path}`);
+      const path = new URL(req.url ?? '/', `http://${req.headers.host}`).pathname;
+      seen.push(`${req.method} ${path}`);
 
-    const send = (status: number, body: unknown) => {
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
-    };
+      const send = (status: number, body: unknown) => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(body));
+      };
 
-    const no = (status: number, code: string, message = code) =>
-      send(status, { error: { message, code } });
+      const no = (status: number, code: string, message = code) =>
+        send(status, { error: { message, code } });
 
-    if (req.method !== 'POST' || path !== '/openrouter/v1/images') {
-      return no(404, 'not_found');
-    }
+      if (req.method !== 'POST' || path !== '/openrouter/v1/images') {
+        return no(404, 'not_found');
+      }
 
-    asked.push(path);
+      asked.push(path);
 
-    if (!/^Bearer (?!bad)/.test(String(req.headers.authorization))) {
-      return no(401, 'invalid_api_key', 'Incorrect API key provided: bad***key');
-    }
+      if (!/^Bearer (?!bad)/.test(String(req.headers.authorization))) {
+        return no(401, 'invalid_api_key', 'Incorrect API key provided: bad***key');
+      }
 
-    const body = JSON.parse(Buffer.concat(parts).toString());
-    const images = (body.input_references ?? []).map((i: any) => pic(i.image_url?.url));
-    const x = odd.shift();
-    if (typeof x === 'object') {
-      return send(x.status, x.body ?? { error: { message: 'made to fail', code: 'server_error' } });
-    }
-    if (x === 'content') {
-      return no(400, 'moderation_blocked', 'Your request was rejected by the safety system.');
-    }
+      const body = JSON.parse(Buffer.concat(parts).toString());
+      const images = (body.input_references ?? []).map((i: any) => pic(i.image_url?.url));
+      const x = odd.shift();
 
-    const [w, h] = String(body.size ?? '')
-      .split('x')
-      .map(Number);
-    const isSized = body.size
-      ? !(w % 16 || h % 16 || w * h < 655_360 || w * h > 8_294_400)
-      : body.aspect_ratio && body.resolution;
-    if (!body.model || !body.prompt || !images.length || images.includes(null) || !isSized) {
-      return no(400, 'invalid_value', 'size');
-    }
-    if (self.slow) {
-      await wait(self.slow);
-    }
+      if (typeof x === 'object') {
+        return send(
+          x.status,
+          x.body ?? { error: { message: 'made to fail', code: 'server_error' } },
+        );
+      }
 
-    const order: Order = {
-      model: body.model,
-      prompt: body.prompt,
-      images,
-      n: body.n ?? 1,
-      body,
-      headers: req.headers,
-    };
+      if (x === 'content') {
+        return no(400, 'moderation_blocked', 'Your request was rejected by the safety system.');
+      }
 
-    orders.push(order);
+      const [w, h] = String(body.size ?? '')
+        .split('x')
+        .map(Number);
+      const isSized = body.size
+        ? !(w % 16 || h % 16 || w * h < 655_360 || w * h > 8_294_400)
+        : body.aspect_ratio && body.resolution;
+      if (!body.model || !body.prompt || !images.length || images.includes(null) || !isSized) {
+        return no(400, 'invalid_value', 'size');
+      }
+      if (self.slow) {
+        await wait(self.slow);
+      }
 
-    if (x === 'cut') {
-      return void res.destroy();
-    }
+      const order: Order = {
+        model: body.model,
+        prompt: body.prompt,
+        images,
+        n: body.n ?? 1,
+        body,
+        headers: req.headers,
+      };
 
-    const made = x === 'empty' ? [] : [await self.draw(order, 0)];
+      orders.push(order);
 
-    send(200, {
-      created: 1,
-      data: made.map(buffer => ({ b64_json: buffer.toString('base64'), media_type: 'image/png' })),
-      usage: { prompt_tokens: 1400, completion_tokens: 600, total_tokens: 2000, cost: 0.0432 },
-    });
-  });
+      if (x === 'cut') {
+        return void res.destroy();
+      }
+
+      const made = x === 'empty' ? [] : [await self.draw(order, 0)];
+
+      send(200, {
+        created: 1,
+        data: made.map(buffer => ({
+          b64_json: buffer.toString('base64'),
+          media_type: 'image/png',
+        })),
+        usage: { prompt_tokens: 1400, completion_tokens: 600, total_tokens: 2000, cost: 0.0432 },
+      });
+    }),
+  );
 
   await new Promise<void>(ok => server.listen(port, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

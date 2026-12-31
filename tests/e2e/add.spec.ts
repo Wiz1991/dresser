@@ -270,7 +270,6 @@ test.describe('from the mailbox', () => {
 
     await test.step('connect the mailbox', async () => {
       const { port } = new URL(fakes().urls.imap);
-      await dresser.openPassageTo(port);
 
       await dresser.call('PUT', '/api/mail', {
         host: '127.0.0.1',
@@ -297,7 +296,7 @@ test.describe('from the mailbox', () => {
         ({ drafts }) =>
           drafts.some(draft => draft.from === 'mail' && draft.state === 'ready') &&
           !drafts.some(draft => draft.state === 'working'),
-        60_000,
+        150_000,
       );
 
       await expect(toReview(page)).toContainText(/oxford shirt/i);

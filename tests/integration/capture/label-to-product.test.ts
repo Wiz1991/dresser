@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { Draft } from '@komoda/domain/types.ts';
 import sharp from 'sharp';
@@ -412,11 +409,9 @@ describe('a label of Zara', () => {
   const ZARA = 'https://www.zara.com/pl/pl/sweter-z-we%C5%82ny-p05755403.html';
   const picture = (name: string) => `${shop.url}/zara/${name}/${name}.png`;
   const zaraLabel = { ...label, brand: 'ZARA', product: null, colour: null };
-  let folder: string;
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'lists-'));
-    withEnv({ ZARA_PICTURES: '1', ZARA_LISTS_URL: `${shop.url}/lists`, DATA_DIR: folder });
+    withEnv({ ZARA_PICTURES: '1', ZARA_LISTS_URL: `${shop.url}/lists` });
     const names = ['05755403800-e1', '05755403717-e1'];
     const images = names.map(name => `<image:loc>${picture(name)}</image:loc>`).join('');
     const list = (name: string, text: string) => {
@@ -432,8 +427,6 @@ describe('a label of Zara', () => {
 
     await dresser.patch('/api/settings', { country: 'PL' });
   });
-
-  afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
   it('leads to the product by its number, without a web search', async () => {
     ai.answers.label = { ...zaraLabel, code: '5755/403/717' };

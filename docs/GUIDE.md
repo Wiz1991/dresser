@@ -1,6 +1,6 @@
 # Using Komoda
 
-This is the manual for somebody who uses the app. How to put it on a server is in [DEPLOY.md](DEPLOY.md).
+This is the manual for somebody who uses the app. How it is put online is in [DEPLOY.md](DEPLOY.md).
 
 The daily part runs without any outside account. Komoda is young, so keep a [backup](#backup).
 
@@ -20,10 +20,10 @@ The daily part runs without any outside account. Komoda is young, so keep a [bac
 1. **Your first outfit.** Add clothes you wear in any order, one photo for each item. Komoda works out what each one is, and you can change it in the list. Without an AI key you say what each item is. The outfit appears as soon as the clothes go together: a dress, or a top with trousers or a skirt. Shoes can come later. Then you can wear it. After that you can answer questions about photos of you, your sizes, what you like to wear and your town, and skip any of them. The weather needs the town. **Later** goes straight to the app, where the first outfit waits on Today.
 2. **Add clothes.** Press the plus at the top. You can take photos, scan a barcode or the QR code on a care label, paste a link to a shop, add a receipt or read your order emails. For a photo, lay the item flat or hang it up. A photo of you wearing it works too, but Komoda may get details wrong. Order emails need [Google](DEPLOY.md#google-sign-in-and-gmail) on the server. On a laptop you can also drop photos, receipts and saved emails on the page. What was found waits under **To review**: **Save** takes an item as it is, a tap on it opens it to check first, and **Save all** takes everything that is clear.
 3. **Or look around first.** The sample wardrobe has made-up clothes and an example washer-dryer. Add and remove it under **You**, the person at the top right, in **Data**.
-4. **Install it.** You, Account, **Install app**, and [here](#on-your-phone-and-computer) for each device. Open it from there and switch on alerts: You, Alerts, **This device**. Both need [HTTPS](DEPLOY.md#why-https).
+4. **Install it.** You, Account, **Install app**, and [here](#on-your-phone-and-computer) for each device. Open it from there and switch on alerts: You, Alerts, **This device**.
 5. **Add your washing machine.** Laundry, **Machine**. Take a photo of the plate inside the door or type the model. The tumble dryer and your wash days are in the same place.
 
-Somebody else at home can have a wardrobe of their own on the same server. [Several people](DEPLOY.md#several-people) says how to let them in.
+Somebody else at home can have a wardrobe of their own here. [Several people](DEPLOY.md#several-people) says how to let them in.
 
 **Names** come from the shop or, when no shop has the item, from your photo. With an AI service they are written in the language you choose in You, General, **Language**, whatever language the shop uses. Choose another one and the names follow after a few seconds. A name you typed yourself is never changed.
 
@@ -123,7 +123,7 @@ Each message costs a few cents. It only talks about clothes and what belongs to 
 
 When several items could be meant, you see their pictures, and nothing happens until you tap one or say which. What was done stands under the answer, with **Undo** for ten minutes. "Undo that" works as well.
 
-**Speaking.** There is a microphone in the sidebar when Komoda is opened over HTTPS and there is something that can listen: a service for [speech](#what-ai-adds) on the server, or else the browser itself. It stops after a pause and sends what it understood. With a service the recording goes there, with up to 80 names from your wardrobe and trips to listen for, and Komoda does not keep it. A browser that listens by itself may send the sound to its maker.
+**Speaking.** There is a microphone in the sidebar when there is something that can listen: a service for [speech](#what-ai-adds) on the server, or else the browser itself. It stops after a pause and sends what it understood. With a service the recording goes there, with up to 80 names from your wardrobe and trips to listen for, and Komoda does not keep it. A browser that listens by itself may send the sound to its maker.
 
 **Talking.** What you say is answered out loud, and then it listens again, so you do not need the screen. It names the items and reads out what there is to choose from.
 
@@ -133,13 +133,13 @@ When several items could be meant, you see their pictures, and nothing happens u
 - The keyboard beside it goes back to writing. What you type is answered in writing only.
 - **…**, **Answer silently** switches the voice off on this device.
 
-Your server makes the voice itself, so the words stay there, and an iPhone on silent plays it too. When that does not work, a voice of your device or browser reads instead. On an iPhone that one is quiet in silent mode, and on some computers it is a voice of Google, which gets the words of the answer. When nothing can be read out, the screen says so.
+Komoda makes the voice itself, so the words go to nobody else, and an iPhone on silent plays it too. When that does not work, a voice of your device or browser reads instead. On an iPhone that one is quiet in silent mode, and on some computers it is a voice of Google, which gets the words of the answer. When nothing can be read out, the screen says so.
 
-The conversation stays on your server. You clear it under **…** at the top of the sidebar.
+The conversation stays in Komoda. You clear it under **…** at the top of the sidebar.
 
 ## On your phone and computer
 
-Komoda is a web app that installs like any other app, with an icon of its own and without the bars of the browser. It needs [HTTPS](DEPLOY.md#why-https).
+Komoda is a web app that installs like any other app, with an icon of its own and without the bars of the browser.
 
 | Device | How |
 |---|---|
@@ -164,13 +164,13 @@ When you see something in a shop, or have a photo of it, press **Share** there a
 2. **Get** the Shortcut and add it. Paste the address when it asks.
 3. Share something and pick **Komoda**. If it is not in sight, scroll down to it, or put it at the top with **Edit Actions**. The first time, the iPhone asks whether it may send to your server.
 
-The address works like a password for one thing: whoever has it can add clothes and prices to follow, and can't see or change anything. **Options**, **Turn off** ends it. The iPhone has to reach your server, so with a VPN the VPN has to be on.
+The address works like a password for one thing: whoever has it can add clothes and prices to follow, and can't see or change anything. **Options**, **Turn off** ends it.
 
 If the Shortcut can't be added, make it by hand in the Shortcuts app. Create one called Komoda, switch on **Show in Share Sheet** for URLs, text and images, and add **Get Contents of URL** with your address, method **POST**, body **JSON** and two text fields: `text` with **Shortcut Input**, and `to` with `own` or `want`. Then add **Show Notification** with **Contents of URL**. For photos use body **Form** with a file field called `file`, after **Convert Image** to JPEG.
 
 ### Without a connection
 
-Komoda still opens and shows everything as it was last: your clothes with their pictures and care labels, outfits, laundry, plans and trips. That is also so when the server is off, or the VPN it is behind. Under the bar at the top stands **Offline**.
+Komoda still opens and shows everything as it was last: your clothes with their pictures and care labels, outfits, laundry, plans and trips. That is also so when Komoda itself is away. Under the bar at the top stands **Offline**.
 
 - **What you do every day goes on:** putting an outfit on, Back home, sorting into laundry or worn, starting and emptying a wash, ticking off the packing list, plans and saved outfits. It is kept on the device, "2 to send", and sent when the server is there again, with the time at which you did it. Undo works too.
 - **New photos of clothes** wait on the device as well, under Add, and are read later.
@@ -245,13 +245,13 @@ One wash is always in sight. While it waits, you see what to select on the machi
 
 Between 22:00 and 6:00 the screen is dark and only shows the time. Touch it to wake it. **Night**, behind the clock, makes it dark at any hour.
 
-A tablet does not get prices, shops, notes, your own tags, measurements or photos of you. The screen only stays on over [HTTPS](DEPLOY.md#why-https).
+A tablet does not get prices, shops, notes, your own tags, measurements or photos of you.
 
 ## Backup
 
-You, Data, Backup, **Download** gives you one zip with all facts, a spreadsheet and all pictures. **Restore** in the same place puts it back, here or on another server, and replaces what is there. Keys and sign-ins are not in it.
+You, Data, Backup, **Download** gives you one zip with all facts, a spreadsheet and all pictures. **Restore** in the same place puts it back, and replaces what is there. Keys and sign-ins are not in it.
 
-The server also keeps a copy of its database for each of the last seven nights. Those have no pictures, so they are no substitute. [Backups](DEPLOY.md#backups) shows how to copy everything.
+The database can be taken back to any moment of the last 30 days by whoever runs Komoda. That has no pictures, so it is no substitute. See [Backups](DEPLOY.md#backups).
 
 ## Leaving
 
@@ -261,26 +261,24 @@ You, Account, **Delete account** deletes everything you have in Komoda, also the
 
 | What you see | What to do |
 |---|---|
-| The page does not open | `docker compose ps` on the server should say "healthy". If not, `docker compose logs dresser` says why. |
+| The page does not open | Try again in a minute. It is checked every five minutes, and whoever runs it is told when it stays away. |
 | "port is already allocated" | Something else uses 8080. Set `DRESSER_PORT=8090` in `.env`. |
 | "This email address isn’t on the list" | You chose another Google account, or this address is not in `OWNER_EMAIL` or `ALLOWED_EMAILS` in `.env`. |
 | Google says "redirect_uri_mismatch" | The address in your browser is not the one entered at Google, or `DRESSER_URL` is missing. See [Google sign-in and Gmail](DEPLOY.md#google-sign-in-and-gmail). |
-| Google sign-in does not work at all | `docker compose exec dresser node server/sign-in.ts` prints a link that lets you in. |
 | Gmail stops after a week | The project at Google is still on "Testing". Publish it, then connect once more. |
-| Password forgotten | With an email address: **Forgot password** on the sign-in page. With a name: whoever owns the server gives you a new one in You, Account, **People**. If that is you: `docker compose exec dresser node server/new-password.ts`. |
+| Password forgotten | **Forgot password** on the sign-in page. |
 | "This Komoda has no sign-in …" | It only opens on the home network, and under a name it knows. See [Signing in](DEPLOY.md#signing-in). |
 | No code arrives by email | Look in the spam folder. Is the address right, and may it sign in here? After five codes in an hour there is a wait. For the owner: the log says "mail was not accepted" when Cloudflare refused it. |
 | "Too many tries" or "Too many wrong passwords" | Wait as long as it says. |
 | Signed out after moving to HTTPS | Sign in once more; the new address is a new site for the browser. |
-| "Offline", but the internet works | The device does not reach your server. Look whether the VPN is on, such as Tailscale, and whether the server runs. |
+| "Offline", but the internet works | The device does not reach Komoda. Look whether a VPN or an ad blocker is in the way. |
 | "2 to send" does not go away | It goes once the server answers. Keep Komoda open for a moment; it looks every eight seconds. |
 | No **Install** | It needs HTTPS and is not offered in a private window. Firefox on a Mac or on Linux can't install web apps; Chrome and Edge can. |
 | No alerts on the iPhone | They need HTTPS, iOS 16.4 or later, and Komoda opened from the home screen, not from Safari. You, Alerts has a test. |
 | The tablet goes dark | HTTPS again, or set the tablet's own screen lock to "Never" and keep it on power. |
 | Devices do not follow each other | The proxy in front holds back `/api/events`. See [Behind a proxy you already have](DEPLOY.md#behind-a-proxy-you-already-have). |
 | Colours are read wrong, or product pictures show some of the background | The background remover needs about 1.5 GB for a few seconds. With less, a simpler method takes over. Free some memory or raise `DRESSER_MEMORY`, and photograph on a plain sheet in daylight. |
-| "The bucket doesn’t answer", or pictures are missing | `docker compose exec dresser node server/storage-check.ts` says why. Everything else goes on, and nothing is lost. |
-| "The bucket didn’t accept the key" | Copy `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` again. For an EU bucket, `S3_ENDPOINT` has `.eu.` in it. |
+| "The bucket doesn’t answer", or pictures are missing | The place for the pictures is away for the moment. Everything else goes on, and nothing is lost. |
 | A price is not in your currency | There is no exchange rate for one of the two currencies, or the European Central Bank could not be reached. The price is shown as it was paid. |
 | There is no microphone | Open Komoda over HTTPS. It also needs a service for [speech](#what-ai-adds), or a browser that can listen by itself. |
 | Reminders come at the wrong hour | Open Komoda once on the device you have with you. It takes the time zone from there. |

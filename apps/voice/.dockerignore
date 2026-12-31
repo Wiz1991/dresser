@@ -1,0 +1,5 @@
+*
+!package.json
+!fetch-model.ts
+!speak.ts
+!voice-model.ts

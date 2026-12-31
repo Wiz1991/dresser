@@ -2,7 +2,7 @@
 
 For somebody who wants to change Komoda. [CONTRIBUTING.md](../CONTRIBUTING.md) says how to set it up and run it, [UI.md](UI.md) how the screens look and read.
 
-Komoda is a self-hosted wardrobe for one person or a household, each with a wardrobe of their own, on a laptop, a phone and a tablet on the wall. One Node 24 process runs TypeScript directly, without a server build. Data is in one SQLite file, pictures are in a bucket or beside it. The web app is React 19, built by Vite and served by the same process. All of it ships as one Docker image.
+Komoda is a wardrobe for one person or a household, each with a wardrobe of their own, on a laptop, a phone and a tablet on the wall. It runs on Cloudflare: a Worker with one Durable Object holds the server and its SQLite database, pictures are in an R2 bucket, and two more Workers do the work on pictures and read aloud. The web app is React 19, built by Vite. Everything is TypeScript.
 
 **What it is meant to be like:** as little manual work as possible. Every fact is found by the app, and only doubtful ones are asked about. A day at home needs no tap at all. Without any AI service the app is still fully useful.
 
@@ -13,11 +13,11 @@ Komoda is a self-hosted wardrobe for one person or a household, each with a ward
 | Folder | What is in it |
 |---|---|
 | `packages/domain/` | The rules of the wardrobe, for the server and the web app. `types.ts` describes all data ([DATA.md](DATA.md) says what it means). One folder for each subject: `clothes/`, `outfits/`, `day/` (what is put on, washed and packed, also for the browser without a connection), `laundry/` (loads and programmes), `planning/`, `photos/` and `stylist/` (what suits somebody) |
-| `apps/server/` | `app.ts` puts the server together, `index.ts` starts it, `features/index.ts` lists its parts, `current-user.ts` says whose data it is, `context.ts` what every part receives, `paths.ts` where files lie |
+| `apps/server/` | `app.ts` puts the server together, `worker/worker.ts` starts it, `features/index.ts` lists its parts, `current-user.ts` says whose data it is, `context.ts` what every part receives |
 | `apps/server/database/` | `store/` reads and writes data, `schema/` has the tables |
 | `apps/server/http/` | Fetching from the outside safely, limits of routes |
 | `apps/server/jobs/` | `jobs.ts` is the queue, `child-process.ts` reads what comes from strangers |
-| `apps/server/storage/` | Files on the disk or in a bucket, `media.ts` keeps the pictures |
+| `apps/server/storage/` | Files in the bucket, `media.ts` keeps the pictures |
 | `apps/server/ai/` | The doors to language and picture models, and what this deployment can do |
 | `apps/server/features/` | One folder for each part of the app. `<name>.routes.ts` has the addresses and checks what comes in, the files beside it do the work |
 | `apps/server/migrations/` | Written by drizzle-kit, run at the start |
@@ -29,7 +29,7 @@ Komoda is a self-hosted wardrobe for one person or a household, each with a ward
 | `tests/unit/` | Vitest: rules and small functions, a folder for each feature |
 | `tests/integration/` | Vitest: the real app in memory, against the stand-ins, a folder for each feature |
 | `tests/fixtures/` | `startDresser()` starts the app for a test, `anItem()` and the like make what it needs |
-| `tests/e2e/` | Playwright, against the built image. What the scenarios share is in `support/`: the container, the screens, the assistant, the words on the screens |
+| `tests/e2e/` | Playwright, against the built Workers (`workers/`). What the scenarios share is in `support/`: starting them, the screens, the assistant, the words on the screens |
 | `tests/fakes/` | Stand-ins for every outside service |
 
 A good start: `packages/domain/types.ts`, `apps/server/database/store/store.ts`, `apps/server/features/wardrobe/garments.routes.ts` as the pattern for routes, and `apps/web/src/lib/store.tsx`.
@@ -57,7 +57,7 @@ A good start: `packages/domain/types.ts`, `apps/server/database/store/store.ts`,
 
 ## Where things belong
 
-- The server: who may sign in, Google, AI, storage, limits. Only in `.env`, never on a screen.
+- The server: who may sign in, Google, AI, storage, limits. Only in `cloudflare.config.ts` and the secrets of the Worker, never on a screen.
 - Four places: Today, Wardrobe, Laundry, Plan. What is not owned yet is Wanted, a tab of Wardrobe (`#wardrobe-wanted`): a field for a shop link, the saved list (price alerts, saved finds, pieces to replace) and suggestions. A link and a saved card open the same `ProductPanel`.
 - Plan is a week. `apps/web/src/features/planning/week.ts` works out what each day shows: what was worn, what is on now, plans and trip days. `#plan-<id>` opens the week and the outfit of that plan.
 - You (`#you`), the button at the top right. Every section has its own address, `#you-<section>`: `size`, `style`, `photos`, then the settings `general`, `connections`, `alerts`, `tablet`, `data` and `account`. A laptop shows the list beside the section, a phone shows the list first. Older addresses such as `#you-settings` and `#you-weather` lead to the section, and some open a sheet in it (`apps/web/src/features/you/YouScreen.tsx`).
@@ -77,7 +77,7 @@ A good start: `packages/domain/types.ts`, `apps/server/database/store/store.ts`,
 The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 - TypeScript with erasable syntax only: no enums, no parameter properties. Imports end in `.ts` or `.tsx`. `npm run types` must stay clean.
-- **Routes** are for the signed-in person by default. `{ config: { tablet: true } }` lets a paired tablet call one as well. Throw `AppError(status, code, sentence for the getPerson)`.
+- **Routes** are for the signed-in person by default. `{ config: { tablet: true } }` lets a paired tablet call one as well. Throw `AppError(status, code, sentence for the person)`.
 - **Jobs:** `jobs.on` in the feature, `jobs.add` to queue. Nobody waits more than about two seconds for a request. Jobs in one lane run one after the other. `cpu` (image work) is one lane for the whole server, with two jobs at a time, and whoever waited longest since their last turn comes next. In every other lane each person has a line of their own: `ai` for language models, `img` for making pictures, `net` for the web, and `mail`, `label`, `deals`, `machine` and `look` for work that must not hold up the rest.
 - **Screens** get their data from `useApp()`: `s` is the state, `submitChange()` makes a change, `getItem` finds a garment. Do not keep copies of server data in a component. Compute inside `useMemo`. What several components of a screen share and the server does not know (the open conversation, the photos that wait) is a small zustand store, such as `apps/web/src/features/assistant/assistant-store.ts`.
 - **Three sizes, all of them first class:** a phone from 360 px, a tablet upright and sideways, a laptop. Nothing scrolls sideways. Touch targets are at least 44 px. Light and dark are both right.
@@ -89,31 +89,30 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### The database
 
-- One SQLite file for everybody, through Drizzle. `apps/server/database/schema/` has every table; after a change run `npm run db:generate -- --name <what>` and commit what it writes to `apps/server/migrations/`. Migrations run at the start (`apps/server/database/db.ts`). Never edit one that has been released.
+- One SQLite database for everybody, through Drizzle. `apps/server/database/schema/` has every table; after a change run `npm run db:generate -- --name <what>` and commit what it writes to `apps/server/migrations/`. It is the SQLite of the Durable Object. Migrations run when it starts (`apps/server/database/migrate.ts`). Never edit one that has been released.
 - `packages/domain/types.ts` stays the shape everything works with. `apps/server/database/store/` turns rows into it; a field without a column does not compile.
 - Every table with things of a person has `user_id`, and the store adds the current user to each read and write. Direct queries (`context.store.db`) must do so themselves, with `eq(table.userId, getCurrentUserId())`.
 
 ### Files
 
-- Every file goes through `context.media.files` (`apps/server/storage/move-to-bucket.ts`, the interface is in `apps/server/storage/storage.ts`): an S3 bucket when the `S3_…` variables are set (`apps/server/storage/s3.ts`), else `DATA_DIR`. Never write into `DATA_DIR` yourself. Work that needs a real file does it inside `getTempFolder()` (`apps/server/storage/temp-folder.ts`).
+- Every file goes through `context.media.files` (`apps/server/storage/files.ts`), which is the R2 bucket `PICTURES`. There is no disk.
 - Files are private. `sendFile()` (`apps/server/storage/serve.ts`) sends them after the permission check, with ETag and Range. No public address and no presigned link ever goes into a page.
 - A bucket that is away throws `StorageUnavailable`, which is not a `AppError`: a route answers 503 with its sentence, a job waits up to a day without using up its tries. Do not swallow it where a picture would quietly be missing afterwards (`isStorageUnavailable`).
-- Keys start with `u/<user>/`, and only `Media` makes them: `media.getKey(getRow)` for a picture, `media.getFileKey(name)` for anything else. Database copies are in `backups/`.
-- When a bucket is set later, `MovingStorage` brings over what is on the disk in the background. Until its turn comes each file is served from where it is.
+- Keys start with `u/<user>/`, and only `Media` makes them: `media.getKey(row)` for a picture, `media.getFileKey(name)` for anything else. A copy of the database from before somebody restored a backup is in `backups/` for 30 days.
 
 ### Whose request it is
 
 - `getCurrentUserId()` in `apps/server/current-user.ts` is the current user. It is set for each request from the cookie alone (or the key of the share menu, below), for each job from its row, and for each turn of `jobs.every`. Without one, every read and write throws, so a forgotten context is an error and not a leak. `runAsUser(id, fn)` runs something for somebody; `OWNER` is the fixed id of the person who runs the server.
 - Never take a person from a header, an address or a body. Things kept in memory for a person go in a `PerUser<T>`, never in a variable of a file.
 - How people get in is `getSignInWay()` in `features/session/sign-in-way.ts`. `hasAccess()` says who may, and is asked before a session is made and again with every request. With Google it is `OWNER_EMAIL` and `ALLOWED_EMAILS`, and the app only shows the owner who has data here without being on it. Somebody who came in through `SIGN_UP=open` has the value `sign-up` and has access until the owner removes them. Otherwise it is everybody in the database who was not removed (`local-people.ts`).
-- With `EMAIL_SIGN_IN=on` a password is only set by whoever typed the code that was mailed to the address (`features/session/email.routes.ts`). So the database has no account with an unproven address, and Google and a password with the same address are one person. `mail/deliver.ts` hands an email to Cloudflare; `apps/server/worker/stand-ins/deliver.ts` takes its place on Workers and uses the `EMAIL` binding instead of a token.
+- With `EMAIL_SIGN_IN=on` a password is only set by whoever typed the code that was mailed to the address (`features/session/email.routes.ts`). So the database has no account with an unproven address, and Google and a password with the same address are one person. `mail/deliver.ts` hands an email to the `EMAIL` binding.
 - Until somebody who signed up has agreed (`mustAgree()` in `sign-up.ts`), every route is refused but those with `open` or `beforeAgreeing` in their config. Whatever keeps a photo of a person or their colours calls `requireBodyConsent()` first.
 - `deletePerson()` in `features/session/delete-person.ts` is the only way to delete somebody. It deletes the row in `users`, and the database deletes the rest with it. So a new table of a person needs `ownerColumn()`, and a new file of a person belongs in their folder (`getUserFolder()`). `tests/integration/session/delete-person.test.ts` fails for a table without it.
 - `none` is never a fallback. A word `SIGN_IN` does not know stops the start, and no word means Google or a password.
 - Better Auth knows people by an address, so a name gets one that cannot exist (`local-names.ts`). It never leaves the server.
 - On a server without a sign-in `home-network.ts` looks at every request first. Sessions, tablets and share keys made there end when the way changes.
 - Tablets have a cookie and tables of their own (`dresser_wall`, `walls`, `wall_users`) and show one person at a time.
-- The Shortcut on an iPhone has no cookie, only a key in its address (`share_keys`, stored as a hash, one for each person). A route with `compareKeys` in its config takes that key and nothing else. There is one, `POST /api/share/:getKey` in `features/share`, and it only adds. Never give `compareKeys` to a route that reads or changes something. `scripts/shortcut.ts` writes the Shortcut and says how it is signed.
+- The Shortcut on an iPhone has no cookie, only a key in its address (`share_keys`, stored as a hash, one for each person). A route with `compareKeys` in its config takes that key and nothing else. There is one, `POST /api/share/:key` in `features/share`, and it only adds. Never give `compareKeys` to a route that reads or changes something. `scripts/shortcut.ts` writes the Shortcut and says how it is signed.
 - Secrets: `context.secrets` holds the mail login, calendar, ntfy and push keys of each person, and nothing else.
 - Money: the app does not count it and has no limit for it. That belongs to the key at the service. When a service says that the credit or that limit is used up (`isOutOfCredit()` in `apps/server/ai/failures.ts`), people read `USED_UP`. What holds a conversation is its number of steps (`mostSteps`), a question has two tries, and what holds a person is the rate limit of each route.
 - `State.who` is the person a state belongs to, `State.me` who is signed in, `State.wall` whose walls a tablet can show. In the browser `apps/web/src/lib/signed-in-person.ts` clears everything of the person before when it changes. Anything new that is kept in the browser starts with `dresser`, or it is not cleared; what belongs to the device goes in its `DEVICE_KEYS` list.
@@ -198,7 +197,7 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### Weather
 
-- `apps/server/features/planning/weather-source.ts` is the only door to the weather and to towns. It asks Open-Meteo (`open-meteo.ts`), or with `WEATHER=met-norway` MET Norway (`met-norway.ts`), Meteostat for past weather (`meteostat.ts`) and a list of towns kept in `towns.db` (`towns.ts`). Both give the same shapes. `State.forecast` has now, the hours and the days, each with the weather code, chance of rain and wind (`Sky`). `apps/web/src/features/weather` shows it: `summariseWeather()` puts it into words, `<WeatherNow>` shows them on Today, `<WallHeader>` on the wall.
+- `apps/server/features/planning/weather-source.ts` is the only door to the weather and to towns. It asks Open-Meteo (`open-meteo.ts`), or with `WEATHER=met-norway` MET Norway (`met-norway.ts`), Meteostat for past weather (`meteostat.ts`) and a list of towns kept in the database (`towns.ts`). Both give the same shapes. `State.forecast` has now, the hours and the days, each with the weather code, chance of rain and wind (`Sky`). `apps/web/src/features/weather` shows it: `summariseWeather()` puts it into words, `<WeatherNow>` shows them on Today, `<WallHeader>` on the wall.
 - `apps/server/features/planning/trip-weather.ts` adds the forecast day by day to trips that are near enough (`Trip.how.sky`).
 
 ### AI
@@ -223,23 +222,21 @@ The style is in [code-style.md](code-style.md), and `npm run lint` checks it.
 
 ### On Cloudflare
 
-The same server runs in Docker (`apps/server/index.ts`) and at Cloudflare (`apps/server/worker/worker.ts`). Three of the apps are Workers there.
+Three of the apps are Workers.
 
 | Folder | What it is |
 | --- | --- |
-| `apps/server/worker/` | Worker `komoda`: the server with its database in one Durable Object, and the screens as static files. `storage/` is the database and the photos, `move/` brings data in and out |
+| `apps/server/worker/` | Worker `komoda`: the server with its database in one Durable Object, and the screens as static files. `komoda.ts` is the Durable Object, `storage/` the database and the photos |
 | `apps/server/worker/bindings/` | What the Workers are connected to, how the server asks the others for work, and the format they talk in |
 | `apps/server/worker/stand-ins/` | What takes the place of packages that cannot run there |
 | `apps/server/worker/build/` | Bundles the server and puts the stand-ins in. `swaps.ts` lists them all |
 | `apps/image-processor/` | Worker `komoda-image-processor`: cut-outs, tiles, barcodes, and reading PDFs and calendars |
 | `apps/voice/` | Worker `komoda-voice`: the reading voice in a container |
-| `apps/old-address/` | Passes an old address on to the new one |
 | `packages/pictures/` | `sharp` without native code |
-| `tests/workers/` | Runs the tests of Komoda against the Workers on a computer |
+| `tests/e2e/workers/` | The Workers as the browser tests run them, with stand-ins for Cloudflare Images, the voice and the emails |
 
 - Each Worker has a `cloudflare.config.ts` and goes out with `npm run deploy` in its folder, after `npm ci --ignore-scripts` in the root. That builds what it needs and runs `cf deploy`.
-- Cloudflare runs that by itself for each Worker when `package.json` changes on `main`, which every new version does.
-- `tests/workers/app.json` and `image-processor.json` are for tests only. They have no real sign-in, so they stay out of the folders of the Workers.
+- Cloudflare runs that by itself for each Worker when `package.json` changes on `main`, which every new version does. The voice goes out when something in `apps/voice/` changes.
 - A new file of the server that needs a native package needs a stand-in in `apps/server/worker/build/swaps.ts`.
 
 ### Pictures from shops
@@ -258,7 +255,7 @@ The same server runs in Docker (`apps/server/index.ts`) and at Cloudflare (`apps
 - Tools come in kits, one for each part of the app: `createPlanTools` (`apps/server/features/assistant/plan-tools.ts`), `createClothesTools` (`apps/server/features/assistant/clothes-tools.ts`), `createKnowledgeTools` (`knowledge-tools.ts`, only looks things up) `cardKit` (in `assistant.ts`: buttons to answer with, how to wash something), `createAnswerTools` (`answer-tools.ts`) and `createMemoryTools` (`memory-tools.ts`), listed in `KITS`. Every tool is made with `createTool()` from `apps/server/features/assistant/turn.ts`, reads and writes through the store for `getCurrentUserId()`, checks its input with zod and looks every id up there. What tools return is data. One deletion for each message at most, and it can be undone. The words of tools never reach the screen or the next turn, only the ids of what was made: cards are drawn from the state.
 - Which garment is meant is decided in `apps/server/features/assistant/actions.ts` with `findItems()` from `packages/domain/clothes/find-items.ts`, never by the model alone. `proposeAction()` does it when every garment is certain. Otherwise it sends `data-ask` with pictures, the deed waits on the server, and `POST /api/chat/pick` carries it out without asking a model again. `carry()` uses the same steps as the buttons on the screens. What was done is a `data-done` with its undo. A model may name a garment that the words do not explain, but not for deleting, not for "only at home", and not between two that fit equally well.
 - Talking: `talk.ts` runs the conversation (listen, answer, listen again), `speaker.ts` reads an answer out sentence by sentence as it arrives, `sound.ts` has the notes and what phones want before a page may make a sound: `allowSpeaking()` right from the tap. Messages sent meanwhile carry `spoken`, which puts one line in the context; how to write for the ear stands in the instructions for good, so that they stay the same and are read at a tenth of the price. `createAnswerTools` (`answer-tools.ts`) does in words what buttons do: "Which one?", undo, and stop listening. For what needs certainty, such as deleting, the words of the person have to fit the garment, not only the choice of the model.
-- The voice: `POST /api/say` makes a WAV of one sentence with Supertonic 3 (`apps/server/features/assistant/reading-voice.ts`), in a process of its own that closes after five idle minutes. `State.can.speak` says whether the model is there. The page plays it through its `AudioContext`, because iOS mutes the voices of the device in silent mode and can stop the microphone for them. Those, through `easy-speech`, are only the second choice. When neither begins, the conversation ends and the screen says why.
+- The voice: `POST /api/say` makes a WAV of one sentence with Supertonic 3 (`apps/voice/`), in a container that sleeps after three minutes and stops after 20 hours a month. `apps/server/features/assistant/reading-voice.ts` asks it. `State.can.speak` says whether it is connected. The page plays it through its `AudioContext`, because iOS mutes the voices of the device in silent mode and can stop the microphone for them. Those, through `easy-speech`, are only the second choice. When neither begins, the conversation ends and the screen says why.
 - Speech: `apps/web/src/features/assistant/voice.ts` records and stops after a pause, `POST /api/voice` turns it into words (`getVoiceService()` in `apps/server/ai/services.ts` says who does it, `transcribeSpeech()` in `apps/server/features/assistant/voice.ts` does), and those are sent like typed ones. The sound is only in memory. `hints()` sends up to 80 names along: brands, garments, places of trips. On OpenRouter only to a model that takes them, and once more without them when they are refused. Without a service (`State.can.hear`) the browser listens by itself where it can. Without https there is no microphone.
 - Wearing things again is decided in `packages/domain/planning/trip-rules.ts`, not in the prompt: `getWearDays` (how many days a piece does), `getWearCost` (what a day and sweat take out of it), `getTripWashDays`. `planTripOutfits()` keeps to it when it chooses; `repairTripOutfits()` puts right what a model chose and says what it changed, and the model has to answer from that. What a person picks on the trip page stays, and is marked "Not fresh". These numbers are never shown.
 - `Trip.how` holds what was said about a trip: what happens on a day, sweat, washing on the way, hand luggage, what stays at home, and the forecast day by day (`apps/server/features/planning/trip-weather.ts`).
@@ -302,9 +299,7 @@ JSON unless noted. The addresses are in the `*.routes.ts` files of each feature,
 
 ### Environment
 
-The variables somebody sets on a server are in [.env.example](../.env.example), with a comment each.
-
-Besides those: `DATA_DIR` (the data folder, `data/` in the project if left out), `PORT` (8080), `HOST` (all addresses), `WEB_DIR` (the built web app, `apps/web/dist/`), `MODELS_DIR` (the local models, `DATA_DIR/models`), `LOG_LEVEL`.
+What is set for the live app is in `apps/server/cloudflare.config.ts`, and [DEPLOY.md](DEPLOY.md#settings-and-keys) explains it.
 
 For tests only: `ANTHROPIC_BASE_URL` `OPENAI_BASE_URL` `OPENROUTER_BASE_URL` `DRESSER_FAKES=1` `GEMINI_BASE_URL` `OPEN_METEO_BASE_URL` `MET_NORWAY_BASE_URL` `METEOSTAT_BASE_URL` `METEOSTAT_STATIONS_URL` `GEONAMES_BASE_URL` `PINTEREST_BASE_URL` `GEOCODE_BASE_URL` `CHANNEL3_BASE_URL` `ZARA_LISTS_URL` `RATES_URL` `GMAIL_BASE_URL` `GCAL_BASE_URL` `GOOGLE_REVOKE_URL` `CLOUDFLARE_BASE_URL` `TURNSTILE_VERIFY_URL` `DRESSER_ALLOW_PRIVATE_FETCH=1` `DRESSER_READ_LIMIT`.
 

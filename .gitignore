@@ -7,8 +7,6 @@ node_modules
 /data
 .env
 .env.*
-!.env.example
-compose.override.yaml
 
 # What tests leave behind
 /test-results
@@ -26,6 +24,8 @@ compose.override.yaml
 
 # The bundle for Cloudflare
 /apps/*/out
+/tests/e2e/workers/out
 .wrangler
 .cloudflare
 worker-startup.cpuprofile
+/apps/voice/model

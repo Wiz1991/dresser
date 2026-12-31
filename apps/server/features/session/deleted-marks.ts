@@ -1,4 +1,4 @@
-import type { Files } from '../../storage/storage.ts';
+import type { Files } from '../../storage/files.ts';
 
 const DELETED = 'deleted/';
 

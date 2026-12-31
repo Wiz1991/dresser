@@ -97,13 +97,9 @@ export async function getPublicAddresses(hostname: string): Promise<Address[]> {
     throw isPrivate();
   }
 
-  let found: Address[];
-
-  try {
-    found = await resolve(host, { all: true, verbatim: false });
-  } catch {
+  const found = await resolve(host, { all: true }).catch(() => {
     throw createNotFoundError(host);
-  }
+  });
 
   if (!found.length || (!isPrivateAllowed() && found.some(one => !isPublic(one.address)))) {
     throw isPrivate();
@@ -111,20 +107,6 @@ export async function getPublicAddresses(hostname: string): Promise<Address[]> {
 
   return found;
 }
-
-type LookupCallback = (error: any, address?: any, family?: number) => void;
-
-function answerLookup(found: Address[], options: any, callback: LookupCallback) {
-  if (typeof options === 'object' && options.all) {
-    callback(null, found);
-  } else {
-    callback(null, found[0].address, found[0].family);
-  }
-}
-
-export const lookupPublicAddress = (host: string, options: any, callback: LookupCallback) => {
-  getPublicAddresses(host).then(found => answerLookup(found, options, callback), callback);
-};
 
 const NETWORK_PARTS = 4;
 

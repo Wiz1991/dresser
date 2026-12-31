@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 let ip = 1;
@@ -13,7 +11,7 @@ async function rig(o: { sample?: boolean; jobs?: boolean } = {}) {
   const claude = await startFakeAI();
   const f = await startFakePictures();
   const shop = await startFakePrices();
-  const dir = mkdtempSync(join(tmpdir(), 'dresser-'));
+  const cloud = connectCloud();
   let cookie = '';
 
   Object.assign(process.env, f.env, {
@@ -21,15 +19,14 @@ async function rig(o: { sample?: boolean; jobs?: boolean } = {}) {
     DRESSER_ALLOW_PRIVATE_FETCH: '1',
   });
 
-  const x: any = { claude, f, shop, dir };
+  const x: any = { claude, f, shop };
 
   x.start = async () => {
     const { buildApp } = await import('@komoda/server/app.ts');
     const { MODULES: m } = await import('@komoda/server/features/index.ts');
 
     x.context = await buildApp({
-      db: join(dir, 'dresser.db'),
-      dir,
+      storage: cloud.storage,
       quiet: true,
       modules: [m.core, m.deals, m.images, m.style, m.system],
     });
@@ -90,7 +87,6 @@ async function rig(o: { sample?: boolean; jobs?: boolean } = {}) {
     await claude.close();
     await f.close();
     await shop.close();
-    rmSync(dir, { recursive: true, force: true });
   };
 
   return x;

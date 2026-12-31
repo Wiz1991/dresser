@@ -76,6 +76,7 @@ Every one of these protects against paying twice.
 ## Pictures
 
 - `capture/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
+- `cutout/shapes.ts` makes its masks in plain loops. `Uint8Array.from` with a function took 17 times as long on a whole photo.
 - The cut-out and the reading voice each run in a process of their own. They need several hundred MB, which are given back when nobody uses them.
 - The model of the cut-out keeps its memory (about 1.3 GB) from one photo to the next. Asking the system for it again each time took a fifth of the work. The process closes after five idle minutes, which gives it back.
 - Its threads sleep while they wait (`allow_spinning`). Waiting awake took a quarter more of the processor and was not faster.
@@ -84,7 +85,6 @@ Every one of these protects against paying twice.
 - A new photo gets a quick look (`isQuick`): one look by the model instead of up to three, on a smaller copy, and only the largest piece counts, because a chair beside a jacket would give the jacket a second colour. On photos from a phone and on 17 garments laid over desks, floors and rugs the main colour stayed that of the whole cut-out (a difference of 1.7 at most, where about 2 can be seen). The outline is worse, which only matters once a picture is drawn from it, and few garments get one. When the first look finds next to nothing, the other two are taken after all.
 - `cutout.ts` lets two photos into that process and keeps the others outside, so that the 90 seconds a photo may take do not run while it waits.
 - The colour balance trusts white paper. A pale background counts only when its tint is slight, because sheets and floors have colours of their own.
-- `capture/codes.ts` reads the engine of the barcode library from the disk. By default it would come from a CDN.
 - `imports/product/shop-pictures.ts` checks the top of a picture for skin, because a face would be there.
 - `pictures/worn-colour.ts` allows for the light of a room, but only so far, or black would pass for white.
 - `apps/web/src/lib/photo/sharpness.ts` measures how wide edges are, not how much detail there is, so plain black cloth reads the same as a white shirt. Across and down are measured apart, because a moving hand blurs in one direction.
@@ -101,14 +101,14 @@ Every one of these protects against paying twice.
 ## Server and storage
 
 - `StorageUnavailable` is on purpose not an `AppError`: a job that meets it tries again later and does not give up.
-- Half a set-up of the bucket stops the start. Otherwise pictures would quietly land on the disk.
-- After a failure of the bucket each call is tried once for a while, so that a page full of pictures does not wait for every one.
-- `storage/move-to-bucket.ts` does one thing at a time for each file, so that a move never puts back what was just deleted.
 - Files are deleted before their row. If the bucket is away, the row stays and it is tried again.
 - With a deleted person it is the other way round: the rows go at once and a job of the owner deletes the folder, so that a bucket that is away does not keep somebody in. The job runs a second time after an hour, for files that work still running had written.
 - Each deleted person leaves a mark in `deleted/`, next to the pictures and not in the database, because it has to outlive an old copy of the database. An unfinished sign-up leaves none: in an old copy somebody can look unfinished who has agreed since, and the newer copy may still come back.
 - Work that is still running for a deleted person ends without a word (`isRegistered()` in `jobs.ts`). Writing down its end would fail, and that would stop the server.
-- An update may drop columns, and then an older version can no longer use the database. The way back is the copy that `database/db.ts` makes before each update of the database, `backups/before-update-….db`.
+- An update may drop columns, and then an older version can no longer use the database. The way back is a moment of the last 30 days, which Cloudflare keeps.
+- `database/migrate.ts` is used and not the one of Drizzle, because that cannot put off the check of foreign keys while a table is made again.
+- A read of more than 50,000 rows leaves a warning (`watch-reads.ts`): Cloudflare counts rows, and no trace shows them.
+- A backup larger than 32 MB is sent in parts, because a Durable Object has 128 MB for everything.
 - `session.routes.ts` adds `Secure` to the cookies itself, because the same server may be reached with and without https.
 - Wrong passwords are counted before they are looked at, so that many at once count as many.
 - A code by email and not a link: a link opens in the browser and not in the app on the home screen of an iPhone.
@@ -122,12 +122,12 @@ Every one of these protects against paying twice.
 
 ## Cloudflare
 
-- One Worker is one folder with its own configuration, because Cloudflare gives everything a build uploads the name of the Worker it is connected to. One script for all four would put one Worker over another.
+- One Worker is one folder with its own configuration, because Cloudflare gives everything a build uploads the name of the Worker it is connected to. One script for all of them would put one Worker over another.
 - Cloudflare forbids code made from text, which Fastify's router does for speed. `build/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
 - The headers of the screens are a file (`_headers`), because Cloudflare sends the screens without asking the server.
 - `apps/server/worker/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
-- `apps/image-processor` and `apps/voice` import code of `apps/server`: they are the same server, doing one job each.
-- In the image the working folder is `/app/apps`, so that `node server/sign-in.ts` stays as people know it.
+- `apps/image-processor` imports code of `apps/server`: it is the same server, doing one job.
+- `apps/voice` imports nothing from the others, so that it is only built again when it changes. Its image has a model of 400 MB.
 - Cloudflare watches `package.json` alone. Watching `apps/` too would send a merge out before its version is made.
 - `npm run deploy` of the server builds the screens before it calls `cf deploy`, which looks for their folder before its own build.
 - A cron trigger asks `/healthz` every five minutes. Cloudflare puts a Durable Object to sleep when nobody asks it anything, whatever timers it has, and then no reminder would go out.
@@ -194,12 +194,10 @@ Every one of these protects against paying twice.
 
 ## Scripts and tests
 
-- `scripts/fetch-models.ts` needs nothing but Node, so it can be a cached layer of the image. Files are pinned to a revision and checked by their sum.
-- It also rewrites the model of the cut-out. The published one imitates deformable convolution with giant tables and needs over 10 GB for one picture. With the operator of ONNX for it, and three places with huge tables rearranged, it gives the same mask in a tenth of the memory and a third of the time. Full precision is the source, because half precision is slower on a CPU.
 - `scripts/draw.ts` makes pictures and not SVG, because Safari needs long for the clothes in them.
 - `scripts/next-version.ts`: a branch that is older than the last version still writes its lines where "Unreleased" was then. After the merge they stand in that version, so they move up again.
 - The Shortcut takes no HEIC, which the server cannot read, and leaves out where a photo was taken.
 - The browser tests run at noon whenever they are started (`tests/e2e/support/`), because some screens show something else in the evening on purpose.
 - Failing requests are made in the stand-in and not with `page.route()`. In Safari the service worker sends them, which that does not see.
 - In fixtures the app is loaded late, so that mocks and the environment of the test are in place.
-- `tests/fakes/s3.ts` answers with short pages, so that turning them is tried.
+- `makeBucket({ page: 3 })` answers with short pages, so that turning them is tried.

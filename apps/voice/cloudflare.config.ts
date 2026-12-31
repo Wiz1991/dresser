@@ -3,7 +3,7 @@ import { defineConfig, defineContainer, exports } from 'cf/config';
 const voice = defineContainer({
   name: 'komoda-voice',
   schedulingPolicy: 'durable-object',
-  images: { voice: { dockerfile: './Dockerfile', buildContext: '../..' } },
+  images: { voice: { dockerfile: './Dockerfile', buildContext: '.' } },
 });
 
 export default defineConfig({

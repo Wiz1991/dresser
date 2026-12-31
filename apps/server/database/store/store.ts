@@ -135,6 +135,7 @@ const prepareNoteEdit = (db: Db) =>
     .prepare();
 
 export class Store extends Records {
+  #isInTransaction = false;
   #zones = new PerUser(() => this.getValue<ZoneChange[]>('zones') ?? []);
   #wall = new PerUser(() => ({ rev: -1, pictures: new Set<string>() }));
   #noteEdit = prepareNoteEdit(this.db);
@@ -186,9 +187,10 @@ export class Store extends Records {
       .insert(seen)
       .values({ userId: getCurrentUserId(), key, at: Date.now() })
       .onConflictDoNothing()
-      .run();
+      .returning({ key: seen.key })
+      .all();
 
-    return added.changes > 0;
+    return added.length > 0;
   }
 
   isHandled(key: string) {
@@ -267,9 +269,19 @@ export class Store extends Records {
     return !this.markHandled(`change:${change.key}`);
   }
 
+  transaction<T>(work: () => T): T {
+    const wasInTransaction = this.#isInTransaction;
+    this.#isInTransaction = true;
+
+    try {
+      return this.db.$client.transactionSync(work);
+    } finally {
+      this.#isInTransaction = wasInTransaction;
+    }
+  }
+
   change<T>(work: () => T, label?: string): Changed<T> {
-    const client = this.db.$client;
-    if (client.inTransaction) {
+    if (this.#isInTransaction) {
       return { ok: true, rev: this.getRevision(), data: work() };
     }
 
@@ -282,7 +294,7 @@ export class Store extends Records {
     }
 
     try {
-      const data = client.transaction(() => {
+      const data = this.transaction(() => {
         if (this.#isRepeated()) {
           undoToken = this.#findUndoOf(getSentChange()!.key);
           return undefined;
@@ -300,7 +312,7 @@ export class Store extends Records {
         }
 
         return result;
-      })();
+      });
 
       if (this.touched) {
         this.emit('change', { user: getCurrentUserId(), rev: this.getRevision() });

@@ -19,7 +19,7 @@ import { getShopByUrl } from '@komoda/server/features/imports/product/shops.ts';
 import { readChart, readSizeChart } from '@komoda/server/features/imports/size-chart.ts';
 import { readCalendar } from '@komoda/server/features/planning/calendar-events.ts';
 import { findType } from '@komoda/server/features/wardrobe/kind-words.ts';
-import { lookupPublicAddress } from '@komoda/server/http/network-address.ts';
+import { getPublicAddresses } from '@komoda/server/http/network-address.ts';
 import { safeFetch } from '@komoda/server/http/safe-fetch.ts';
 import { runInChildProcess } from '@komoda/server/jobs/child-process.ts';
 import { ZipArchive } from 'archiver';
@@ -34,7 +34,6 @@ const openServers: Server[] = [];
 
 beforeEach(() =>
   withEnv({
-    TRUST_PROXY: undefined,
     DRESSER_ALLOW_PRIVATE_FETCH: undefined,
     ANTHROPIC_API_KEY: undefined,
     DRESSER_READ_LIMIT: undefined,
@@ -359,11 +358,7 @@ describe('a key sent to one server', () => {
 
 describe('an address that leads into the home network', () => {
   it.each(['localhost', 'localhost.'])('is not looked up: %s', async host => {
-    const result = await new Promise(done =>
-      lookupPublicAddress(host, { all: true }, (error, addresses) => done(error ?? addresses)),
-    );
-
-    expect(result).toMatchObject({ code: 'private_url' });
+    await expect(getPublicAddresses(host)).rejects.toMatchObject({ code: 'private_url' });
   });
 });
 
@@ -501,10 +496,10 @@ describe('connections the owner set up', () => {
         auth: randomBytes(16).toString('base64url'),
       },
     });
-    if (subscribed.status === 200) {
-      expect((await dresser.post('/api/push/test')).status).toBe(502);
-    }
 
+    await dresser.post('/api/push/test');
+
+    expect(subscribed.status).toBe(400);
     expect(connections).toBe(0);
   });
 

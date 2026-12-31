@@ -1,13 +1,7 @@
-import type { Readable } from 'node:stream';
 import { AppError } from '@komoda/domain/app-error.ts';
 import { CookieJar } from 'tough-cookie';
-import { Agent, fetch, interceptors, type RequestInit, request } from 'undici';
 import { decodeUrl } from './decode-url.ts';
-import {
-  getPublicAddresses,
-  isHomeNetworkAllowed,
-  lookupPublicAddress,
-} from './network-address.ts';
+import { getPublicAddresses, isHomeNetworkAllowed } from './network-address.ts';
 
 export interface Fetched {
   status: number;
@@ -127,19 +121,12 @@ function getBasicAuth(url: URL) {
   return 'Basic ' + Buffer.from(signIn).toString('base64');
 }
 
-const publicOnly = new Agent({
-  allowH2: false,
-  connect: { lookup: lookupPublicAddress },
-  pipelining: 0,
-}).compose(interceptors.decompress({ skipErrorResponses: false, skipStatusCodes: [204, 304] }));
-
 export async function sendTo(address: URL, options: RequestInit) {
-  if (isHomeNetworkAllowed()) {
-    return fetch(address, options);
+  if (!isHomeNetworkAllowed()) {
+    await getPublicAddresses(address.hostname);
   }
 
-  await getPublicAddresses(address.hostname);
-  return fetch(address, { ...options, dispatcher: publicOnly });
+  return fetch(address, options);
 }
 
 async function fetchOnce(
@@ -149,35 +136,31 @@ async function fetchOnce(
   headers: Record<string, string>,
 ): Promise<Answer> {
   await getPublicAddresses(url.hostname);
+  const { status, headers: got, body } = await fetch(url, { signal, headers, redirect: 'manual' });
+  const type = got.get('content-type') ?? '';
+  const location = got.get('location');
+  const answer = { status, type, cookies: got.getSetCookie() };
 
-  const {
-    statusCode: status,
-    headers: got,
-    body,
-  } = await request(url, { dispatcher: publicOnly, signal, headers });
-
-  const answer = {
-    status,
-    type: String(got['content-type'] ?? ''),
-    cookies: [got['set-cookie'] ?? []].flat(),
-  };
-
-  if (status >= 300 && status < 400 && got.location) {
-    body.destroy().on('error', () => {});
-    return { ...answer, body: Buffer.alloc(0), location: String(got.location) };
+  if (status >= 300 && status < 400 && location) {
+    await body?.cancel().catch(() => {});
+    return { ...answer, body: Buffer.alloc(0), location };
   }
 
-  return { ...answer, body: await readBody(body, max, Number(got['content-length'] ?? 0)) };
+  return { ...answer, body: await readBody(body, max, Number(got.get('content-length') ?? 0)) };
 }
 
-async function readBody(body: Readable, max: number, announced: number) {
-  const chunks: Buffer[] = [];
+async function readBody(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+  announced: number,
+): Promise<Buffer> {
+  const chunks: Uint8Array[] = [];
   let bytes = announced;
 
   if (bytes <= max) {
     bytes = 0;
 
-    for await (const chunk of body) {
+    for await (const chunk of body ?? []) {
       bytes += chunk.length;
 
       if (bytes > max) {
@@ -189,7 +172,7 @@ async function readBody(body: Readable, max: number, announced: number) {
   }
 
   if (bytes > max) {
-    body.destroy();
+    await body?.cancel().catch(() => {});
     throw new AppError(413, 'too_big', 'This page or picture is too big to read.');
   }
 

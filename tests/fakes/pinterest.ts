@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { LookPiece, Occasion, SavedLook } from '@komoda/domain/types.ts';
 import { drawGarmentArt } from '@komoda/web/src/lib/art/draw.ts';
 import sharp from 'sharp';
+import { unlessCutOff } from './unless-cut-off.ts';
 
 export interface FakePin extends SavedLook {
   ground?: string;
@@ -152,29 +153,31 @@ export async function startFakePinterest() {
     },
   });
 
-  const server = http.createServer(async (request, response) => {
-    const path = request.url!.split('?')[0];
-    const origin = `http://${request.headers.host}`;
-    asked.push(path);
+  const server = http.createServer(
+    unlessCutOff(async (request, response) => {
+      const path = request.url!.split('?')[0];
+      const origin = `http://${request.headers.host}`;
+      asked.push(path);
 
-    const send = (status: number, type: string, body: string | Buffer) =>
-      response.writeHead(status, { 'content-type': type }).end(body);
-    const pin = board.pins.find(({ id }) => path === `/564x/${id}.jpg`);
+      const send = (status: number, type: string, body: string | Buffer) =>
+        response.writeHead(status, { 'content-type': type }).end(body);
+      const pin = board.pins.find(({ id }) => path === `/564x/${id}.jpg`);
 
-    if (pin) {
-      fetched.add(pin.id);
-      send(200, 'image/jpeg', await drawOnce(pin));
-    } else if (path === '/v3/pidgets/boards/someone/looks/pins/') {
-      const body = board.status === 200 ? boardAnswer(origin) : { status: 'failure' };
-      send(board.status, 'application/json', JSON.stringify(body));
-    } else if (path === '/pin.it/looks') {
-      response.writeHead(302, { location: `${origin}/someone/looks/?invite_code=abc` }).end();
-    } else if (path === '/someone/looks/') {
-      send(200, 'text/html', '<title>Looks</title>');
-    } else {
-      send(404, 'application/json', '{"status":"failure","message":"Board not found."}');
-    }
-  });
+      if (pin) {
+        fetched.add(pin.id);
+        send(200, 'image/jpeg', await drawOnce(pin));
+      } else if (path === '/v3/pidgets/boards/someone/looks/pins/') {
+        const body = board.status === 200 ? boardAnswer(origin) : { status: 'failure' };
+        send(board.status, 'application/json', JSON.stringify(body));
+      } else if (path === '/pin.it/looks') {
+        response.writeHead(302, { location: `${origin}/someone/looks/?invite_code=abc` }).end();
+      } else if (path === '/someone/looks/') {
+        send(200, 'text/html', '<title>Looks</title>');
+      } else {
+        send(404, 'application/json', '{"status":"failure","message":"Board not found."}');
+      }
+    }),
+  );
 
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

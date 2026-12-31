@@ -1,18 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { State } from '@komoda/domain/types.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import type { ModuleName } from '@komoda/server/features/index.ts';
 import type { InjectOptions } from 'fastify';
+import { type Cloud, connectCloud } from './cloud.ts';
 import { signIn } from './session.ts';
 
 export interface StartOptions {
   modules?: ModuleName[] | 'all';
   sample?: boolean;
   jobs?: boolean;
-  onDisk?: boolean;
-  dir?: string;
+  cloud?: Cloud;
 }
 
 export interface Answer {
@@ -33,14 +30,13 @@ type Method = NonNullable<InjectOptions['method']>;
 export type TestDresser = Awaited<ReturnType<typeof startDresser>>;
 
 export async function startDresser(options: StartOptions = {}) {
-  const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'dresser-'));
+  const cloud = options.cloud ?? connectCloud();
   const { buildApp } = await import('@komoda/server/app.ts');
   const { MODULES } = await import('@komoda/server/features/index.ts');
   const names: ModuleName[] = [...new Set<ModuleName>(['core', ...getNames(options.modules)])];
 
   const server: AppContext = await buildApp({
-    db: options.onDisk ? join(dir, 'dresser.db') : ':memory:',
-    dir,
+    storage: cloud.storage,
     quiet: true,
     modules: options.modules === 'all' ? undefined : names.map(name => MODULES[name]),
   });
@@ -71,7 +67,7 @@ export async function startDresser(options: StartOptions = {}) {
 
   const dresser = {
     server,
-    dir,
+    cloud,
     cookie,
     call,
     get: (url: string) => call('GET', url),
@@ -92,13 +88,7 @@ export async function startDresser(options: StartOptions = {}) {
       return call('POST', url, form.body, { 'content-type': form.type });
     },
     jobsDone: () => server.jobs.waitUntilIdle(60_000),
-    close: async () => {
-      await server.app.close();
-
-      if (!options.dir) {
-        rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-      }
-    },
+    close: () => server.app.close(),
   };
 
   if (options.jobs) {

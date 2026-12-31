@@ -10,36 +10,23 @@ Bug reports, ideas, better words and code are all welcome. Be kind to each other
 
 ## Setting it up
 
-You need Node 24 or newer. Docker is only needed for the tests in a browser.
+You need Node 24 or newer.
 
 ```sh
 git clone https://github.com/Wiz1991/dresser.git
 cd dresser
 npm install
-npm run models       # background removal, a few hundred MB, once
 ```
-
-`npm run models` can wait. Without it cut-outs use a simpler method.
 
 ## Running it
 
-In one terminal the server, which starts again when a file changes:
-
 ```sh
-HOST=127.0.0.1 SIGN_IN=none npm run dev:server
+npm run dev
 ```
 
-In a second one the web app, which reloads by itself:
+This starts the Workers on your computer, with the runtime Cloudflare uses, and prints a link that signs you in. You, Data, **Sample wardrobe** gives you clothes to work with. Start it again after a change.
 
-```sh
-npm run dev:web
-```
-
-The app is at `http://localhost:5173`, and without a sign-in you are in at once. You, Data, **Sample wardrobe** gives you clothes to work with.
-
-The data is in `data/`, which git ignores. To start afresh, delete `data/dresser.db` and the files beside it that begin the same way.
-
-**You need no account and no key.** `node tests/fakes/all.ts` starts a stand-in for every outside service, AI included, and prints the variables that point the server at them. Put those in front of `npm run dev:server` to see the screens that only appear with a service.
+**You need no account and no key.** Stand-ins from `tests/fakes/` answer for every outside service, AI included. The data is gone when you stop it.
 
 ## Tests
 
@@ -49,12 +36,12 @@ npm run format       # layout and imports, done for you
 npm run lint         # the same, only checked
 npm test             # unit and integration tests, against the stand-ins
 npx vitest run tests/integration/wardrobe/day.test.ts     # one file
-scripts/e2e.sh       # builds the image, then runs every scenario on a laptop, a phone and a tablet
+npm run e2e          # every scenario on a laptop, a phone and a tablet
 ```
 
-`scripts/e2e.sh` needs Docker, downloads two browsers the first time and takes a while. It removes the containers and volumes it made. `scripts/e2e.sh --project=server` tests only the container, its data and its API.
+`npm run e2e` builds the web app and the Workers first and takes a while. It needs the browsers of Playwright once: `npx playwright install chromium webkit`. `npm run e2e -- --project=server` tests only the server and its API.
 
-Every pull request runs the types, the web build, the unit tests, and every scenario on every screen size against a freshly built image. What passed once with the same content is not tested again.
+Every pull request runs the types, the style, the builds, the unit tests, and every scenario on every screen size against the built Workers. What passed once with the same content is not tested again.
 
 No test calls a real service. Whatever talks to the outside has its address in the environment, and `tests/fakes/` answers there. A new service needs a new stand-in.
 
@@ -64,9 +51,8 @@ No test calls a real service. Whatever talks to the outside has its address in t
 |---|---|
 | `node scripts/draw.ts` | Draws the chest of drawers on empty pages again, after a change in `scripts/drawings/` |
 | `node scripts/icons.ts` | Draws every app icon from `apps/web/src/components/logo.svg` |
-| `DRESSER_URL=… DRESSER_LINK=… node scripts/shots.ts` | Takes the pictures for the install window. Needs the sample wardrobe and nothing private. The link comes from `apps/server/sign-in.ts` |
+| `DRESSER_URL=… DRESSER_LINK=… node scripts/shots.ts` | Takes the pictures for the install window. Needs the sample wardrobe and nothing private. `npm run dev` prints the link |
 | `node scripts/shortcut.ts /tmp/Komoda.plist` | Writes the Shortcut for iPhones. [DEPLOY.md](docs/DEPLOY.md) says how to sign it |
-| `node scripts/fetch-models.ts` | Downloads the local models, the same as `npm run models` |
 
 ## What a good change looks like
 
@@ -77,7 +63,7 @@ No test calls a real service. Whatever talks to the outside has its address in t
 - **Screens follow [UI.md](docs/UI.md):** few words, clear buttons, right on a phone, a tablet and a laptop, in light and dark. Add a picture of before and after, with the sample wardrobe and not your own clothes.
 - **No new dependency** unless there is no reasonable way without it. Say why in the pull request.
 - **It works without an AI service,** or is simply not shown there.
-- **The documents still fit.** What people see is in [GUIDE.md](docs/GUIDE.md), what operators set is in [DEPLOY.md](docs/DEPLOY.md) and `.env.example`. A line in [CHANGELOG.md](CHANGELOG.md) says what changed for them. It goes under a heading "Unreleased" at the top; add the heading when it is not there.
+- **The documents still fit.** What people see is in [GUIDE.md](docs/GUIDE.md), what is set for the server is in [DEPLOY.md](docs/DEPLOY.md). A line in [CHANGELOG.md](CHANGELOG.md) says what changed for them. It goes under a heading "Unreleased" at the top; add the heading when it is not there.
 - **`npm run lint`, `npm run types` and `npm test` pass.**
 
 Changed a table? Run `npm run db:generate -- --name <what>` and add what it writes to `apps/server/migrations/`.
@@ -86,7 +72,7 @@ Never put real names, addresses, keys, order emails or photos of people into a t
 
 ## Making a release
 
-Merging is enough. `.github/workflows/ci.yml` gives main the next version with `scripts/next-version.ts`, makes the tag, builds the image for Intel, AMD and ARM, publishes it, and makes the release from the changelog. That takes about three minutes, because the tests ran on the pull request. When main has moved on since then, all of them run again beside the build, and nothing goes out unless they pass. **So bring your branch up to date with main before you merge.**
+Merging is enough. `.github/workflows/ci.yml` gives main the next version with `scripts/next-version.ts`, makes the tag and the release from the changelog, and Cloudflare puts it online. The tests don't run again, because they ran on the pull request. When main has moved on since then, all of them do, and nothing goes out unless they pass. **So bring your branch up to date with main before you merge.**
 
 Something under "Added" counts up the middle number, anything else the last one. A merge that only changes documents or tests makes no release. When another merge comes in between, both go out together.
 

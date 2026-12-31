@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { unlessCutOff } from './unless-cut-off.ts';
 
 export interface FakeChannel3 {
   url: string;
@@ -50,30 +51,32 @@ export async function startFakeChannel3(): Promise<FakeChannel3> {
   const products: FakeChannel3['products'] = {};
   const calls: FakeChannel3['calls'] = [];
 
-  const server = http.createServer(async (request, response) => {
-    let body = '';
+  const server = http.createServer(
+    unlessCutOff(async (request, response) => {
+      let body = '';
 
-    for await (const chunk of request) {
-      body += chunk;
-    }
+      for await (const chunk of request) {
+        body += chunk;
+      }
 
-    const send = (status: number, answer: object) => {
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(answer));
-    };
+      const send = (status: number, answer: object) => {
+        response.writeHead(status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(answer));
+      };
 
-    if (request.method !== 'POST' || request.url !== '/v1/lookup') {
-      return send(404, { detail: 'Not Found' });
-    }
+      if (request.method !== 'POST' || request.url !== '/v1/lookup') {
+        return send(404, { detail: 'Not Found' });
+      }
 
-    const { url } = JSON.parse(body);
-    calls.push({ url, key: request.headers['x-api-key'] as string | undefined });
-    const known = products[url] ?? 404;
+      const { url } = JSON.parse(body);
+      calls.push({ url, key: request.headers['x-api-key'] as string | undefined });
+      const known = products[url] ?? 404;
 
-    return typeof known === 'number'
-      ? send(known, { detail: 'made to fail' })
-      : send(200, { product: known });
-  });
+      return typeof known === 'number'
+        ? send(known, { detail: 'made to fail' })
+        : send(200, { product: known });
+    }),
+  );
 
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

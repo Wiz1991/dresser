@@ -106,13 +106,6 @@ export function getLegalPages(): LegalPages | undefined {
   return terms && privacy ? { terms, privacy } : undefined;
 }
 
-export function getUpdateCopyDays(): number | null {
-  const days = read('UPDATE_COPY_DAYS');
-  return days ? Number(days) : null;
-}
-
-export const hasNightlyCopies = () => read('NIGHTLY_COPIES') !== 'off';
-
 function checkSignUp() {
   if (!['', 'open', 'closed'].includes(read('SIGN_UP'))) {
     throw new Error('SIGN_UP must be open or closed.');
@@ -172,10 +165,6 @@ export function checkServerSettings() {
   checkEmailSignIn();
   checkSignUp();
   checkPlans();
-
-  if (!/^([1-9]\d*)?$/.test(read('UPDATE_COPY_DAYS'))) {
-    throw new Error('UPDATE_COPY_DAYS must be a whole number from 1, or empty to keep the copies.');
-  }
 
   if (!['', 'open-meteo', 'met-norway'].includes(read('WEATHER'))) {
     throw new Error('WEATHER must be open-meteo or met-norway.');

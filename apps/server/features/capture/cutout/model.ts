@@ -2,12 +2,11 @@ import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { getModelsDir } from '../../../paths.ts';
 import type { Answer } from './model-worker.ts';
 
 export const MODEL_SIDE = 1024;
 
-const getModelFile = () => join(getModelsDir(), 'birefnet-lite.onnx');
+const getModelFile = () => join(process.env.MODELS_DIR ?? 'models', 'birefnet-lite.onnx');
 export const hasModel = () => existsSync(getModelFile());
 
 export type Infer = (rgb: Uint8Array) => Promise<{ likelihood: Float32Array; ms: number }>;

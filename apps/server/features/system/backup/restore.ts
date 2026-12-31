@@ -1,4 +1,3 @@
-import { statfs } from 'node:fs/promises';
 import { AppError } from '@komoda/domain/app-error.ts';
 import type { Look, Settings, WearLog } from '@komoda/domain/types.ts';
 import { and, eq, inArray, like, or } from 'drizzle-orm';
@@ -19,7 +18,6 @@ import { STYLE } from '../../shop/finds/style-from-pictures.ts';
 import { addZone } from '../../wardrobe/input.ts';
 import { copyBeforeRestore } from './database-copies.ts';
 import type { Backup } from './format.ts';
-import { createNoSpaceError, MB } from './limits.ts';
 import { type BackupFiles, checkPictures, listFiles, readData, readEntry } from './read-zip.ts';
 import { KINDS } from './records.ts';
 
@@ -39,7 +37,6 @@ export async function restoreZip(context: AppContext, zip: yauzl.ZipFile): Promi
     const backup = await readData(zip, files.data);
     refuseWithoutConsent(context, backup);
     checkPersonLimit(context, sumBytes(backup.media));
-    await checkRoom(context, files.bytes);
     await checkPictures(zip, backup.media, files.pictures);
     const safety = await copyBeforeRestore(context);
     await switchOver(context, zip, backup, files.pictures);
@@ -73,17 +70,6 @@ function checkPersonLimit({ media, store }: AppContext, bytes: number) {
       'no_room',
       `The pictures in this backup need ${Math.ceil(bytes / 1e6)} MB, and you have ${most} MB. Nothing was changed.`,
     );
-  }
-}
-
-async function checkRoom({ media: { files } }: AppContext, bytes: number) {
-  if (files.kind !== 'disk') {
-    return;
-  }
-
-  const { bavail, bsize } = await statfs(files.root);
-  if (bavail * bsize < bytes * 1.1 + 64 * MB) {
-    throw createNoSpaceError();
   }
 }
 

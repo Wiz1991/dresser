@@ -33,10 +33,16 @@ function useFollowing(ownCount: number) {
   }, [ownCount]);
 
   useEffect(() => {
+    let nextFrame = 0;
+
     const observer = new ResizeObserver(() => {
-      if (isFollowing.current && box.current) {
-        followAnswer(box.current);
-      }
+      cancelAnimationFrame(nextFrame);
+
+      nextFrame = requestAnimationFrame(() => {
+        if (isFollowing.current && box.current) {
+          followAnswer(box.current);
+        }
+      });
     });
 
     for (const { current: element } of [content, box]) {
@@ -45,7 +51,10 @@ function useFollowing(ownCount: number) {
       }
     }
 
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(nextFrame);
+      observer.disconnect();
+    };
   }, []);
 
   const stopFollowing = () => {

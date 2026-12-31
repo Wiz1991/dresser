@@ -1,9 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { env } from 'cloudflare:workers';
 import type { AppContext } from '@komoda/server/context.ts';
-import { prepareText, toWav } from '@komoda/server/features/assistant/reading-voice/model.ts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareText, toWav } from '@komoda/voice/voice-model.ts';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { connectCloud } from '../../fixtures/cloud.ts';
 import { signIn } from '../../fixtures/session.ts';
 
 describe('Words for the model', () => {
@@ -43,14 +42,11 @@ describe('The sound', () => {
   });
 });
 
-describe('A server without the model', () => {
+describe('Reading a sentence aloud', () => {
   let context: AppContext;
   let cookie = '';
-  const dir = mkdtempSync(join(tmpdir(), 'dresser-say-'));
-  const before = process.env.MODELS_DIR;
 
   beforeAll(async () => {
-    process.env.MODELS_DIR = join(dir, 'none');
     const { buildApp } = await import('@komoda/server/app.ts');
 
     const [{ wardrobeRoutes }, { voiceRoutes }] = await Promise.all([
@@ -58,24 +54,51 @@ describe('A server without the model', () => {
       import('@komoda/server/features/assistant/voice.routes.ts'),
     ]);
 
-    context = await buildApp({ dir, quiet: true, modules: [wardrobeRoutes, voiceRoutes] });
+    context = await buildApp({
+      storage: connectCloud().storage,
+      quiet: true,
+      modules: [wardrobeRoutes, voiceRoutes],
+    });
+
     cookie = await signIn(context);
   });
 
   afterAll(async () => {
     await context.app.close();
-    process.env.MODELS_DIR = before;
-    rmSync(dir, { recursive: true, force: true });
   });
 
-  it('says so, and the page takes a voice of the device', async () => {
-    const answer = await context.app.inject({
+  const say = () =>
+    context.app.inject({
       method: 'POST',
       url: '/api/say',
       headers: { 'x-dresser': '1', cookie },
       payload: { text: 'Hello', language: 'en' },
     });
 
+  const connect = (answer: () => Response) => {
+    env.VOICE = { getByName: () => ({ fetch: async () => answer() }) };
+  };
+
+  afterEach(() => {
+    delete env.VOICE;
+  });
+
+  it('gives the sound of the voice', async () => {
+    connect(() => new Response('a sound'));
+    const answer = await say();
+    expect(answer.headers['content-type']).toBe('audio/wav');
+    expect(answer.body).toBe('a sound');
+  });
+
+  it('says so when the voice has spoken enough this month', async () => {
+    connect(() => new Response(null, { status: 503 }));
+    const answer = await say();
+    expect(answer.statusCode).toBe(502);
+    expect(answer.json().code).toBe('voice_down');
+  });
+
+  it('says so without a voice, and the page takes one of the device', async () => {
+    const answer = await say();
     expect(answer.statusCode).toBe(409);
     expect(answer.json().code).toBe('no_voice');
     const state = await context.app.inject({ url: '/api/state', headers: { cookie } });

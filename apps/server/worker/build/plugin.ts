@@ -1,17 +1,10 @@
 import { copyFileSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
-import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { Plugin } from 'esbuild';
-import { ROOT, SERVER, WORKER } from './places.ts';
+import { SERVER, WORKER } from './places.ts';
 import { DONE_BY_IMAGE_PROCESSORS, FILES, ONLY_IN_IMAGE_PROCESSOR, PACKAGES } from './swaps.ts';
 import { withoutEval } from './without-eval.ts';
-
-const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-
-const migrations = readMigrationFiles({ migrationsFolder: join(SERVER, 'migrations') }).map(
-  ({ folderMillis, hash, sql }) => ({ at: folderMillis, hash, statements: sql }),
-);
 
 function askProcessorInstead(file: string) {
   const path = join(SERVER, file);
@@ -75,21 +68,6 @@ export const komoda = ({ out, isServer }: { out: string; isServer: boolean }): P
       contents: askProcessorInstead(path),
       loader: 'js',
       resolveDir: WORKER,
-    }));
-
-    build.onLoad({ filter: /\/server\/version\.ts$/ }, () => ({
-      contents: `export const readVersion = () => ${JSON.stringify(version)};`,
-      loader: 'js',
-    }));
-
-    build.onResolve({ filter: /^komoda:migrations$/ }, ({ path }) => ({
-      path,
-      namespace: 'migrations',
-    }));
-
-    build.onLoad({ filter: /.*/, namespace: 'migrations' }, () => ({
-      contents: `export default ${JSON.stringify(migrations)}`,
-      loader: 'js',
     }));
   },
 });

@@ -429,8 +429,8 @@ describe('changing the way', () => {
     const ben = await household.letIn('ben@example.com');
     const eve = await household.letIn('eve@example.com');
     const ann = await household.enterOwner();
-    const { db } = household.server.store;
-    const stored = () => db.$client.prepare('select user_id, key from user_values').all();
+    const { database } = household.cloud.storage;
+    const stored = () => database.prepare('select user_id, key from user_values').all();
     expect(JSON.stringify(stored())).not.toContain('sign-in');
 
     await restartWith({ ALLOWED_EMAILS: 'ben@example.com' });

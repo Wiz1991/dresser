@@ -2,19 +2,16 @@
   "name": "dresser",
   "version": "0.24.0",
   "private": true,
-  "description": "Self-hosted wardrobe and laundry app: what you own, what is clean, what to wear today and how to wash it",
+  "description": "Wardrobe and laundry app: what you own, what is clean, what to wear today and how to wash it",
   "keywords": [
     "wardrobe",
     "laundry",
     "clothes",
     "outfit-planner",
-    "self-hosted",
-    "home-server",
     "pwa",
     "fastify",
     "react",
-    "sqlite",
-    "docker"
+    "cloudflare-workers"
   ],
   "homepage": "https://github.com/Wiz1991/dresser#readme",
   "bugs": "https://github.com/Wiz1991/dresser/issues",
@@ -32,11 +29,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev:server": "npm run dev --workspace @komoda/server",
-    "dev:web": "npm run dev --workspace @komoda/web",
+    "dev": "node scripts/dev.ts",
     "build": "npm run build --workspace @komoda/web",
-    "start": "node apps/server/index.ts",
-    "models": "node scripts/fetch-models.ts",
     "db:generate": "npm run db:generate --workspace @komoda/server --",
     "types": "tsc --noEmit",
     "lint": "biome check .",

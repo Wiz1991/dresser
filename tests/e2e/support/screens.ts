@@ -24,7 +24,22 @@ export async function openPlan(page: Page, id: string) {
 }
 
 export const waitForServiceWorker = (page: Page) =>
-  page.waitForFunction(async () => {
-    const { active } = await navigator.serviceWorker.ready;
-    return active?.state === 'activated';
-  });
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { active } = await navigator.serviceWorker.ready;
+        return active?.state;
+      }),
+    )
+    .toBe('activated');
+
+export const waitUntilKept = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const paths = ['/api/state', '/api/session'];
+        const kept = await Promise.all(paths.map(path => caches.match(path)));
+        return kept.every(Boolean);
+      }),
+    )
+    .toBe(true);

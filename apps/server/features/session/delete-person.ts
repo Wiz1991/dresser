@@ -22,20 +22,20 @@ export async function deletePerson(context: AppContext, userId: string) {
   const { tablets } = people;
   const sharedTablets = tablets.getHashes(userId);
 
-  store.db.$client.transaction(() => {
+  store.transaction(() => {
     people.signOutEverywhere(userId);
     deleteRows(context, userId);
     deleteFilesLater(context, userId);
-  })();
+  });
 
   tablets.reloadTablets(sharedTablets);
 }
 
 export function deleteEmptyPerson(context: AppContext, userId: string) {
-  context.store.db.$client.transaction(() => {
+  context.store.transaction(() => {
     context.people.signOutEverywhere(userId);
     deleteRows(context, userId);
-  })();
+  });
 }
 
 function deleteRows({ store: { db } }: AppContext, userId: string) {

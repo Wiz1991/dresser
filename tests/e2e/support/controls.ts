@@ -10,13 +10,26 @@ export const button = (place: Place, name: RegExp | string) => place.getByRole('
 export const exactButton = (place: Place, name: string) =>
   place.getByRole('button', { name, exact: true });
 
+export const waitUntilStill = (page: Page) =>
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        ({ playState, effect }) =>
+          playState !== 'running' ||
+          effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY,
+      ),
+  );
+
 export async function chooseFromList(page: Page, list: string, option: string) {
   await page.getByRole('combobox', { name: list }).first().click();
+  await waitUntilStill(page);
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
 export async function chooseFromMenu(page: Page, menu: string, entry: string) {
   await exactButton(page, menu).first().click();
+  await waitUntilStill(page);
   await page.getByRole('menuitem', { name: entry, exact: true }).click();
 }
 

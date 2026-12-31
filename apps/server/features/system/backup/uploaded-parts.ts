@@ -2,7 +2,8 @@ import { Readable } from 'node:stream';
 import { AppError } from '@komoda/domain/app-error.ts';
 import * as yauzl from 'yauzl';
 import { getCurrentUserId } from '../../../current-user.ts';
-import { type Files, getUserFolder } from '../../../storage/storage.ts';
+import type { Files } from '../../../storage/files.ts';
+import { getUserFolder } from '../../../storage/storage.ts';
 import { createNotZipError } from './read-zip.ts';
 
 export const MOST_PARTS = 1000;

@@ -23,8 +23,6 @@ test.use({
     GOOGLE_CLIENT_SECRET: 'secret',
     EMAIL_SIGN_IN: 'on',
     MAIL_FROM: 'hello@komoda.test',
-    CLOUDFLARE_ACCOUNT_ID: 'account',
-    CLOUDFLARE_EMAIL_TOKEN: 'token',
     SIGN_UP: 'open',
     TERMS_URL: 'https://komoda.test/terms',
     PRIVACY_URL: 'https://komoda.test/privacy',

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { waitUntilStill } from './controls.ts';
 
 const findTooWide = (page: Page) =>
   page.evaluate(() => {
@@ -155,17 +156,6 @@ async function findInaccessible(page: Page) {
     return `${id}: ${places.join(' | ')}`;
   });
 }
-
-const waitUntilStill = (page: Page) =>
-  page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        ({ playState, effect }) =>
-          playState !== 'running' ||
-          effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY,
-      ),
-  );
 
 export async function findFaults(page: Page, screen: string) {
   await waitUntilStill(page);

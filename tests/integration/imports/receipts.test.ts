@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseReceiptLines } from '@komoda/server/features/imports/intake/receipt-lines.ts';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -158,8 +156,7 @@ describe('an uploaded file', () => {
     const drafts = (await dresser.drafts()).filter(({ orderId }) => orderId === '53912345678');
     expect(drafts).toHaveLength(2);
     expect(drafts.every(({ item }) => item.photos?.shop)).toBe(true);
-    const inbox = join(dresser.dir, 'media', 'inbox');
-    expect(existsSync(inbox) ? readdirSync(inbox) : []).toHaveLength(0);
+    expect([...dresser.cloud.bucket.files.keys()].filter(key => key.includes('inbox'))).toEqual([]);
   });
 
   it('says what to do when it is a scan and there is no key', async () => {

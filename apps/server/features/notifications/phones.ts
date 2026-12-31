@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import { Agent } from 'node:https';
 import { AppError } from '@komoda/domain/app-error.ts';
 import * as webpush from 'web-push';
 import type { AppContext } from '../../context.ts';
-import { lookupPublicAddress } from '../../http/network-address.ts';
+import { isLocalName } from '../../http/network-address.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
 
 interface PhoneSubscription {
@@ -39,10 +38,7 @@ export function getPushKeys({ secrets }: AppContext) {
 }
 
 const isPublicPushAddress = ({ protocol, hostname }: URL) =>
-  protocol === 'https:' &&
-  hostname.includes('.') &&
-  !/^[\d.]+$|:/.test(hostname) &&
-  !/\.(local|internal|lan|home|arpa)$/i.test(hostname);
+  protocol === 'https:' && !isLocalName(hostname) && !/^[\d.]+$|:/.test(hostname);
 
 export function addSubscription(
   context: AppContext,
@@ -81,8 +77,6 @@ export function removeSubscription(context: AppContext, endpoint: string) {
 export const getAppUrl = ({ store }: AppContext) =>
   (process.env.DRESSER_URL || store.getValue<string>('push:origin') || '').replace(/\/+$/, '');
 
-const agent = new Agent({ lookup: lookupPublicAddress });
-
 export async function sendToPhones(
   context: AppContext,
   message: { key: string; payload: string; ttl: number },
@@ -108,7 +102,6 @@ export async function sendToPhones(
     topic: createHash('sha256').update(message.key).digest('base64url').slice(0, 32),
     urgency: 'normal' as const,
     timeout: 10_000,
-    agent,
   };
 
   await Promise.all(

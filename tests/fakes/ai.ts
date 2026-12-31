@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { unlessCutOff } from './unless-cut-off.ts';
 
 export type Service = 'anthropic' | 'openai' | 'gemini' | 'openrouter' | 'other';
 
@@ -968,503 +969,515 @@ export async function startFakeAI(answers: Record<string, Answer> = {}, port = 0
     }[],
   };
 
-  const server = http.createServer(async (req, res) => {
-    const parts: Buffer[] = [];
+  const server = http.createServer(
+    unlessCutOff(async (req, res) => {
+      const parts: Buffer[] = [];
 
-    for await (const p of req) {
-      parts.push(p as Buffer);
-    }
-
-    const raw = Buffer.concat(parts);
-    const at = /^\/(openai|gemini|openrouter|other)(\/.*)$/.exec(req.url ?? '');
-    const from = (at?.[1] ?? 'anthropic') as Service;
-    const path = (at?.[2] ?? req.url ?? '/').split('?')[0];
-    seen.push(`${req.method} ${from} ${path}`);
-
-    const send = (status: number, body: unknown, h: Record<string, string> = {}) => {
-      res.writeHead(status, {
-        'content-type': 'application/json',
-        'request-id': 'req_fake',
-        ...([429, 500, 503, 529].includes(status) && { 'retry-after-ms': '20' }),
-        ...h,
-      });
-
-      res.end(JSON.stringify(body));
-    };
-
-    const err = (status: number, type: string, message: string) =>
-      send(
-        status,
-        byService<object>(from, {
-          anthropic: () => ({ type: 'error', error: { type, message }, request_id: 'req_fake' }),
-          gemini: () => ({ error: { code: status, message, status: type.toUpperCase() } }),
-          other: () => ({ error: { message, type, code: type, param: null } }),
-        }),
-      );
-
-    const sound =
-      from === 'gemini' && path.endsWith('/interactions') && raw.includes('"type":"audio"')
-        ? JSON.parse(raw.toString())
-        : null;
-
-    if (sound || path.endsWith('/audio/transcriptions')) {
-      const o = odd.shift();
-      if (o?.status) {
-        return err(o.status, o.type ?? 'api_error', o.message ?? 'made to fail');
-      }
-      if (!sound && from !== 'other' && !req.headers.authorization) {
-        return err(401, 'authentication_error', 'a key is required');
+      for await (const p of req) {
+        parts.push(p as Buffer);
       }
 
-      const form = sound
-        ? null
-        : await new Response(new Uint8Array(raw), {
-            headers: { 'content-type': req.headers['content-type']! },
-          }).formData();
+      const raw = Buffer.concat(parts);
+      const at = /^\/(openai|gemini|openrouter|other)(\/.*)$/.exec(req.url ?? '');
+      const from = (at?.[1] ?? 'anthropic') as Service;
+      const path = (at?.[2] ?? req.url ?? '/').split('?')[0];
+      seen.push(`${req.method} ${from} ${path}`);
 
-      const file = form?.get('file') as File | null;
-      if (form && (!file?.size || !/\.(webm|m4a|mp4|ogg|wav|mp3)$/.test(file.name))) {
-        return err(400, 'invalid_request_error', `Invalid file format: ${file?.name}`);
-      }
+      const send = (status: number, body: unknown, h: Record<string, string> = {}) => {
+        res.writeHead(status, {
+          'content-type': 'application/json',
+          'request-id': 'req_fake',
+          ...([429, 500, 503, 529].includes(status) && { 'retry-after-ms': '20' }),
+          ...h,
+        });
 
-      const names = form?.getAll('keyterms[]') ?? [];
-      if (names.length && form!.get('model') !== 'nvidia/nemotron-3.5-transcribe') {
-        return err(400, 'invalid_request_error', 'keyterms are not supported');
-      }
+        res.end(JSON.stringify(body));
+      };
 
-      self.heard.push({
-        from,
-        model: String(sound?.model ?? form?.get('model')),
-        hints: sound
-          ? JSON.stringify(sound.generation_config)
-          : JSON.stringify([...form!.getAll('keywords[]'), ...names, form!.get('prompt')]),
-        bytes: sound ? Buffer.from(sound.input[0].data, 'base64').length : file!.size,
-        type: sound ? sound.input[0].mime_type : file!.type,
-      });
-
-      return send(
-        200,
-        sound
-          ? {
-              id: 'int_fake',
-              status: 'completed',
-              steps: [{ type: 'model_output', content: [{ type: 'text', text: self.speech }] }],
-              usage: { total_input_tokens: 100, total_output_tokens: 20 },
-            }
-          : { text: self.speech, usage: { type: 'duration', seconds: 4 } },
-      );
-    }
-
-    if (path.endsWith('/images')) {
-      const to = await fetch(self.pictures + req.url, {
-        method: req.method,
-        headers: Object.fromEntries(
-          Object.entries(req.headers).filter(([k]) =>
-            ['content-type', 'authorization'].includes(k),
-          ),
-        ) as Record<string, string>,
-        body: raw.length ? raw : undefined,
-      });
-
-      res.writeHead(to.status, {
-        'content-type': to.headers.get('content-type') ?? 'application/json',
-      });
-
-      return void res.end(Buffer.from(await to.arrayBuffer()));
-    }
-
-    if (path.startsWith('/grounding-api-redirect/')) {
-      res.writeHead(302, { location: Buffer.from(path.split('/')[2], 'base64url').toString() });
-      return void res.end();
-    }
-
-    const key = String(
-      req.headers['x-api-key'] ??
-        req.headers['x-goog-api-key'] ??
-        req.headers.authorization?.replace(/^Bearer /, '') ??
-        '',
-    );
-
-    const open = (from === 'other' && !key) || (from === 'openrouter' && path.endsWith('/models'));
-    if (!key && !open) {
-      return err(from === 'gemini' ? 403 : 401, 'authentication_error', 'a key is required');
-    }
-
-    if (key.startsWith('wrong') && !open) {
-      return err(
-        from === 'gemini' ? 400 : 401,
-        from === 'gemini' ? 'invalid_argument' : 'authentication_error',
-        `API key not valid: ${key}`,
-      );
-    }
-
-    if (req.method === 'GET' && path.endsWith('/key')) {
-      return send(200, { data: { label: 'fake', limit_remaining: 5 } });
-    }
-
-    if (req.method === 'GET' && path.endsWith('/models')) {
-      return send(
-        200,
-        from === 'gemini'
-          ? { models: MODELS.gemini.map(id => ({ name: 'models/' + id })) }
-          : {
-              data: MODELS[from].map(id => ({
-                id,
-                name: from === 'openrouter' ? `Maker: ${id.split('/')[1]}` : id,
-                ...(from === 'openrouter' && {
-                  architecture: {
-                    input_modalities: id === 'small/blind' ? ['text'] : ['text', 'image', 'file'],
-                  },
-                  supported_parameters: [
-                    'tools',
-                    ...(id === 'small/blind' ? [] : ['structured_outputs']),
-                  ],
-                  pricing: { prompt: '0.000002', completion: '0.00001' },
-                }),
-              })),
-              has_more: false,
-            },
-      );
-    }
-
-    const kind = byService(from, {
-      anthropic: () => /^\/v1\/messages/,
-      openai: () => /\/responses$/,
-      gemini: () => /\/models\/([^:]+):(?:generateContent|streamGenerateContent)$/,
-      other: () => /\/chat\/completions$/,
-    });
-
-    const route = kind.exec(path);
-    if (req.method !== 'POST' || !route) {
-      return err(404, 'not_found_error', 'Not found');
-    }
-
-    let b: any;
-
-    try {
-      b = JSON.parse(raw.toString());
-    } catch {
-      return err(400, 'invalid_request_error', 'not JSON');
-    }
-
-    const turns: { role: string; content: any }[] = byService(from, {
-      openai: () => b.input,
-      gemini: () =>
-        (b.contents ?? []).map((content: any) => ({ role: content.role, content: content.parts })),
-      other: () => b.messages ?? [],
-    });
-
-    const users = turns
-      .filter(turn => turn.role === 'user')
-      .flatMap(turn =>
-        typeof turn.content === 'string'
-          ? [{ type: 'text', text: turn.content }]
-          : (turn.content ?? []),
-      );
-
-    const said = text(users);
-
-    const system = byService(from, {
-      anthropic: () => text(b.system),
-      gemini: () => text(b.systemInstruction?.parts),
-      other: () =>
-        text(turns.find(turn => turn.role === 'system' || turn.role === 'developer')?.content),
-    });
-
-    const file = (p: any) => p.inlineData ?? p.inline_data;
-    const mime = (p: any) => file(p)?.mimeType ?? file(p)?.mime_type ?? '';
-
-    const web =
-      b.tools?.find(
-        (x: any) => x.name === 'web_search' || /web_search/.test(x.type ?? '') || x.googleSearch,
-      ) ?? null;
-
-    const format = byService(from, {
-      anthropic: () => b.output_config?.format?.schema,
-      openai: () => b.text?.format?.schema,
-      gemini: () => b.generationConfig?.responseJsonSchema,
-      other: () => b.response_format?.json_schema?.schema,
-    });
-
-    const streams = b.stream === true || path.endsWith(':streamGenerateContent');
-    const { results, bad } = streams ? talked(from, b) : { results: [], bad: '' };
-
-    if (bad) {
-      seen.push('refused: ' + bad);
-      return err(400, 'invalid_request_error', bad);
-    }
-
-    const call: Call = {
-      results,
-      from,
-      what: String(req.headers['x-dresser-what'] ?? ''),
-      model: route[1] ?? b.model,
-      text: said,
-      system,
-      images: users.filter(
-        user =>
-          ['image', 'input_image', 'image_url'].includes(user.type) || /^image/.test(mime(user)),
-      ).length,
-      pdfs: users.filter(
-        user => ['document', 'input_file', 'file'].includes(user.type) || /pdf/.test(mime(user)),
-      ).length,
-      web,
-      body: b,
-      headers: req.headers,
-    };
-
-    calls.push(call);
-    const o = odd.shift();
-
-    if (o?.status) {
-      return err(
-        o.status,
-        o.type ?? ERROR_TYPES[o.status] ?? 'api_error',
-        o.message ?? 'made to fail',
-      );
-    }
-
-    const no = byService(from, {
-      anthropic: () => invalid(b),
-      gemini: () => null,
-      other: () => (format ? looseSchema(format) : null),
-    });
-    if (no) {
-      return err(400, 'invalid_request_error', no);
-    }
-    if (from === 'openai' && b.store !== false) {
-      return err(400, 'invalid_request_error', 'this app must send store: false');
-    }
-
-    if (streams) {
-      const a =
-        o?.text ??
-        (typeof own[call.what] === 'function'
-          ? await (own[call.what] as Function)(call)
-          : (own[call.what] ?? 'Fine.'));
-
-      const say: Say = typeof a === 'string' ? { say: a } : a;
-
-      return void (await stream(
-        from,
-        res,
-        b.model ?? call.model,
-        say,
-        o?.stop ?? '',
-        1000 + Math.round(JSON.stringify(b).length / 4),
-        self,
-      ));
-    }
-
-    let schema = format;
-
-    if (!schema) {
-      try {
-        schema = JSON.parse(
-          /JSON Schema: (\{[\s\S]*\})\s*$/.exec(
-            users.map(user => user.text).find((x?: string) => x?.includes('JSON Schema: ')) ?? '',
-          )?.[1] ?? 'null',
+      const err = (status: number, type: string, message: string) =>
+        send(
+          status,
+          byService<object>(from, {
+            anthropic: () => ({ type: 'error', error: { type, message }, request_id: 'req_fake' }),
+            gemini: () => ({ error: { code: status, message, status: type.toUpperCase() } }),
+            other: () => ({ error: { message, type, code: type, param: null } }),
+          }),
         );
-      } catch {
-        schema = null;
+
+      const sound =
+        from === 'gemini' && path.endsWith('/interactions') && raw.includes('"type":"audio"')
+          ? JSON.parse(raw.toString())
+          : null;
+
+      if (sound || path.endsWith('/audio/transcriptions')) {
+        const o = odd.shift();
+        if (o?.status) {
+          return err(o.status, o.type ?? 'api_error', o.message ?? 'made to fail');
+        }
+        if (!sound && from !== 'other' && !req.headers.authorization) {
+          return err(401, 'authentication_error', 'a key is required');
+        }
+
+        const form = sound
+          ? null
+          : await new Response(new Uint8Array(raw), {
+              headers: { 'content-type': req.headers['content-type']! },
+            }).formData();
+
+        const file = form?.get('file') as File | null;
+        if (form && (!file?.size || !/\.(webm|m4a|mp4|ogg|wav|mp3)$/.test(file.name))) {
+          return err(400, 'invalid_request_error', `Invalid file format: ${file?.name}`);
+        }
+
+        const names = form?.getAll('keyterms[]') ?? [];
+        if (names.length && form!.get('model') !== 'nvidia/nemotron-3.5-transcribe') {
+          return err(400, 'invalid_request_error', 'keyterms are not supported');
+        }
+
+        self.heard.push({
+          from,
+          model: String(sound?.model ?? form?.get('model')),
+          hints: sound
+            ? JSON.stringify(sound.generation_config)
+            : JSON.stringify([...form!.getAll('keywords[]'), ...names, form!.get('prompt')]),
+          bytes: sound ? Buffer.from(sound.input[0].data, 'base64').length : file!.size,
+          type: sound ? sound.input[0].mime_type : file!.type,
+        });
+
+        return send(
+          200,
+          sound
+            ? {
+                id: 'int_fake',
+                status: 'completed',
+                steps: [{ type: 'model_output', content: [{ type: 'text', text: self.speech }] }],
+                usage: { total_input_tokens: 100, total_output_tokens: 20 },
+              }
+            : { text: self.speech, usage: { type: 'duration', seconds: 4 } },
+        );
       }
-    }
 
-    const mine = own[call.what];
+      if (path.endsWith('/images')) {
+        const to = await fetch(self.pictures + req.url, {
+          method: req.method,
+          headers: Object.fromEntries(
+            Object.entries(req.headers).filter(([k]) =>
+              ['content-type', 'authorization'].includes(k),
+            ),
+          ) as Record<string, string>,
+          body: raw.length ? raw : undefined,
+        });
 
-    const out =
-      o?.text ??
-      JSON.stringify(
-        typeof mine === 'function' ? await (mine as Function)(call) : (mine ?? invent(schema)),
+        res.writeHead(to.status, {
+          'content-type': to.headers.get('content-type') ?? 'application/json',
+        });
+
+        return void res.end(Buffer.from(await to.arrayBuffer()));
+      }
+
+      if (path.startsWith('/grounding-api-redirect/')) {
+        res.writeHead(302, { location: Buffer.from(path.split('/')[2], 'base64url').toString() });
+        return void res.end();
+      }
+
+      const key = String(
+        req.headers['x-api-key'] ??
+          req.headers['x-goog-api-key'] ??
+          req.headers.authorization?.replace(/^Bearer /, '') ??
+          '',
       );
 
-    const stop = o?.stop ?? 'end';
-    const tokens = 1000 + call.images * 1500 + Math.round(said.length / 4);
+      const open =
+        (from === 'other' && !key) || (from === 'openrouter' && path.endsWith('/models'));
+      if (!key && !open) {
+        return err(from === 'gemini' ? 403 : 401, 'authentication_error', 'a key is required');
+      }
 
-    const found =
-      call.web && !turns.some(turn => turn.role === 'assistant' || turn.role === 'model')
+      if (key.startsWith('wrong') && !open) {
+        return err(
+          from === 'gemini' ? 400 : 401,
+          from === 'gemini' ? 'invalid_argument' : 'authentication_error',
+          `API key not valid: ${key}`,
+        );
+      }
+
+      if (req.method === 'GET' && path.endsWith('/key')) {
+        return send(200, { data: { label: 'fake', limit_remaining: 5 } });
+      }
+
+      if (req.method === 'GET' && path.endsWith('/models')) {
+        return send(
+          200,
+          from === 'gemini'
+            ? { models: MODELS.gemini.map(id => ({ name: 'models/' + id })) }
+            : {
+                data: MODELS[from].map(id => ({
+                  id,
+                  name: from === 'openrouter' ? `Maker: ${id.split('/')[1]}` : id,
+                  ...(from === 'openrouter' && {
+                    architecture: {
+                      input_modalities: id === 'small/blind' ? ['text'] : ['text', 'image', 'file'],
+                    },
+                    supported_parameters: [
+                      'tools',
+                      ...(id === 'small/blind' ? [] : ['structured_outputs']),
+                    ],
+                    pricing: { prompt: '0.000002', completion: '0.00001' },
+                  }),
+                })),
+                has_more: false,
+              },
+        );
+      }
+
+      const kind = byService(from, {
+        anthropic: () => /^\/v1\/messages/,
+        openai: () => /\/responses$/,
+        gemini: () => /\/models\/([^:]+):(?:generateContent|streamGenerateContent)$/,
+        other: () => /\/chat\/completions$/,
+      });
+
+      const route = kind.exec(path);
+      if (req.method !== 'POST' || !route) {
+        return err(404, 'not_found_error', 'Not found');
+      }
+
+      let b: any;
+
+      try {
+        b = JSON.parse(raw.toString());
+      } catch {
+        return err(400, 'invalid_request_error', 'not JSON');
+      }
+
+      const turns: { role: string; content: any }[] = byService(from, {
+        openai: () => b.input,
+        gemini: () =>
+          (b.contents ?? []).map((content: any) => ({
+            role: content.role,
+            content: content.parts,
+          })),
+        other: () => b.messages ?? [],
+      });
+
+      const users = turns
+        .filter(turn => turn.role === 'user')
+        .flatMap(turn =>
+          typeof turn.content === 'string'
+            ? [{ type: 'text', text: turn.content }]
+            : (turn.content ?? []),
+        );
+
+      const said = text(users);
+
+      const system = byService(from, {
+        anthropic: () => text(b.system),
+        gemini: () => text(b.systemInstruction?.parts),
+        other: () =>
+          text(turns.find(turn => turn.role === 'system' || turn.role === 'developer')?.content),
+      });
+
+      const file = (p: any) => p.inlineData ?? p.inline_data;
+      const mime = (p: any) => file(p)?.mimeType ?? file(p)?.mime_type ?? '';
+
+      const web =
+        b.tools?.find(
+          (x: any) => x.name === 'web_search' || /web_search/.test(x.type ?? '') || x.googleSearch,
+        ) ?? null;
+
+      const format = byService(from, {
+        anthropic: () => b.output_config?.format?.schema,
+        openai: () => b.text?.format?.schema,
+        gemini: () => b.generationConfig?.responseJsonSchema,
+        other: () => b.response_format?.json_schema?.schema,
+      });
+
+      const streams = b.stream === true || path.endsWith(':streamGenerateContent');
+      const { results, bad } = streams ? talked(from, b) : { results: [], bad: '' };
+
+      if (bad) {
+        seen.push('refused: ' + bad);
+        return err(400, 'invalid_request_error', bad);
+      }
+
+      const call: Call = {
+        results,
+        from,
+        what: String(req.headers['x-dresser-what'] ?? ''),
+        model: route[1] ?? b.model,
+        text: said,
+        system,
+        images: users.filter(
+          user =>
+            ['image', 'input_image', 'image_url'].includes(user.type) || /^image/.test(mime(user)),
+        ).length,
+        pdfs: users.filter(
+          user => ['document', 'input_file', 'file'].includes(user.type) || /pdf/.test(mime(user)),
+        ).length,
+        web,
+        body: b,
+        headers: req.headers,
+      };
+
+      calls.push(call);
+      const o = odd.shift();
+
+      if (o?.status) {
+        return err(
+          o.status,
+          o.type ?? ERROR_TYPES[o.status] ?? 'api_error',
+          o.message ?? 'made to fail',
+        );
+      }
+
+      const no = byService(from, {
+        anthropic: () => invalid(b),
+        gemini: () => null,
+        other: () => (format ? looseSchema(format) : null),
+      });
+      if (no) {
+        return err(400, 'invalid_request_error', no);
+      }
+      if (from === 'openai' && b.store !== false) {
+        return err(400, 'invalid_request_error', 'this app must send store: false');
+      }
+
+      if (streams) {
+        const a =
+          o?.text ??
+          (typeof own[call.what] === 'function'
+            ? await (own[call.what] as Function)(call)
+            : (own[call.what] ?? 'Fine.'));
+
+        const say: Say = typeof a === 'string' ? { say: a } : a;
+
+        return void (await stream(
+          from,
+          res,
+          b.model ?? call.model,
+          say,
+          o?.stop ?? '',
+          1000 + Math.round(JSON.stringify(b).length / 4),
+          self,
+        ));
+      }
+
+      let schema = format;
+
+      if (!schema) {
+        try {
+          schema = JSON.parse(
+            /JSON Schema: (\{[\s\S]*\})\s*$/.exec(
+              users.map(user => user.text).find((x?: string) => x?.includes('JSON Schema: ')) ?? '',
+            )?.[1] ?? 'null',
+          );
+        } catch {
+          schema = null;
+        }
+      }
+
+      const mine = own[call.what];
+
+      const out =
+        o?.text ??
+        JSON.stringify(
+          typeof mine === 'function' ? await (mine as Function)(call) : (mine ?? invent(schema)),
+        );
+
+      const stop = o?.stop ?? 'end';
+      const tokens = 1000 + call.images * 1500 + Math.round(said.length / 4);
+
+      const found =
+        call.web && !turns.some(turn => turn.role === 'assistant' || turn.role === 'model')
+          ? [
+              'https://shop.example/p/123456',
+              ...[...out.matchAll(/https?:\/\/[^"\\\s]+/g)]
+                .map(x => x[0])
+                .filter(u => !unnamed.some(x => u.includes(x))),
+            ]
+          : [];
+
+      if (from === 'openai') {
+        return send(200, {
+          id: 'resp_fake',
+          object: 'response',
+          created_at: 1,
+          model: b.model,
+          status: stop === 'length' ? 'incomplete' : 'completed',
+          error: null,
+          incomplete_details: stop === 'length' ? { reason: 'max_output_tokens' } : null,
+          output: [
+            { type: 'reasoning', id: 'rs_1', summary: [] },
+            ...(found.length
+              ? [
+                  {
+                    type: 'web_search_call',
+                    id: 'ws_1',
+                    status: 'completed',
+                    action: {
+                      type: 'search',
+                      query: 'fake',
+                      sources: found.map(url => ({
+                        type: 'url',
+                        url: url + (url.includes('?') ? '&' : '?') + 'utm_source=openai',
+                      })),
+                    },
+                  },
+                ]
+              : []),
+            ...(stop === 'length'
+              ? []
+              : [
+                  {
+                    type: 'message',
+                    id: 'msg_1',
+                    role: 'assistant',
+                    status: 'completed',
+                    content: [
+                      stop === 'refusal'
+                        ? { type: 'refusal', refusal: 'I cannot help with that.' }
+                        : {
+                            type: 'output_text',
+                            text: found.length
+                              ? out.replace(
+                                  /(https?:\/\/[^"\\\s?]+)(?=["\\])/g,
+                                  '$1?utm_source=openai',
+                                )
+                              : out,
+                            annotations: [],
+                          },
+                    ],
+                  },
+                ]),
+          ],
+          usage: {
+            input_tokens: tokens,
+            input_tokens_details: { cached_tokens: 0 },
+            output_tokens: 200,
+            output_tokens_details: { reasoning_tokens: 0 },
+            total_tokens: tokens + 200,
+          },
+        });
+      }
+
+      if (from === 'gemini') {
+        const hop = (u: string) =>
+          `http://${req.headers.host}/grounding-api-redirect/${Buffer.from(u).toString('base64url')}`;
+
+        return send(200, {
+          candidates: [
+            {
+              content: { role: 'model', parts: stop === 'end' ? [{ text: out }] : [] },
+              finishReason: GEMINI_STOP_REASONS[stop] ?? 'STOP',
+              index: 0,
+              ...(found.length && {
+                groundingMetadata: {
+                  webSearchQueries: ['fake', 'fake again'],
+                  groundingChunks: found.map(u => ({ web: { uri: hop(u), title: 'Fake' } })),
+                },
+              }),
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: tokens,
+            candidatesTokenCount: 200,
+            totalTokenCount: tokens + 200,
+          },
+          modelVersion: call.model,
+        });
+      }
+
+      if (from !== 'anthropic') {
+        return send(200, {
+          id: 'gen_fake',
+          object: 'chat.completion',
+          created: 1,
+          model: b.model,
+          provider: 'Fake',
+          choices: [
+            {
+              index: 0,
+              finish_reason: CHAT_STOP_REASONS[stop] ?? 'stop',
+              message: {
+                role: 'assistant',
+                content: stop === 'end' ? out : '',
+                ...(found.length && {
+                  annotations: found.map(url => ({
+                    type: 'url_citation',
+                    url_citation: {
+                      url,
+                      title: 'Fake',
+                      content: 'x',
+                      start_index: 0,
+                      end_index: 1,
+                    },
+                  })),
+                }),
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: tokens,
+            completion_tokens: 200,
+            total_tokens: tokens + 200,
+            ...(from === 'openrouter' && { cost: 0.0123 }),
+          },
+        });
+      }
+
+      const end = ANTHROPIC_STOP_REASONS[stop] ?? stop;
+
+      const search = found.length
         ? [
-            'https://shop.example/p/123456',
-            ...[...out.matchAll(/https?:\/\/[^"\\\s]+/g)]
-              .map(x => x[0])
-              .filter(u => !unnamed.some(x => u.includes(x))),
+            {
+              type: 'server_tool_use',
+              id: 'srvtoolu_1',
+              name: 'web_search',
+              input: { query: 'fake' },
+              caller: { type: 'direct' },
+            },
+            {
+              type: 'web_search_tool_result',
+              tool_use_id: 'srvtoolu_1',
+              caller: { type: 'direct' },
+              content: found.map(url => ({
+                type: 'web_search_result',
+                url,
+                title: 'Fake',
+                encrypted_content: 'x',
+                page_age: null,
+              })),
+            },
           ]
         : [];
 
-    if (from === 'openai') {
-      return send(200, {
-        id: 'resp_fake',
-        object: 'response',
-        created_at: 1,
+      send(200, {
+        id: 'msg_fake',
+        type: 'message',
+        role: 'assistant',
         model: b.model,
-        status: stop === 'length' ? 'incomplete' : 'completed',
-        error: null,
-        incomplete_details: stop === 'length' ? { reason: 'max_output_tokens' } : null,
-        output: [
-          { type: 'reasoning', id: 'rs_1', summary: [] },
-          ...(found.length
-            ? [
-                {
-                  type: 'web_search_call',
-                  id: 'ws_1',
-                  status: 'completed',
-                  action: {
-                    type: 'search',
-                    query: 'fake',
-                    sources: found.map(url => ({
-                      type: 'url',
-                      url: url + (url.includes('?') ? '&' : '?') + 'utm_source=openai',
-                    })),
-                  },
-                },
-              ]
-            : []),
-          ...(stop === 'length'
-            ? []
-            : [
-                {
-                  type: 'message',
-                  id: 'msg_1',
-                  role: 'assistant',
-                  status: 'completed',
-                  content: [
-                    stop === 'refusal'
-                      ? { type: 'refusal', refusal: 'I cannot help with that.' }
-                      : {
-                          type: 'output_text',
-                          text: found.length
-                            ? out.replace(
-                                /(https?:\/\/[^"\\\s?]+)(?=["\\])/g,
-                                '$1?utm_source=openai',
-                              )
-                            : out,
-                          annotations: [],
-                        },
-                  ],
-                },
-              ]),
+        content: [
+          { type: 'thinking', thinking: '', signature: 'fake' },
+          ...search,
+          ...(end === 'end_turn' ? [{ type: 'text', text: out, citations: null }] : []),
         ],
+        stop_reason: end,
+        stop_sequence: null,
+        stop_details: null,
+        container: null,
         usage: {
           input_tokens: tokens,
-          input_tokens_details: { cached_tokens: 0 },
           output_tokens: 200,
-          output_tokens_details: { reasoning_tokens: 0 },
-          total_tokens: tokens + 200,
+          cache_creation_input_tokens: 0,
+          cache_read_input_tokens: 0,
+          cache_creation: null,
+          server_tool_use: search.length ? { web_search_requests: 1, web_fetch_requests: 0 } : null,
+          service_tier: 'standard',
+          iterations: null,
         },
       });
-    }
-
-    if (from === 'gemini') {
-      const hop = (u: string) =>
-        `http://${req.headers.host}/grounding-api-redirect/${Buffer.from(u).toString('base64url')}`;
-
-      return send(200, {
-        candidates: [
-          {
-            content: { role: 'model', parts: stop === 'end' ? [{ text: out }] : [] },
-            finishReason: GEMINI_STOP_REASONS[stop] ?? 'STOP',
-            index: 0,
-            ...(found.length && {
-              groundingMetadata: {
-                webSearchQueries: ['fake', 'fake again'],
-                groundingChunks: found.map(u => ({ web: { uri: hop(u), title: 'Fake' } })),
-              },
-            }),
-          },
-        ],
-        usageMetadata: {
-          promptTokenCount: tokens,
-          candidatesTokenCount: 200,
-          totalTokenCount: tokens + 200,
-        },
-        modelVersion: call.model,
-      });
-    }
-
-    if (from !== 'anthropic') {
-      return send(200, {
-        id: 'gen_fake',
-        object: 'chat.completion',
-        created: 1,
-        model: b.model,
-        provider: 'Fake',
-        choices: [
-          {
-            index: 0,
-            finish_reason: CHAT_STOP_REASONS[stop] ?? 'stop',
-            message: {
-              role: 'assistant',
-              content: stop === 'end' ? out : '',
-              ...(found.length && {
-                annotations: found.map(url => ({
-                  type: 'url_citation',
-                  url_citation: { url, title: 'Fake', content: 'x', start_index: 0, end_index: 1 },
-                })),
-              }),
-            },
-          },
-        ],
-        usage: {
-          prompt_tokens: tokens,
-          completion_tokens: 200,
-          total_tokens: tokens + 200,
-          ...(from === 'openrouter' && { cost: 0.0123 }),
-        },
-      });
-    }
-
-    const end = ANTHROPIC_STOP_REASONS[stop] ?? stop;
-
-    const search = found.length
-      ? [
-          {
-            type: 'server_tool_use',
-            id: 'srvtoolu_1',
-            name: 'web_search',
-            input: { query: 'fake' },
-            caller: { type: 'direct' },
-          },
-          {
-            type: 'web_search_tool_result',
-            tool_use_id: 'srvtoolu_1',
-            caller: { type: 'direct' },
-            content: found.map(url => ({
-              type: 'web_search_result',
-              url,
-              title: 'Fake',
-              encrypted_content: 'x',
-              page_age: null,
-            })),
-          },
-        ]
-      : [];
-
-    send(200, {
-      id: 'msg_fake',
-      type: 'message',
-      role: 'assistant',
-      model: b.model,
-      content: [
-        { type: 'thinking', thinking: '', signature: 'fake' },
-        ...search,
-        ...(end === 'end_turn' ? [{ type: 'text', text: out, citations: null }] : []),
-      ],
-      stop_reason: end,
-      stop_sequence: null,
-      stop_details: null,
-      container: null,
-      usage: {
-        input_tokens: tokens,
-        output_tokens: 200,
-        cache_creation_input_tokens: 0,
-        cache_read_input_tokens: 0,
-        cache_creation: null,
-        server_tool_use: search.length ? { web_search_requests: 1, web_fetch_requests: 0 } : null,
-        service_tier: 'standard',
-        iterations: null,
-      },
-    });
-  });
+    }),
+  );
 
   await new Promise<void>(ok => server.listen(port, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

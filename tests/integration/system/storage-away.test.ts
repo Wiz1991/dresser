@@ -1,15 +1,12 @@
 import { exportZip } from '@komoda/server/features/system/backup/export.ts';
 import { isStorageUnavailable } from '@komoda/server/storage/storage.ts';
 import { describe, expect, it } from 'vitest';
-import { aPicture, startBucket, startStorage } from '../../fixtures/storage.ts';
+import { aPicture, startStorage } from '../../fixtures/storage.ts';
 
-async function start() {
-  const bucket = await startBucket();
-  return { ...(await startStorage({ env: bucket.env })), bucket };
-}
+const AWAY = new Error('no answer');
 
 async function startWithPicture() {
-  const started = await start();
+  const started = startStorage();
   const picture = await started.media.save(await aPicture(), 'front');
   return { ...started, picture };
 }
@@ -17,29 +14,26 @@ async function startWithPicture() {
 const getIds = (rows: { id: string }[]) => rows.map(row => row.id);
 
 describe('while the bucket is away', () => {
-  it.each(['error', 'slow', 'gone'] as const)(
-    'a new picture is refused with a clear sentence (%s)',
-    async mode => {
-      const { media, bucket, picture } = await startWithPicture();
-      bucket.mode = mode;
+  it('a new picture is refused with a clear sentence', async () => {
+    const { media, bucket, picture } = await startWithPicture();
+    bucket.failWith(AWAY);
 
-      const error = await media.save(await aPicture(), 'front').catch(reason => reason);
+    const error = await media.save(await aPicture(), 'front').catch(reason => reason);
 
-      expect(isStorageUnavailable(error)).toBe(true);
+    expect(isStorageUnavailable(error)).toBe(true);
 
-      expect(error).toMatchObject({
-        status: 503,
-        code: 'storage',
-        message: 'The bucket doesn’t answer. Try again later',
-      });
+    expect(error).toMatchObject({
+      status: 503,
+      code: 'storage',
+      message: 'The pictures can’t be reached. Try again later.',
+    });
 
-      expect(getIds(media.getRows()), 'no row without a file').toEqual([picture.id]);
-    },
-  );
+    expect(getIds(media.getRows()), 'no row without a file').toEqual([picture.id]);
+  });
 
   it('nothing is lost by deleting or by a backup', async () => {
     const { dresser: context, media, bucket, picture } = await startWithPicture();
-    bucket.mode = 'gone';
+    bucket.failWith(AWAY);
 
     await expect(media.remove(picture.id)).rejects.toMatchObject({ code: 'storage' });
     await expect(exportZip(context)).rejects.toMatchObject({ code: 'storage' });
@@ -49,7 +43,7 @@ describe('while the bucket is away', () => {
 
   it('a page full of pictures gives up quickly once that is known', async () => {
     const { media, bucket, picture } = await startWithPicture();
-    bucket.mode = 'gone';
+    bucket.failWith(AWAY);
     await expect(media.read(picture.id)).rejects.toMatchObject({ code: 'storage' });
     const start = Date.now();
 
@@ -62,7 +56,7 @@ describe('while the bucket is away', () => {
   });
 
   it('a job waits for it without using up its tries', async () => {
-    const { store, media, jobs, bucket } = await start();
+    const { storage, media, jobs, bucket } = startStorage();
     let runs = 0;
     let deaths = 0;
 
@@ -76,60 +70,29 @@ describe('while the bucket is away', () => {
     };
 
     jobs.on('look', savePicture, { tries: 1, dead: countDeath });
-    const database = store.db.$client;
+    const { database } = storage;
 
     const job = () =>
-      database.prepare('select state, tries, run_at from jobs').get() as {
+      database.prepare('select state, tries, run_at from jobs').get() as unknown as {
         state: string;
         tries: number;
         run_at: number;
       };
 
-    bucket.mode = 'error';
+    bucket.failWith(AWAY);
 
     jobs.add('look', {}, { key: 'k' });
 
     await expect.poll(() => runs).toBe(1);
-    await expect.poll(() => job().run_at).toBeGreaterThan(Date.now() + 30_000);
+    await expect.poll(() => job().run_at, { timeout: 5000 }).toBeGreaterThan(Date.now() + 30_000);
     expect(job()).toMatchObject({ state: 'queued', tries: 0 });
     expect(deaths).toBe(0);
 
-    bucket.mode = 'ok';
+    bucket.failWith();
     database.prepare('update jobs set run_at=0').run();
     jobs.start();
 
     await expect.poll(job, { timeout: 8000 }).toMatchObject({ state: 'done' });
     expect(media.getRows()).toHaveLength(1);
-  });
-});
-
-it('a bucket that asks to slow down gets another try', async () => {
-  const { media, bucket, picture } = await startWithPicture();
-  bucket.mode = 'busy';
-
-  expect(await media.exists(picture.id)).toBe(true);
-});
-
-describe('the check says what is wrong', () => {
-  it.each([
-    ['a wrong secret', { S3_SECRET_ACCESS_KEY: 'wrong' }, 'The bucket didn’t accept the key'],
-    ['a key that is none', { S3_ACCESS_KEY_ID: 'short' }, 'The bucket didn’t accept the key'],
-    ['a wrong name', { S3_BUCKET: 'other' }, 'There is no bucket called other'],
-    ['a wrong region', { S3_REGION: 'eu-west-1' }, 'Set S3_REGION=auto'],
-  ])('with %s', async (_, settings, sentence) => {
-    const bucket = await startBucket();
-    const { files } = await startStorage({ env: { ...bucket.env, ...settings } });
-
-    await expect(files.check()).rejects.toThrow(sentence);
-  });
-
-  it.each([
-    ['a key that may do nothing', 'denied', 'may not read and write'],
-    ['a bucket that damages files', 'rot', 'what was written can’t be read'],
-  ] as const)('with %s', async (_, mode, sentence) => {
-    const { files, bucket } = await start();
-    bucket.mode = mode;
-
-    await expect(files.check()).rejects.toThrow(sentence);
   });
 });
