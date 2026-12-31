@@ -16,6 +16,7 @@ import { getFinalError, type PictureOrders } from './picture-orders.ts';
 import { drawProductPicture, GOOD } from './product-picture.ts';
 import { prepareReferencePhoto } from './reference-photo.ts';
 import { createTile } from './tile.ts';
+import { isWornInPhoto } from './worn-photo.ts';
 
 type Payload = { itemId: string };
 type ById = { Params: { id: string } };
@@ -121,6 +122,10 @@ async function makeFlatLay(context: AppContext, orders: PictureOrders, key: stri
     throw createNoPhotoError();
   }
 
+  if (ownPhoto && (await isWorn(context, flatLay, ownPhoto))) {
+    return fromWornPhotos(context, orders, key, item);
+  }
+
   orders.step(key, 'Cutting it out');
   const whole = await getWholeCutout(context, item);
   const picture = await context.media.read((whole ?? ownPhoto)!);
@@ -135,6 +140,48 @@ async function makeFlatLay(context: AppContext, orders: PictureOrders, key: stri
   );
 }
 
+const WORN = 'worn';
+
+async function isWorn(context: AppContext, { calls }: FlatLay, photo: string): Promise<boolean> {
+  if (calls?.length) {
+    return calls.some(call => call.key.startsWith(WORN));
+  }
+
+  return isWornInPhoto(context, await context.media.read(photo));
+}
+
+async function fromWornPhotos(context: AppContext, orders: PictureOrders, key: string, item: Item) {
+  const { front, back, texture } = item.photos;
+
+  const made = await liftGarment(context, item, await readKept(context, [front, back, texture]), {
+    book: orders.book(key),
+    key: WORN,
+    source: 'home',
+    tell: text => orders.step(key, text),
+  });
+
+  orders.finish(
+    key,
+    made
+      ? { state: 'ready', candidates: [made], error: undefined }
+      : {
+          state: 'failed',
+          error:
+            'No picture matched your photo closely enough. Take one of it laid flat or on a hanger.',
+        },
+  );
+
+  const isCompared = !!made?.checks?.length;
+  if (isCompared && made.score >= GOOD) {
+    showInstead(context, item, made.media);
+  }
+}
+
+async function readKept({ media }: AppContext, photos: (string | undefined)[]): Promise<Buffer[]> {
+  const kept = photos.filter(photo => !!photo && !!media.getRow(photo)) as string[];
+  return Promise.all(kept.map(photo => media.read(photo)));
+}
+
 async function fromShopPictures(
   context: AppContext,
   orders: PictureOrders,
@@ -142,13 +189,7 @@ async function fromShopPictures(
   item: Item,
 ) {
   const { shop, more = [] } = item.photos;
-  const shots: Buffer[] = [];
-
-  for (const media of [shop!, ...more].slice(0, 4)) {
-    if (context.media.getRow(media)) {
-      shots.push(await context.media.read(media));
-    }
-  }
+  const shots = await readKept(context, [shop, ...more].slice(0, 4));
 
   const made = await liftGarment(context, item, shots, {
     book: orders.book(key),

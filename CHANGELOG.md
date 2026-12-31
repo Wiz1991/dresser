@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- A photo of somebody wearing the item gets its product picture in its own way now: the person and their other clothes are left out of it. If it still fails, Komoda asks for a photo laid flat or on a hanger.
+
 ### Removed
 
 - Komoda now runs on Cloudflare only. The Docker image, `compose.yaml` and everything for a server at home are gone, and there are no new images. [DEPLOY.md](docs/DEPLOY.md) says how it runs now. Version 0.23.5 is the last one for Docker.
