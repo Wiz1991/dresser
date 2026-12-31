@@ -131,6 +131,7 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
   const orders: Order[] = [];
   const odd: Odd[] = [];
   const seen: string[] = [];
+  const asked: string[] = [];
 
   const self = {
     draw: o.draw ?? DRAW,
@@ -145,6 +146,7 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     }
 
     const path = new URL(req.url ?? '/', `http://${req.headers.host}`).pathname;
+    seen.push(`${req.method} ${path}`);
 
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -158,7 +160,8 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
       return no(404, 'not_found');
     }
 
-    seen.push(`${req.method} ${path}`);
+    asked.push(path);
+
     if (!/^Bearer (?!bad)/.test(String(req.headers.authorization))) {
       return no(401, 'invalid_api_key', 'Incorrect API key provided: bad***key');
     }
@@ -217,6 +220,7 @@ export async function startFakePictures(o: { draw?: Draw } = {}, port = 0) {
     url,
     orders,
     seen,
+    asked,
     odd,
     env: { OPENROUTER_BASE_URL: url + '/openrouter/v1', OPENROUTER_API_KEY: 'fake' },
     close: () =>

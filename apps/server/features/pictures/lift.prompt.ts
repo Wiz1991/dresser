@@ -107,10 +107,12 @@ export function buildJudgePrompt(
   source: Source = 'shop',
 ) {
   const shown = pictures === 1 ? 'picture is' : `${pictures} pictures are`;
+
   const hint =
     source === 'home'
       ? ' The light of the room may tint the first pictures, so a slightly different shade is not a difference.'
       : '';
+
   const alsoThese = parts.length ? `, also each of these: ${parts.join('; ')}` : '';
   return `The first ${shown} from ${describeSource(source)} and show one garment, "${name}", worn by somebody or from close by. The last picture is computer-made and should show that very same garment alone, laid flat. person: any part of a person can be seen in the last picture. others: another piece of clothing can be seen in it. Then compare the garment part by part${alsoThese}. Creases, light, and how open or closed it is may differ, and so may parts that none of the first pictures shows.${hint} For each part say whether it is the same; if not, say in at most 12 plain words what differs. overall: "same" if nobody would notice a difference, "close" for one small difference, "different" otherwise.`;
 }

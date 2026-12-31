@@ -636,7 +636,7 @@ test.each<[string, Odd, RegExp]>([
   const flatLay = await flat(await add('tee'));
 
   expect(flatLay).toMatchObject({ state: 'failed', error: expect.stringMatching(said) });
-  expect(f.seen).toHaveLength(1);
+  expect(f.asked).toHaveLength(1);
 });
 
 test('a wrong key is not explained to the person', async () => {
@@ -702,7 +702,7 @@ test('asking twice orders one picture, and one that is thrown away stays away', 
   const it = await add('tee');
   const x = await call('POST', `/api/items/${it.id}/flatlay`);
   expect((await call('POST', `/api/items/${it.id}/flatlay`)).body.data.id).toBe(x.body.data.id);
-  await expect.poll(() => f.seen.length, { timeout: 30000 }).toBe(1);
+  await expect.poll(() => f.asked.length, { timeout: 30000 }).toBe(1);
 
   await call('DELETE', '/api/flatlays/' + x.body.data.id);
   await r.jobs.waitUntilIdle();

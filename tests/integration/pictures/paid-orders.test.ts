@@ -155,7 +155,7 @@ test('throwing away a new picture keeps the ready one', async () => {
   x.f.slow = 1500;
   const b = await askTryOn();
 
-  for (let i = 0; i < 200 && x.f.seen.length < 2; i++) {
+  for (let i = 0; i < 200 && x.f.asked.length < 2; i++) {
     await new Promise(o => setTimeout(o, 30));
   }
 
@@ -194,7 +194,7 @@ test('a flat lay started again right after a cancel works', async () => {
   x.f.slow = 1000;
   const a = (await x.call('POST', '/api/items/i1/flatlay')).body.data.id;
 
-  for (let i = 0; i < 200 && !x.f.seen.length; i++) {
+  for (let i = 0; i < 200 && !x.f.asked.length; i++) {
     await new Promise(o => setTimeout(o, 30));
   }
 
