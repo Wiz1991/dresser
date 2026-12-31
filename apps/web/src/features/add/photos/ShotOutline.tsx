@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
+import { cn } from '../../../lib/cn.ts';
 import { type ShotKind } from '../photo-queue/queue-types.ts';
 
 const TEE = 'M43 24 25 32 10 54l15 10 8-9v49h54V55l8 9 15-10-15-22-18-8';
+
+const COLLAR = 'M43 24c3 14 31 14 34 0';
+const HANGER = 'M44 28 60 18l16 10M60 18v-4c6-2 6-10 0-10-3 0-5 2-5 5';
 
 const WEAVE = [30, 45, 60, 75, 90]
   .map(top => `M22 ${top}l9.500-9 9.500 9 9.500-9 9.500 9 9.500-9 9.500 9 9.500-9 9.500 9`)
@@ -11,7 +15,12 @@ const DRAWINGS: Record<ShotKind, ReactNode> = {
   front: (
     <>
       <path d={TEE} />
-      <path d="M43 24c3 14 31 14 34 0" />
+      <path d={COLLAR} />
+      <g transform="translate(130)">
+        <path d={TEE} />
+        <path d={COLLAR} />
+        <path d={HANGER} />
+      </g>
     </>
   ),
   back: (
@@ -32,8 +41,8 @@ const DRAWINGS: Record<ShotKind, ReactNode> = {
 
 export const ShotOutline = ({ kind, className }: { kind: ShotKind; className: string }) => (
   <svg
-    viewBox="0 0 120 120"
-    className={`text-neutral-400 ${className}`}
+    viewBox={kind === 'front' ? '0 0 250 120' : '0 0 120 120'}
+    className={cn('text-neutral-400', className, kind === 'front' && 'w-4/5 max-w-72')}
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
