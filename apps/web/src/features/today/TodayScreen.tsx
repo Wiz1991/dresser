@@ -17,7 +17,7 @@ import { useApp } from '../../lib/store.tsx';
 import { useWide } from '../../lib/use-is-wide.ts';
 import { formatCount, formatFullDate, formatTimeOfDay } from '../../lib/words.ts';
 import { FirstOutfit } from '../first-outfit/FirstOutfit.tsx';
-import { isStarting } from '../first-outfit/places.ts';
+import { isStarting } from '../first-outfit/pick-outfit.ts';
 import { describeTripEnd, finishTrip } from '../planning/current-trip.ts';
 import { HomeClothesSheet } from '../wardrobe/HomeClothesSheet.tsx';
 import { HomePieceSheet } from '../wardrobe/HomePieceSheet.tsx';
