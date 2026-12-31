@@ -4,6 +4,8 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+## [0.24.6] - 2026-12-31
+
 ### Changed
 
 - Product pictures keep fine details better. Komoda first notes every detail it sees on your item, up close, and then checks each one in the picture. If one is wrong it tries once more.
@@ -849,6 +851,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.24.6]: https://github.com/Wiz1991/dresser/compare/v0.24.5...v0.24.6
 [0.24.5]: https://github.com/Wiz1991/dresser/compare/v0.24.4...v0.24.5
 [0.24.4]: https://github.com/Wiz1991/dresser/compare/v0.24.3...v0.24.4
 [0.24.3]: https://github.com/Wiz1991/dresser/compare/v0.24.2...v0.24.3
