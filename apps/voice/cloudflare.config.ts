@@ -12,7 +12,7 @@ export default defineConfig({
     name: 'komoda-voice',
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
-    entrypoint: 'worker.ts',
+    entrypoint: 'src/worker.ts',
     workersDev: false,
     observability: {
       redactQueryString: true,

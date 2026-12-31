@@ -2,12 +2,12 @@ import { mentionsModel } from '@komoda/server/features/laundry/machine-job.ts';
 import { getPagesFor } from '@komoda/server/features/laundry/manual-reader/manual-reader.agent.ts';
 import type { Read } from '@komoda/server/features/laundry/manual-reader/manual-reader.schema.ts';
 import { settle } from '@komoda/server/features/laundry/manual-reader/merge-readings.ts';
-import { runInChildProcess } from '@komoda/server/jobs/child-process.ts';
+import { readDocument } from '@komoda/server/jobs/read-document.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { manualPdf, PROGRAMMES, READING } from '../../fakes/machine.ts';
 
 let pages: string[];
-const getPages = (pdf: Buffer) => runInChildProcess('pages', new Uint8Array(pdf));
+const getPages = (pdf: Buffer) => readDocument('pages', new Uint8Array(pdf));
 
 beforeAll(async () => {
   pages = await getPages(await manualPdf());

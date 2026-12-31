@@ -4,20 +4,20 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 
 ## Clothes and outfits
 
-- `packages/domain/outfits/score.ts`: each step takes the score so far and returns the new one. Adding in another order rounds differently and can change which of two equal outfits comes first.
-- `packages/domain/outfits/build-outfits.ts` keeps the best of each visibly different combination. Sorting all of them would take longer than scoring them.
-- `packages/domain/outfits/piece-value.ts` and `packages/domain/clothes/colour-harmony.ts` remember what they worked out: one question tries up to a hundred thousand combinations of a few dozen garments.
-- `packages/domain/stylist/colouring.ts` knows three depths of skin, because a phone photo is no better than that.
-- `packages/domain/clothes/fit.ts`: what a tailor can change follows published menswear alteration limits.
-- `packages/domain/clothes/find-items.ts`: "sock boots" are boots, so socks and underwear are only refused when nothing else is named.
-- `packages/domain/sample.ts`: numbers that are missing in the examples were socks and underwear once and are not used again. The washer-dryer in it is invented.
+- `packages/domain/src/outfits/score.ts`: each step takes the score so far and returns the new one. Adding in another order rounds differently and can change which of two equal outfits comes first.
+- `packages/domain/src/outfits/build-outfits.ts` keeps the best of each visibly different combination. Sorting all of them would take longer than scoring them.
+- `packages/domain/src/outfits/piece-value.ts` and `packages/domain/src/clothes/colour-harmony.ts` remember what they worked out: one question tries up to a hundred thousand combinations of a few dozen garments.
+- `packages/domain/src/stylist/colouring.ts` knows three depths of skin, because a phone photo is no better than that.
+- `packages/domain/src/clothes/fit.ts`: what a tailor can change follows published menswear alteration limits.
+- `packages/domain/src/clothes/find-items.ts`: "sock boots" are boots, so socks and underwear are only refused when nothing else is named.
+- `packages/domain/src/sample.ts`: numbers that are missing in the examples were socks and underwear once and are not used again. The washer-dryer in it is invented.
 
 ## The day
 
 - The day turns at 04:00, so a late night still belongs to the evening before.
 - An outfit put on less than two hours before that stays on until the next turn: somebody who gets dressed at 03:40 is on the way to work, not to bed. Somebody who puts on an outfit at midnight is going out and takes it off that night.
 - Trips are changed one at a time, because each is saved before the next is looked at.
-- `packages/domain/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
+- `packages/domain/src/planning/timeline.ts` counts everything that wears a piece before the moment that is asked about, not only where the piece is today.
 - A trip that nobody finished does not go on for ever: it ends one day after its last day.
 
 ## Weather
@@ -31,15 +31,15 @@ The code has no comments. This is what it cannot say itself: limits of browsers 
 ## Laundry
 
 - A stain that is still there is never dried with heat, which would set it.
-- `packages/domain/laundry/wash-time.ts` moves deadlines at night back to 21:00, because nobody starts a wash at 05:00.
+- `packages/domain/src/laundry/wash-time.ts` moves deadlines at night back to 21:00, because nobody starts a wash at 05:00.
 - A deadline for drying is given as a part of the day, never as a minute. It is an estimate.
-- `packages/domain/laundry/dryer.ts`: a dryer holds less than the drum, so one wash can need several runs.
+- `packages/domain/src/laundry/dryer.ts`: a dryer holds less than the drum, so one wash can need several runs.
 
 ## Paid services
 
 Every one of these protects against paying twice.
 
-- A picture order is written down before it is sent (`createPicture` in `apps/server/ai/picture-models.ts`). With the same book and key nothing is ordered again after a restart.
+- A picture order is written down before it is sent (`createPicture` in `apps/server/src/ai/picture-models.ts`). With the same book and key nothing is ordered again after a restart.
 - What a check, a search or a reading found is kept with the job, because it is paid for too. When a later step fails, only that step runs again.
 - `searched` in the jobs of drafts and garments is the number that was looked for already.
 - `shop/finds/`: nothing starts a search by itself. From the moment the search has answered, a failure never starts it again. More than four lines in one search make the answers worse.
@@ -75,15 +75,11 @@ Every one of these protects against paying twice.
 
 ## Pictures
 
-- `capture/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
+- `packages/garment-images/src/cutout/` is tuned on real photos. Do not change its numbers without some to compare.
 - `cutout/shapes.ts` makes its masks in plain loops. `Uint8Array.from` with a function took 17 times as long on a whole photo.
-- The cut-out and the reading voice each run in a process of their own. They need several hundred MB, which are given back when nobody uses them.
-- The model of the cut-out keeps its memory (about 1.3 GB) from one photo to the next. Asking the system for it again each time took a fifth of the work. The process closes after five idle minutes, which gives it back.
-- Its threads sleep while they wait (`allow_spinning`). Waiting awake took a quarter more of the processor and was not faster.
-- `cutout/model-worker.ts`: `session.run()` holds up the thread it is called on. In a thread of its own, one photo goes through the model while the next is prepared and the last is drawn. Only one photo at a time is with the model, or the peak of memory would double.
+- The cut-out and the reading voice run in Workers of their own. The cut-out can keep a processor busy for seconds, and in the server everybody would wait for it.
 - `capture/draft-cutout.ts`: a draft without a label is identified while its colour still waits to be measured, and the measured shade is added afterwards, to the draft or to the garment it became. The answer is the same in any order. With a label the colour comes first, because the measured colour decides whether a shop shows the right product.
 - A new photo gets a quick look (`isQuick`): one look by the model instead of up to three, on a smaller copy, and only the largest piece counts, because a chair beside a jacket would give the jacket a second colour. On photos from a phone and on 17 garments laid over desks, floors and rugs the main colour stayed that of the whole cut-out (a difference of 1.7 at most, where about 2 can be seen). The outline is worse, which only matters once a picture is drawn from it, and few garments get one. When the first look finds next to nothing, the other two are taken after all.
-- `cutout.ts` lets two photos into that process and keeps the others outside, so that the 90 seconds a photo may take do not run while it waits.
 - The colour balance trusts white paper. A pale background counts only when its tint is slight, because sheets and floors have colours of their own.
 - `imports/product/shop-pictures.ts` checks the top of a picture for skin, because a face would be there.
 - `pictures/worn-colour.ts` allows for the light of a room, but only so far, or black would pass for white.
@@ -91,8 +87,8 @@ Every one of these protects against paying twice.
 
 ## Text from outside
 
-- Emails, pages, PDFs and calendars are read in a process of their own (`apps/server/jobs/child-process.ts`) with a limit on time and memory. A thread is not enough: stopping one in a deeply nested page can end the whole server.
-- To try that file by hand, feed a script to `node -`, never to `node -e`: the child would start itself again and again.
+- Emails, pages, PDFs and calendars are read in the image processor and not in the server. A page made to hang its reader then holds up only that Worker, and `apps/server/src/jobs/read-document.ts` stops waiting after a time.
+- Text with more than 3,000 tags open inside each other is refused before it is read. It would use up the stack.
 - Long runs of blank space are shortened before an email is read. They make the patterns very slow.
 - Returns are read before orders, so that what went back is not offered.
 - Polish words are compared without their accents, because addresses and some shops leave them out.
@@ -123,10 +119,9 @@ Every one of these protects against paying twice.
 ## Cloudflare
 
 - One Worker is one folder with its own configuration, because Cloudflare gives everything a build uploads the name of the Worker it is connected to. One script for all of them would put one Worker over another.
-- Cloudflare forbids code made from text, which Fastify's router does for speed. `build/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
+- Cloudflare forbids code made from text, which Fastify's router does for speed. `packages/build-worker/src/without-eval.ts` puts plain functions there, and stops the build when the router has changed.
 - The headers of the screens are a file (`_headers`), because Cloudflare sends the screens without asking the server.
-- `apps/server/worker/types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
-- `apps/image-processor` imports code of `apps/server`: it is the same server, doing one job.
+- `types/` describes only what is used. The full types of Cloudflare clash with those of Node and the browser, which the server needs.
 - `apps/voice` imports nothing from the others, so that it is only built again when it changes. Its image has a model of 400 MB.
 - Cloudflare watches `package.json` alone. Watching `apps/` too would send a merge out before its version is made.
 - `npm run deploy` of the server builds the screens before it calls `cf deploy`, which looks for their folder before its own build.
@@ -168,11 +163,11 @@ Every one of these protects against paying twice.
 - The fit on Try on is worked out from sizes and never read from the picture, because pictures flatter.
 - Unknown is a grey dash, so that it never looks like a pass.
 - What is typed for the body is sent as a whole, because the server replaces it.
-- Hours, weekdays and dates always go through `getLocalDate()` and the others in `packages/domain/time.ts`. `new Date().getHours()` would give the hour of the server.
+- Hours, weekdays and dates always go through `getLocalDate()` and the others in `packages/domain/src/time.ts`. `new Date().getHours()` would give the hour of the server.
 - `State.zones` lists the time zones of a person with the moment each began. A past moment is read in the zone of that time, or a flight would move worn outfits to another day.
 - Only a device that is opened or used says where the person is. A laptop left on at home would call them back every minute. Tablets never say it.
 - A calendar event keeps the key it got from the zone of the server, so that a journey does not replace plans the person changed.
-- The process that reads calendars and mails gets the zone of the person as its own, because the calendar library only knows that one.
+- An all-day event gets the midnight of the person's zone, because the calendar library only knows the zone of the server.
 - A date is stored as noon, so that it is the same day in every time zone nearby.
 - `apps/web/src/lib/offline/outbox.ts` gives up on a request after a while. With a VPN that is off it would hang for minutes.
 - Another tab that is busy with a photo keeps it, or both would make a draft of it.

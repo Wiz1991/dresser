@@ -2,13 +2,9 @@ import { mentionsOnlyUnderwear } from '@komoda/domain/clothes/garment-words.ts';
 import { NOT_KEPT, TYPES } from '@komoda/domain/clothes/kinds.ts';
 import { createSampleWardrobe } from '@komoda/domain/sample.ts';
 import type { GarmentType, Item } from '@komoda/domain/types.ts';
+import { findType, isNotClothing, isUntracked } from '@komoda/domain/words/kind-words.ts';
 import { items } from '@komoda/server/database/schema/index.ts';
 import { identifyGarment } from '@komoda/server/features/capture/identify.ts';
-import {
-  findType,
-  isNotClothing,
-  isUntracked,
-} from '@komoda/server/features/wardrobe/kind-words.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
@@ -27,7 +23,6 @@ beforeEach(async () => {
     ANTHROPIC_BASE_URL: ai.url,
     ANTHROPIC_API_KEY: undefined,
     ANTHROPIC_AUTH_TOKEN: undefined,
-    MODELS_DIR: '/no-models-here',
   });
 
   dresser = await startDresser({ modules: ['imports', 'capture'], jobs: true });

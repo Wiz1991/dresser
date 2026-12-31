@@ -9,7 +9,6 @@ export const GOOGLE_ENV = {
   GOOGLE_CLIENT_ID: 'client.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'the-secret',
   DRESSER_ALLOW_PRIVATE_FETCH: 'only',
-  MODELS_DIR: '/nonexistent/models',
   ALLOWED_EMAILS: '',
   OPEN_METEO_BASE_URL: 'http://127.0.0.1:9',
   GEOCODE_BASE_URL: 'http://127.0.0.1:9',

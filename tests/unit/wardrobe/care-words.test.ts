@@ -1,4 +1,4 @@
-import { parseCare } from '@komoda/server/features/wardrobe/care-words.ts';
+import { parseCare } from '@komoda/domain/words/care-words.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('washing words on a shop page', () => {

@@ -1,5 +1,6 @@
+import { readChart } from '@komoda/documents/size-charts/read-chart.ts';
 import type { AppContext } from '@komoda/server/context.ts';
-import { readChart, readSizeChart } from '@komoda/server/features/imports/size-chart.ts';
+import { readSizeChart } from '@komoda/server/features/imports/size-chart.ts';
 import { describe, expect, it } from 'vitest';
 
 const JUMPER_CHART = `Product measurements (cm)

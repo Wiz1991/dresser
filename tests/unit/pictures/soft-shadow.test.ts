@@ -1,4 +1,4 @@
-import { addSoftShadow } from '@komoda/server/features/pictures/soft-shadow.ts';
+import { addSoftShadow } from '@komoda/garment-images/soft-shadow.ts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 

@@ -1,0 +1,11 @@
+{
+  "name": "@komoda/build-worker",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.0"
+  }
+}

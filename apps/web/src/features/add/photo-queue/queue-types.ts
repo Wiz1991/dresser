@@ -14,7 +14,7 @@ export const getShotNumber = (slot: ShotSlot) => Number(slot.split('-')[1] ?? 1)
 const getSlotAt = (kind: ShotKind, number: number): ShotSlot =>
   number > 1 ? `${kind}-${number}` : kind;
 
-export type PhotoState = 'checking' | 'ask' | 'ready' | 'sending' | 'sent' | 'failed';
+type PhotoState = 'checking' | 'ask' | 'ready' | 'sending' | 'sent' | 'failed';
 
 export interface QueuedPhoto {
   id: string;

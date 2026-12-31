@@ -98,5 +98,18 @@ test('somebody signs up with an email address, and later forgets the password', 
     await expect(page.locator('main#view')).toBeVisible();
   });
 
+  await test.step('deletes the account, and cannot come back', async () => {
+    await openScreen(page, 'you-account');
+    await press(page, 'Delete account');
+    const sheet = page.getByRole('dialog');
+    expect(await findFaults(page, 'delete account')).toEqual([]);
+    await sheet.getByLabel('Type "delete"').fill('delete');
+    await sheet.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(NEW_PASSWORD);
+    await press(page, 'Sign in');
+    await expect(page.getByRole('alert')).toHaveText('Wrong email or password.');
+  });
+
   await page.context().close();
 });

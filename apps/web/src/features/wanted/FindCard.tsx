@@ -19,10 +19,10 @@ const REASONS: [Refusal, string][] = [
   ['have', 'Already own'],
 ];
 
-export const canTryFindOn = (state: State, { image, item }: Deal) =>
+const canTryFindOn = (state: State, { image, item }: Deal) =>
   hasAbility(state, 'tryon') && !!image && !!item?.type;
 
-export const openFindTryOn = ({ title, url, size, image, item, with: goesWith }: Deal) =>
+const openFindTryOn = ({ title, url, size, image, item, with: goesWith }: Deal) =>
   openProductTryOn({ ...item, name: title, url, size, photos: { shop: image } }, goesWith);
 
 export function FindCard({ deal }: { deal: Deal }) {

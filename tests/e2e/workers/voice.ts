@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { toWav } from '@komoda/voice/voice-model.ts';
+import { toWav } from '@komoda/voice/wav.ts';
 
 const SAMPLE_RATE = 44_100;
 const TONE = 220;

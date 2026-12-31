@@ -7,21 +7,22 @@ import {
   type Server,
   type Socket,
 } from 'node:net';
+import { readCalendar } from '@komoda/documents/calendar-events.ts';
+import { findOrderNumber } from '@komoda/documents/orders/order-number.ts';
+import { readOrder } from '@komoda/documents/orders/orders.ts';
+import { parseProduct } from '@komoda/documents/product-pages/parse-product.ts';
+import { getShopByUrl } from '@komoda/documents/product-pages/shops.ts';
+import { readChart } from '@komoda/documents/size-charts/read-chart.ts';
+import { findType } from '@komoda/domain/words/kind-words.ts';
 import type { AppContext } from '@komoda/server/context.ts';
 import { OWNER, runAsUser, setTestUser } from '@komoda/server/current-user.ts';
 import { addLines } from '@komoda/server/features/imports/intake/order-drafts.ts';
 import { parseReceiptLines } from '@komoda/server/features/imports/intake/receipt-lines.ts';
 import { findLink } from '@komoda/server/features/imports/intake/shared-link.ts';
-import { findOrderNumber } from '@komoda/server/features/imports/order-number.ts';
-import { readOrder } from '@komoda/server/features/imports/orders.ts';
-import { parseProduct } from '@komoda/server/features/imports/product/parse-product.ts';
-import { getShopByUrl } from '@komoda/server/features/imports/product/shops.ts';
-import { readChart, readSizeChart } from '@komoda/server/features/imports/size-chart.ts';
-import { readCalendar } from '@komoda/server/features/planning/calendar-events.ts';
-import { findType } from '@komoda/server/features/wardrobe/kind-words.ts';
+import { readSizeChart } from '@komoda/server/features/imports/size-chart.ts';
 import { getPublicAddresses } from '@komoda/server/http/network-address.ts';
 import { safeFetch } from '@komoda/server/http/safe-fetch.ts';
-import { runInChildProcess } from '@komoda/server/jobs/child-process.ts';
+import { readDocument } from '@komoda/server/jobs/read-document.ts';
 import { ZipArchive } from 'archiver';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeImap, LETTERS, startFakeImap } from '../../fakes/imap.ts';
@@ -36,9 +37,7 @@ beforeEach(() =>
   withEnv({
     DRESSER_ALLOW_PRIVATE_FETCH: undefined,
     ANTHROPIC_API_KEY: undefined,
-    DRESSER_READ_LIMIT: undefined,
     WEB_DIR: '/nonexistent/web',
-    MODELS_DIR: '/nonexistent/models',
   }),
 );
 
@@ -132,10 +131,9 @@ describe('text made to be slow', () => {
 
 describe('a page made to hang the reader', () => {
   const ADDRESS = 'https://x.example/a';
-  const readPage = (html: string) => runInChildProcess('page', html, ADDRESS, true, false);
+  const readPage = (html: string) => readDocument('page', html, ADDRESS, true, false);
 
   it('is given up, and Komoda goes on answering', async () => {
-    withEnv({ DRESSER_READ_LIMIT: '1500' });
     const pauses = watchForPauses();
 
     await expect(readPage('<div>'.repeat(400_000))).rejects.toMatchObject({
@@ -144,7 +142,6 @@ describe('a page made to hang the reader', () => {
     });
 
     expect(pauses.stop()).toBeLessThan(700);
-    withEnv({ DRESSER_READ_LIMIT: undefined });
 
     const product =
       '<script type="application/ld+json">{"@type":"Product","name":"Oxford shirt","offers":{"price":10,"priceCurrency":"GBP"}}</script>';
@@ -156,15 +153,14 @@ describe('a page made to hang the reader', () => {
   });
 
   it('does not hold up a size chart, its links or the links to a manual', async () => {
-    withEnv({ DRESSER_READ_LIMIT: '1000' });
     const nested = '<div>'.repeat(300_000);
     const pauses = watchForPauses();
 
     const readings = await Promise.allSettled([
       readSizeChart({} as AppContext, nested, 'shirt', 'M', true),
-      runInChildProcess('guides', nested, ADDRESS, 'shirt', 'any'),
-      runInChildProcess('departments', nested),
-      runInChildProcess('manuals', nested, ADDRESS, 'WX 840'),
+      readDocument('guides', nested, ADDRESS, 'shirt', 'any'),
+      readDocument('departments', nested),
+      readDocument('manuals', nested, ADDRESS, 'WX 840'),
     ]);
 
     expect(pauses.stop()).toBeLessThan(700);
@@ -172,7 +168,6 @@ describe('a page made to hang the reader', () => {
   });
 
   it('makes nobody wait for all the pages of one person', async () => {
-    withEnv({ DRESSER_READ_LIMIT: '1000' });
     const nested = '<div>'.repeat(300_000);
     const finished: string[] = [];
 
@@ -214,7 +209,7 @@ describe('a poisoned email', () => {
   let dresser: TestDresser;
 
   beforeEach(async () => {
-    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: 'only', DRESSER_READ_LIMIT: '3000' });
+    withEnv({ DRESSER_ALLOW_PRIVATE_FETCH: 'only' });
     shop = await startFakeShop();
     const zara = { from: 'noreply@zara.com', name: 'Zara' };
 

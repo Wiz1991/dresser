@@ -1,10 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { getBounds } from '@komoda/domain/photos/pose.ts';
-import {
-  createMask,
-  cutFromPlainBackground,
-} from '@komoda/server/features/pictures/plain-ground.ts';
+import { createMask, cutFromPlainBackground } from '@komoda/garment-images/plain-ground.ts';
 import sharp, { type OverlayOptions } from 'sharp';
 import { unlessCutOff } from './unless-cut-off.ts';
 

@@ -1,4 +1,4 @@
-import { getCodeFromUrl } from '@komoda/server/features/imports/product/product-address.ts';
+import { getCodeFromUrl } from '@komoda/documents/product-pages/product-address.ts';
 import { getArticle } from '@komoda/server/features/imports/product-finder/article-number.ts';
 import { expect, it } from 'vitest';
 

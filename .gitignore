@@ -28,4 +28,4 @@ node_modules
 .wrangler
 .cloudflare
 worker-startup.cpuprofile
-/apps/voice/model
+/apps/voice/src/model

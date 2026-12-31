@@ -10,7 +10,7 @@ Sources: Uniqlo, Everlane and Arket product pages; Apple HIG (Writing, Buttons);
 3. Setup requests live in Settings and in the one screen that cannot work without them. Never as a stray link.
 4. Titles are nouns: "Laundry", "Black jeans". Not sentences, not questions, no "your"/"my".
 5. Buttons are one or two words, verb first: "Wear this", "Start wash", "Save", "Add photo". The same action has the same word everywhere (list below).
-6. Status is one to three words: "Clean", "Worn", "In laundry", "Washing", "Dry Thu morning", "Away". When something is dry is an estimate, so it is a part of the day, always from `getDryingText` or `formatDryTime` in `packages/domain/laundry/availability.ts`.
+6. Status is one to three words: "Clean", "Worn", "In laundry", "Washing", "Dry Thu morning", "Away". When something is dry is an estimate, so it is a part of the day, always from `getDryingText` or `formatDryTime` in `packages/domain/src/laundry/availability.ts`.
 7. Numbers are digits. Dates: "Today", "Tomorrow", "Thu 24 Dec". Times: "14:00". Units after a space: "12 °C" is written "12°".
 8. Sentence case. No full stop on labels, statuses and single-line notes. No exclamation marks.
 9. Help text only under a field whose format is not obvious, and only one line. Prefer an example as the placeholder.

@@ -14,7 +14,7 @@ import { ManualForm } from './ManualForm.tsx';
 import { QUIET_BUTTON } from './machine-styles.ts';
 import { getMachineName, getMachineUrl, MACHINE_NAMES, type Which } from './machine-text.ts';
 
-export type MachineView = 'which' | 'manual';
+type MachineView = 'which' | 'manual';
 
 export interface MachineSectionProps {
   of: Which;

@@ -13,7 +13,7 @@ export const stageTab = (place: Place, tab: 'home' | 'out') =>
 export const styleSelect = (page: Page) =>
   stage(page).getByRole('combobox', { name: WORDS.style, exact: true });
 
-export async function goOut(page: Page) {
+async function goOut(page: Page) {
   const out = stageTab(page, 'out');
 
   if ((await out.getAttribute('aria-pressed')) !== 'true') {

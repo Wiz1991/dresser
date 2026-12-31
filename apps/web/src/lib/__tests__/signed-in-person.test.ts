@@ -55,12 +55,3 @@ test('the same person coming back keeps what they were writing', async () => {
   expect(await setSignedInPerson('ann')).toBe(true);
   expect(kept['dresser.receipt']).toBe('annsecret');
 });
-
-test('knows a device that somebody else used', async () => {
-  const { wasSomebodyElse } = await openApp();
-  expect(wasSomebodyElse('ann'), 'a new device').toBe(false);
-
-  kept = { 'dresser.who': 'ben' };
-  expect(wasSomebodyElse('ann')).toBe(true);
-  expect(wasSomebodyElse('ben')).toBe(false);
-});

@@ -1,14 +1,12 @@
 import { env as bindings } from 'cloudflare:workers';
-import { setImages } from '@komoda/pictures/cloudflare-images.ts';
-import type { Env } from '@komoda/server/worker/bindings/prepare.ts';
 import { Komoda as LiveKomoda } from '@komoda/server/worker/komoda.ts';
 import live from '@komoda/server/worker/worker.ts';
-import { askServer } from './ask-images-server.ts';
+import { connectImagesServer } from './connect-images-server.ts';
 import { TEST_ROUTES } from './test-routes.ts';
 
 export { Voice } from './voice.ts';
 
-interface TestEnv extends Env {
+interface TestEnv extends Cloudflare.Env {
   IMAGES_URL: string;
   CLOUDFLARE_BASE_URL: string;
 }
@@ -16,12 +14,11 @@ interface TestEnv extends Env {
 export class Komoda extends LiveKomoda {
   constructor(ctx: DurableObjectState, env: TestEnv) {
     super(ctx, env);
-    setImages(askServer(env.IMAGES_URL));
 
     const send = (mail: unknown) =>
       fetch(`${env.CLOUDFLARE_BASE_URL}/send`, { method: 'POST', body: JSON.stringify(mail) });
 
-    Object.assign(bindings, { EMAIL: { send } });
+    Object.assign(bindings, { EMAIL: { send }, IMAGES: connectImagesServer(env.IMAGES_URL) });
   }
 
   async fetch(request: Request) {

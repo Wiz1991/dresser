@@ -4,6 +4,10 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
+### Removed
+
+- Signing in with only a name, or without signing in at all. That was for a server at home. Google, and email with a password, stay as they are.
+
 ## [0.24.1] - 2026-12-31
 
 ### Fixed

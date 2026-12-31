@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 const ROOT = join(import.meta.dirname, '../..');
 const DIRECTIVE = /@ts-|@vite-ignore|biome-ignore|__PURE__/;
 const VAGUE_NAME = /(^|\/)(shared|common|utils?|helpers?)(\/|\.tsx?$)/;
-const DATABASE_SCHEMA = 'apps/server/database/schema/index.ts';
+const DATABASE_SCHEMA = 'apps/server/src/database/schema/index.ts';
 const TOO_DEEP = /^apps\/(server|web\/src)\/features\/[^/]+\/[^/]+\/[^/]+\//;
 
 interface Node {

@@ -1,6 +1,5 @@
 import type { Fibre, Item, ItemPhotos } from '@komoda/domain/types.ts';
 import type { LabelAnswer } from '@komoda/server/features/capture/care-label.schema.ts';
-import { stopCutout } from '@komoda/server/features/capture/cutout.ts';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeAI, startFakeAI } from '../../fakes/ai.ts';
@@ -15,7 +14,6 @@ beforeEach(async () => {
   claude = await startFakeAI({ label: aLabelAnswer() });
 
   withEnv({
-    MODELS_DIR: '/no-models-here',
     ANTHROPIC_BASE_URL: claude.url,
     ANTHROPIC_API_KEY: 'fake',
   });
@@ -24,7 +22,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  stopCutout();
   await dresser.close();
   await claude.close();
 });

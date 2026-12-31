@@ -7,7 +7,6 @@ import { Sheet } from '../../../components/ui/Sheet.tsx';
 import { api } from '../../../lib/api.ts';
 import { startSignOut } from '../../../lib/signed-in-person.ts';
 import { useApp } from '../../../lib/store.tsx';
-import { PasswordField } from './PasswordField.tsx';
 import { SettingButton } from './SettingControls.tsx';
 import { SettingRow, SettingRows } from './SettingRow.tsx';
 import { SheetNote } from './SheetParts.tsx';
@@ -54,16 +53,10 @@ export function DeleteAccountRow() {
 }
 
 function DeleteAccountSheet({ close }: { close: () => void }) {
-  const { state } = useApp();
   const [text, setText] = useState('');
-  const hasPassword = state.me?.way === 'password';
 
   const deleteAccount = async () => {
-    await api('DELETE', '/api/account', {
-      confirm: CONFIRM,
-      ...(hasPassword && { password: text }),
-    });
-
+    await api('DELETE', '/api/account', { confirm: CONFIRM });
     startSignOut();
     location.hash = '#today';
     dispatchEvent(new Event('dresser:signed-out'));
@@ -76,7 +69,7 @@ function DeleteAccountSheet({ close }: { close: () => void }) {
       onDo={deleteAccount}
       action="Delete"
       isDestructive
-      isBlocked={!hasPassword && !isConfirmed(text)}
+      isBlocked={!isConfirmed(text)}
     >
       <p className="text-sm">
         Everything you have in Komoda is deleted: clothes, pictures, outfits, trips and chats. This
@@ -90,11 +83,7 @@ function DeleteAccountSheet({ close }: { close: () => void }) {
           </Button>
         </SettingRow>
       </SettingRows>
-      {hasPassword ? (
-        <PasswordField label="Password" value={text} onChange={setText} />
-      ) : (
-        <ConfirmField value={text} onChange={setText} />
-      )}
+      <ConfirmField value={text} onChange={setText} />
       <CopiesNote />
     </Sheet>
   );

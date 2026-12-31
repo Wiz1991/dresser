@@ -20,13 +20,12 @@ const stepTitle = (page: Page) => mainView(page).getByRole('heading', { level: 1
 test.describe('a new server', () => {
   test.use({ begin: 'new' });
 
-  test('says how to get in without Google', async ({ page, problems }) => {
+  test('says that Google is not set up', async ({ page, problems }) => {
     problems.allow(...NOT_SIGNED_IN);
 
     await page.goto('/');
 
     await expect(page.getByText(SIGN_IN.noGoogle)).toBeVisible();
-    await expect(page.getByText('node server/sign-in.ts')).toBeVisible();
     await expect(button(page, SIGN_IN.google)).toHaveCount(0);
   });
 
@@ -155,115 +154,6 @@ test.describe('a new server', () => {
       await expect(google, 'not the row for Google Calendar').toBeVisible();
       expect(askedOfGoogle().get('scope')).toContain('gmail.readonly');
       expect(askedOfGoogle().get('access_type')).toBe('offline');
-    });
-  });
-});
-
-test.describe('a server without Google', () => {
-  const NAME = 'Name';
-  const PASSWORD = 'Password';
-
-  test.describe('with passwords', () => {
-    test.use({ begin: 'new', env: { OWNER_EMAIL: '', SIGN_IN: 'password' } });
-
-    test('the first person makes an account, and signs in with it again', async ({
-      page,
-      problems,
-    }) => {
-      problems.allow(...NOT_SIGNED_IN, /\b40[13]\b/);
-      await page.goto('/');
-      await page.getByLabel(NAME, { exact: true }).fill('Ann');
-      await page.getByLabel(PASSWORD).fill('long enough');
-      expect(await findFaults(page, 'create account')).toEqual([]);
-      await button(page, 'Create account').click();
-      await expect(mainView(page)).toContainText(STEPS.firstPiece);
-
-      await openScreen(page, 'you-account');
-      await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
-      expect(await findFaults(page, 'account')).toEqual([]);
-      await button(page, WORDS.settings.signOut).click();
-
-      await expect(exactButton(page, 'Sign in')).toBeVisible();
-      await page.getByLabel(NAME, { exact: true }).fill('ann');
-      await page.getByLabel(PASSWORD).fill('something else');
-      await exactButton(page, 'Sign in').click();
-      await expect(page.getByRole('alert')).toContainText('rong');
-      await page.getByLabel(PASSWORD).fill('long enough');
-      await exactButton(page, 'Sign in').click();
-      await expect(mainView(page)).toBeVisible();
-    });
-
-    test('somebody who was added deletes their account', async ({ page, problems }) => {
-      problems.allow(...NOT_SIGNED_IN, /\b40[13]\b/);
-      const { deleteAccount } = WORDS.settings;
-      const ben = { name: 'Ben', password: 'bens password' };
-
-      const signIn = async () => {
-        await expect(exactButton(page, 'Sign in')).toBeVisible();
-        await page.getByLabel(NAME, { exact: true }).fill(ben.name);
-        await page.getByLabel(PASSWORD).fill(ben.password);
-        await exactButton(page, 'Sign in').click();
-      };
-
-      await test.step('the owner adds him', async () => {
-        await page.goto('/');
-        await page.getByLabel(NAME, { exact: true }).fill('Ann');
-        await page.getByLabel(PASSWORD).fill('long enough');
-        await button(page, 'Create account').click();
-        await expect(mainView(page)).toContainText(STEPS.firstPiece);
-
-        await page.evaluate(async person => {
-          const headers = { 'content-type': 'application/json', 'x-dresser': '1' };
-          const body = JSON.stringify(person);
-          await fetch('/api/people', { method: 'POST', headers, body });
-        }, ben);
-
-        await openScreen(page, 'you-account');
-        await expect(exactButton(page, deleteAccount), 'not the owner').toHaveCount(0);
-        await button(page, WORDS.settings.signOut).click();
-      });
-
-      await test.step('he deletes his account with his password', async () => {
-        await signIn();
-        await expect(mainView(page)).toContainText(STEPS.firstPiece);
-        await openScreen(page, 'you-account');
-        await exactButton(page, deleteAccount).click();
-        const sheet = page.getByRole('dialog');
-        await sheet.getByLabel(PASSWORD).fill('a wrong one');
-        await exactButton(sheet, 'Delete').click();
-        await expect(sheet.getByRole('alert')).toContainText('rong');
-        await sheet.getByLabel(PASSWORD).fill(ben.password);
-        expect(await findFaults(page, 'delete account')).toEqual([]);
-        await exactButton(sheet, 'Delete').click();
-      });
-
-      await test.step('and cannot come back', async () => {
-        await signIn();
-        await expect(page.getByRole('alert')).toContainText('rong');
-      });
-    });
-  });
-
-  test.describe('and no sign-in', () => {
-    test.use({ begin: 'new', env: { OWNER_EMAIL: '', SIGN_IN: 'none' } });
-
-    test('one person goes straight in, and two choose', async ({ page, problems }) => {
-      problems.allow(...NOT_SIGNED_IN);
-      await page.goto('/');
-      await expect(mainView(page)).toContainText(STEPS.firstPiece);
-
-      await openScreen(page, 'you-account');
-      await exactButton(page, 'Add person').click();
-      const sheet = page.getByRole('dialog');
-      await sheet.getByLabel(NAME, { exact: true }).fill('Ben');
-      await exactButton(sheet, 'Add').click();
-      await expect(exactButton(page, 'Remove Ben')).toBeVisible();
-      await button(page, 'Switch person').click();
-
-      await expect(exactButton(page, 'Me')).toBeVisible();
-      expect(await findFaults(page, 'who are you')).toEqual([]);
-      await exactButton(page, 'Ben').click();
-      await expect(mainView(page)).toContainText(STEPS.firstPiece);
     });
   });
 });

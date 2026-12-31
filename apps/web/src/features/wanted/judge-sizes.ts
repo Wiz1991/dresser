@@ -5,7 +5,7 @@ import { findReference } from '../../lib/fitcheck/reference.ts';
 import { parseSizes } from '../../lib/fitcheck/sizes.ts';
 import type { CheckDraft } from './check-draft.ts';
 
-export interface JudgedSize extends Sized {
+interface JudgedSize extends Sized {
   judged: Judged;
 }
 

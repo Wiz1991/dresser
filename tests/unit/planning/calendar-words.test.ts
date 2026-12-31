@@ -1,4 +1,4 @@
-import { readCalendar } from '@komoda/server/features/planning/calendar-events.ts';
+import { readCalendar } from '@komoda/documents/calendar-events.ts';
 import { getOccasion } from '@komoda/server/features/planning/calendar-titles.ts';
 import { getTripDestination } from '@komoda/server/features/planning/calendar-trips.ts';
 import { describe, expect, it } from 'vitest';

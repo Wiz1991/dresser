@@ -3,6 +3,6 @@ import { defineConfig } from 'drizzle-kit';
 export default defineConfig({
   dialect: 'sqlite',
   driver: 'durable-sqlite',
-  schema: './database/schema/index.ts',
+  schema: './src/database/schema/index.ts',
   out: './migrations',
 });

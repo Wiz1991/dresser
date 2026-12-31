@@ -1,0 +1,158 @@
+import type { Product } from '@komoda/documents/product-pages/product-types.ts';
+import { NOT_KEPT } from '@komoda/domain/clothes/kinds.ts';
+import type { Draft, Item } from '@komoda/domain/types.ts';
+import { isUntracked } from '@komoda/domain/words/kind-words.ts';
+import type { AppContext } from '../../../context.ts';
+import { readDocument } from '../../../jobs/read-document.ts';
+import { getLabelDoubts } from '../../capture/draft-product.ts';
+import { identifyGarment } from '../../capture/identify.ts';
+import { isSameColour } from '../../capture/shade.ts';
+import { nameDraft } from '../../wardrobe/wording.ts';
+import { findGarmentPictureElsewhere } from '../other-shops.ts';
+import { type GarmentPictures, getGarmentPicture } from '../product/garment-pictures.ts';
+import { toItem } from '../product/to-item.ts';
+import { ignoreUntracked, markDraftFailed, READY, updateDraft } from './drafts.ts';
+import { showWorn } from './lift-job.ts';
+
+interface Page {
+  html?: string;
+  others?: Product[];
+}
+
+export async function applyProduct(
+  context: AppContext,
+  draftId: string,
+  product: Product,
+  { html, others }: Page = {},
+) {
+  const draft = context.store.get('draft', draftId);
+  if (!draft) {
+    return;
+  }
+
+  if (isUntracked(product.name) && !draft.item.type) {
+    markDraftFailed(context, draftId, NOT_KEPT);
+    return;
+  }
+
+  const item = await applyFacts(context, draft, product, html);
+  const hasOwnPhoto = !!item.photos?.front;
+  const naming = nameDraft(context, draftId);
+  const pictures = await getPicturesFor(context, product, item, others);
+  await naming;
+  const shop = item.photos?.shop ?? pictures?.photos.shop;
+  const current = pictures
+    ? addPictures(context, draftId, pictures, hasOwnPhoto)
+    : context.store.get('draft', draftId);
+  if (!current) {
+    return;
+  }
+
+  if (shop && (!current.item.type || !current.item.colour)) {
+    updateDraft(context, draftId, { step: 'Looking at the picture' });
+    const seen = await identifyGarment(context, current).catch(ignoreUntracked);
+
+    if (!seen) {
+      markDraftFailed(context, draftId, NOT_KEPT);
+      return;
+    }
+
+    updateDraft(context, draftId, seen);
+  }
+
+  if (pictures?.lift) {
+    showWorn(context, draftId, pictures, hasOwnPhoto ? 'done' : 'busy', !!others);
+  } else if (shop) {
+    updateDraft(context, draftId, { step: 'Cutting out the picture' });
+    context.jobs.add('draft.cut', { draft: draftId, shop });
+  } else {
+    updateDraft(context, draftId, READY);
+  }
+}
+
+async function applyFacts(context: AppContext, draft: Draft, product: Product, html?: string) {
+  const { item, unsure } = toItem(product, draft.item);
+  const doubts = getLabelDoubts(draft, item, product, unsure);
+  const notes = [...(doubts.notes ?? [])];
+
+  if (product.how === 'search') {
+    notes.push(`${product.shop} blocks this server, so these details come from a web search.`);
+  }
+
+  const fit = await getFitFromPage(html, item);
+
+  if (fit && !item.fit) {
+    item.fit = fit;
+    item.src = { ...item.src, fit: 'shop' };
+  }
+
+  const sizes = [...new Set(product.sizes.map(({ size }) => size))];
+
+  updateDraft(context, draft.id, {
+    item,
+    unsure: doubts.unsure,
+    candidates: undefined,
+    step: 'Getting the picture',
+    ...(product.sizes.length > 1 && { sizes }),
+    notes: notes.length ? notes : undefined,
+  });
+
+  return item;
+}
+
+export async function getFitFromPage(html: string | undefined, item: Partial<Item>) {
+  if (!html || !item.type || !item.size) {
+    return;
+  }
+
+  const chart = await readDocument('chart', html, item.type, item.size, true).catch(() => null);
+
+  return chart?.kind === 'garment' ? chart.fit : undefined;
+}
+
+async function getPicturesFor(
+  context: AppContext,
+  product: Product,
+  item: Partial<Item>,
+  others?: Product[],
+): Promise<GarmentPictures | null> {
+  const about = {
+    name: item.name,
+    type: item.type,
+    colour: item.src?.colour === 'guess' ? undefined : item.colour,
+  };
+
+  const isOtherColour =
+    !!item.photos?.front &&
+    !product.colours?.length &&
+    isSameColour(about.colour, product.colour) === false;
+  if (item.photos?.shop || isOtherColour) {
+    return null;
+  }
+
+  const pictures = await getGarmentPicture(context, product, about);
+
+  if (pictures?.lift && others?.length) {
+    const alone = await findGarmentPictureElsewhere(context, others, about);
+    return alone ? { photos: { shop: alone } } : pictures;
+  }
+
+  return pictures;
+}
+
+const addPictures = (
+  context: AppContext,
+  draftId: string,
+  pictures: GarmentPictures,
+  hasOwnPhoto: boolean,
+) =>
+  updateDraft(context, draftId, ({ item }) => ({
+    item: {
+      ...item,
+      photos: {
+        ...item.photos,
+        ...pictures.photos,
+        ...(hasOwnPhoto && !pictures.lift && { shown: 'shop' as const }),
+      },
+    },
+  }));

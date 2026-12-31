@@ -1,4 +1,4 @@
-import { evenOutLight, findLight } from '@komoda/server/features/capture/lighting.ts';
+import { evenOutLight, findLight } from '@komoda/garment-images/lighting.ts';
 import { describe, expect, it } from 'vitest';
 
 const SIZE = 200;
