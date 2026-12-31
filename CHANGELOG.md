@@ -7,6 +7,7 @@ What changed in each version, for people who use Komoda or run it. The format fo
 ### Fixed
 
 - A photo of somebody wearing the item gets its product picture in its own way now: the person and their other clothes are left out of it. If it still fails, Komoda asks for a photo laid flat or on a hanger.
+- On a tablet, **Back home** pressed right after **Wear this** sometimes did nothing.
 
 ## [0.23.4] - 2026-12-31
 
