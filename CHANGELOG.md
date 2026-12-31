@@ -4,17 +4,19 @@ What changed in each version, for people who use Komoda or run it. The format fo
 
 ## [Unreleased]
 
-### Added
-
-- With **Share usage** on, Komoda also counts where people stop in the first steps, whether the outfit of the day is worn, changed or passed over, how often a photo was read wrong, and which limits are met. As before without names, clothes, photos or chats.
-
 ### Fixed
 
 - A change that waited for a connection and could not be saved is always named when Komoda opens. On a fast connection the message was sometimes lost.
 
 ### Removed
 
-- Komoda now runs on Cloudflare only. The Docker image, `compose.yaml` and everything for a server at home are gone, and there are no new images. [DEPLOY.md](docs/DEPLOY.md) says how it runs now. Version 0.23.6 is the last one for Docker.
+- Komoda now runs on Cloudflare only. The Docker image, `compose.yaml` and everything for a server at home are gone, and there are no new images. [DEPLOY.md](docs/DEPLOY.md) says how it runs now. Version 0.24.0 is the last one for Docker.
+
+## [0.24.0] - 2026-12-31
+
+### Added
+
+- With **Share usage** on, Komoda also counts where people stop in the first steps, whether the outfit of the day is worn, changed or passed over, how often a photo was read wrong, and which limits are met. As before without names, clothes, photos or chats.
 
 ## [0.23.6] - 2026-12-31
 
@@ -817,6 +819,7 @@ Google sign-in, Gmail, Google Calendar, storage buckets and all AI services have
 - **Pictures in a bucket** of your own, such as Cloudflare R2, instead of on the server.
 - **A Docker image** at `ghcr.io/wiz1991/dresser`, and compose files with and without HTTPS by Caddy.
 
+[0.24.0]: https://github.com/Wiz1991/dresser/compare/v0.23.6...v0.24.0
 [0.23.6]: https://github.com/Wiz1991/dresser/compare/v0.23.5...v0.23.6
 [0.23.5]: https://github.com/Wiz1991/dresser/compare/v0.23.4...v0.23.5
 [0.23.4]: https://github.com/Wiz1991/dresser/compare/v0.23.3...v0.23.4
