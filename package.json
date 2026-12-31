@@ -13,11 +13,11 @@
     "react",
     "cloudflare-workers"
   ],
-  "homepage": "https://github.com/Wiz1991/dresser#readme",
-  "bugs": "https://github.com/Wiz1991/dresser/issues",
+  "homepage": "https://github.com/Wiz1991/komoda#readme",
+  "bugs": "https://github.com/Wiz1991/komoda/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Wiz1991/dresser.git"
+    "url": "git+https://github.com/Wiz1991/komoda.git"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
@@ -48,12 +48,12 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.12",
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
