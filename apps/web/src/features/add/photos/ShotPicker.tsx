@@ -73,6 +73,7 @@ function ShotButton({ slot, photo, isMissing, isSelected, onClick }: ShotButtonP
           <img src={photo.url} alt="" className="size-full object-cover" />
         ) : (
           <ShotOutline
+            isSmall
             kind={getShotKind(slot)}
             className={cn('size-12', isMissing && 'opacity-30')}
           />
