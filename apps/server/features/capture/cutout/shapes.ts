@@ -187,8 +187,16 @@ export const countTouchedSides = (blob: Blob, width: number, height: number) =>
 export const isEnclosed = (blob: Blob, width: number, height: number) =>
   blob.x0 > 0 && blob.y0 > 0 && blob.x1 < width - 1 && blob.y1 < height - 1;
 
-const getPlace = (values: Float32Array, isOn: (value: number) => boolean) =>
-  Uint8Array.from(values, value => (isOn(value) ? 1 : 0));
+// A plain loop: Uint8Array.from takes many times as long on a whole photo.
+function getPlace(values: Float32Array, isOn: (value: number) => boolean) {
+  const place = new Uint8Array(values.length);
+
+  for (let i = 0; i < values.length; i++) {
+    place[i] = isOn(values[i]) ? 1 : 0;
+  }
+
+  return place;
+}
 
 export const toMask = (values: Float32Array) => getPlace(values, value => value > 0.5);
 export const toInverseMask = (values: Float32Array) => getPlace(values, value => value <= 0.5);
@@ -230,7 +238,7 @@ export function getOverlap(one: Uint8Array, other: Uint8Array) {
 }
 
 export const growShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
-  getPlace(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1e-4);
+  getPlace(boxBlur(new Float32Array(shape), width, height, reach), near => near > 1e-4);
 
 export const shrinkShape = (shape: Uint8Array, width: number, height: number, reach: number) =>
-  getPlace(boxBlur(Float32Array.from(shape), width, height, reach), near => near > 1 - 1e-4);
+  getPlace(boxBlur(new Float32Array(shape), width, height, reach), near => near > 1 - 1e-4);

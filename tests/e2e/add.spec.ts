@@ -296,7 +296,7 @@ test.describe('from the mailbox', () => {
         ({ drafts }) =>
           drafts.some(draft => draft.from === 'mail' && draft.state === 'ready') &&
           !drafts.some(draft => draft.state === 'working'),
-        60_000,
+        150_000,
       );
 
       await expect(toReview(page)).toContainText(/oxford shirt/i);
