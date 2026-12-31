@@ -496,10 +496,10 @@ describe('connections the owner set up', () => {
         auth: randomBytes(16).toString('base64url'),
       },
     });
-    if (subscribed.status === 200) {
-      expect((await dresser.post('/api/push/test')).status).toBe(502);
-    }
 
+    await dresser.post('/api/push/test');
+
+    expect(subscribed.status).toBe(400);
     expect(connections).toBe(0);
   });
 

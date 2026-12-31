@@ -10,6 +10,7 @@ function writeModule(url: string) {
   if (/\.(sql|tsv)$/.test(path)) {
     return `export default ${JSON.stringify(readFileSync(path, 'utf8'))}`;
   }
+
   if (path.endsWith('.wasm')) {
     return [
       "import { readFileSync } from 'node:fs';",

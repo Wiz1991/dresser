@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { AppError } from '@komoda/domain/app-error.ts';
 import * as webpush from 'web-push';
 import type { AppContext } from '../../context.ts';
+import { isLocalName } from '../../http/network-address.ts';
 import { setIntegrationStatus } from '../../integrations.ts';
 
 interface PhoneSubscription {
@@ -37,10 +38,7 @@ export function getPushKeys({ secrets }: AppContext) {
 }
 
 const isPublicPushAddress = ({ protocol, hostname }: URL) =>
-  protocol === 'https:' &&
-  hostname.includes('.') &&
-  !/^[\d.]+$|:/.test(hostname) &&
-  !/\.(local|internal|lan|home|arpa)$/i.test(hostname);
+  protocol === 'https:' && !isLocalName(hostname) && !/^[\d.]+$|:/.test(hostname);
 
 export function addSubscription(
   context: AppContext,
